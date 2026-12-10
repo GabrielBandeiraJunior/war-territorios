@@ -9,9 +9,12 @@ await build({entryPoints:[path.join(here,'server.mjs')],bundle:true,platform:'no
   alias:{'cloudflare:workers':path.join(here,'shim.mjs')},external:['bufferutil','utf-8-validate'],
   define:{'import.meta.dirname':JSON.stringify(path.join(here)),'import.meta.url':'__importMetaUrl'},banner:{js:'const __importMetaUrl=require("url").pathToFileURL(__filename).href;'},logLevel:'warning'});
 const pub=path.join(here,'..','public'),assets={};
-for(const f of['index.html','client.js','world.js','data.js'])assets[f]=path.join(pub,f);
+for(const f of fs.readdirSync(pub))if(/^[\w.-]+\.(html|js|png|ico|webmanifest)$/.test(f))assets[f]=path.join(pub,f); // tudo de public/ (exceto _headers)
 fs.writeFileSync(path.join(dist,'sea-config.json'),JSON.stringify({main:path.join(dist,'server.cjs'),output:path.join(dist,'sea.blob'),disableExperimentalSEAWarning:true,assets}));
 execSync(`node --experimental-sea-config "${path.join(dist,'sea-config.json')}"`,{stdio:'inherit'});
 const exe=path.join(dist,'WAR-Servidor.exe');fs.copyFileSync(process.execPath,exe);
+// ícone e informações do .exe (antes de injetar o jogo)
+const {rcedit}=await import('rcedit');
+await rcedit(exe,{icon:path.join(here,'assets','war.ico'),'version-string':{ProductName:'WAR',FileDescription:'WAR - Servidor local',CompanyName:'Gabriel Bandeira Junior',OriginalFilename:'WAR-Servidor.exe',InternalName:'WAR-Servidor'}});
 execSync(`npx postject "${exe}" NODE_SEA_BLOB "${path.join(dist,'sea.blob')}" --sentinel-fuse NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2`,{stdio:'inherit',cwd:here});
 console.log('OK',exe,(fs.statSync(exe).size/1048576).toFixed(0)+' MB');

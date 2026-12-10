@@ -4,6 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>WAR — conquista em tempo real (multiplayer)</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0b1d3a">
+<meta name="description" content="WAR — conquista de territórios em tempo real. Jogue com os amigos no navegador.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="WAR">
+<meta property="og:title" content="WAR — conquista de territórios em tempo real">
+<meta property="og:description" content="Escolha uma nação, forme alianças e conquiste o mundo com seus amigos. Jogue direto no navegador!">
+<meta property="og:image" content="https://war-territorios.gbrlbjor.workers.dev/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://war-territorios.gbrlbjor.workers.dev/og.png">
 <style>
 
 *{box-sizing:border-box;margin:0}
@@ -78,6 +93,8 @@ input.tx{background:#0f2236;border:1px solid #2c425c;color:#fff;padding:8px;bord
 #tools{position:absolute;left:10px;bottom:10px;display:flex;gap:6px;z-index:7}
 #tools button{padding:6px 10px;font-size:15px;line-height:1}
 #sidebtn{display:none}
+#mini{position:absolute;inset:auto auto 54px 10px;width:220px;height:87px;border:1px solid #2b4a6c;border-radius:6px;background:#0a1a2c;z-index:4;display:none;cursor:pointer;touch-action:none}
+body.light #mini{border-color:#a9c2db}
 #helpov{z-index:12}
 .helpcard{width:min(720px,95vw);max-height:92vh;overflow:auto;gap:10px;user-select:text}
 .helpcard h2{color:#fff;font-size:20px}.helpcard h4{color:#ffd84a;font-size:13px;letter-spacing:.08em;margin-top:6px}
@@ -100,6 +117,7 @@ body.light .helpcard p,body.light .helpcard li{color:#2a4058}body.light .helpcar
   .tcols{grid-template-columns:1fr}.awards{grid-template-columns:1fr 1fr}
   .card{padding:18px 16px}.card h1{font-size:28px}
   #tools{bottom:calc(10px + env(safe-area-inset-bottom))}
+  #mini{width:150px;height:59px;inset:auto auto calc(54px + env(safe-area-inset-bottom)) 10px}
   #toasts{bottom:56px;max-width:94vw}
   .stt{font-size:11px}.stt th,.stt td{padding:3px 4px}
 }
@@ -111,6 +129,7 @@ body.light #hostinfo{background:#e3f6ec;border-color:#5db187;color:#1d5a3a}body.
 <body>
 <div id="stage"><canvas id="c"></canvas></div>
 <div id="tip"></div>
+<canvas id="mini" width="360" height="142" title="Minimapa (clique ou arraste para mover)"></canvas>
 <div id="tools"><button id="btheme" class="alt" title="Tema claro/escuro (T)">☀</button><button id="bsfx" class="alt" title="Efeitos sonoros">🔊</button><button id="bmus" class="alt" title="Música ambiente">🎵</button><button id="bfull" class="alt" title="Tela cheia">⛶</button><button id="bhelp" class="alt" title="Como jogar (H)">?</button><button id="bzin" class="alt" title="Aproximar (+)">+</button><button id="bzout" class="alt" title="Afastar (−)">−</button><button id="sidebtn" class="alt" title="Painel">☰</button></div>
 
 <div id="hud" class="panel">

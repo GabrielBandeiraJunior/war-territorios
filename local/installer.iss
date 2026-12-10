@@ -17,6 +17,7 @@ OutputBaseFilename=WAR-Instalador
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile=assets\war.ico
 UninstallDisplayIcon={app}\WAR-Servidor.exe
 ArchitecturesInstallIn64BitMode=x64compatible
 ShowLanguageDialog=no

@@ -20,10 +20,11 @@ const rankFile=path.join(HOME,'ranking.json');
 const storage={async get(k){try{return JSON.parse(fs.readFileSync(rankFile,'utf8'))[k]}catch{return undefined}},
   async put(k,v){let o={};try{o=JSON.parse(fs.readFileSync(rankFile,'utf8'))}catch{}o[k]=v;fs.writeFileSync(rankFile,JSON.stringify(o))}};
 const env={};
-function ns(Cls){const inst=new Map();
-  const get=name=>{let o=inst.get(name);if(!o){o=new Cls({storage,waitUntil:p=>{Promise.resolve(p).catch(()=>{})}},env);inst.set(name,o)}return o};
+const memStorage=()=>{const m=new Map();return{async get(k){return m.get(k)},async put(k,v){m.set(k,v)},async delete(k){m.delete(k)}}};
+function ns(Cls,disk){const inst=new Map();
+  const get=name=>{let o=inst.get(name);if(!o){o=new Cls({storage:disk?storage:memStorage(),waitUntil:p=>{Promise.resolve(p).catch(()=>{})},blockConcurrencyWhile:fn=>Promise.resolve().then(fn)},env);inst.set(name,o)}return o};
   return{idFromName:n=>n,get:id=>({fetch:(u,init)=>get(id).fetch(u instanceof Request?u:new Request(u,init))})}}
-env.ROOM=ns(Room);env.LOBBY=ns(Lobby);
+env.ROOM=ns(Room);env.LOBBY=ns(Lobby,true);
 
 /* ---- endereços para os amigos ---- */
 function addrs(){const out=[];
@@ -34,15 +35,15 @@ function addrs(){const out=[];
   return out.sort((a,b)=>(a.kind==='radmin'?0:1)-(b.kind==='radmin'?0:1))}
 
 /* ---- arquivos estáticos ---- */
-const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8'};
+const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.png':'image/png','.ico':'image/x-icon','.webmanifest':'application/manifest+json'};
 function asset(name){
   try{if(sea)return Buffer.from(sea.getRawAsset?sea.getRawAsset(name):sea.getAsset(name))}catch{}
   try{return fs.readFileSync(path.join(PUB,name))}catch{return null}}
 function serveStatic(req,res){
   let p=new URL(req.url,'http://x').pathname;if(p==='/')p='/index.html';
-  const name=p.slice(1);if(!['index.html','client.js','world.js','data.js'].includes(name))return false;
+  const name=p.slice(1);if(!/^[\w.-]+\.(html|js|png|ico|webmanifest)$/.test(name))return false;
   const b=asset(name);if(!b)return false;
-  res.writeHead(200,{'content-type':TYPES[path.extname(name)],'cache-control':'no-cache'});res.end(b);return true}
+  res.writeHead(200,{'content-type':TYPES[path.extname(name)]||'application/octet-stream','cache-control':'no-cache'});res.end(b);return true}
 
 async function toNode(r,res){res.writeHead(r.status,Object.fromEntries(r.headers));res.end(Buffer.from(await r.arrayBuffer()))}
 
