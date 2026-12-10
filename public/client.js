@@ -412,10 +412,10 @@ function drawWorld(now){ // desenha uma cópia do mundo (cam.x já deslocado par
     for(const m of marches){const a=regions[m.from],b=regions[m.to],f=Math.min(1,m.t/m.dur),dxw=wdx(a.cx,b.cx),wrap=Math.abs(dxw)!==Math.abs(b.cx-a.cx); // wrap: rota pelo Pacífico (borda do mapa)
       {const off=0;
       const ax=a.cx*k+cam.x+off,ay=a.cy*k+cam.y,bx=ax+dxw*k,by=b.cy*k+cam.y,x=ax+(bx-ax)*f,y=ay+(by-ay)*f;if(x<-20||y<-20||x>cw+20||y>ch+20)continue;
-      const rr=Math.max(4,Math.min(10,k*1.1));ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);
-      if(gfx!=='baixo'){ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=1.5;ctx.setLineDash([4,4]);ctx.stroke();ctx.setLineDash([])}
+      const mine=m.nat===humanNat,rr=Math.max(mine?7:4,Math.min(mine?13:10,k*(mine?1.5:1.1)));ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);
+      if(mine||gfx!=='baixo'){ctx.strokeStyle=mine?'rgba(255,216,74,.75)':'rgba(255,255,255,.35)';ctx.lineWidth=mine?2.5:1.5;ctx.setLineDash([4,4]);ctx.stroke();ctx.setLineDash([])}
       if(gfx!=='baixo'){for(let j=1;j<=4;j++){const fj=Math.max(0,f-.035*j),tx=ax+(bx-ax)*fj,ty=ay+(by-ay)*fj;ctx.beginPath();ctx.arc(tx,ty,rr*(1-j*.17),0,7);ctx.globalAlpha=.36-j*.07;ctx.fillStyle=nations[m.nat].color;ctx.fill()}ctx.globalAlpha=1}
-      ctx.beginPath();ctx.arc(x,y,rr,0,7);ctx.fillStyle=nations[m.nat].color;ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle='#fff';ctx.stroke();
+      ctx.beginPath();ctx.arc(x,y,rr,0,7);ctx.fillStyle=nations[m.nat].color;ctx.fill();ctx.lineWidth=mine?2.5:1.5;ctx.strokeStyle=mine?'#ffd84a':'#fff';ctx.stroke();
       if(rr>=6){ctx.fillStyle='#fff';ctx.font=`700 ${rr}px system-ui`;ctx.fillText(m.n,x,y+.5)}}}
   }
   if(phase==='play'||phase==='over'){
