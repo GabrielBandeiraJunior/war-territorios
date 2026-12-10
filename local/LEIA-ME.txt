@@ -1,3 +1,6 @@
+INSTALACAO AUTOMATICA: execute WAR-Instalador.exe (instala o jogo, libera o Firewall e instala o Radmin VPN).
+Este LEIA-ME vale tambem para a versao portatil (.zip).
+
 WAR - SERVIDOR NO SEU PC (jogue com amigos pelo Radmin VPN)
 ============================================================
 

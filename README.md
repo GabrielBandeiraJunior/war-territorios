@@ -2,7 +2,7 @@
 
 # ⚔️ WAR — conquista de territórios em tempo real
 
-<a href="https://github.com/GabrielBandeiraJunior/war-territorios/releases/latest/download/WAR-Servidor.zip"><img alt="BAIXAR O JOGO PARA WINDOWS" src="https://img.shields.io/badge/%E2%AC%87%20%20BAIXAR%20O%20JOGO%20%E2%80%94%20WINDOWS-1f8f4e?style=for-the-badge&logoColor=white" height="64"></a>
+<a href="https://github.com/GabrielBandeiraJunior/war-territorios/releases/latest/download/WAR-Instalador.exe"><img alt="BAIXAR O JOGO PARA WINDOWS" src="https://img.shields.io/badge/%E2%AC%87%20%20BAIXAR%20O%20JOGO%20%E2%80%94%20WINDOWS-1f8f4e?style=for-the-badge&logoColor=white" height="64"></a>
 
 **Sempre a última versão** · [📦 Todas as versões anteriores](https://github.com/GabrielBandeiraJunior/war-territorios/releases) · [Jogar online (sem baixar)](https://war-territorios.gbrlbjor.workers.dev)
 
@@ -11,12 +11,12 @@
 ---
 
 ## Hospedar no seu PC (como no Minecraft)
-1. Clique no botão grande acima e extraia o `.zip`.
-2. Instale o [Radmin VPN](https://www.radmin-vpn.com/), crie uma rede e chame os amigos.
-3. Abra `WAR-Servidor.exe`. A janela e o menu do jogo mostram o **IP e a porta**.
+1. Clique no botão grande acima e execute o `WAR-Instalador.exe`. Ele instala o jogo, libera o Firewall e instala o Radmin VPN automaticamente (só aceitar o aviso de administrador).
+2. Abra o Radmin VPN, crie uma rede e chame os amigos.
+3. Abra **WAR - Servidor** (atalho na área de trabalho). A janela e o menu do jogo mostram o **IP e a porta**.
 4. Os amigos entram na mesma rede do Radmin e abrem `http://IP:PORTA` no navegador (não precisam baixar nada).
 
-Detalhes no `LEIA-ME.txt` dentro do zip.
+Detalhes no `LEIA-ME.txt`. Prefere sem instalar? Baixe o [.zip portátil](https://github.com/GabrielBandeiraJunior/war-territorios/releases/latest/download/WAR-Servidor.zip). O Windows pode avisar "editor desconhecido": clique em *Mais informações* > *Executar assim mesmo*.
 
 ---
 

@@ -12,7 +12,7 @@ const require=createRequire(import.meta.url);
 let sea=null;try{const s=require('node:sea');if(s.isSea())sea=s}catch{}
 const argPort=process.argv.find(a=>a.startsWith('--port='));
 const PORT=+(argPort?argPort.slice(7):process.env.PORT)||8787;
-const HOME=sea?path.dirname(process.execPath):process.cwd();
+const HOME=(()=>{const d=sea?path.dirname(process.execPath):process.cwd();try{fs.accessSync(d,fs.constants.W_OK);return d}catch{const h=path.join(process.env.LOCALAPPDATA||os.homedir(),"WAR");fs.mkdirSync(h,{recursive:true});return h}})();
 const PUB=path.resolve(import.meta.dirname||'.','../public');
 
 /* ---- "Durable Objects" em memória + ranking salvo em arquivo ---- */
