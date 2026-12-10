@@ -187,6 +187,11 @@ body.light #hostinfo{background:#e3f6ec;border-color:#5db187;color:#1d5a3a}body.
 <h4>DESEMPENHO</h4><p>Em PC fraco, use gráficos Baixo (menu ou botões B/M/A no topo).</p>
 <button id="closehelp">Fechar</button></div></div>
 <div id="toasts"></div>
+<script>/* diagnóstico: mostra na tela se o script do jogo falhar (útil em PCs com navegador restrito/antivírus) */
+(function(){function box(t){var b=document.getElementById('diagbox');if(!b){b=document.createElement('div');b.id='diagbox';b.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;background:#7a1020;color:#fff;font:12px/1.4 monospace;padding:8px 10px;border-radius:6px;white-space:pre-wrap;user-select:text';document.body.appendChild(b)}b.textContent+=t+'\n'}
+window.addEventListener('error',function(e){box('ERRO: '+(e.message||'?')+(e.filename?' ('+e.filename.split('/').pop()+':'+e.lineno+')':''))});
+window.addEventListener('unhandledrejection',function(e){box('ERRO: '+(e.reason&&e.reason.message||e.reason))});
+setTimeout(function(){if(!window.__dbg)box('O script do jogo não terminou de iniciar. Tente Ctrl+Shift+R; se continuar, tire foto desta mensagem.')},6000)})();</script>
 <script type="module" src="/client.js"></script>
 </body>
 </html>
