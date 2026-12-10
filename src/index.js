@@ -45,7 +45,7 @@ export class Room extends DurableObject{
       if(this.cfg)return json({ok:1});
       const c=await req.json();
       const bo=!!c.botsOnly; // modo só bots: ninguém joga, os bots lutam sozinhos até um dominar 100% do mundo
-      this.cfg={id:clean(c.id,12),name:clean(c.name,24)||'Sala',bots:bo||!!c.bots,goal:bo?100:Math.max(25,Math.min(80,+c.goal||40)),style:'pixels',fog:bo?false:!!c.fog,botsOnly:bo};
+      this.cfg={id:clean(c.id,12),name:clean(c.name,24)||'Sala',bots:bo||!!c.bots,goal:bo?100:Math.max(25,Math.min(80,+c.goal||40)),style:'pixels',fog:bo?false:!!c.fog,botsOnly:bo,diff:['easy','med','hard'].includes(c.diff)?c.diff:'med'};
       this.newGame();this.save();this.reportLobby();return json({ok:1});
     }
     if(u.pathname==='/check'){

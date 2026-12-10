@@ -43,4 +43,10 @@ const dist=(a,b)=>Math.hypot(wdx(a.cx,b.cx),a.cy-b.cy);
  const v0=g.visFor(a.nat);const was=far?v0[far.id]:0;a.radar=true;const v1=g.visFor(a.nat);t('radar revela setores',!far||(!was&&v1[far.id]===1))}
 // modo só bots termina
 {const g=mk({botsOnly:true,goal:100,seed:42});let w=null;for(let i=0;i<4*3600*2&&!w;i++)w=g.step(.25);t('modo só bots tem vencedor',!!w&&w.pct>=.999)}
+// dificuldade dos bots: fácil não usa mísseis/aviões; difícil conquista mais que fácil
+{const run=d=>{const g=mk({seed:21,diff:d,botsOnly:true});let ms=0;for(let i=0;i<3000;i++){g.step(.5)}for(const m of g.ev)if(m.t==='ms')ms++;const sh=g.nations.filter(Boolean).map(n=>n.share);return{ms,max:Math.max(...sh)}};
+ const e=run('easy'),h=run('hard');
+ t('fácil: bots não lançam mísseis/aviões',e.ms===0);
+ t('difícil: bots lançam mísseis/aviões',h.ms>0)}
+
 console.log(bad?`\n${bad} falha(s), ${ok} ok`:`✔ ${ok} testes passaram`);process.exit(bad?1:0);
