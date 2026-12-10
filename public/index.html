@@ -91,7 +91,7 @@ input.tx{background:#0f2236;border:1px solid #2c425c;color:#fff;padding:8px;bord
 .tcols label{display:block;font-size:12.5px;color:#9db4cd}
 .tl{max-height:260px;overflow:auto;margin-top:8px;border:1px solid #1f3a58;border-radius:6px;padding:4px 6px}
 .tl label{padding:2px 0;cursor:pointer;color:#d7e2ef}
-#end{justify-content:flex-start;overflow:auto;padding:5vh 10px}
+#end,#lost{justify-content:flex-start;overflow:auto;padding:5vh 10px}#lost{z-index:7}
 .awards{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:720px;width:100%}
 .awards div{background:#0f2236;border:1px solid #1f3a58;border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;text-align:center}
 .awards small{color:#7c93ad;font-size:11px}.awards b{color:#fff}.awards span{color:#ffd84a;font-size:13px}
@@ -185,6 +185,7 @@ body.light #hostinfo{background:#e3f6ec;border-color:#5db187;color:#1d5a3a}body.
 <div id="roomsov" class="overlay"><div class="card"><h2 style="color:#fff;font-size:18px">Salas abertas</h2><div id="rooms"></div><button id="closerooms" class="alt">Voltar</button></div></div>
 <div id="rankov" class="overlay"><div class="card" style="width:min(560px,94vw)"><h2 style="color:#fff;font-size:18px">🏆 Ranking de jogadores</h2><div id="rankbox" style="max-height:60vh;overflow:auto"></div><button id="closerank" class="alt">Voltar</button></div></div>
 <div id="loading" class="overlay"><div id="loadtxt">GERANDO MUNDO…</div></div>
+<div id="lost" class="overlay"><div id="lostmsg" style="font-size:42px;font-weight:800;letter-spacing:.1em;color:#ff6b5a">VOCÊ PERDEU</div><div id="lostsub" style="color:#9db4cd;font-size:16px;text-align:center;max-width:520px">Todos os seus territórios foram dominados.</div><div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><button id="lostspec" style="padding:12px 20px;font-size:16px">👁 Espectar a partida</button><button id="lostrep" class="alt" style="padding:12px 20px;font-size:16px">📊 Ver relatório</button><button id="lostleave" class="alt" style="padding:12px 20px;font-size:16px">Sair da sala</button></div><div id="loststats" style="width:100%;display:none;flex-direction:column;align-items:center;gap:10px"></div></div>
 <div id="end" class="overlay"><div id="endmsg"></div><div id="endsub" style="color:#9db4cd;font-size:16px"></div><div id="endstats" style="width:100%;display:flex;flex-direction:column;align-items:center;gap:10px"></div><button id="again" style="padding:12px 20px;font-size:16px">Nova partida (novo mapa)</button><div id="waithost" style="color:#7c93ad">Aguardando o anfitrião iniciar outra partida…</div><button id="leave2" class="alt" onclick="document.getElementById('leave').click()">Sair da sala</button></div>
 <div id="helpov" class="overlay"><div class="card helpcard"><h2>Como jogar</h2>
 <p>Opcional: consulte quando quiser (tecla <kbd>H</kbd>). Conquiste território até você (e seus aliados) dominarem a meta de % do mundo.</p>

@@ -86,7 +86,7 @@ export class Room extends DurableObject{
     this.seed=seed||((Math.random()*2**31)|0);
     this.game=new Game(this.seed,this.cfg,{
       emit:(nats,m)=>this.route(nats,m),
-      elim:(nid,pid)=>{const p=this.players.get(pid);if(p){p.nat=0;p.spec=true;this.send(p,{t:'elim'});this.broadcastPl();if(this.phase==='play')this.send(p,this.snapMsg(p))}}
+      elim:(nid,pid)=>{const p=this.players.get(pid);if(p){p.nat=0;p.spec=true;this.send(p,{t:'elim',stats:this.game?this.game.statsOut():[]});this.broadcastPl();if(this.phase==='play')this.send(p,this.snapMsg(p))}}
     });
     this.phase='lobby';this.selT=SELECT_TIME;
     for(const p of this.players.values())p.nat=0;

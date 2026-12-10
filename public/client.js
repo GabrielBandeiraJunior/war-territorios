@@ -522,7 +522,7 @@ const send=o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))};
 const sendTroops=(a,b,p)=>{sfx('send');return send({t:'send',from:a.id,to:b.id,p})};
 const build=(r,type)=>send({t:'build',r:r.id,b:type});
 const recruit=r=>{send({t:'recruit',r:r.id});sfx('notify')};
-function showOverlay(id){for(const o of['menuov','roomsov','rankov','loading','end'])$('#'+o).style.display=(o===id||(id==='menu'&&o==='menuov'))?'flex':'none'}
+function showOverlay(id){for(const o of['menuov','roomsov','rankov','loading','end','lost'])$('#'+o).style.display=(o===id||(id==='menu'&&o==='menuov'))?'flex':'none'}
 async function loadWorld(seed,cs){
   worldReady=false;$('#loadtxt').textContent='GERANDO MUNDO…';showOverlay('loading');await sleep(40);
   setScale(gfxS());
@@ -589,7 +589,9 @@ function handle(m){
     case 'eb':{if(m.v)embs.set(m.from+'>'+m.to,m.e);else embs.delete(m.from+'>'+m.to);break}
     case 'dprop':{const f=nations[m.from];addProp(m.k+m.from,m.from,m.k==='aid'?`${f.name} pede ajuda militar`:`${f.name} propõe cessar-fogo de 2 min`,30,[['Aceitar',()=>send({t:'dpa',k:m.k,from:m.from})],['Recusar',()=>{}]]);break}
     case 'prop':{const f=nations[m.from];addProp('al'+m.from,m.from,`${f.name} propõe aliança`,30,[['Aceitar',()=>send({t:'acc',from:m.from})],['Recusar',()=>{}]]);break}
-    case 'elim':sfx('lose');toast('Você foi eliminado e agora está espectando. Use "Voltar a jogar" para assumir outra nação.');humanNat=0;selReg=null;spectOnly=true;updHud();break;
+    case 'elim':{sfx('lose');humanNat=0;selReg=null;inspectReg=null;spectOnly=true;updHud();
+      showStats(m.stats||[],'loststats');$('#loststats').style.display='none';
+      $('#lost').style.display='flex';break}
     case 'end':{
       phase='over';const mine=humanNat&&m.win.includes(humanNat);if(humanNat)sfx(mine?'win':'lose');
       $('#endmsg').textContent=humanNat?(mine?'VITÓRIA':'DERROTA'):'FIM DE JOGO';
@@ -599,8 +601,8 @@ function handle(m){
       showOverlay('end');break}
   }
 }
-function showStats(st){
-  const el=$('#endstats');if(!st.length){el.innerHTML='';return}
+function showStats(st,target){
+  const el=$('#'+(target||'endstats'));if(!st.length){el.innerHTML='';return}
   const best=(k)=>st.slice().sort((a,b)=>b[k]-a[k])[0];
   const aw=[['🏆 Maior pico de território',best('peak'),r=>(r.peak*100).toFixed(1)+'%'],['⚔ Mais conquistas',best('conq'),r=>r.conq+' setores'],['💀 Mais baixas causadas',best('kills'),r=>r.kills+' tropas'],['💰 Mais ouro acumulado',best('gold'),r=>r.gold]];
   const nm=r=>r.name+(r.pl?' (👤 '+(players.find(p=>p.nat===r.id)?.name||'jogador')+')':'');
@@ -882,6 +884,9 @@ document.querySelectorAll('#fogSeg button').forEach(b=>b.onclick=()=>document.qu
 document.querySelectorAll('#botSeg button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#botSeg button').forEach(x=>x.classList.toggle('on',x===b))});
 $('#goal').oninput=()=>$('#goalv').textContent=$('#goal').value;
 $('#create').onclick=createRoom;$('#selgo').onclick=()=>send({t:'start'});$('#selskip').onclick=()=>send({t:'skip'});
+$('#lostspec').onclick=()=>{$('#lost').style.display='none';toast('Você está espectando. Use "Voltar a jogar" para assumir outra nação.')};
+$('#lostrep').onclick=()=>{const s=$('#loststats');s.style.display=s.style.display==='none'?'flex':'none';$('#lostrep').textContent=s.style.display==='none'?'📊 Ver relatório':'📊 Ocultar relatório'};
+$('#lostleave').onclick=()=>{$('#lost').style.display='none';toMenu()};
 $('#menu').onclick=()=>toMenu();$('#leave').onclick=()=>toMenu();$('#again').onclick=()=>send({t:'again'});
 $('#joincode').onclick=()=>join($('#code').value);
 $('#showrooms').onclick=()=>{showOverlay('roomsov');refreshRooms()};$('#closerooms').onclick=()=>showOverlay('menu');
