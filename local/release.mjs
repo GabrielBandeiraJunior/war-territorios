@@ -1,0 +1,22 @@
+// Publica uma nova versão no GitHub: gera o .exe, zipa e cria a Release (que vira o "último" download).
+// Uso:  npm run release            (próxima versão patch: v1.0.1, v1.0.2...)
+//       npm run release -- 1.2.0   (versão específica)
+//       npm run release -- 1.2.0 "o que mudou"
+import {execSync} from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+const here=import.meta.dirname,sh=(c,o={})=>execSync(c,{stdio:'inherit',cwd:here,...o});
+const out=c=>execSync(c,{cwd:here,encoding:'utf8'}).trim();
+const tags=out('gh release list --limit 100 --json tagName -q ".[].tagName"').split(/\s+/).filter(Boolean);
+let v=process.argv[2];
+if(!v){const last=tags.map(t=>t.replace(/^v/,'').split('.').map(Number)).filter(a=>a.length===3).sort((a,b)=>a[0]-b[0]||a[1]-b[1]||a[2]-b[2]).pop();v=last?`${last[0]}.${last[1]}.${last[2]+1}`:'1.0.0'}
+v=v.replace(/^v/,'');const tag='v'+v;
+if(tags.includes(tag)){console.error('A versão '+tag+' já existe.');process.exit(1)}
+const notes=process.argv[3]||'Nova versão do servidor local do WAR. Dê dois cliques em WAR-Servidor.exe e leia o LEIA-ME.txt.';
+sh('node build.mjs');
+const zip=path.join(here,'WAR-Servidor.zip');fs.rmSync(zip,{force:true});
+sh(`powershell -NoProfile -Command "Compress-Archive -Force -Path 'dist/WAR-Servidor.exe','LEIA-ME.txt' -DestinationPath 'WAR-Servidor.zip'"`);
+const head=out('git rev-parse --short HEAD');
+fs.writeFileSync(path.join(here,'dist','notes.md'),notes+'\n\nCommit: `'+head+'`\n\n**Como usar:** extraia o zip, abra `WAR-Servidor.exe`; amigos entram pelo Radmin VPN em `http://IP:PORTA`.\n');
+sh(`gh release create ${tag} "${zip}" --title "WAR ${tag}" --notes-file "${path.join(here,'dist','notes.md')}" --latest`);
+console.log('\nPublicado: '+tag);

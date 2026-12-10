@@ -1,1 +1,1 @@
-{"name":"war-servidor-local","private":true,"version":"1.0.0","scripts":{"start":"node server.mjs","build":"node build.mjs"},"dependencies":{"ws":"^8"},"devDependencies":{"esbuild":"^0.25","postject":"^1.0.0-alpha.6"}}
+{"name":"war-servidor-local","private":true,"version":"1.0.0","scripts":{"start":"node server.mjs","build":"node build.mjs","release":"node release.mjs"},"dependencies":{"ws":"^8"},"devDependencies":{"esbuild":"^0.25","postject":"^1.0.0-alpha.6"}}
