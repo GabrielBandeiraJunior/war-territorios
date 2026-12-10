@@ -238,6 +238,7 @@ function boxBlur(a,w,h,r){const t=new Float32Array(a.length),o=new Float32Array(
   return o}
 // relevo procedural (sombreado de terreno + neve nos polos); ligado nos gráficos Médio/Alto
 function buildRelief(){
+  shadeF=null;return; // relevo nos territórios desativado (só o mar tem textura)
   if(!GFX[gfx].rel||!fLand){shadeF=null;return}
   const hh=new Float32Array(W*H);for(let y=0;y<H;y++)for(let x=0;x<W;x++)hh[y*W+x]=fbm(x*.045,y*.06,3)+fbm(x*.16,y*.2,9)*.4;
   const sh=new Float32Array(W*H);
