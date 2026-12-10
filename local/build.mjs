@@ -1,0 +1,17 @@
+// Gera dist/WAR-Servidor.exe (Node SEA: o servidor + o jogo num único executável)
+import {build} from 'esbuild';
+import fs from 'node:fs';
+import path from 'node:path';
+import {execSync} from 'node:child_process';
+const here=import.meta.dirname,dist=path.join(here,'dist');
+fs.rmSync(dist,{recursive:true,force:true});fs.mkdirSync(dist,{recursive:true});
+await build({entryPoints:[path.join(here,'server.mjs')],bundle:true,platform:'node',format:'cjs',target:'node22',outfile:path.join(dist,'server.cjs'),
+  alias:{'cloudflare:workers':path.join(here,'shim.mjs')},external:['bufferutil','utf-8-validate'],
+  define:{'import.meta.dirname':JSON.stringify(path.join(here)),'import.meta.url':'__importMetaUrl'},banner:{js:'const __importMetaUrl=require("url").pathToFileURL(__filename).href;'},logLevel:'warning'});
+const pub=path.join(here,'..','public'),assets={};
+for(const f of['index.html','client.js','world.js','data.js'])assets[f]=path.join(pub,f);
+fs.writeFileSync(path.join(dist,'sea-config.json'),JSON.stringify({main:path.join(dist,'server.cjs'),output:path.join(dist,'sea.blob'),disableExperimentalSEAWarning:true,assets}));
+execSync(`node --experimental-sea-config "${path.join(dist,'sea-config.json')}"`,{stdio:'inherit'});
+const exe=path.join(dist,'WAR-Servidor.exe');fs.copyFileSync(process.execPath,exe);
+execSync(`npx postject "${exe}" NODE_SEA_BLOB "${path.join(dist,'sea.blob')}" --sentinel-fuse NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2`,{stdio:'inherit',cwd:here});
+console.log('OK',exe,(fs.statSync(exe).size/1048576).toFixed(0)+' MB');

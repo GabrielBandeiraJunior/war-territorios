@@ -548,7 +548,7 @@ function updRoomBar(){
   $('#selgo').style.display=isHost&&phase==='room'?'':'none';
   $('#selskip').style.display=isHost&&phase==='select'?'':'none';
   $('#selhint').textContent=phase==='room'?(isHost?'Você é o anfitrião: inicie quando todos entrarem.':'Aguardando o anfitrião iniciar.'):'Quem não escolher recebe uma nação aleatória; o resto fica com bots.';
-  $('#link').textContent=location.origin+'/?r='+cfg.id;
+  $('#link').textContent=(hostBase||location.origin)+'/?r='+cfg.id;
 }
 function updHud(){
   const n=humanNat?nations[humanNat]:null;
@@ -749,7 +749,7 @@ $('#menu').onclick=()=>toMenu();$('#leave').onclick=()=>toMenu();$('#again').onc
 $('#joincode').onclick=()=>join($('#code').value);
 $('#showrooms').onclick=()=>{showOverlay('roomsov');refreshRooms()};$('#closerooms').onclick=()=>showOverlay('menu');
 $('#specbtn').onclick=()=>{spectOnly=!spectOnly;send({t:'spec',v:spectOnly?1:0});updHud();updSector()};
-document.querySelectorAll('.gfxseg button').forEach(b=>b.onclick=()=>applyGfx(b.dataset.g,true));$('#copy').onclick=()=>{navigator.clipboard?.writeText($('#link').textContent);toast('Link copiado')};
+document.querySelectorAll('.gfxseg button').forEach(b=>b.onclick=()=>applyGfx(b.dataset.g,true));$('#copy').onclick=()=>copyText($('#link').textContent);
 /* ---------- tema, tela cheia, ajuda, ranking ---------- */
 function setTheme(l){light=!!l;document.body.classList.toggle('light',light);try{localStorage.setItem('war_theme',light?'light':'dark')}catch{}$('#btheme').textContent=light?'🌙':'☀';mapDirty=true}
 function toggleHelp(){const el=$('#helpov');el.style.display=el.style.display==='flex'?'none':'flex'}
@@ -766,6 +766,19 @@ try{setTheme(localStorage.getItem('war_theme')==='light')}catch{}
 try{$('#pname').value=localStorage.getItem('war_name')||''}catch{}
 const qr=new URLSearchParams(location.search).get('r');
 resize();requestAnimationFrame(t=>{last=t;requestAnimationFrame(draw)});
+/* servidor hospedado num PC (WAR-Servidor.exe): mostra IP e porta para os amigos conectarem, por exemplo pelo Radmin VPN */
+let hostBase='';
+function copyText(t){let ok=false;try{if(navigator.clipboard){navigator.clipboard.writeText(t);ok=true}}catch{}
+  if(!ok){const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();try{ok=document.execCommand('copy')}catch{}a.remove()}
+  toast(ok?'Copiado: '+t:'Copie manualmente: '+t)}
+fetch('/api/serverinfo').then(r=>r.ok?r.json():null).then(j=>{if(!j||!j.local)return;
+  const rad=j.addrs.filter(a=>a.kind==='radmin'),oth=j.addrs.filter(a=>a.kind!=='radmin'),main=rad[0]||oth[0];
+  if(main)hostBase='http://'+main.ip+':'+j.port;
+  const row=a=>'<div><b>IP</b> <span class="big">'+a.ip+'</span> &nbsp; <b>Porta</b> <span class="big">'+j.port+'</span> <button class="alt" data-cp="http://'+a.ip+':'+j.port+'" style="padding:2px 8px;font-size:11px">Copiar link</button></div>';
+  $('#hostinfo').innerHTML='<div style="font-weight:700;color:#fff;margin-bottom:4px">🖥 Servidor hospedado neste PC</div>'+
+    (rad.length?'<div><small>Amigos no <b>Radmin VPN</b> conectam por (navegador: http://IP:PORTA):</small></div>'+rad.map(row).join(''):'<div style="color:#ffd84a">Radmin VPN não detectado. Abra o Radmin, entre na rede e reinicie o servidor.</div>')+
+    (oth.length?'<div style="margin-top:6px"><small>Mesma rede local / outras redes:</small></div>'+oth.map(row).join(''):'');
+  $('#hostinfo').style.display='block';$('#hostinfo').querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>copyText(b.dataset.cp))}).catch(()=>{});
 showOverlay('menu');refreshRooms();setInterval(()=>{if(phase==='menu'&&$('#roomsov').style.display==='flex')refreshRooms()},4000);
 applyGfx(gfx);
 if(qr){$('#menumsg').innerHTML=`Convite para a sala <b>${qr}</b>`;$('#code').value=qr}

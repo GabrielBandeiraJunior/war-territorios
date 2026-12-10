@@ -1,0 +1,22 @@
+WAR - SERVIDOR NO SEU PC (jogue com amigos pelo Radmin VPN)
+============================================================
+
+QUEM HOSPEDA (anfitriao)
+1. Instale o Radmin VPN (radmin-vpn.com), crie uma rede e passe o nome/senha da rede para os amigos.
+2. De dois cliques em WAR-Servidor.exe.
+   - Se o Windows perguntar sobre o Firewall, clique em PERMITIR (redes privadas e publicas).
+   - O Windows pode avisar "editor desconhecido": clique em "Mais informacoes" > "Executar assim mesmo".
+3. A janela preta mostra o IP e a PORTA para os amigos. O navegador abre sozinho na pagina do jogo,
+   que tambem mostra, no topo do menu, o IP e a porta com botao "Copiar link".
+4. Crie a sala e envie o link aos amigos. Deixe a janela preta aberta durante a partida.
+
+QUEM VAI JOGAR (amigos)
+1. Instale o Radmin VPN e entre na mesma rede do anfitriao.
+2. Abra no navegador:  http://IP:PORTA   (exemplo: http://26.12.34.56:8787)
+   O IP comeca com 26. e a porta padrao e 8787. Nao precisa baixar nada.
+
+OBSERVACOES
+- Para mudar a porta:  WAR-Servidor.exe --port=8800   (abra tambem http://IP:8800)
+- Se o IP do Radmin nao aparecer, abra o Radmin, entre na rede e reinicie o servidor.
+- O ranking e salvo no arquivo ranking.json, ao lado do .exe.
+- Esta versao nao usa a Cloudflare: sem limites de uso, mas a partida so existe enquanto o seu PC e o servidor estiverem ligados.

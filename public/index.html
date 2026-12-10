@@ -103,6 +103,9 @@ body.light .helpcard p,body.light .helpcard li{color:#2a4058}body.light .helpcar
   #toasts{bottom:56px;max-width:94vw}
   .stt{font-size:11px}.stt th,.stt td{padding:3px 4px}
 }
+#hostinfo{background:#0f2a1f;border:1px solid #2f7a52;border-radius:10px;padding:10px 12px;font-size:13px;color:#b9e8cf;user-select:text}
+#hostinfo b{color:#fff}#hostinfo .big{font-size:17px;color:#7dffb0;font-weight:800;letter-spacing:.03em}#hostinfo small{color:#7fb59a}
+body.light #hostinfo{background:#e3f6ec;border-color:#5db187;color:#1d5a3a}body.light #hostinfo .big,body.light #hostinfo b{color:#0c5a31}
 </style>
 </head>
 <body>
@@ -138,6 +141,7 @@ body.light .helpcard p,body.light .helpcard li{color:#2a4058}body.light .helpcar
   <div class="card" id="menuwrap">
     <h1>WAR</h1><div class="sub">conquista de territórios em tempo real · multiplayer</div>
     <div id="menumsg" style="text-align:center;color:#ffd84a;font-size:13px"></div>
+    <div id="hostinfo" style="display:none"></div>
     <div class="opt"><label>SEU NOME</label><input id="pname" class="tx" maxlength="16" placeholder="Jogador"></div>
     <button id="showrooms" style="padding:11px">Entrar em sala já existente</button>
     <div class="seg"><button id="showrank" class="alt">🏆 Ranking</button><button id="showhelp" class="alt">❓ Como jogar</button></div>

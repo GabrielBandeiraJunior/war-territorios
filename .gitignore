@@ -1,2 +1,5 @@
 node_modules
 .wrangler
+local/dist/
+local/*.zip
+local/ranking.json
