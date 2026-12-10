@@ -2,14 +2,14 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>WAR — conquista em tempo real (multiplayer)</title>
 <style>
 
 *{box-sizing:border-box;margin:0}
 html,body{height:100%;background:#06101c;color:#d7e2ef;font:14px/1.4 system-ui,Segoe UI,Roboto,sans-serif;overflow:hidden;user-select:none}
 #stage{position:absolute;inset:0}
-canvas{position:absolute;inset:0;display:block}
+canvas{position:absolute;inset:0;display:block;touch-action:none}
 button{background:#17466f;border:1px solid #2b6aa3;color:#fff;padding:7px 11px;border-radius:6px;cursor:pointer;font:inherit;font-weight:600}
 button:hover:not(:disabled){background:#1f5d93}
 button:disabled{opacity:.35;cursor:default}
@@ -68,11 +68,47 @@ input.tx{background:#0f2236;border:1px solid #2c425c;color:#fff;padding:8px;bord
 .tcols label{display:block;font-size:12.5px;color:#9db4cd}
 .tl{max-height:260px;overflow:auto;margin-top:8px;border:1px solid #1f3a58;border-radius:6px;padding:4px 6px}
 .tl label{padding:2px 0;cursor:pointer;color:#d7e2ef}
+#end{justify-content:flex-start;overflow:auto;padding:5vh 10px}
+.awards{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:720px;width:100%}
+.awards div{background:#0f2236;border:1px solid #1f3a58;border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;text-align:center}
+.awards small{color:#7c93ad;font-size:11px}.awards b{color:#fff}.awards span{color:#ffd84a;font-size:13px}
+.stt{border-collapse:collapse;font-size:12.5px;max-width:720px;width:100%}
+.stt th,.stt td{padding:4px 8px;text-align:right;border-bottom:1px solid #1b3350}.stt th:first-child,.stt td:first-child,.stt th:nth-child(2):last-child{text-align:left}
+.stt th{color:#7c93ad;font-weight:700;font-size:11px}.stt tr.me{background:#17304a}
+#tools{position:absolute;left:10px;bottom:10px;display:flex;gap:6px;z-index:7}
+#tools button{padding:6px 10px;font-size:15px;line-height:1}
+#sidebtn{display:none}
+#helpov{z-index:12}
+.helpcard{width:min(720px,95vw);max-height:92vh;overflow:auto;gap:10px;user-select:text}
+.helpcard h2{color:#fff;font-size:20px}.helpcard h4{color:#ffd84a;font-size:13px;letter-spacing:.08em;margin-top:6px}
+.helpcard p,.helpcard li{font-size:13px;color:#b8cbe0}.helpcard ul{padding-left:18px}.helpcard kbd{background:#17304a;border:1px solid #2b4a6c;border-radius:4px;padding:0 5px;font-size:12px;color:#fff}
+body.light{background:#dbe9f5;color:#14263a}
+body.light .panel,body.light .toast,body.light #tip,body.light #ctxmenu{background:#f4f8fcf2;border-color:#a9c2db;color:#14263a}
+body.light .card{background:#f4f8fc;border-color:#a9c2db}
+body.light .overlay{background:#dbe9f5e6}
+body.light #hud b,body.light #secinfo .t,body.light .rk b,body.light .card h1,body.light .card h2,body.light #endmsg,body.light #loading,body.light #selbar .big,body.light #ctxmenu .ct,body.light .helpcard h2,body.light .awards b,body.light .stt td{color:#0b1a2b}
+body.light button.alt{background:#e3edf7;border-color:#a9c2db;color:#14263a}
+body.light input.tx{background:#fff;color:#14263a;border-color:#a9c2db}
+body.light .room,body.light .awards div{background:#fff;border-color:#a9c2db}
+body.light .me,body.light .stt tr.me{background:#cfe2f4}body.light .rk:hover{background:#e3edf7}
+body.light .helpcard p,body.light .helpcard li{color:#2a4058}body.light .helpcard kbd{background:#e3edf7;color:#0b1a2b}
+@media (max-width:760px){
+  #hud{max-width:calc(100% - 20px);gap:8px;font-size:12px}#hud .st{font-size:12px}
+  #side{width:min(300px,82vw);transform:translateX(110%);transition:transform .2s;z-index:6}body.sideopen #side{transform:none}
+  #sidebtn{display:inline-block}
+  #selbar{min-width:0;width:calc(100% - 20px)}
+  .tcols{grid-template-columns:1fr}.awards{grid-template-columns:1fr 1fr}
+  .card{padding:18px 16px}.card h1{font-size:28px}
+  #tools{bottom:calc(10px + env(safe-area-inset-bottom))}
+  #toasts{bottom:56px;max-width:94vw}
+  .stt{font-size:11px}.stt th,.stt td{padding:3px 4px}
+}
 </style>
 </head>
 <body>
 <div id="stage"><canvas id="c"></canvas></div>
 <div id="tip"></div>
+<div id="tools"><button id="btheme" class="alt" title="Tema claro/escuro (T)">☀</button><button id="bfull" class="alt" title="Tela cheia">⛶</button><button id="bhelp" class="alt" title="Como jogar (H)">?</button><button id="bzin" class="alt" title="Aproximar (+)">+</button><button id="bzout" class="alt" title="Afastar (−)">−</button><button id="sidebtn" class="alt" title="Painel">☰</button></div>
 
 <div id="hud" class="panel">
   <span id="hnat"></span>
@@ -104,18 +140,29 @@ input.tx{background:#0f2236;border:1px solid #2c425c;color:#fff;padding:8px;bord
     <div id="menumsg" style="text-align:center;color:#ffd84a;font-size:13px"></div>
     <div class="opt"><label>SEU NOME</label><input id="pname" class="tx" maxlength="16" placeholder="Jogador"></div>
     <button id="showrooms" style="padding:11px">Entrar em sala já existente</button>
+    <div class="seg"><button id="showrank" class="alt">🏆 Ranking</button><button id="showhelp" class="alt">❓ Como jogar</button></div>
     <div class="opt"><label>ENTRAR POR CÓDIGO</label><div style="display:flex;gap:6px"><input id="code" class="tx" maxlength="12" placeholder="código da sala"><button id="joincode">Entrar</button></div></div>
     <hr style="border:0;border-top:1px solid #1f3a58;width:100%">
     <div class="opt"><label>CRIAR SALA</label><input id="roomName" class="tx" value="Sala de guerra" maxlength="24"></div>
     <div class="opt"><label>GRÁFICOS <span id="gfxauto" style="font-weight:400;letter-spacing:0"></span></label><div class="seg gfxseg"><button class="alt" data-g="baixo">Baixo</button><button class="alt" data-g="medio">Médio</button><button class="alt" data-g="alto">Alto</button></div></div>
+    <div class="opt"><label>NÉVOA DE GUERRA</label><div class="seg" id="fogSeg"><button class="alt on" data-f="0">Desligada</button><button class="alt" data-f="1">Ligada (tropas inimigas ocultas)</button></div></div>
     <div class="opt"><label>BOTS</label><div class="seg" id="botSeg"><button class="alt on" data-b="1">Completar nações</button><button class="alt" data-b="0">Nações neutras</button></div></div>
     <div class="opt"><label>META DE VITÓRIA: <span id="goalv">40</span>% DO MUNDO</label><input type="range" id="goal" min="25" max="80" value="40"></div>
     <button id="create" style="padding:12px;font-size:16px">Criar sala</button>
   </div>
 </div>
 <div id="roomsov" class="overlay"><div class="card"><h2 style="color:#fff;font-size:18px">Salas abertas</h2><div id="rooms"></div><button id="closerooms" class="alt">Voltar</button></div></div>
+<div id="rankov" class="overlay"><div class="card" style="width:min(560px,94vw)"><h2 style="color:#fff;font-size:18px">🏆 Ranking de jogadores</h2><div id="rankbox" style="max-height:60vh;overflow:auto"></div><button id="closerank" class="alt">Voltar</button></div></div>
 <div id="loading" class="overlay"><div id="loadtxt">GERANDO MUNDO…</div></div>
-<div id="end" class="overlay"><div id="endmsg"></div><div id="endsub" style="color:#9db4cd;font-size:16px"></div><button id="again" style="padding:12px 20px;font-size:16px">Nova partida (novo mapa)</button><div id="waithost" style="color:#7c93ad">Aguardando o anfitrião iniciar outra partida…</div><button id="leave2" class="alt" onclick="document.getElementById('leave').click()">Sair da sala</button></div>
+<div id="end" class="overlay"><div id="endmsg"></div><div id="endsub" style="color:#9db4cd;font-size:16px"></div><div id="endstats" style="width:100%;display:flex;flex-direction:column;align-items:center;gap:10px"></div><button id="again" style="padding:12px 20px;font-size:16px">Nova partida (novo mapa)</button><div id="waithost" style="color:#7c93ad">Aguardando o anfitrião iniciar outra partida…</div><button id="leave2" class="alt" onclick="document.getElementById('leave').click()">Sair da sala</button></div>
+<div id="helpov" class="overlay"><div class="card helpcard"><h2>Como jogar</h2>
+<p>Opcional: consulte quando quiser (tecla <kbd>H</kbd>). Conquiste território até você (e seus aliados) dominarem a meta de % do mundo.</p>
+<h4>BÁSICO</h4><ul><li>Clique num setor seu para selecioná-lo e clique num setor vizinho (ou, com porto, no outro lado do mar) para enviar tropas. Use 25/50/75/100% ou as teclas <kbd>1</kbd>–<kbd>4</kbd>.</li><li>Setores ganham tropas sozinhos; seu território gera ouro. Gaste ouro em <b>Trilho</b> (<kbd>R</kbd>), <b>Fortaleza</b> (<kbd>F</kbd>) e <b>Porto</b> (<kbd>P</kbd>) no painel do setor.</li><li>★ <b>Capital</b>: rende mais ouro e tropas. Perdê-la custa 25% das tropas e metade do ouro, que vai para quem a capturou.</li></ul>
+<h4>DIPLOMACIA (botão direito numa nação · toque longo no celular)</h4><ul><li><b>Aliança</b> (10 min, não se quebra, aliados não se atacam e somam % para a vitória).</li><li><b>Cessar-fogo</b> (2 min sem ataques, não soma para vitória).</li><li><b>Ajuda militar</b>: peça reforços a um aliado.</li><li><b>Embargo</b> (80 de ouro): a nação alvo perde 30% da renda por 2 min e não pode trocar com você.</li><li><b>Troca</b> de setores e ouro.</li></ul>
+<h4>NÉVOA DE GUERRA (opcional da sala)</h4><p>Você só vê tropas e construções nos seus setores, nos de aliados e nos vizinhos deles. O resto aparece escurecido, com “?”.</p>
+<h4>CONTROLES</h4><ul><li><b>Mouse:</b> arrastar move o mapa, roda aproxima/afasta, botão direito abre o menu da nação.</li><li><b>Teclado:</b> <kbd>WASD</kbd>/setas movem, <kbd>+</kbd>/<kbd>−</kbd> zoom, <kbd>C</kbd> centraliza na sua nação, <kbd>Esc</kbd> cancela, <kbd>T</kbd> tema claro/escuro, <kbd>H</kbd> esta ajuda.</li><li><b>Toque:</b> arraste para mover, pinça para zoom, toque longo para o menu da nação, ☰ abre o painel.</li></ul>
+<h4>DESEMPENHO</h4><p>Em PC fraco, use gráficos Baixo (menu ou botões B/M/A no topo).</p>
+<button id="closehelp">Fechar</button></div></div>
 <div id="toasts"></div>
 <script type="module" src="/client.js"></script>
 </body>

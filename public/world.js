@@ -1,5 +1,5 @@
 // Gerador de mundo determinístico — usado igual pelo servidor e pelo navegador.
-import {NAMES,FRASTER,RREG,RNAT} from './data.js';
+import {NAMES,FRASTER,RREG,RNAT,RNAME,RCAP,RCN} from './data.js';
 export const W=720,H=284,SZ=30,BASE_R=6,PORT_R=22,FINE=4;
 export function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 export function hash(x,y,s){let h=(x*374761393+y*668265263+s*982451653)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967296}
@@ -81,7 +81,10 @@ export function genWorld(seed){
   for(let i=0;i<W*H;i++)if(reg[i]<0)LAND[i]=0;
   let totalLand=0;for(let i=0;i<W*H;i++)if(LAND[i])totalLand++;
   const regions=secNat.map((nat,id)=>({id,nat,armies:6,acc:0,cells:[],adj:[],sea:[],box:[W,H,0,0],cx:0,cy:0,coastal:false,coast:[],
-    rail:false,fort:false,port:false,siege:null,sg:null,fill:null,line:null,idx:0}));
+    rail:false,fort:false,port:false,siege:null,sg:null,fill:null,line:null,idx:0,name:'',cap:false,capName:''}));
+  {const nm=RNAME.split('|'),ca=b64(RCAP),cn=RCN.split('|');
+    for(let b=0;b<remap.length;b++)if(remap[b]>=0)regions[remap[b]].name=nm[b]||'';
+    for(let c=1;c<=NN;c++){const bi=((ca[c*2]<<8)|ca[c*2+1])-1;if(bi>=0&&remap[bi]>=0){const g=regions[remap[bi]];g.cap=true;g.capName=cn[c]||''}}}
   for(let i=0;i<W*H;i++){const r=reg[i];if(r<0)continue;const g=regions[r],x=i%W,y=(i/W)|0;g.cells.push(i);
     if(x<g.box[0])g.box[0]=x;if(y<g.box[1])g.box[1]=y;if(x>g.box[2])g.box[2]=x;if(y>g.box[3])g.box[3]=y;}
   const adj=regions.map(()=>new Set());

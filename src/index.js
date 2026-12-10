@@ -11,8 +11,14 @@ const clean=(s,n)=>String(s||'').replace(/[\u0000-\u001f<>&"'`]/g,'').trim().sli
 /* ---------------- Lobby: lista de salas ---------------- */
 export class Lobby extends DurableObject{
   rooms=new Map();
+  async score(rows){const lb=(await this.ctx.storage.get('lb'))||{};
+    for(const r of Array.isArray(rows)?rows.slice(0,20):[]){const nm=clean(r.name,16);if(!nm)continue;const k=norm(nm),o=lb[k]||{n:nm,g:0,w:0,c:0,k:0};o.n=nm;o.g++;o.w+=r.w?1:0;o.c+=Math.max(0,r.c|0);o.k+=Math.max(0,r.k|0);lb[k]=o}
+    const ks=Object.keys(lb);if(ks.length>300){ks.sort((a,b)=>lb[b].w-lb[a].w);for(const k of ks.slice(300))delete lb[k]}
+    await this.ctx.storage.put('lb',lb)}
   async fetch(req){
     const u=new URL(req.url),now=Date.now();
+    if(u.pathname==='/score'){const rows=await req.json();await this.score(rows);return json({ok:1})}
+    if(u.pathname==='/rank'){const lb=(await this.ctx.storage.get('lb'))||{};return json(Object.values(lb).sort((a,b)=>b.w-a.w||b.c-a.c||a.g-b.g).slice(0,30))}
     if(u.pathname==='/update'){const r=await req.json();if(r.del)this.rooms.delete(r.id);else this.rooms.set(r.id,{...r,t:now});return json({ok:1})}
     for(const[k,v]of this.rooms)if(now-v.t>30000)this.rooms.delete(k);
     return json([...this.rooms.values()].sort((a,b)=>b.players-a.players||b.t-a.t).slice(0,50));
@@ -28,7 +34,7 @@ export class Room extends DurableObject{
     if(u.pathname==='/init'){
       if(this.cfg)return json({ok:1});
       const c=await req.json();
-      this.cfg={id:clean(c.id,12),name:clean(c.name,24)||'Sala',bots:!!c.bots,goal:Math.max(25,Math.min(80,+c.goal||40)),style:'pixels'};
+      this.cfg={id:clean(c.id,12),name:clean(c.name,24)||'Sala',bots:!!c.bots,goal:Math.max(25,Math.min(80,+c.goal||40)),style:'pixels',fog:!!c.fog};
       this.newGame();this.reportLobby();return json({ok:1});
     }
     if(u.pathname==='/check'){
@@ -70,7 +76,7 @@ export class Room extends DurableObject{
     this.seed=seed||((Math.random()*2**31)|0);
     this.game=new Game(this.seed,this.cfg,{
       emit:(nats,m)=>this.route(nats,m),
-      elim:(nid,pid)=>{const p=this.players.get(pid);if(p){p.nat=0;p.spec=true;this.send(p,{t:'elim'});this.broadcastPl()}}
+      elim:(nid,pid)=>{const p=this.players.get(pid);if(p){p.nat=0;p.spec=true;this.send(p,{t:'elim'});this.broadcastPl();if(this.phase==='play')this.send(p,this.snapMsg(p))}}
     });
     this.phase='lobby';this.selT=SELECT_TIME;
     for(const p of this.players.values())p.nat=0;
@@ -96,12 +102,16 @@ export class Room extends DurableObject{
     this.send(p,this.plMsg());
     if(this.phase==='play'||this.phase==='over')this.send(p,this.snapMsg(p));
   }
-  snapMsg(p){const g=this.game;return{t:'snap',gt:g.gt,regs:g.fullRegs(),al:g.allyPairs(),mk:g.marches.map(m=>[m.id,m.from,m.to,m.n,m.nat,+(m.dur-m.t).toFixed(2)]),
+  fogOn(){return !!this.cfg.fog&&this.phase==='play'}
+  snapMsg(p){const g=this.game,fog=this.fogOn(),v=fog&&p.nat?g.visFor(p.nat):null;let L=null;
+    if(fog){p.last=new Int32Array(g.regions.length*6).fill(-9);L=p.last}
+    let mk=g.marches.map(m=>[m.id,m.from,m.to,m.n,m.nat,+(m.dur-m.t).toFixed(2)]);if(v)mk=mk.filter(e=>v[e[1]]||v[e[2]]);
+    return{t:'snap',gt:g.gt,regs:g.fullRegs(v,L),al:g.allyPairs(),tc:g.truceList(),eb:g.embList(),mk,
     g:p.nat?Math.floor(g.nations[p.nat].gold):0,inc:p.nat?+g.income(g.nations[p.nat]).toFixed(2):0}}
   reportLobby(del){
     if(!this.cfg)return;
     const stub=this.env.LOBBY.get(this.env.LOBBY.idFromName('main'));
-    const body=del?{id:this.cfg.id,del:1}:{id:this.cfg.id,name:this.cfg.name,players:this.connected(),max:MAXP,phase:this.phase,bots:this.cfg.bots,goal:this.cfg.goal};
+    const body=del?{id:this.cfg.id,del:1}:{id:this.cfg.id,name:this.cfg.name,players:this.connected(),max:MAXP,phase:this.phase,bots:this.cfg.bots,goal:this.cfg.goal,fog:!!this.cfg.fog};
     this.ctx.waitUntil(stub.fetch('https://lobby/update',{method:'POST',body:JSON.stringify(body)}).catch(()=>{}));
   }
   /* ----- mensagens do cliente ----- */
@@ -130,6 +140,8 @@ export class Room extends DurableObject{
       case 'acc':if(this.phase==='play'&&n)g.accept(m.from|0,p.nat);break;
       case 'trade':if(this.phase==='play'&&n&&!g.over)g.proposeTrade(p.nat,m.to|0,m.give,m.get);break;
       case 'tra':if(this.phase==='play'&&n&&!g.over)g.answerTrade(m.id|0,p.nat,true);break;
+      case 'dip':if(this.phase==='play'&&n&&!g.over&&['truce','aid','emb'].includes(m.k)){const to=m.to|0;if(to!==p.nat)g.dip(m.k,p.nat,to)}break;
+      case 'dpa':if(this.phase==='play'&&n&&['truce','aid'].includes(m.k))g.dipAccept(m.k,m.from|0,p.nat);break;
       case 'trn':if(this.phase==='play'&&n)g.answerTrade(m.id|0,p.nat,false);break;
     }
   }
@@ -160,8 +172,11 @@ export class Room extends DurableObject{
     const w=g.step(dt);this.pc++;
     if(this.pc%3===0)this.broadcastDelta();
     if(w){this.phase='over';this.broadcastDelta();
-      this.all({t:'end',win:w.win,lead:w.lead,pct:+w.pct.toFixed(3),names:w.win.map(i=>g.nations[i].name)});this.broadcastPl();this.reportLobby()}
+      this.all({t:'end',win:w.win,lead:w.lead,pct:+w.pct.toFixed(3),names:w.win.map(i=>g.nations[i].name),stats:g.statsOut()});this.recordRank(w);this.broadcastPl();this.reportLobby()}
   }
+  recordRank(w){const g=this.game,hs=[...this.players.values()].filter(p=>p.nat);if(hs.length<2)return; // ranking só conta partidas com 2+ jogadores
+    const rows=hs.map(p=>({name:p.name,w:w.win.includes(p.nat),c:g.st[p.nat].conq,k:g.st[p.nat].kills}));
+    const stub=this.env.LOBBY.get(this.env.LOBBY.idFromName('main'));this.ctx.waitUntil(stub.fetch('https://lobby/score',{method:'POST',body:JSON.stringify(rows)}).catch(()=>{}))}
   beginMatch(){
     const g=this.game,free=g.nations.filter(n=>n&&n.alive&&n.secs.length>=2&&!n.human);
     const taken=new Set([...this.players.values()].map(p=>p.nat).filter(Boolean));
@@ -175,10 +190,13 @@ export class Room extends DurableObject{
     this.reportLobby();
   }
   broadcastDelta(){
-    const g=this.game,regs=g.deltaRegs(),mk=g.mk,ar=g.ar;g.mk=[];g.ar=[];
-    const base={t:'d',gt:+g.gt.toFixed(1)};if(regs.length)base.r=regs;if(mk.length)base.mk=mk;if(ar.length)base.ar=ar;
+    const g=this.game,fog=this.fogOn(),shared=fog?null:g.deltaRegs(null),mk=g.mk,ar=g.ar,cache=new Map();g.mk=[];g.ar=[];
     for(const p of this.players.values()){
-      if(!p.on)continue;const m=p.nat?{...base,g:Math.floor(g.nations[p.nat].gold),inc:+g.income(g.nations[p.nat]).toFixed(2)}:base;
+      if(!p.on)continue;let regs=shared,mkp=mk;
+      if(fog){const v=p.nat?(cache.get(p.nat)||(cache.set(p.nat,g.visFor(p.nat)),cache.get(p.nat))):null;
+        if(!p.last)p.last=new Int32Array(g.regions.length*6).fill(-9);regs=g.deltaRegs(v,p.last);if(v)mkp=mk.filter(e=>v[e[1]]||v[e[2]])}
+      const base={t:'d',gt:+g.gt.toFixed(1)};if(regs.length)base.r=regs;if(mkp.length)base.mk=mkp;if(ar.length)base.ar=ar;
+      const m=p.nat?{...base,g:Math.floor(g.nations[p.nat].gold),inc:+g.income(g.nations[p.nat]).toFixed(2)}:base;
       this.send(p,m)}
   }
 }
@@ -187,6 +205,7 @@ export class Room extends DurableObject{
 export default{
   async fetch(req,env){
     const u=new URL(req.url);
+    if(u.pathname==='/api/ranking')return env.LOBBY.get(env.LOBBY.idFromName('main')).fetch('https://lobby/rank');
     if(u.pathname==='/api/rooms'&&req.method==='GET')return env.LOBBY.get(env.LOBBY.idFromName('main')).fetch('https://lobby/list');
     if(u.pathname==='/api/rooms'&&req.method==='POST'){
       let c={};try{c=await req.json()}catch{}
