@@ -336,9 +336,11 @@ function fitWorld(){cam.k=Math.max(fitK*.98,minK());cam.x=(cw-W*cam.k)/2;cam.y=(
 function focusBox(b){const bw=b[2]-b[0]+1,bh=b[3]-b[1]+1;const k=Math.max(minK(),Math.min(14,Math.min(cw*.5/bw,ch*.55/bh)));
   cam.k=k;cam.x=cw/2-(b[0]+bw/2)*k-100;cam.y=ch/2-(b[1]+bh/2)*k;camT=performance.now()}
 function clampCam(){cam.k=Math.max(minK(),Math.min(45,cam.k));
-  cam.x=Math.min(cw*.6,Math.max(cw*.4-W*cam.k,cam.x));cam.y=Math.min(ch*.6,Math.max(ch*.4-H*cam.k,cam.y))}
+  {const P=W*cam.k;cam.x=-((((-cam.x)%P)+P)%P)} // mundo contínuo: a câmera dá a volta horizontalmente
+  cam.y=Math.min(ch*.6,Math.max(ch*.4-H*cam.k,cam.y))}
 
 /* ---------- renderização do mapa ---------- */
+function copyIdx(){const P=W*cam.k,o=[];for(let i=-1;i<=2;i++){const x=cam.x+i*P;if(x<cw&&x+P>0)o.push(i)}return o} // cópias do mundo visíveis na tela (mapa contínuo)
 function visible(g){const k=cam.k;return g.box[2]*k+cam.x>-20&&g.box[0]*k+cam.x<cw+20&&g.box[3]*k+cam.y>-20&&g.box[1]*k+cam.y<ch+20}
 // fronteiras de província (estilo HOI4): sempre visíveis, mais finas/discretas com o mapa afastado
 function provLines(g,px){
@@ -353,7 +355,8 @@ function renderMap(){
   const g=mctx;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,mapC.width,mapC.height);
   g.setTransform(dpr*cam.k,0,0,dpr*cam.k,dpr*cam.x,dpr*cam.y);g.lineJoin=g.lineCap='round';
   const px=1/cam.k,showNat=phase!=='menu';
-  if(oceanB){g.imageSmoothingEnabled=true;g.drawImage(oceanB,0,0,W,H)} // oceano vai no cache do mapa (não é redesenhado a cada quadro)
+  const P=W*cam.k,cps=copyIdx(),shiftT=ci=>g.setTransform(dpr*cam.k,0,0,dpr*cam.k,dpr*(cam.x+ci*P),dpr*cam.y);
+  if(oceanB){g.imageSmoothingEnabled=true;for(const ci of cps){shiftT(ci);g.drawImage(oceanB,0,0,W,H)}} // oceano vai no cache do mapa (não é redesenhado a cada quadro)
   if(style==='lines'){
     g.fillStyle='#16283c';g.fill(landPath,'evenodd');
     for(let id=1;id<=NN;id++){const n=nations[id];if(n.path){g.fillStyle=n.color;g.fill(n.path,'evenodd')}}
@@ -361,7 +364,7 @@ function renderMap(){
     for(let id=1;id<=NN;id++){const n=nations[id];if(n.path){g.strokeStyle='rgba(0,0,0,.55)';g.lineWidth=px*4.2;g.stroke(n.path);g.strokeStyle='#f4f7fb';g.lineWidth=px*1.6;g.stroke(n.path)}}
     g.strokeStyle='#050d18';g.lineWidth=px*2.2;g.stroke(landPath);
   }else{
-    pixUpdate();g.imageSmoothingEnabled=cam.k<S;g.imageSmoothingQuality='high';g.drawImage(fineC,0,0,W,H);
+    pixUpdate();g.imageSmoothingEnabled=cam.k<S;g.imageSmoothingQuality='high';for(const ci of cps){shiftT(ci);g.drawImage(fineC,0,0,W,H)}
   }
   snap={x:cam.x,y:cam.y,k:cam.k};mapDirty=dirtyNat.size>0||pixDirty.size>0||pixRow<FH;lastRender=performance.now();
 }
@@ -379,6 +382,11 @@ function draw(now){
   ctx.fillStyle=gr;ctx.fillRect(0,0,cw,ch);
   if(snap){const s=cam.k/snap.k;ctx.save();ctx.translate(cam.x,cam.y);ctx.scale(s,s);ctx.translate(-snap.x,-snap.y);ctx.drawImage(mapC,0,0,cw,ch);ctx.restore()}
   if(phase==='menu'||!landPath){requestAnimationFrame(draw);return}
+  {const cx0=cam.x,P=W*cam.k;for(const ci of copyIdx()){cam.x=cx0+ci*P;drawWorld(now)}cam.x=cx0}
+  frame(now);
+  requestAnimationFrame(draw);
+}
+function drawWorld(now){ // desenha uma cópia do mundo (cam.x já deslocado para a cópia)
   ctx.setTransform(dpr*cam.k,0,0,dpr*cam.k,dpr*cam.x,dpr*cam.y);ctx.lineJoin=ctx.lineCap='round';
   const px=1/cam.k,pulse=gfx==='baixo'?.5:.5+.5*Math.sin(now/200);
   const hl=(r,fa,stroke,w)=>{if(style==='pixels'&&!r.fill)regPaths(r);if(fa){ctx.fillStyle=fa;ctx.fill(r.fill,style==='lines'?'evenodd':'nonzero')}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=px*w;ctx.stroke(r.line)}};
@@ -402,7 +410,7 @@ function draw(now){
   if(phase!=='select'||true){
     // marchas
     for(const m of marches){const a=regions[m.from],b=regions[m.to],f=Math.min(1,m.t/m.dur),dxw=wdx(a.cx,b.cx),wrap=Math.abs(dxw)!==Math.abs(b.cx-a.cx); // wrap: rota pelo Pacífico (borda do mapa)
-      for(const off of wrap?[0,-W*k,W*k]:[0]){
+      {const off=0;
       const ax=a.cx*k+cam.x+off,ay=a.cy*k+cam.y,bx=ax+dxw*k,by=b.cy*k+cam.y,x=ax+(bx-ax)*f,y=ay+(by-ay)*f;if(x<-20||y<-20||x>cw+20||y>ch+20)continue;
       const rr=Math.max(4,Math.min(10,k*1.1));ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);
       if(gfx!=='baixo'){ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=1.5;ctx.setLineDash([4,4]);ctx.stroke();ctx.setLineDash([])}
@@ -419,7 +427,7 @@ function draw(now){
       ctx.fillStyle='#fff';ctx.font=`700 ${rr*1.05}px system-ui`;ctx.fillText(Math.floor(r.armies),x,y+.5);
       if(rr>=9&&(r.rail||r.fort||r.port)){ctx.font=`${rr*.9}px system-ui`;ctx.fillText((r.fort?'🛡':'')+(r.port?'⚓':'')+(r.rail?'🚆':''),x,y+rr+7)}}
   }
-  if(ord){const k=cam.k,sx=ord.src.cx*k+cam.x,sy=ord.src.cy*k+cam.y,tr=regionAt({clientX:ord.x,clientY:ord.y}),ok=tr&&tr!==ord.src,ex=ok?tr.cx*k+cam.x:ord.x,ey=ok?tr.cy*k+cam.y:ord.y;
+  if(ord){const k=cam.k,nc=wx=>{const s0=wx*k+cam.x;return s0+Math.round((ord.x-s0)/(W*k))*W*k},sx=nc(ord.src.cx),sy=ord.src.cy*k+cam.y,tr=regionAt({clientX:ord.x,clientY:ord.y}),ok=tr&&tr!==ord.src,ex=ok?nc(tr.cx):ord.x,ey=ok?tr.cy*k+cam.y:ord.y;
     ctx.save();ctx.lineCap='round';ctx.strokeStyle=ok?(tr.nat===humanNat?'#6ee7a0':'#ff6b5a'):'rgba(255,255,255,.55)';ctx.fillStyle=ctx.strokeStyle;ctx.lineWidth=4;ctx.setLineDash([10,7]);ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(ex,ey);ctx.stroke();ctx.setLineDash([]);
     const an=Math.atan2(ey-sy,ex-sx);ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(ex-16*Math.cos(an-.45),ey-16*Math.sin(an-.45));ctx.lineTo(ex-16*Math.cos(an+.45),ey-16*Math.sin(an+.45));ctx.closePath();ctx.fill();
     ctx.beginPath();ctx.arc(sx,sy,7,0,7);ctx.fill();ctx.restore()}
@@ -439,8 +447,6 @@ function draw(now){
       if(gfx!=='baixo'||light){ctx.lineWidth=3;ctx.strokeStyle='rgba(5,13,24,.85)';ctx.strokeText(n.name,x,y)}ctx.fillStyle='#fff';ctx.fillText(n.name,x,y);
       if(n.pl&&sz>=10){ctx.font=`600 ${Math.max(9,sz*.55)}px system-ui`;ctx.fillStyle='#ffd84a';ctx.strokeText('👤 '+n.pl,x,y+sz*.8);ctx.fillText('👤 '+n.pl,x,y+sz*.8)}}
   }
-    frame(now);
-  requestAnimationFrame(draw);
 }
 function applyGfx(level,manual){
   if(!GFX[level])return;gfx=level;if(manual){gfxAuto=false;try{localStorage.setItem('war_gfx',level)}catch{}}
@@ -794,7 +800,7 @@ function toMenu(msg){
 /* ---------- entrada ---------- */
 const hitCtx=document.createElement('canvas').getContext('2d');
 function regionAt(e){
-  const fx=(e.clientX-cam.x)/cam.k,fy=(e.clientY-cam.y)/cam.k,x=Math.floor(fx),y=Math.floor(fy);
+  let fx=(e.clientX-cam.x)/cam.k;fx=((fx%W)+W)%W;const fy=(e.clientY-cam.y)/cam.k,x=Math.floor(fx),y=Math.floor(fy);
   if(x<0||y<0||x>=W||y>=H)return null;
   const own=reg[y*W+x];
   if(style==='pixels'){const u=Math.floor(fx*S),v=Math.floor(fy*S);if(fReg&&u>=0&&v>=0&&u<FW&&v<FH){const rr=fReg[v*FW+u];if(rr>=0)return regions[rr]}return own>=0?regions[own]:null}
@@ -817,7 +823,7 @@ function drawMini(now){
     bg.putImageData(im,0,0)}
   mg.clearRect(0,0,360,142);mg.fillStyle=light?'#cfe6f8':'#0a1a2c';mg.fillRect(0,0,360,142);mg.drawImage(miniBase,0,0);
   const x0=-cam.x/cam.k/W*360,y0=-cam.y/cam.k/H*142,w=cw/cam.k/W*360,h=ch/cam.k/H*142;
-  mg.strokeStyle='#fff';mg.lineWidth=2;mg.strokeRect(x0,y0,w,h);mg.strokeStyle='rgba(0,0,0,.6)';mg.lineWidth=1;mg.strokeRect(x0-1.5,y0-1.5,w+3,h+3)}
+  for(const sx of[0,-360,360]){mg.strokeStyle='#fff';mg.lineWidth=2;mg.strokeRect(x0+sx,y0,w,h);mg.strokeStyle='rgba(0,0,0,.6)';mg.lineWidth=1;mg.strokeRect(x0+sx-1.5,y0-1.5,w+3,h+3)}}
 const miniGo=e=>{const r=mini.getBoundingClientRect(),wx=(e.clientX-r.left)/r.width*W,wy=(e.clientY-r.top)/r.height*H;cam.x=cw/2-wx*cam.k;cam.y=ch/2-wy*cam.k;clampCam();camT=performance.now()};
 mini.addEventListener('pointerdown',e=>{mini.setPointerCapture(e.pointerId);mdrag=true;miniGo(e);e.stopPropagation()});
 mini.addEventListener('pointermove',e=>{if(mdrag)miniGo(e)});mini.addEventListener('pointerup',()=>{mdrag=false});mini.addEventListener('pointercancel',()=>{mdrag=false});

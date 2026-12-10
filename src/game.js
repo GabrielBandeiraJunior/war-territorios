@@ -45,8 +45,8 @@ export class Game{
       if(this.railConnected(a,b)){a.armies-=n;b.armies+=n;return true}
       if(!linkOk(R,a,b))return false;
     }else{if(!linkOk(R,a,b)||this.peace(a.nat,b.nat))return false}
-    a.armies-=n;const l=seaLink(a,b),dd=Math.hypot(wdx(a.cx,b.cx),a.cy-b.cy);
-    const m={id:this.mid++,from:a.id,to:b.id,n,nat:a.nat,t:0,dur:Math.max(.5,dd/(l&&!a.adj.includes(b.id)?9:14))};
+    a.armies-=n;const dd=Math.hypot(wdx(a.cx,b.cx),a.cy-b.cy);
+    const m={id:this.mid++,from:a.id,to:b.id,n,nat:a.nat,t:0,dur:Math.max(.5,dd/(!a.adj.includes(b.id)?9:14))};
     this.marches.push(m);this.mk.push([m.id,m.from,m.to,m.n,m.nat,+m.dur.toFixed(2)]);return true;
   }
   arrive(m){

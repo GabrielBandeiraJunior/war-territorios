@@ -115,7 +115,8 @@ export function genWorld(seed){
   return{NN,NAMES,LAND,reg,disp,regions,nations,natBox,totalLand,cs};
 }
 export const linkOk=(regions,a,b)=>{if(a.id===b.id)return false;if(a.adj.includes(b.id))return true;
-  for(const l of a.sea)if(l.to===b.id)return l.d<=BASE_R||(a.port&&l.d<=PORT_R);return false};
+  for(const l of a.sea)if(l.to===b.id&&l.d<=BASE_R)return true;
+  return !!(a.port&&a.coastal&&b.coastal)}; // com porto, o alcance pelo mar é ilimitado (qualquer setor litorâneo do mundo)
 export const wdx=(ax,bx)=>{let d=bx-ax;if(d>W/2)d-=W;else if(d<-W/2)d+=W;return d}; // diferença em x pelo caminho mais curto (o mundo é cíclico)
 export const seaLink=(a,b)=>a.sea.find(l=>l.to===b.id);
 export const reach=(regions,a)=>{const out=new Set(a.adj);for(const l of a.sea)if(l.d<=BASE_R||(a.port&&l.d<=PORT_R))out.add(l.to);return[...out]};
