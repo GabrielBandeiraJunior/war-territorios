@@ -1,0 +1,204 @@
+import {DurableObject} from 'cloudflare:workers';
+import {Game} from './game.js';
+import {NAMES} from '../public/data.js';
+
+const MAXP=16,SELECT_TIME=20;
+const json=(o,s=200)=>new Response(JSON.stringify(o),{status:s,headers:{'content-type':'application/json','cache-control':'no-store'}});
+const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
+const COUNTRY_NAMES=new Set(NAMES.map(norm));
+const clean=(s,n)=>String(s||'').replace(/[\u0000-\u001f<>&"'`]/g,'').trim().slice(0,n);
+
+/* ---------------- Lobby: lista de salas ---------------- */
+export class Lobby extends DurableObject{
+  rooms=new Map();
+  async fetch(req){
+    const u=new URL(req.url),now=Date.now();
+    if(u.pathname==='/update'){const r=await req.json();if(r.del)this.rooms.delete(r.id);else this.rooms.set(r.id,{...r,t:now});return json({ok:1})}
+    for(const[k,v]of this.rooms)if(now-v.t>30000)this.rooms.delete(k);
+    return json([...this.rooms.values()].sort((a,b)=>b.players-a.players||b.t-a.t).slice(0,50));
+  }
+}
+
+/* ---------------- Room: uma partida ---------------- */
+export class Room extends DurableObject{
+  cfg=null;game=null;phase='lobby';selT=SELECT_TIME;players=new Map();timer=null;lastT=0;bc=0;pc=0;lastReg=0;overAt=0;idleAt=0;
+  nextId=1;
+  async fetch(req){
+    const u=new URL(req.url);
+    if(u.pathname==='/init'){
+      if(this.cfg)return json({ok:1});
+      const c=await req.json();
+      this.cfg={id:clean(c.id,12),name:clean(c.name,24)||'Sala',bots:!!c.bots,goal:Math.max(25,Math.min(80,+c.goal||40)),style:'pixels'};
+      this.newGame();this.reportLobby();return json({ok:1});
+    }
+    if(u.pathname==='/check'){
+      if(!this.cfg)return json({ok:false,reason:'room'},404);
+      const bad=this.badName(clean(u.searchParams.get('name'),16),clean(u.searchParams.get('tok'),64));
+      return json(bad?{ok:false,reason:bad}:{ok:true})}
+    if(u.pathname==='/ws'){
+      if(!this.cfg)return new Response('sala inexistente',{status:404});
+      if(req.headers.get('Upgrade')!=='websocket')return new Response('esperava websocket',{status:426});
+      const tok=clean(u.searchParams.get('tok'),64)||crypto.randomUUID();
+      let p=[...this.players.values()].find(x=>x.tok===tok);
+      if(!p&&this.connected()>=MAXP)return new Response('sala cheia',{status:403});
+      {const nm=clean(u.searchParams.get('name'),16);if(!p||nm!==p.name){const bad=this.badName(nm,tok);if(bad)return new Response('nome '+bad,{status:409})}}
+      const pair=new WebSocketPair(),[client,server]=Object.values(pair);
+      server.accept();
+      if(p){try{p.ws?.close(4000,'outra aba')}catch{}}
+      else{p={id:this.nextId++,tok,nat:0,host:false,ws:null,on:false,name:'',n:0,t:0,spec:u.searchParams.get('spec')==='1'};this.players.set(p.id,p)}
+      p.name=clean(u.searchParams.get('name'),16)||('Jogador '+p.id);if(u.searchParams.get('spec')==='1')p.spec=true;p.ws=server;p.on=true;
+      if(!this.hostPlayer()||!this.hostPlayer().on)this.setHost(p);
+      server.addEventListener('message',e=>this.onMsg(p,server,e.data));
+      const gone=()=>{if(p.ws===server){p.on=false;p.ws=null;this.onLeave(p)}};
+      server.addEventListener('close',gone);server.addEventListener('error',gone);
+      this.hello(p);this.startTimer();this.broadcastPl();this.reportLobby();
+      return new Response(null,{status:101,webSocket:client});
+    }
+    return new Response('?',{status:404});
+  }
+  // nome inválido: igual ao de outro jogador da sala (ou nome de país do jogo)
+  badName(name,tok){
+    const k=norm(name);if(!k)return 'vazio';
+    if(COUNTRY_NAMES.has(k))return 'pais';
+    if(this.game)for(const n of this.game.nations)if(n&&norm(n.name)===k)return 'pais';
+    for(const q of this.players.values()){if(q.tok===tok)continue;if((q.on||q.nat)&&norm(q.name)===k)return 'em uso'}
+    return null}
+  connected(){let n=0;for(const p of this.players.values())if(p.on)n++;return n}
+  hostPlayer(){for(const p of this.players.values())if(p.host)return p;return null}
+  setHost(p){for(const q of this.players.values())q.host=false;p.host=true}
+  newGame(seed){
+    this.seed=seed||((Math.random()*2**31)|0);
+    this.game=new Game(this.seed,this.cfg,{
+      emit:(nats,m)=>this.route(nats,m),
+      elim:(nid,pid)=>{const p=this.players.get(pid);if(p){p.nat=0;p.spec=true;this.send(p,{t:'elim'});this.broadcastPl()}}
+    });
+    this.phase='lobby';this.selT=SELECT_TIME;
+    for(const p of this.players.values())p.nat=0;
+  }
+  /* ----- envio ----- */
+  send(p,m){if(p.ws&&p.on){try{p.ws.send(typeof m==='string'?m:JSON.stringify(m))}catch{}}}
+  all(m){const s=JSON.stringify(m);for(const p of this.players.values())this.send(p,s)}
+  route(nats,m){
+    if(!nats){this.all(m);return}
+    const s=JSON.stringify(m);for(const p of this.players.values())if(p.nat&&nats.includes(p.nat))this.send(p,s);
+  }
+  plMsg(){const g=this.game;return{t:'pl',phase:this.phase,selT:Math.max(0,Math.ceil(this.selT)),
+    players:[...this.players.values()].filter(p=>p.on||p.nat).map(p=>({id:p.id,name:p.name,nat:p.nat,host:p.host,on:p.on,spec:!!p.spec})),
+    bots:this.phase==='play'||this.phase==='over'?g.botList():[]}}
+  broadcastPl(){this.all(this.plMsg())}
+  hello(p){
+    // reconexão no meio da partida: devolve a nação (que o bot assumiu após 20s offline) ou, se outro já a tomou, vira espectador
+    if((this.phase==='play'||this.phase==='over')&&p.nat){
+      const n=this.game.nations[p.nat];p.leftAt=0;
+      if(n&&n.alive&&!n.human){n.human=p.id;this.game.refreshAI()}
+      else if(!n||n.human!==p.id)p.nat=0}
+    this.send(p,{t:'init',seed:this.seed,cs:this.game.cs,cfg:this.cfg,you:p.id,tok:p.tok});
+    this.send(p,this.plMsg());
+    if(this.phase==='play'||this.phase==='over')this.send(p,this.snapMsg(p));
+  }
+  snapMsg(p){const g=this.game;return{t:'snap',gt:g.gt,regs:g.fullRegs(),al:g.allyPairs(),mk:g.marches.map(m=>[m.id,m.from,m.to,m.n,m.nat,+(m.dur-m.t).toFixed(2)]),
+    g:p.nat?Math.floor(g.nations[p.nat].gold):0,inc:p.nat?+g.income(g.nations[p.nat]).toFixed(2):0}}
+  reportLobby(del){
+    if(!this.cfg)return;
+    const stub=this.env.LOBBY.get(this.env.LOBBY.idFromName('main'));
+    const body=del?{id:this.cfg.id,del:1}:{id:this.cfg.id,name:this.cfg.name,players:this.connected(),max:MAXP,phase:this.phase,bots:this.cfg.bots,goal:this.cfg.goal};
+    this.ctx.waitUntil(stub.fetch('https://lobby/update',{method:'POST',body:JSON.stringify(body)}).catch(()=>{}));
+  }
+  /* ----- mensagens do cliente ----- */
+  onMsg(p,ws,raw){
+    const now=Date.now();if(now-p.t>1000){p.t=now;p.n=0}if(++p.n>40||typeof raw!=='string'||raw.length>1500)return;
+    let m;try{m=JSON.parse(raw)}catch{return}
+    const g=this.game,N=g.nations,R=g.regions,n=p.nat?N[p.nat]:null;
+    switch(m.t){
+      case 'spec':{p.spec=!!m.v;if(p.spec&&!n){}this.broadcastPl();break}
+      case 'pick':{if(p.spec)return;const id=m.nat|0;if(!N[id]||!N[id].alive||N[id].human&&N[id].human!==p.id)return;
+        if(this.phase==='lobby'||this.phase==='select'){
+          for(const q of this.players.values())if(q!==p&&q.nat===id)return;
+          p.nat=id;this.broadcastPl()}
+        else if(this.phase==='play'&&!p.nat&&!N[id].human&&N[id].secs.length){
+          p.nat=id;N[id].human=p.id;N[id].ai=false;N[id].bot=false;N[id].lastProp=g.gt;this.broadcastPl();this.send(p,this.snapMsg(p));
+          g.emit(null,{t:'lg',x:`${p.name} assumiu ${N[id].name}`})}
+        break}
+      case 'start':if(p.host&&this.phase==='lobby'){this.phase='select';this.selT=SELECT_TIME;this.broadcastPl();this.reportLobby()}break;
+      case 'skip':if(p.host&&this.phase==='select'){this.selT=0}break;
+      case 'again':if(p.host&&this.phase==='over'){this.newGame();this.all({t:'init',seed:this.seed,cs:this.game.cs,cfg:this.cfg,you:0});
+        for(const q of this.players.values())this.send(q,{t:'init',seed:this.seed,cs:this.game.cs,cfg:this.cfg,you:q.id});this.broadcastPl();this.reportLobby()}break;
+      case 'send':if(this.phase==='play'&&n&&!g.over){const a=R[m.from|0],b=R[m.to|0],pc=+m.p;
+        if(a&&b&&a.nat===p.nat&&[.25,.5,.75,1].includes(pc))g.sendTroops(a,b,pc)}break;
+      case 'build':if(this.phase==='play'&&n&&!g.over){const r=R[m.r|0];if(r&&r.nat===p.nat)g.build(r,m.b)}break;
+      case 'prop':if(this.phase==='play'&&n){const to=m.to|0;if(to!==p.nat)g.propose(p.nat,to)}break;
+      case 'acc':if(this.phase==='play'&&n)g.accept(m.from|0,p.nat);break;
+      case 'trade':if(this.phase==='play'&&n&&!g.over)g.proposeTrade(p.nat,m.to|0,m.give,m.get);break;
+      case 'tra':if(this.phase==='play'&&n&&!g.over)g.answerTrade(m.id|0,p.nat,true);break;
+      case 'trn':if(this.phase==='play'&&n)g.answerTrade(m.id|0,p.nat,false);break;
+    }
+  }
+  onLeave(p){
+    const g=this.game;
+    if(this.phase==='play'&&p.nat){const n=g.nations[p.nat];
+      // mantém a nação reservada por 20s; depois um bot assume (se houver bots)
+      p.leftAt=Date.now()}
+    else if(p.nat&&this.phase!=='play'&&this.phase!=='over'){p.nat=0}
+    if(p.host){const h=[...this.players.values()].find(q=>q.on);if(h)this.setHost(h)}
+    this.broadcastPl();this.reportLobby();
+  }
+  /* ----- laço ----- */
+  startTimer(){if(this.timer)return;this.lastT=Date.now();this.idleAt=0;this.timer=setInterval(()=>this.tick(),100)}
+  stopTimer(){if(this.timer){clearInterval(this.timer);this.timer=null}}
+  tick(){
+    const now=Date.now(),dt=Math.min(.25,(now-this.lastT)/1000);this.lastT=now;const g=this.game;
+    if(this.connected()===0){if(!this.idleAt)this.idleAt=now;if(now-this.idleAt>60000){this.stopTimer();this.reportLobby(true)}return}
+    this.idleAt=0;
+    if(this.phase==='select'){
+      const before=Math.ceil(this.selT);this.selT-=dt;if(Math.ceil(this.selT)!==before)this.broadcastPl();
+      if(this.selT<=0)this.beginMatch();
+      return}
+    if(this.phase!=='play')return;
+    // jogadores desconectados: bot assume depois de 20s
+    for(const p of this.players.values())if(!p.on&&p.nat&&p.leftAt&&now-p.leftAt>20000){
+      const n=g.nations[p.nat];if(n&&n.human===p.id){n.human=0;g.refreshAI()}p.leftAt=0;this.broadcastPl()}
+    const w=g.step(dt);this.pc++;
+    if(this.pc%3===0)this.broadcastDelta();
+    if(w){this.phase='over';this.broadcastDelta();
+      this.all({t:'end',win:w.win,lead:w.lead,pct:+w.pct.toFixed(3),names:w.win.map(i=>g.nations[i].name)});this.broadcastPl();this.reportLobby()}
+  }
+  beginMatch(){
+    const g=this.game,free=g.nations.filter(n=>n&&n.alive&&n.secs.length>=2&&!n.human);
+    const taken=new Set([...this.players.values()].map(p=>p.nat).filter(Boolean));
+    for(const p of this.players.values()){
+      if(!p.on&&!p.nat)continue;
+      if(!p.nat&&!p.spec){const opts=free.filter(n=>!taken.has(n.id));const pick=opts[(Math.random()*opts.length)|0];if(pick){p.nat=pick.id;taken.add(pick.id)}}
+      if(p.nat)g.nations[p.nat].human=p.id}
+    g.start();this.phase='play';this.pc=0;
+    this.all({t:'go'});this.broadcastPl();
+    for(const p of this.players.values())this.send(p,this.snapMsg(p));
+    this.reportLobby();
+  }
+  broadcastDelta(){
+    const g=this.game,regs=g.deltaRegs(),mk=g.mk,ar=g.ar;g.mk=[];g.ar=[];
+    const base={t:'d',gt:+g.gt.toFixed(1)};if(regs.length)base.r=regs;if(mk.length)base.mk=mk;if(ar.length)base.ar=ar;
+    for(const p of this.players.values()){
+      if(!p.on)continue;const m=p.nat?{...base,g:Math.floor(g.nations[p.nat].gold),inc:+g.income(g.nations[p.nat]).toFixed(2)}:base;
+      this.send(p,m)}
+  }
+}
+
+/* ---------------- Worker ---------------- */
+export default{
+  async fetch(req,env){
+    const u=new URL(req.url);
+    if(u.pathname==='/api/rooms'&&req.method==='GET')return env.LOBBY.get(env.LOBBY.idFromName('main')).fetch('https://lobby/list');
+    if(u.pathname==='/api/rooms'&&req.method==='POST'){
+      let c={};try{c=await req.json()}catch{}
+      const A='abcdefghjkmnpqrstuvwxyz23456789';let id='';const b=crypto.getRandomValues(new Uint8Array(5));for(const x of b)id+=A[x%A.length];
+      const stub=env.ROOM.get(env.ROOM.idFromName(id));
+      await stub.fetch('https://room/init',{method:'POST',body:JSON.stringify({...c,id})});
+      return json({id});
+    }
+    const ck=u.pathname.match(/^\/api\/check\/([a-z0-9]{3,12})$/);
+    if(ck)return env.ROOM.get(env.ROOM.idFromName(ck[1])).fetch('https://room/check'+u.search);
+    const m=u.pathname.match(/^\/ws\/([a-z0-9]{3,12})$/);
+    if(m){const stub=env.ROOM.get(env.ROOM.idFromName(m[1]));const r=new Request('https://room/ws'+u.search,req);return stub.fetch(r)}
+    return new Response('Not found',{status:404});
+  }
+};

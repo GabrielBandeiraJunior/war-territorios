@@ -1,0 +1,117 @@
+// Gerador de mundo determinístico — usado igual pelo servidor e pelo navegador.
+import {NAMES,FRASTER,RREG,RNAT} from './data.js';
+export const W=720,H=284,SZ=30,BASE_R=6,PORT_R=22,FINE=4;
+export function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+export function hash(x,y,s){let h=(x*374761393+y*668265263+s*982451653)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967296}
+export function vn(x,y,s){const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy);
+  const a=hash(ix,iy,s),b=hash(ix+1,iy,s),c=hash(ix,iy+1,s),d=hash(ix+1,iy+1,s);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v}
+export const fbm=(x,y,s)=>vn(x,y,s)*.55+vn(x*2,y*2,s+7)*.3+vn(x*4,y*4,s+13)*.15;
+const hueOf=id=>(id*137.508)%360;
+const natColor=id=>`hsl(${hueOf(id).toFixed(0)},${58+(id*7)%3*7}%,${44+(id*5)%3*4}%)`;
+class Heap{constructor(){this.k=[];this.v=[]}
+  push(key,val){const k=this.k,v=this.v;let i=k.length;k.push(key);v.push(val);while(i>0){const p=(i-1)>>1;if(k[p]<=key)break;k[i]=k[p];v[i]=v[p];i=p}k[i]=key;v[i]=val}
+  pop(){const k=this.k,v=this.v,rk=k[0],rv=v[0],lk=k.pop(),lv=v.pop(),n=k.length;if(n){let i=0;for(;;){let c=2*i+1;if(c>=n)break;if(c+1<n&&k[c+1]<k[c])c++;if(k[c]>=lk)break;k[i]=k[c];v[i]=v[c];i=c}k[i]=lk;v[i]=lv}return[rk,rv]}
+  get size(){return this.k.length}}
+function kmeansSeeds(cells,k,R){
+  const n=cells.length;const px=new Float32Array(n),py=new Float32Array(n);
+  for(let i=0;i<n;i++){px[i]=cells[i]%W;py[i]=(cells[i]/W)|0}
+  let mx=0,my=0;for(let i=0;i<n;i++){mx+=px[i];my+=py[i]}mx/=n;my/=n;
+  const snap=(x,y)=>{let b=0,bd=1e9;for(let i=0;i<n;i++){const dx=px[i]-x,dy=py[i]-y,d=dx*dx+dy*dy;if(d<bd){bd=d;b=i}}return cells[b]};
+  if(k<=1)return[snap(mx,my)];
+  const sx=[],sy=[],d2=new Float32Array(n).fill(1e9);const f=(R()*n)|0;sx.push(px[f]);sy.push(py[f]);
+  while(sx.length<k){const lx=sx[sx.length-1],ly=sy[sy.length-1];let tot=0;
+    for(let i=0;i<n;i++){const dx=px[i]-lx,dy=py[i]-ly,d=dx*dx+dy*dy;if(d<d2[i])d2[i]=d;tot+=d2[i]}
+    let r=R()*tot,j=0;for(;j<n-1;j++){r-=d2[j];if(r<=0)break}sx.push(px[j]);sy.push(py[j])}
+  for(let it=0;it<4;it++){
+    const ax=new Float32Array(k),ay=new Float32Array(k),ac=new Int32Array(k);
+    for(let i=0;i<n;i++){let b=0,bd=1e9;for(let s=0;s<k;s++){const dx=px[i]-sx[s],dy=py[i]-sy[s],d=dx*dx+dy*dy;if(d<bd){bd=d;b=s}}ax[b]+=px[i];ay[b]+=py[i];ac[b]++}
+    for(let s=0;s<k;s++)if(ac[s]){sx[s]=ax[s]/ac[s];sy[s]=ay[s]/ac[s]}
+  }
+  const out=new Set();for(let s=0;s<k;s++)out.add(snap(sx[s],sy[s]));return[...out];
+}
+const b64=s=>{const b=atob(s),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a};
+// Setores = províncias/estados reais (junção dos muito pequenos, divisão dos gigantes), pré-calculados em grade de 0,5°.
+let RAW=null,BREG=null,BNAT=null;
+function decodeBaked(){
+  const a=b64(RREG);BREG=new Int16Array(W*H);let p=0;for(let i=0;i<a.length;i+=3){const v=((a[i]<<8)|a[i+1])-1,l=a[i+2];for(let k=0;k<l;k++)BREG[p++]=v}
+  BNAT=b64(RNAT);RAW=new Uint16Array(W*H);for(let i=0;i<W*H;i++)RAW[i]=BREG[i]>=0?BNAT[BREG[i]]:0}
+let MERGE=null;
+/* Países em raster fino (FINE× a grade do jogo), já com as fusões de nações pequenas aplicadas. */
+export function fineNations(){
+  if(!RAW)decodeBaked();if(!MERGE)MERGE=mergePlan(RAW);
+  const a=b64(FRASTER),out=new Uint16Array(W*FINE*H*FINE);let p=0;for(let i=0;i<a.length;i+=2){const id=MERGE.map[a[i]],l=a[i+1];for(let k=0;k<l;k++)out[p++]=id}return out}
+/* Nações minúsculas (< MERGE_TINY células) são fundidas com vizinhas pequenas para virarem territórios jogáveis.
+   Determinístico: servidor e cliente chegam ao mesmo resultado a partir do mesmo raster. */
+const MERGE_TINY=25,MERGE_PART=60,MERGE_CAP=75;
+function mergePlan(raw){
+  const NN=NAMES.length,cnt=new Int32Array(NN+1),adj=new Map();
+  for(let i=0;i<W*H;i++)if(raw[i])cnt[raw[i]]++;
+  const add=(x,y)=>{if(!x||!y||x===y)return;const k=Math.min(x,y)*1000+Math.max(x,y);adj.set(k,(adj.get(k)||0)+1)};
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(x<W-1)add(raw[i],raw[i+1]);if(y<H-1)add(raw[i],raw[i+W])}
+  const grp=new Int32Array(NN+1).map((_,i)=>i),size=new Int32Array(cnt),mem=new Map();
+  for(let i=1;i<=NN;i++)if(cnt[i])mem.set(i,[i]);
+  const find=x=>grp[x]===x?x:(grp[x]=find(grp[x]));
+  for(;;){let best=null;
+    for(const g of[...mem.keys()].sort((x,y)=>size[x]-size[y])){
+      if(size[g]>=MERGE_TINY)break;
+      const bl=new Map();
+      for(const[k,v]of adj){const x=find(Math.floor(k/1000)),y=find(k%1000);if(x===y)continue;
+        if(x===g)bl.set(y,(bl.get(y)||0)+v);else if(y===g)bl.set(x,(bl.get(x)||0)+v)}
+      const c=[...bl].filter(([n])=>size[n]<MERGE_PART&&size[n]+size[g]<=MERGE_CAP).sort((x,y)=>y[1]-x[1]||size[x[0]]-size[y[0]])[0];
+      if(c){best=[g,c[0]];break}}
+    if(!best)break;
+    const[g,n]=best;grp[g]=n;size[n]+=size[g];mem.set(n,[...mem.get(n),...mem.get(g)]);mem.delete(g)}
+  const map=new Uint16Array(NN+1).map((_,i)=>i),names=new Map();
+  for(const[rep,m]of mem){if(m.length<2)continue;
+    const ms=[...m].sort((x,y)=>cnt[y]-cnt[x]);for(const i of ms)map[i]=rep;
+    const nm=ms.map(i=>NAMES[i-1]);
+    names.set(rep,nm.length<=3?(nm.length===2?nm.join(' e '):nm.slice(0,-1).join(', ')+' e '+nm[nm.length-1]):nm[0]+', '+nm[1]+' e +'+(nm.length-2))}
+  return{map,names};
+}
+export function genWorld(seed){
+  const NN=NAMES.length;if(!RAW)decodeBaked();if(!MERGE)MERGE=mergePlan(RAW);
+  const R=rng(seed),nz=(R()*1000)|0;
+  const LAND=new Uint16Array(W*H),reg=new Int16Array(W*H).fill(-1),disp=new Uint16Array(W*H);
+  LAND.set(RAW);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(x<2||y<2||x>W-3||y>H-3)LAND[y*W+x]=0;
+  for(let i=0;i<W*H;i++)if(LAND[i])LAND[i]=MERGE.map[LAND[i]];
+  const N4=(c,f)=>{const x=c%W;if(x>0)f(c-1);if(x<W-1)f(c+1);if(c>=W)f(c-W);if(c<W*H-W)f(c+W)};
+  const secNat=[],remap=new Int32Array(BNAT.length).fill(-1);
+  for(let i=0;i<W*H;i++){const b=BREG[i];if(b<0||!LAND[i])continue;if(remap[b]<0){remap[b]=secNat.length;secNat.push(LAND[i])}reg[i]=remap[b]}
+  for(let i=0;i<W*H;i++)if(reg[i]<0)LAND[i]=0;
+  let totalLand=0;for(let i=0;i<W*H;i++)if(LAND[i])totalLand++;
+  const regions=secNat.map((nat,id)=>({id,nat,armies:6,acc:0,cells:[],adj:[],sea:[],box:[W,H,0,0],cx:0,cy:0,coastal:false,coast:[],
+    rail:false,fort:false,port:false,siege:null,sg:null,fill:null,line:null,idx:0}));
+  for(let i=0;i<W*H;i++){const r=reg[i];if(r<0)continue;const g=regions[r],x=i%W,y=(i/W)|0;g.cells.push(i);
+    if(x<g.box[0])g.box[0]=x;if(y<g.box[1])g.box[1]=y;if(x>g.box[2])g.box[2]=x;if(y>g.box[3])g.box[3]=y;}
+  const adj=regions.map(()=>new Set());
+  const g_coast=i=>{const x=i%W;return(x>0&&reg[i-1]<0)||(x<W-1&&reg[i+1]<0)||(i>=W&&reg[i-W]<0)||(i<W*H-W&&reg[i+W]<0)};
+  for(let i=0;i<W*H;i++){const r=reg[i];if(r<0)continue;const x=i%W;
+    if(x<W-1&&reg[i+1]>=0&&reg[i+1]!==r){adj[r].add(reg[i+1]);adj[reg[i+1]].add(r)}
+    if(i<W*H-W&&reg[i+W]>=0&&reg[i+W]!==r){adj[r].add(reg[i+W]);adj[reg[i+W]].add(r)}
+    if(g_coast(i)){const g=regions[r];if(g.coast.length<400)g.coast.push(i)}}
+  const per={};
+  for(const g of regions){g.adj=[...adj[g.id]].sort((a,b)=>a-b);g.coastal=g.coast.length>0;
+    let sx=0,sy=0;for(const c of g.cells){sx+=c%W;sy+=(c/W)|0}sx/=g.cells.length;sy/=g.cells.length;let bd=1e9;
+    for(const c of g.cells){const dx=c%W-sx,dy=((c/W)|0)-sy,d=dx*dx+dy*dy;if(d<bd){bd=d;g.cx=c%W+.5;g.cy=((c/W)|0)+.5}}
+    const step=Math.max(1,Math.floor(g.coast.length/24));g.cs=g.coast.filter((_,i)=>i%step===0);
+    per[g.nat]=(per[g.nat]||0)+1;g.idx=per[g.nat]}
+  for(let a=0;a<regions.length;a++){const A=regions[a];if(!A.coastal)continue;
+    for(let b=a+1;b<regions.length;b++){const B=regions[b];if(!B.coastal||A.adj.includes(b))continue;
+      if(Math.abs(A.cx-B.cx)>70||Math.abs(A.cy-B.cy)>70)continue;
+      let bd=1e9,ca=0,cb=0;
+      for(const p of A.cs){const px=p%W,py=(p/W)|0;for(const q of B.cs){const dx=px-q%W,dy=py-((q/W)|0),d=Math.sqrt(dx*dx+dy*dy);if(d<bd){bd=d;ca=p;cb=q}}}
+      if(bd<=PORT_R){A.sea.push({to:b,d:bd,cell:cb});B.sea.push({to:a,d:bd,cell:ca})}}}
+  for(let i=0;i<W*H;i++)disp[i]=reg[i]>=0?regions[reg[i]].nat:0;
+  const nations=[null],natBox=[null];
+  for(let id=1;id<=NN;id++)nations.push({id,name:MERGE.names.get(id)||NAMES[id-1],secs:[],cells:0,gold:0,allies:new Set(),alive:false,ai:false,aiT:0,path:null,pix:null,cx:0,cy:0,share:0,color:natColor(id),lastAlly:0,human:0,pl:null,bot:false});
+  for(const g of regions){nations[g.nat].secs.push(g);nations[g.nat].cells+=g.cells.length}
+  for(let id=1;id<=NN;id++){const n=nations[id];n.alive=n.secs.length>0;let b=[W,H,0,0];
+    for(const g of n.secs){b=[Math.min(b[0],g.box[0]),Math.min(b[1],g.box[1]),Math.max(b[2],g.box[2]),Math.max(b[3],g.box[3])]}natBox.push(b)}
+  let cs=regions.length;for(const g of regions)cs=(cs*31+g.cells.length*7+g.adj.length+g.nat)%1000000007;
+  return{NN,NAMES,LAND,reg,disp,regions,nations,natBox,totalLand,cs};
+}
+export const linkOk=(regions,a,b)=>{if(a.id===b.id)return false;if(a.adj.includes(b.id))return true;
+  for(const l of a.sea)if(l.to===b.id)return l.d<=BASE_R||(a.port&&l.d<=PORT_R);return false};
+export const seaLink=(a,b)=>a.sea.find(l=>l.to===b.id);
+export const reach=(regions,a)=>{const out=new Set(a.adj);for(const l of a.sea)if(l.d<=BASE_R||(a.port&&l.d<=PORT_R))out.add(l.to);return[...out]};

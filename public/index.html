@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WAR — conquista em tempo real (multiplayer)</title>
+<style>
+
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:#06101c;color:#d7e2ef;font:14px/1.4 system-ui,Segoe UI,Roboto,sans-serif;overflow:hidden;user-select:none}
+#stage{position:absolute;inset:0}
+canvas{position:absolute;inset:0;display:block}
+button{background:#17466f;border:1px solid #2b6aa3;color:#fff;padding:7px 11px;border-radius:6px;cursor:pointer;font:inherit;font-weight:600}
+button:hover:not(:disabled){background:#1f5d93}
+button:disabled{opacity:.35;cursor:default}
+button.alt{background:#1a2a3d;border-color:#2c425c}
+button.on{background:#2b6aa3;border-color:#7fb8ee}
+.panel{background:#0b1a2bee;border:1px solid #1b3350;border-radius:10px;padding:10px}
+#hud{position:absolute;left:10px;top:10px;display:none;gap:14px;align-items:center;flex-wrap:wrap;max-width:calc(100% - 320px)}
+#hud b{color:#fff}.dot{width:12px;height:12px;border-radius:50%;display:inline-block;border:2px solid #fff;vertical-align:-1px;margin-right:6px}
+#hud .st{font-size:13px;color:#9db4cd}
+#side{position:absolute;right:10px;top:10px;bottom:10px;width:290px;display:none;flex-direction:column;gap:10px;overflow:hidden}
+#side h3{font-size:12px;letter-spacing:.14em;color:#7c93ad;margin-bottom:6px;font-weight:700}
+#secinfo{min-height:150px}
+#secinfo .t{font-weight:700;color:#fff}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.row button{padding:5px 8px;font-size:12px}
+#rank{flex:1;overflow:auto;min-height:0}
+.rk{display:flex;align-items:center;gap:6px;padding:3px 0;font-size:12.5px;cursor:pointer}
+.rk:hover{background:#12263b}.rk i{width:10px;height:10px;border-radius:2px;flex:none}
+.rk span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk b{color:#fff;font-weight:600}
+.rk button{padding:2px 6px;font-size:11px}
+.me{background:#17304a}
+#log{font-size:12px;color:#8aa2bd;max-height:96px;overflow:hidden;display:flex;flex-direction:column;gap:2px}
+#log div:last-child{color:#fff}
+#tip{position:absolute;pointer-events:none;background:#0b1a2bee;border:1px solid #2b4a6c;padding:4px 8px;border-radius:5px;font-size:12px;display:none;white-space:nowrap}
+#toasts{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center}
+.toast{background:#0b1a2bf2;border:1px solid #2b6aa3;padding:8px 12px;border-radius:8px;display:flex;gap:8px;align-items:center}
+.overlay{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:#030a14d9;z-index:5}
+#menuov{display:flex}
+.card{background:#0b1a2b;border:1px solid #1f3a58;border-radius:14px;padding:26px 30px;width:min(440px,92vw);display:flex;flex-direction:column;gap:14px}
+.card h1{font-size:34px;letter-spacing:.3em;color:#fff;text-align:center}
+.card .sub{text-align:center;color:#7c93ad;margin-top:-8px;font-size:13px}
+.opt{display:flex;flex-direction:column;gap:6px}.opt label{font-size:12px;letter-spacing:.1em;color:#7c93ad;font-weight:700}
+.seg{display:flex;gap:6px}.seg button{flex:1}
+#selbar{position:absolute;left:50%;top:12px;transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:6px;text-align:center;z-index:4;min-width:340px}
+#selbar .big{font-size:22px;font-weight:800;color:#fff}
+#endmsg{font-size:48px;font-weight:800;color:#fff;letter-spacing:.12em}
+#loading{font-size:20px;color:#fff;letter-spacing:.2em}
+input[type=range]{width:100%}
+
+.room{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#0f2236;border:1px solid #1f3a58;border-radius:8px;padding:8px 10px}
+.room small{color:#7c93ad}
+#rooms{display:flex;flex-direction:column;gap:6px;max-height:60vh;overflow:auto}
+#roomsov{z-index:6}
+input.tx{background:#0f2236;border:1px solid #2c425c;color:#fff;padding:8px;border-radius:6px;font:inherit;width:100%}
+#link{font-size:11px;color:#7fb8ee;user-select:text}
+#menuwrap{max-height:96vh;overflow:auto}
+#ctxmenu{position:absolute;display:none;z-index:8;background:#0b1a2bf6;border:1px solid #2b6aa3;border-radius:8px;padding:6px;min-width:210px;flex-direction:column;gap:4px;box-shadow:0 6px 20px #000a}
+#ctxmenu button{display:block;width:100%;text-align:left;margin-top:4px}
+#ctxmenu .ct{font-weight:700;color:#fff;padding:2px 4px 4px;border-bottom:1px solid #1f3a58}
+#ctxmenu .ci{padding:6px 4px;color:#7c93ad;font-size:12px}
+#tradeov{z-index:9}
+.tcard{width:min(680px,95vw);max-height:92vh}
+.tcard h2{color:#fff;font-size:18px}
+.tcols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tcols h4{font-size:12px;letter-spacing:.12em;color:#7c93ad;margin-bottom:6px}
+.tcols label{display:block;font-size:12.5px;color:#9db4cd}
+.tl{max-height:260px;overflow:auto;margin-top:8px;border:1px solid #1f3a58;border-radius:6px;padding:4px 6px}
+.tl label{padding:2px 0;cursor:pointer;color:#d7e2ef}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c"></canvas></div>
+<div id="tip"></div>
+
+<div id="hud" class="panel">
+  <span id="hnat"></span>
+  <span class="st">Ouro <b id="hgold">0</b> <small id="hinc"></small></span>
+  <span class="st">Tropas <b id="htroops">0</b></span>
+  <span class="st">Mundo <b id="hshare">0%</b> <small id="hgoal"></small></span>
+  <span class="st">Tempo <b id="htime">0:00</b></span>
+  <span style="display:flex;gap:4px"><span class="seg gfxseg" title="Gráficos" style="gap:2px"><button class="alt" data-g="baixo" style="padding:4px 7px;font-size:11px">B</button><button class="alt" data-g="medio" style="padding:4px 7px;font-size:11px">M</button><button class="alt" data-g="alto" style="padding:4px 7px;font-size:11px">A</button></span><button id="specbtn" class="alt" style="display:none">Só assistir</button><button id="menu" class="alt">Sair</button></span>
+</div>
+
+<div id="side">
+  <div class="panel" id="secinfo"><h3>SETOR</h3><div id="secbody" style="color:#8aa2bd;font-size:13px">Clique num setor para ver detalhes. Selecione um setor seu e clique num vizinho para enviar tropas.</div></div>
+  <div class="panel"><h3>ENVIAR</h3><div class="seg" id="pcts"><button class="alt" data-p="25">25%</button><button class="alt on" data-p="50">50%</button><button class="alt" data-p="75">75%</button><button class="alt" data-p="100">100%</button></div></div>
+  <div class="panel" id="rank"><h3>NAÇÕES</h3><div id="rankbody"></div></div>
+  <div class="panel"><div id="log"></div></div>
+</div>
+
+<div id="selbar" class="panel">
+  <div class="big" id="selmsg"></div>
+  <div id="selsub" style="color:#9db4cd;font-size:13px"></div>
+  <div id="selhint" style="color:#7c93ad;font-size:12px"></div>
+  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center"><span id="link"></span><button id="copy" class="alt" style="padding:2px 8px;font-size:11px">Copiar link</button></div>
+  <div style="display:flex;gap:6px"><button id="selgo">Iniciar partida</button><button id="selskip" class="alt">Começar agora</button><button id="leave" class="alt">Sair da sala</button></div>
+</div>
+
+<div id="menuov" class="overlay">
+  <div class="card" id="menuwrap">
+    <h1>WAR</h1><div class="sub">conquista de territórios em tempo real · multiplayer</div>
+    <div id="menumsg" style="text-align:center;color:#ffd84a;font-size:13px"></div>
+    <div class="opt"><label>SEU NOME</label><input id="pname" class="tx" maxlength="16" placeholder="Jogador"></div>
+    <button id="showrooms" style="padding:11px">Entrar em sala já existente</button>
+    <div class="opt"><label>ENTRAR POR CÓDIGO</label><div style="display:flex;gap:6px"><input id="code" class="tx" maxlength="12" placeholder="código da sala"><button id="joincode">Entrar</button></div></div>
+    <hr style="border:0;border-top:1px solid #1f3a58;width:100%">
+    <div class="opt"><label>CRIAR SALA</label><input id="roomName" class="tx" value="Sala de guerra" maxlength="24"></div>
+    <div class="opt"><label>GRÁFICOS <span id="gfxauto" style="font-weight:400;letter-spacing:0"></span></label><div class="seg gfxseg"><button class="alt" data-g="baixo">Baixo</button><button class="alt" data-g="medio">Médio</button><button class="alt" data-g="alto">Alto</button></div></div>
+    <div class="opt"><label>BOTS</label><div class="seg" id="botSeg"><button class="alt on" data-b="1">Completar nações</button><button class="alt" data-b="0">Nações neutras</button></div></div>
+    <div class="opt"><label>META DE VITÓRIA: <span id="goalv">40</span>% DO MUNDO</label><input type="range" id="goal" min="25" max="80" value="40"></div>
+    <button id="create" style="padding:12px;font-size:16px">Criar sala</button>
+  </div>
+</div>
+<div id="roomsov" class="overlay"><div class="card"><h2 style="color:#fff;font-size:18px">Salas abertas</h2><div id="rooms"></div><button id="closerooms" class="alt">Voltar</button></div></div>
+<div id="loading" class="overlay"><div id="loadtxt">GERANDO MUNDO…</div></div>
+<div id="end" class="overlay"><div id="endmsg"></div><div id="endsub" style="color:#9db4cd;font-size:16px"></div><button id="again" style="padding:12px 20px;font-size:16px">Nova partida (novo mapa)</button><div id="waithost" style="color:#7c93ad">Aguardando o anfitrião iniciar outra partida…</div><button id="leave2" class="alt" onclick="document.getElementById('leave').click()">Sair da sala</button></div>
+<div id="toasts"></div>
+<script type="module" src="/client.js"></script>
+</body>
+</html>
