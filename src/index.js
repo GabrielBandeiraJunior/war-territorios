@@ -1,6 +1,7 @@
 import {DurableObject} from 'cloudflare:workers';
 import {Game} from './game.js';
 import {NAMES} from '../public/data.js';
+import {BUILD} from '../public/build.js';
 
 const MAXP=16,SELECT_TIME=20;
 const json=(o,s=200)=>new Response(JSON.stringify(o),{status:s,headers:{'content-type':'application/json','cache-control':'no-store'}});
@@ -29,13 +30,22 @@ export class Lobby extends DurableObject{
 export class Room extends DurableObject{
   cfg=null;game=null;phase='lobby';selT=SELECT_TIME;players=new Map();timer=null;lastT=0;bc=0;pc=0;lastReg=0;overAt=0;idleAt=0;
   nextId=1;
+  constructor(ctx,env){super(ctx,env);ctx.blockConcurrencyWhile(async()=>{try{const s=await ctx.storage.get('room');if(s)this.restore(s)}catch(e){console.log('restore falhou',e&&e.message)}})}
+  // estado da sala sobrevive a reinício/descarregamento do servidor (jogadores reconectam pelo token)
+  save(){if(!this.cfg)return;const o={cfg:this.cfg,seed:this.seed,phase:this.phase,selT:this.selT,nextId:this.nextId,
+      players:[...this.players.values()].map(p=>({id:p.id,tok:p.tok,name:p.name,nat:p.nat,host:p.host,spec:!!p.spec}))};
+    if(this.phase==='play'||this.phase==='over')o.game=this.game.dump();
+    this.ctx.waitUntil(this.ctx.storage.put('room',o).catch(()=>{}))}
+  restore(s){this.cfg=s.cfg;this.newGame(s.seed);this.nextId=s.nextId||1;
+    for(const q of s.players)this.players.set(q.id,{id:q.id,tok:q.tok,name:q.name,nat:q.nat,host:q.host,spec:q.spec,ws:null,on:false,n:0,t:0,leftAt:Date.now()});
+    this.phase=s.phase;this.selT=s.selT;if(s.game)this.game.load(s.game)}
   async fetch(req){
     const u=new URL(req.url);
     if(u.pathname==='/init'){
       if(this.cfg)return json({ok:1});
       const c=await req.json();
       this.cfg={id:clean(c.id,12),name:clean(c.name,24)||'Sala',bots:!!c.bots,goal:Math.max(25,Math.min(80,+c.goal||40)),style:'pixels',fog:!!c.fog};
-      this.newGame();this.reportLobby();return json({ok:1});
+      this.newGame();this.save();this.reportLobby();return json({ok:1});
     }
     if(u.pathname==='/check'){
       if(!this.cfg)return json({ok:false,reason:'room'},404);
@@ -55,9 +65,9 @@ export class Room extends DurableObject{
       p.name=clean(u.searchParams.get('name'),16)||('Jogador '+p.id);if(u.searchParams.get('spec')==='1')p.spec=true;p.ws=server;p.on=true;
       if(!this.hostPlayer()||!this.hostPlayer().on)this.setHost(p);
       server.addEventListener('message',e=>this.onMsg(p,server,e.data));
-      const gone=()=>{if(p.ws===server){p.on=false;p.ws=null;this.onLeave(p)}};
+      const gone=()=>{if(p.ws===server){p.on=false;p.ws=null;this.onLeave(p);this.save()}};
       server.addEventListener('close',gone);server.addEventListener('error',gone);
-      this.hello(p);this.startTimer();this.broadcastPl();this.reportLobby();
+      this.hello(p);this.startTimer();this.broadcastPl();this.reportLobby();this.save();
       return new Response(null,{status:101,webSocket:client});
     }
     return new Response('?',{status:404});
@@ -98,7 +108,7 @@ export class Room extends DurableObject{
       const n=this.game.nations[p.nat];p.leftAt=0;
       if(n&&n.alive&&!n.human){n.human=p.id;this.game.refreshAI()}
       else if(!n||n.human!==p.id)p.nat=0}
-    this.send(p,{t:'init',seed:this.seed,cs:this.game.cs,cfg:this.cfg,you:p.id,tok:p.tok});
+    this.send(p,{t:'init',seed:this.seed,cs:this.game.cs,cfg:this.cfg,you:p.id,tok:p.tok,ver:BUILD});
     this.send(p,this.plMsg());
     if(this.phase==='play'||this.phase==='over')this.send(p,this.snapMsg(p));
   }
@@ -132,7 +142,7 @@ export class Room extends DurableObject{
       case 'start':if(p.host&&this.phase==='lobby'){this.phase='select';this.selT=SELECT_TIME;this.broadcastPl();this.reportLobby()}break;
       case 'skip':if(p.host&&this.phase==='select'){this.selT=0}break;
       case 'again':if(p.host&&this.phase==='over'){this.newGame();this.all({t:'init',seed:this.seed,cs:this.game.cs,cfg:this.cfg,you:0});
-        for(const q of this.players.values())this.send(q,{t:'init',seed:this.seed,cs:this.game.cs,cfg:this.cfg,you:q.id});this.broadcastPl();this.reportLobby()}break;
+        for(const q of this.players.values())this.send(q,{t:'init',seed:this.seed,cs:this.game.cs,cfg:this.cfg,you:q.id});this.broadcastPl();this.reportLobby();this.save()}break;
       case 'send':if(this.phase==='play'&&n&&!g.over){const a=R[m.from|0],b=R[m.to|0],pc=+m.p;
         if(a&&b&&a.nat===p.nat&&[.25,.5,.75,1].includes(pc))g.sendTroops(a,b,pc)}break;
       case 'build':if(this.phase==='play'&&n&&!g.over){const r=R[m.r|0];if(r&&r.nat===p.nat)g.build(r,m.b)}break;
@@ -159,9 +169,10 @@ export class Room extends DurableObject{
   stopTimer(){if(this.timer){clearInterval(this.timer);this.timer=null}}
   tick(){
     const now=Date.now(),dt=Math.min(.25,(now-this.lastT)/1000);this.lastT=now;const g=this.game;
-    if(this.connected()===0){if(!this.idleAt)this.idleAt=now;if(now-this.idleAt>60000){this.stopTimer();this.reportLobby(true)}return}
+    if(this.connected()===0){if(!this.idleAt)this.idleAt=now;if(now-this.idleAt>60000){this.save();this.stopTimer();this.reportLobby(true)}return}
     this.idleAt=0;
     if(this.phase==='select'){
+      if(this.pc++%100===0)this.save();
       const before=Math.ceil(this.selT);this.selT-=dt;if(Math.ceil(this.selT)!==before)this.broadcastPl();
       if(this.selT<=0)this.beginMatch();
       return}
@@ -169,10 +180,10 @@ export class Room extends DurableObject{
     // jogadores desconectados: bot assume depois de 20s
     for(const p of this.players.values())if(!p.on&&p.nat&&p.leftAt&&now-p.leftAt>20000){
       const n=g.nations[p.nat];if(n&&n.human===p.id){n.human=0;g.refreshAI()}p.leftAt=0;this.broadcastPl()}
-    const w=g.step(dt);this.pc++;
+    const w=g.step(dt);this.pc++;if(this.pc%300===0)this.save();if(this.pc%100===0)this.reportLobby();
     if(this.pc%3===0)this.broadcastDelta();
     if(w){this.phase='over';this.broadcastDelta();
-      this.all({t:'end',win:w.win,lead:w.lead,pct:+w.pct.toFixed(3),names:w.win.map(i=>g.nations[i].name),stats:g.statsOut()});this.recordRank(w);this.broadcastPl();this.reportLobby()}
+      this.save();this.all({t:'end',win:w.win,lead:w.lead,pct:+w.pct.toFixed(3),names:w.win.map(i=>g.nations[i].name),stats:g.statsOut()});this.recordRank(w);this.broadcastPl();this.reportLobby()}
   }
   recordRank(w){const g=this.game,hs=[...this.players.values()].filter(p=>p.nat);if(hs.length<2)return; // ranking só conta partidas com 2+ jogadores
     const rows=hs.map(p=>({name:p.name,w:w.win.includes(p.nat),c:g.st[p.nat].conq,k:g.st[p.nat].kills}));
@@ -185,7 +196,7 @@ export class Room extends DurableObject{
       if(!p.nat&&!p.spec){const opts=free.filter(n=>!taken.has(n.id));const pick=opts[(Math.random()*opts.length)|0];if(pick){p.nat=pick.id;taken.add(pick.id)}}
       if(p.nat)g.nations[p.nat].human=p.id}
     g.start();this.phase='play';this.pc=0;
-    this.all({t:'go'});this.broadcastPl();
+    this.all({t:'go'});this.broadcastPl();this.save();
     for(const p of this.players.values())this.send(p,this.snapMsg(p));
     this.reportLobby();
   }

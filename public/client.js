@@ -1,4 +1,28 @@
+import {BUILD} from './build.js';
 import {W,H,genWorld,fbm,fineNations,linkOk as _linkOk,seaLink,reach as _reach} from './world.js';
+/* ---------- áudio (sintetizado, sem arquivos) ---------- */
+const AU={ctx:null,master:null,sfx:true,mus:false,t:{},ch:0};
+try{AU.sfx=localStorage.getItem('war_sfx')!=='0';AU.mus=localStorage.getItem('war_mus')==='1'}catch{}
+function auCtx(){if(!AU.ctx){try{AU.ctx=new (window.AudioContext||window.webkitAudioContext)();AU.master=AU.ctx.createGain();AU.master.gain.value=.55;AU.master.connect(AU.ctx.destination)}catch{return null}}
+  if(AU.ctx.state==='suspended')AU.ctx.resume();return AU.ctx}
+function tone(f,t0,dur,type,vol,f2){const c=AU.ctx,o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.setValueAtTime(f,t0);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t0+dur);
+  g.gain.setValueAtTime(.0001,t0);g.gain.linearRampToValueAtTime(vol,t0+.015);g.gain.exponentialRampToValueAtTime(.0001,t0+dur);o.connect(g);g.connect(AU.master);o.start(t0);o.stop(t0+dur+.05)}
+const SFX={
+  conquer:t=>[392,523,659].forEach((f,i)=>tone(f,t+i*.07,.28,'triangle',.22)),
+  lost:t=>{tone(170,t,.45,'sawtooth',.2,70)},
+  send:t=>tone(320,t,.12,'square',.05,640),
+  build:t=>{tone(220,t,.08,'square',.1);tone(330,t+.08,.14,'square',.1)},
+  notify:t=>{tone(660,t,.12,'sine',.22);tone(880,t+.13,.2,'sine',.22)},
+  ally:t=>[523,659,784].forEach(f=>tone(f,t,.7,'sine',.18)),
+  capital:t=>{tone(110,t,1,'sawtooth',.22,85);tone(165,t,1,'sawtooth',.14,120)},
+  win:t=>[523,659,784,1046].forEach((f,i)=>tone(f,t+i*.16,.5,'triangle',.25)),
+  lose:t=>[392,330,262,196].forEach((f,i)=>tone(f,t+i*.2,.5,'triangle',.22))};
+function sfx(n){if(!AU.sfx)return;const now=performance.now();if(now-(AU.t[n]||0)<(n==='conquer'||n==='lost'?250:120))return;AU.t[n]=now;const c=auCtx();if(c)SFX[n](c.currentTime)}
+const PENTA=[220,261.6,293.7,329.6,392,440,523.3];
+setInterval(()=>{if(!AU.mus||!AU.ctx||document.hidden)return;const t=AU.ctx.currentTime,root=[110,98,87.3,98][AU.ch++%4];
+  tone(root,t,4.6,'sine',.09);tone(root*1.5,t,4.6,'sine',.045);tone(root*2,t+.2,4.2,'triangle',.02);
+  if(Math.random()<.75)tone(PENTA[(Math.random()*PENTA.length)|0],t+1+Math.random()*2,2,'triangle',.04)},4000);
+addEventListener('pointerdown',()=>{if(AU.sfx||AU.mus)auCtx()},{once:true});
 let S=4,FW=W*S,FH=H*S,NF=FW*FH;
 const $=q=>document.querySelector(q),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const COST={rail:40,fort:90,port:70},SZ=30;
@@ -413,7 +437,8 @@ function stepSieges(dt){
     else if(!s.conq&&s.idx===0&&s.target===0)r.siege=null}
 }
 function applyReg(e,instant){
-  const[id,nat,arm,fl,so,fr]=e,r=regions[id];
+  const[id,nat,arm,fl,so,fr]=e,r=regions[id],oldFl=(r.rail?1:0)|(r.fort?2:0)|(r.port?4:0),oldNat=r.nat;
+  if(!instant){if(nat!==oldNat){if(nat===humanNat)sfx('conquer');else if(oldNat===humanNat)sfx('lost')}else if(nat===humanNat&&(fl&~oldFl&7))sfx('build')}
   r.armies=arm;r.rail=!!(fl&1);r.fort=!!(fl&2);r.port=!!(fl&4);
   {const fg=arm<0;if(fg!==!!r.fg){r.fg=fg;if(fogOn&&fDisp){pixRow=0;mapDirty=true}}}
   if(nat!==r.nat){
@@ -437,7 +462,7 @@ const akey=(a,b)=>a<b?a+","+b:b+","+a;
 
 /* ---------- rede ---------- */
 const send=o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))};
-const sendTroops=(a,b,p)=>send({t:'send',from:a.id,to:b.id,p});
+const sendTroops=(a,b,p)=>{sfx('send');return send({t:'send',from:a.id,to:b.id,p})};
 const build=(r,type)=>send({t:'build',r:r.id,b:type});
 function showOverlay(id){for(const o of['menuov','roomsov','rankov','loading','end'])$('#'+o).style.display=(o===id||(id==='menu'&&o==='menuov'))?'flex':'none'}
 async function loadWorld(seed,cs){
@@ -451,9 +476,13 @@ async function loadWorld(seed,cs){
   marches=[];logs=[];$('#log').innerHTML='';selReg=null;inspectReg=null;snap=null;mapDirty=true;fitWorld();
   showOverlay(null);worldReady=true;
 }
+let curSeed=null;
+function verCheck(v){if(!v||v===BUILD||document.getElementById('newver'))return;const d=document.createElement('div');d.id='newver';d.className='toast';d.style.cssText='position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:20';d.innerHTML='<span>Há uma versão nova do jogo.</span>';const b=document.createElement('button');b.textContent='Recarregar';b.onclick=()=>location.reload();d.appendChild(b);document.body.appendChild(d)}
 async function onInit(m){
+  verCheck(m.ver);
   cfg=m.cfg;style='pixels';fogOn=!!cfg.fog;truces.clear();embs.clear();me.id=m.you;if(m.tok){me.tok=m.tok;try{localStorage.setItem('war_tok_'+cfg.id,m.tok)}catch{}}
-  await loadWorld(m.seed,m.cs);
+  if(!(worldReady&&curSeed===m.seed))await loadWorld(m.seed,m.cs);
+  curSeed=m.seed;rcN=0;hideReconn();
   phase='room';humanNat=0;selNat=0;$('#hud').style.display='none';$('#side').style.display='none';
   const q=queue;queue=[];for(const x of q)handle(x);
   updRoomBar();
@@ -495,16 +524,16 @@ function handle(m){
       if(m.ar){const s=new Set(m.ar);marches=marches.filter(x=>!s.has(x.id))}
       if(m.g!==undefined){myGold=m.g;myInc=m.inc}
       break}
-    case 'al':{const A=nations[m.a],B=nations[m.b];if(m.v){A.allies.add(m.b);B.allies.add(m.a);allyExp.set(akey(m.a,m.b),m.e)}else{A.allies.delete(m.b);B.allies.delete(m.a);allyExp.delete(akey(m.a,m.b))}updRank();break}
-    case 'tr':{const f=nations[m.from];toast(`${f.name} propõe uma troca`,[['Ver',()=>openTrade(m.from,m)],['Recusar',()=>send({t:'trn',id:m.id})]]);break}
-    case 'lg':log(m.x);break;
+    case 'al':{const A=nations[m.a],B=nations[m.b];if(m.v){A.allies.add(m.b);B.allies.add(m.a);allyExp.set(akey(m.a,m.b),m.e);if(m.a===humanNat||m.b===humanNat)sfx('ally')}else{A.allies.delete(m.b);B.allies.delete(m.a);allyExp.delete(akey(m.a,m.b))}updRank();break}
+    case 'tr':{sfx('notify');const f=nations[m.from];toast(`${f.name} propõe uma troca`,[['Ver',()=>openTrade(m.from,m)],['Recusar',()=>send({t:'trn',id:m.id})]]);break}
+    case 'lg':log(m.x);if(m.x.startsWith('★'))sfx('capital');break;
     case 'tc':{if(m.v)truces.set(akey(m.a,m.b),m.e);else truces.delete(akey(m.a,m.b));updRank();break}
     case 'eb':{if(m.v)embs.set(m.from+'>'+m.to,m.e);else embs.delete(m.from+'>'+m.to);break}
-    case 'dprop':{const f=nations[m.from];toast(m.k==='aid'?`${f.name} pede ajuda militar`:`${f.name} propõe cessar-fogo de 2 min`,[['Aceitar',()=>send({t:'dpa',k:m.k,from:m.from})],['Recusar',()=>{}]]);break}
-    case 'prop':{const f=nations[m.from];toast(`${f.name} propõe aliança`,[['Aceitar',()=>send({t:'acc',from:m.from})],['Recusar',()=>{}]]);break}
-    case 'elim':toast('Você foi eliminado e agora está espectando. Use "Voltar a jogar" para assumir outra nação.');humanNat=0;selReg=null;spectOnly=true;updHud();break;
+    case 'dprop':{sfx('notify');const f=nations[m.from];toast(m.k==='aid'?`${f.name} pede ajuda militar`:`${f.name} propõe cessar-fogo de 2 min`,[['Aceitar',()=>send({t:'dpa',k:m.k,from:m.from})],['Recusar',()=>{}]]);break}
+    case 'prop':{sfx('notify');const f=nations[m.from];toast(`${f.name} propõe aliança`,[['Aceitar',()=>send({t:'acc',from:m.from})],['Recusar',()=>{}]]);break}
+    case 'elim':sfx('lose');toast('Você foi eliminado e agora está espectando. Use "Voltar a jogar" para assumir outra nação.');humanNat=0;selReg=null;spectOnly=true;updHud();break;
     case 'end':{
-      phase='over';const mine=humanNat&&m.win.includes(humanNat);
+      phase='over';const mine=humanNat&&m.win.includes(humanNat);if(humanNat)sfx(mine?'win':'lose');
       $('#endmsg').textContent=humanNat?(mine?'VITÓRIA':'DERROTA'):'FIM DE JOGO';
       $('#endsub').textContent=`${m.names[0]}${m.names.length>1?' e aliados':''} dominou ${(m.pct*100).toFixed(0)}% do mundo.`;
       showStats(m.stats||[]);
@@ -638,6 +667,24 @@ async function refreshRooms(){
     $('#rooms').querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>join(b.dataset.j));
     $('#rooms').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>join(b.dataset.s,true))}catch{}
 }
+let rcN=0,rcBar=null;
+function showReconn(n){if(!rcBar){rcBar=document.createElement('div');rcBar.className='toast';rcBar.style.cssText='position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:20;border-color:#ffd84a';document.body.appendChild(rcBar)}rcBar.textContent='Conexão perdida — reconectando… ('+n+')'}
+function hideReconn(){if(rcBar){rcBar.remove();rcBar=null}}
+function openSock(id,spec,first){
+  const name=($('#pname').value||'Jogador').trim().slice(0,16);let tok='';try{tok=localStorage.getItem('war_tok_'+id)||''}catch{}
+  const url=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws/'+id+'?name='+encodeURIComponent(name)+(tok?'&tok='+encodeURIComponent(tok):'')+(spec?'&spec=1':'');
+  const sock=new WebSocket(url);ws=sock;let opened=false;
+  sock.onopen=()=>{opened=true};
+  sock.onmessage=onMsg;
+  sock.onclose=ev=>{if(ws!==sock)return;
+    if(ev.code===4000){toMenu('Esta sala foi aberta em outra aba.');return}
+    if(first&&!opened){toMenu('Não foi possível entrar (sala cheia, inexistente ou nome em uso).');return}
+    if(rcN>=30){toMenu('Conexão perdida.');return}
+    rcN++;showReconn(rcN);
+    setTimeout(async()=>{if(ws!==sock)return;
+      try{const r=await fetch('/api/check/'+id+'?name='+encodeURIComponent(name)+'&tok='+encodeURIComponent(tok));if(r.status===404){toMenu('A sala não existe mais.');return}}catch{}
+      if(ws===sock)openSock(id,spec,false)},Math.min(4000,600*rcN))};
+}
 async function join(id,spec){
   id=String(id||'').trim().toLowerCase();if(!/^[a-z0-9]{3,12}$/.test(id))return;
   const name=($('#pname').value||'Jogador').trim().slice(0,16);try{localStorage.setItem('war_name',name)}catch{}
@@ -649,12 +696,8 @@ async function join(id,spec){
     if(!j.ok){const why=j.reason==='pais'?`"${name}" é nome de um país do jogo`:j.reason==='em uso'?`Já existe um jogador chamado "${name}" nessa sala`:'Digite um nome';
       toMenu(why+'. Escolha outro nome para entrar.');$('#pname').focus();$('#pname').select();return}}catch{}
   if(ws){try{ws.onclose=null;ws.close()}catch{}}
-  spectOnly=!!spec;
-  const url=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws/'+id+'?name='+encodeURIComponent(name)+(tok?'&tok='+encodeURIComponent(tok):'')+(spec?'&spec=1':'');
-  const sock=new WebSocket(url);ws=sock;let opened=false;
-  sock.onopen=()=>{opened=true};
-  sock.onmessage=onMsg;
-  sock.onclose=()=>{if(ws!==sock)return;toMenu(opened?'Conexão perdida.':'Não foi possível entrar (sala cheia, inexistente ou nome em uso).')};
+  spectOnly=!!spec;rcN=0;
+  openSock(id,spec,true);
   history.replaceState(null,'','/?r='+id);
 }
 async function createRoom(){
@@ -664,6 +707,7 @@ async function createRoom(){
   $('#create').disabled=false;
 }
 function toMenu(msg){
+  hideReconn();curSeed=null;
   if(ws){const s=ws;ws=null;try{s.onclose=null;s.close()}catch{}}
   phase='menu';worldReady=false;queue=[];players=[];humanNat=0;snap=null;
   for(const id of['#selbar','#hud','#side'])$(id).style.display='none';
@@ -758,6 +802,9 @@ async function showRanking(){showOverlay('rankov');$('#rankbox').textContent='Ca
   try{const l=await (await fetch('/api/ranking')).json();
     $('#rankbox').innerHTML=l.length?'<table class="stt"><tr><th>#</th><th>Jogador</th><th>Vitórias</th><th>Partidas</th><th>Setores conquistados</th></tr>'+l.map((r,i)=>`<tr><td>${i+1}</td><td>${r.n}</td><td>${r.w}</td><td>${r.g}</td><td>${r.c}</td></tr>`).join('')+'</table>':'<div style="color:#7c93ad">Ninguém no ranking ainda. Só contam partidas com 2 ou mais jogadores.</div>'}
   catch{$('#rankbox').textContent='Não foi possível carregar o ranking.'}}
+function syncAudioBtns(){$('#bsfx').textContent=AU.sfx?'🔊':'🔇';$('#bmus').style.opacity=AU.mus?1:.45}
+$('#bsfx').onclick=()=>{AU.sfx=!AU.sfx;try{localStorage.setItem('war_sfx',AU.sfx?'1':'0')}catch{}if(AU.sfx)sfx('notify');syncAudioBtns()};
+$('#bmus').onclick=()=>{AU.mus=!AU.mus;try{localStorage.setItem('war_mus',AU.mus?'1':'0')}catch{}if(AU.mus)auCtx();syncAudioBtns()};syncAudioBtns();
 $('#btheme').onclick=()=>setTheme(!light);$('#bfull').onclick=toggleFull;$('#bhelp').onclick=toggleHelp;$('#closehelp').onclick=toggleHelp;
 $('#bzin').onclick=()=>zoomAt(1.4,cw/2,ch/2);$('#bzout').onclick=()=>zoomAt(1/1.4,cw/2,ch/2);
 $('#sidebtn').onclick=()=>document.body.classList.toggle('sideopen');

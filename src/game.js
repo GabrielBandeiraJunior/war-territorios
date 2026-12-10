@@ -255,5 +255,20 @@ export class Game{
       if(L[o+1]!==e[1]||L[o+2]!==e[2]||L[o+3]!==e[3]||L[o+4]!==e[4]||L[o+5]!==e[5]){out.push(e);L.set(e,o)}}
     return out}
   allyPairs(){const out=[];for(const n of this.nations){if(!n)continue;for(const a of n.allies)if(a>n.id)out.push([n.id,a,this.allyExp.get(this.allyKey(n.id,a))||0])}return out}
+  /* ----- persistência: serializa / restaura a partida ----- */
+  dump(){return{gt:this.gt,mid:this.mid,tid:this.tid,econAcc:this.econAcc,winAcc:this.winAcc,started:this.started,over:this.over,
+    reg:this.regions.map(r=>[r.nat,+r.armies.toFixed(2),+r.acc.toFixed(2),(r.rail?1:0)|(r.fort?2:0)|(r.port?4:0)]),
+    nat:this.nations.map(n=>n?[n.alive?1:0,Math.round(n.gold*10)/10,[...n.allies],n.human||0,n.lastProp||0]:0),
+    allyExp:[...this.allyExp],truces:[...this.truces],emb:[...this.emb],aidCd:[...this.aidCd],
+    marches:this.marches.map(m=>({...m})),battles:this.battles.map(b=>({...b})),st:this.st}}
+  load(d){
+    this.gt=d.gt;this.mid=d.mid;this.tid=d.tid;this.econAcc=d.econAcc||0;this.winAcc=d.winAcc||0;this.started=d.started;this.over=d.over;
+    for(const n of this.nations)if(n){n.secs=[];n.cells=0}
+    this.regions.forEach((r,i)=>{const[nat,ar,acc,fl]=d.reg[i];r.nat=nat;r.armies=ar;r.acc=acc;r.rail=!!(fl&1);r.fort=!!(fl&2);r.port=!!(fl&4);r.sg=null;r.siege=null;
+      const n=this.nations[nat];n.secs.push(r);n.cells+=r.cells.length});
+    this.nations.forEach((n,i)=>{if(!n)return;const s=d.nat[i];n.alive=!!s[0];n.gold=s[1];n.allies=new Set(s[2]);n.human=s[3];n.lastProp=s[4];n.aiT=2+Math.random()*4});
+    this.allyExp=new Map(d.allyExp);this.truces=new Map(d.truces);this.emb=new Map(d.emb);this.aidCd=new Map(d.aidCd);
+    this.marches=d.marches;this.battles=d.battles;this.st=d.st;this.pend.clear();this.trades.clear();this.mk=[];this.ar=[];
+    this.last.fill(-9);this.refreshAI();this.shares()}
   botList(){const o=[];for(const n of this.nations)if(n&&n.alive&&!n.human)o.push(n.id);return o}
 }
