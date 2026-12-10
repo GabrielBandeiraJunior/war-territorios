@@ -10,6 +10,7 @@ function tone(f,t0,dur,type,vol,f2){const c=AU.ctx,o=c.createOscillator(),g=c.cr
 const SFX={
   conquer:t=>[392,523,659].forEach((f,i)=>tone(f,t+i*.07,.28,'triangle',.22)),
   lost:t=>{tone(170,t,.45,'sawtooth',.2,70)},
+  alarm:t=>{[0,.22,.44].forEach(d=>{tone(880,t+d,.14,'square',.09);tone(660,t+d+.1,.1,'square',.07)})},
   send:t=>tone(320,t,.12,'square',.05,640),
   build:t=>{tone(220,t,.08,'square',.1);tone(330,t+.08,.14,'square',.1)},
   notify:t=>{tone(660,t,.12,'sine',.22);tone(880,t+.13,.2,'sine',.22)},
@@ -593,12 +594,15 @@ function handle(m){
     case 'd':{
       gt=m.gt;
       if(m.r)for(const e of m.r)applyReg(e,false);
-      if(m.mk)for(const[id,from,to,n,nat,dur]of m.mk)marches.push({id,from,to,n,nat,t:0,dur});
+      if(m.mk)for(const[id,from,to,n,nat,dur]of m.mk){marches.push({id,from,to,n,nat,t:0,dur});
+        if(humanNat&&nat!==humanNat&&regions[to]&&regions[to].nat===humanNat&&!allied(nat,humanNat)){const t=performance.now();if(t-(chat.at||0)>4000){chat.at=t;sfx('alarm');toast(`⚠ <b>${nations[nat].name}</b> está atacando <b>${rn(regions[to])}</b> (${n} tropas)!`)}}}
       if(m.ar){const s=new Set(m.ar);for(const x of marches)if(s.has(x.id)){const b=regions[x.to];if(b&&nations[x.nat]&&visible(b))spark(b.cx,b.cy,nations[x.nat].color,6,2.2,.6)}marches=marches.filter(x=>!s.has(x.id))}
       if(m.g!==undefined){myGold=m.g;myInc=m.inc}
       break}
     case 'al':{const A=nations[m.a],B=nations[m.b];if(m.v){dropProp('al'+m.a);dropProp('al'+m.b);A.allies.add(m.b);B.allies.add(m.a);allyExp.set(akey(m.a,m.b),m.e);if(m.a===humanNat||m.b===humanNat)sfx('ally')}else{A.allies.delete(m.b);B.allies.delete(m.a);allyExp.delete(akey(m.a,m.b))}updRank();break}
-    case 'ms':{missiles.push({f:m.f,to:m.to,nat:m.nat,dur:m.dur,hit:m.hit,t0:performance.now()});if(m.nat===humanNat)regions[m.f].cd=gt+25;if(m.nat===humanNat)sfx('conquer');break}
+    case 'chat':chAdd(m);break;
+    case 'chathist':chat.log=chat.log.filter(x=>x.c!=='all');for(const x of m.h)chat.log.unshift(x);chat.log.sort((a,b)=>a.ts-b.ts);if(chat.open)chRender();break;
+    case 'ms':{if(regions[m.to]&&regions[m.to].nat===humanNat&&m.nat!==humanNat){sfx('alarm');toast(`🚀 Míssil a caminho de <b>${rn(regions[m.to])}</b>!`)}missiles.push({f:m.f,to:m.to,nat:m.nat,dur:m.dur,hit:m.hit,t0:performance.now()});if(m.nat===humanNat)regions[m.f].cd=gt+25;if(m.nat===humanNat)sfx('conquer');break}
     case 'tr':{const f=nations[m.from];addProp('tr'+m.id,m.from,`${f.name} propõe uma troca`,40,[['Ver',()=>openTrade(m.from,m),true],['Recusar',()=>send({t:'trn',id:m.id})]]);break}
     case 'lg':log(m.x);if(m.x.startsWith('★'))sfx('capital');break;
     case 'tc':{if(m.v){dropProp('truce'+m.a);dropProp('truce'+m.b)}if(m.v)truces.set(akey(m.a,m.b),m.e);else truces.delete(akey(m.a,m.b));updRank();break}
@@ -886,6 +890,7 @@ addEventListener('resize',()=>{resize()});
 addEventListener('keydown',e=>{
   if(e.target.tagName==='INPUT'||e.ctrlKey||e.metaKey||e.altKey)return;
   const k=e.key.toLowerCase(),play=phase==='play';
+  if(k==='enter'&&phase!=='menu'){chOpen(true);e.preventDefault();return}
   if(k==='escape'){selReg=null;inspectReg=null;updSector();hideMenu();tdlg.style.display='none';$('#helpov').style.display='none'}
   else if(k==='h'||k==='?'){toggleHelp()}
   else if(k==='t'){setTheme(!light)}
@@ -926,7 +931,27 @@ async function showRanking(){showOverlay('rankov');$('#rankbox').textContent='Ca
   catch{$('#rankbox').textContent='Não foi possível carregar o ranking.'}}
 function syncAudioBtns(){$('#bsfx').textContent=AU.sfx?'🔊 Efeitos':'🔇 Efeitos';$('#bmus').style.opacity=AU.mus?1:.45;$('#bmus').textContent=AU.mus?'🎵 Música':'🎵 Música (off)'}
 $('#selq').oninput=()=>updRoomBar();
-$('#bgear').onclick=()=>{const g=$('#gearbox');g.style.display=g.style.display==='none'?'block':'none'};
+$('#bgear').onclick=()=>{const g=$('#gearbox');g.style.display=g.style.display==='none'?'block':'none';if(g.style.display==='block')$('#chatbox').style.display='none'};
+/* ---------- chat ---------- */
+const chat={tab:'all',unread:0,log:[],open:false};
+const QUICK=['Aliança?','Ajuda!','Obrigado','Vou atacar ','Cuidado com ','GG'];
+function chEsc(s){return String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
+function chRender(){const el=$('#chlog');if(!el)return;const me0=me.id;
+  el.innerHTML=chat.log.filter(m=>m.c===chat.tab&&(chat.tab!=='pm'||!$('#chto').value||m.from==+$('#chto').value||m.to==+$('#chto').value)).map(m=>{const nm=m.nat&&nations[m.nat]?` <small style="color:${nations[m.nat].color}">●</small>`:'';
+    const who=m.c==='pm'?(m.from===me0?'você → '+chEsc(m.toName||'?'):chEsc(m.name)):chEsc(m.name);
+    return `<div class="m ${m.c==='ally'?'al':m.c==='pm'?'pm':''}"><b>${who}</b>${nm}: ${chEsc(m.x)}</div>`}).join('')||'<div class="m sys">Sem mensagens.</div>';
+  el.scrollTop=el.scrollHeight}
+function chBadge(){const b=$('#chatbadge');b.style.display=chat.unread?'':'none';b.textContent=chat.unread>9?'9+':chat.unread}
+function chPlayers(){const s=$('#chto'),v=s.value;s.innerHTML=players.filter(p=>p.id!==me.id).map(p=>`<option value="${p.id}">${chEsc(p.name)}</option>`).join('');if(v)s.value=v}
+function chOpen(on){chat.open=on;$('#chatbox').style.display=on?'flex':'none';if(on){$('#gearbox').style.display='none';chat.unread=0;chBadge();chPlayers();chRender();setTimeout(()=>$('#chin').focus(),50)}}
+function chSend(){const i=$('#chin'),x=i.value.trim();if(!x)return;const o={t:'chat',x,c:chat.tab};if(chat.tab==='pm'){o.to=+$('#chto').value;if(!o.to)return}send(o);i.value=''}
+function chAdd(m,hist){chat.log.push(m);if(chat.log.length>200)chat.log.shift();
+  if(chat.open){if(m.c===chat.tab)chRender();else{chat.unread++;chBadge()}}else if(!hist&&m.from!==me.id){chat.unread++;chBadge();sfx('notify')}}
+$('#bchat').onclick=()=>chOpen(!chat.open);$('#chx').onclick=()=>chOpen(false);$('#chsend').onclick=chSend;
+$('#chin').onkeydown=e=>{if(e.key==='Enter')chSend();else if(e.key==='Escape')chOpen(false);e.stopPropagation()};
+$('#chtabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{chat.tab=b.dataset.c;$('#chtabs').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));$('#chto').style.display=chat.tab==='pm'?'':'none';chPlayers();chRender()});
+$('#chto').onchange=chRender;
+$('#chquick').innerHTML=QUICK.map(q=>`<button class="alt">${q}</button>`).join('');$('#chquick').querySelectorAll('button').forEach(b=>b.onclick=()=>{const i=$('#chin');i.value+=b.textContent;i.focus();if(!b.textContent.endsWith(' '))chSend()});
 function syncMini(){const off=localStorage.getItem('war_mini')==='0';document.body.classList.toggle('nomini',off);$('#bmini').textContent=off?'🗺 Minimapa: desligado':'🗺 Minimapa: ligado'}
 $('#bmini').onclick=()=>{try{localStorage.setItem('war_mini',localStorage.getItem('war_mini')==='0'?'1':'0')}catch{}syncMini()};syncMini();
 $('#hnat').onclick=()=>{if(humanNat&&nations[humanNat]&&nations[humanNat].secs.length)focusBox(natBox[humanNat])};

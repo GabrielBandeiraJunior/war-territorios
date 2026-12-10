@@ -110,6 +110,7 @@ export class Room extends DurableObject{
       if(n&&n.alive&&!n.human){n.human=p.id;this.game.refreshAI()}
       else if(!n||n.human!==p.id)p.nat=0}
     this.send(p,{t:'init',seed:this.seed,cs:this.game.cs,cfg:this.cfg,you:p.id,tok:p.tok,ver:BUILD});
+    if(this.chatLog&&this.chatLog.length)this.send(p,{t:'chathist',h:this.chatLog});
     this.send(p,this.plMsg());
     if(this.phase==='play'||this.phase==='over')this.send(p,this.snapMsg(p));
   }
@@ -145,6 +146,12 @@ export class Room extends DurableObject{
       case 'send':if(this.phase==='play'&&n&&!g.over){const a=R[m.from|0],b=R[m.to|0],pc=+m.p;
         if(a&&b&&a.nat===p.nat&&[.25,.5,.75,1].includes(pc))g.sendTroops(a,b,pc)}break;
       case 'build':if(this.phase==='play'&&n&&!g.over){const r=R[m.r|0];if(r&&r.nat===p.nat)g.build(r,m.b)}break;
+      case 'chat':{const x=clean(m.x,240);const now=Date.now();if(!x||now-(p.ct||0)<700)break;p.ct=now;
+        const c=m.c==='ally'?'ally':m.c==='pm'?'pm':'all';const msg={t:'chat',id:this.chatId=(this.chatId||0)+1,from:p.id,name:p.name,nat:p.nat||0,c,x,ts:now};
+        if(c==='all'){(this.chatLog=this.chatLog||[]).push(msg);if(this.chatLog.length>60)this.chatLog.shift();this.all(msg)}
+        else if(c==='ally'){if(!p.nat||!this.game)break;const g=this.game;msg.to=-1;for(const q of this.players.values())if(q.nat&&(q.nat===p.nat||g.allied(q.nat,p.nat)))this.send(q,msg)}
+        else{const tq=this.players.get(m.to|0);if(!tq||tq===p)break;msg.to=tq.id;msg.toName=tq.name;this.send(p,msg);this.send(tq,msg)}
+        break}
       case 'missile':if(this.phase==='play'&&n&&!g.over)g.launchMissile(p.nat,m.r|0);break;
       case 'recruit':if(this.phase==='play'&&n&&!g.over){const r=R[m.r|0];if(r&&r.nat===p.nat)g.recruit(r)}break;
       case 'prop':if(this.phase==='play'&&n){const to=m.to|0;if(to!==p.nat)g.propose(p.nat,to)}break;

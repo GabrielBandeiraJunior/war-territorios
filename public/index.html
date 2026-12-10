@@ -98,6 +98,9 @@ input.tx{background:#0f2236;border:1px solid #2c425c;color:#fff;padding:8px;bord
 .stt{border-collapse:collapse;font-size:12.5px;max-width:720px;width:100%}
 .stt th,.stt td{padding:4px 8px;text-align:right;border-bottom:1px solid #1b3350}.stt th:first-child,.stt td:first-child,.stt th:nth-child(2):last-child{text-align:left}
 .stt th{color:#7c93ad;font-weight:700;font-size:11px}.stt tr.me{background:#17304a}
+#chatbox{position:absolute;left:10px;bottom:56px;z-index:8;width:min(320px,92vw);display:flex;flex-direction:column;gap:6px}#chlog{height:190px;overflow:auto;font-size:12.5px;line-height:1.35;background:#06111d;border-radius:6px;padding:6px;user-select:text}
+#chlog .m{margin-bottom:3px;word-break:break-word}#chlog .m b{color:#ffd84a}#chlog .m.al b{color:#7dffb0}#chlog .m.pm b{color:#e69cff}#chlog .m.sys{color:#7c93ad}
+#chquick{display:flex;flex-wrap:wrap;gap:3px}#chquick button{padding:2px 7px;font-size:11px}
 #gearbox{position:absolute;left:10px;bottom:56px;z-index:8;width:230px}body.nomini #mini{display:none!important}#hnat{cursor:pointer}#hnat:hover{text-decoration:underline}
 #sellist div{padding:3px 6px;border-radius:5px;cursor:pointer;font-size:13px;color:#cfe0f3}#sellist div:hover{background:#1b3350}#sellist small{color:#7c93ad}
 @media (pointer:coarse){button{min-height:38px}#tools button{min-width:42px}#sellist div{padding:9px 8px}}
@@ -142,8 +145,12 @@ body.light #hostinfo{background:#e3f6ec;border-color:#5db187;color:#1d5a3a}body.
 <div id="stage"><canvas id="c"></canvas></div>
 <div id="tip"></div>
 <canvas id="mini" width="360" height="142" title="Minimapa (clique ou arraste para mover)"></canvas>
-<div id="tools"><button id="btheme" class="alt" title="Tema claro/escuro (T)">☀</button><button id="bgear" class="alt" title="Configurações (gráficos, áudio, minimapa)">⚙</button><button id="bfull" class="alt" title="Tela cheia">⛶</button><button id="bhelp" class="alt" title="Como jogar (H)">?</button><button id="bzin" class="alt" title="Aproximar (+)">+</button><button id="bzout" class="alt" title="Afastar (−)">−</button><button id="sidebtn" class="alt" title="Painel">☰</button></div>
+<div id="tools"><button id="btheme" class="alt" title="Tema claro/escuro (T)">☀</button><button id="bchat" class="alt" title="Chat (Enter)" style="position:relative">💬<span id="chatbadge" style="display:none;position:absolute;top:-5px;right:-5px;background:#e04646;color:#fff;border-radius:9px;font-size:10px;padding:1px 5px"></span></button><button id="bgear" class="alt" title="Configurações (gráficos, áudio, minimapa)">⚙</button><button id="bfull" class="alt" title="Tela cheia">⛶</button><button id="bhelp" class="alt" title="Como jogar (H)">?</button><button id="bzin" class="alt" title="Aproximar (+)">+</button><button id="bzout" class="alt" title="Afastar (−)">−</button><button id="sidebtn" class="alt" title="Painel">☰</button></div>
 
+<div id="chatbox" class="panel" style="display:none"><div style="display:flex;gap:4px;align-items:center"><div class="seg" id="chtabs"><button class="alt on" data-c="all">Sala</button><button class="alt" data-c="ally">Aliados</button><button class="alt" data-c="pm">Privado</button></div><select id="chto" style="display:none;max-width:110px"></select><button id="chx" class="alt" style="margin-left:auto;padding:2px 8px">✕</button></div>
+  <div id="chlog"></div>
+  <div id="chquick"></div>
+  <div style="display:flex;gap:4px"><input id="chin" maxlength="240" placeholder="Mensagem…" style="flex:1;min-width:0"><button id="chsend">Enviar</button></div></div>
 <div id="gearbox" class="panel" style="display:none"><div class="big" style="font-size:15px;font-weight:800;color:#fff">⚙ Configurações</div>
   <div style="font-size:11px;color:#8aa2bd;margin:6px 0 3px">GRÁFICOS (só neste dispositivo)</div><div class="seg gfxseg"><button class="alt" data-g="baixo">Baixo</button><button class="alt" data-g="medio">Médio</button><button class="alt" data-g="alto">Alto</button></div>
   <div style="font-size:11px;color:#8aa2bd;margin:8px 0 3px">ÁUDIO</div><div style="display:flex;gap:6px"><button id="bsfx" class="alt" title="Efeitos sonoros">🔊 Efeitos</button><button id="bmus" class="alt" title="Música ambiente">🎵 Música</button></div>
