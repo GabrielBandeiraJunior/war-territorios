@@ -639,12 +639,12 @@ function updRoomBar(){
   if(phase!=='room'&&phase!=='select'){$('#selbar').style.display='none';return}
   $('#selbar').style.display='flex';
   const n=humanNat?nations[humanNat]:null;
-  $('#selmsg').textContent=phase==='select'?`Escolha sua nação · ${Math.max(0,Math.ceil(selT))}s`:`Sala ${cfg.name||''} · aguardando`;
+  $('#selmsg').textContent=phase==='select'?`Escolha sua nação · ${Math.max(0,Math.ceil(selT))}s`:cfg.botsOnly?`Sala ${cfg.name||''} · modo só bots`:`Sala ${cfg.name||''} · aguardando`;
   const list=players.map(p=>`<span style="color:${p.nat?'#ffd84a':'#9db4cd'}">${p.name}${p.nat?' → '+nations[p.nat].name:''}${p.host?' ★':''}</span>`).join(' · ');
-  $('#selsub').innerHTML=(n?`Sua nação: <b style="color:#fff">${n.name}</b> (${n.secs.length} setores). `:'Clique num país para escolher. ')+`<div style="margin-top:4px">${list}</div>`;
+  $('#selsub').innerHTML=(cfg.botsOnly?'<b style="color:#ffd84a">Modo só bots:</b> os bots jogam sozinhos até um dominar 100% do mundo. Você assiste. ':n?`Sua nação: <b style="color:#fff">${n.name}</b> (${n.secs.length} setores). `:'Clique num país para escolher. ')+`<div style="margin-top:4px">${list}</div>`;
   $('#selgo').style.display=isHost&&phase==='room'?'':'none';
   $('#selskip').style.display=isHost&&phase==='select'?'':'none';
-  $('#selhint').textContent=phase==='room'?(isHost?'Você é o anfitrião: inicie quando todos entrarem.':'Aguardando o anfitrião iniciar.'):'Quem não escolher recebe uma nação aleatória; o resto fica com bots.';
+  $('#selhint').textContent=phase==='room'?(isHost?(cfg.botsOnly?'Você é o anfitrião: inicie quando quiser (todos assistem).':'Você é o anfitrião: inicie quando todos entrarem.'):'Aguardando o anfitrião iniciar.'):'Quem não escolher recebe uma nação aleatória; o resto fica com bots.';
   $('#link').textContent=(hostBase||location.origin)+'/?r='+cfg.id;
 }
 function updHud(){
@@ -784,7 +784,7 @@ async function join(id,spec){
   history.replaceState(null,'','/?r='+id);
 }
 async function createRoom(){
-  const body={name:$('#roomName').value,style:'pixels',bots:document.querySelector('#botSeg .on').dataset.b==='1',goal:+$('#goal').value,fog:document.querySelector('#fogSeg .on').dataset.f==='1'};
+  const body={name:$('#roomName').value,style:'pixels',bots:document.querySelector('#botSeg .on').dataset.b==='1',goal:+$('#goal').value,fog:document.querySelector('#fogSeg .on').dataset.f==='1',botsOnly:document.querySelector('#modeSeg .on').dataset.m==='1'};
   $('#create').disabled=true;
   try{const r=await (await fetch('/api/rooms',{method:'POST',body:JSON.stringify(body)})).json();join(r.id)}catch{toMenu('Falha ao criar sala.')}
   $('#create').disabled=false;
@@ -887,6 +887,7 @@ addEventListener('keydown',e=>{
 function syncPct(){document.querySelectorAll('#pcts button').forEach(b=>b.classList.toggle('on',+b.dataset.p/100===pct))}
 document.querySelectorAll('#pcts button').forEach(b=>b.onclick=()=>{pct=+b.dataset.p/100;syncPct()});
 document.querySelectorAll('#fogSeg button').forEach(b=>b.onclick=()=>document.querySelectorAll('#fogSeg button').forEach(x=>x.classList.toggle('on',x===b)));
+document.querySelectorAll('#modeSeg button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#modeSeg button').forEach(x=>x.classList.toggle('on',x===b));const bo=b.dataset.m==='1';$('#goal').disabled=bo;if(bo){$('#goal').value=80;$('#goalv').textContent='100'}else $('#goalv').textContent=$('#goal').value});
 document.querySelectorAll('#botSeg button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#botSeg button').forEach(x=>x.classList.toggle('on',x===b))});
 $('#goal').oninput=()=>$('#goalv').textContent=$('#goal').value;
 $('#create').onclick=createRoom;$('#selgo').onclick=()=>send({t:'start'});$('#selskip').onclick=()=>send({t:'skip'});

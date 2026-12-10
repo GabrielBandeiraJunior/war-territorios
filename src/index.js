@@ -44,7 +44,8 @@ export class Room extends DurableObject{
     if(u.pathname==='/init'){
       if(this.cfg)return json({ok:1});
       const c=await req.json();
-      this.cfg={id:clean(c.id,12),name:clean(c.name,24)||'Sala',bots:!!c.bots,goal:Math.max(25,Math.min(80,+c.goal||40)),style:'pixels',fog:!!c.fog};
+      const bo=!!c.botsOnly; // modo só bots: ninguém joga, os bots lutam sozinhos até um dominar 100% do mundo
+      this.cfg={id:clean(c.id,12),name:clean(c.name,24)||'Sala',bots:bo||!!c.bots,goal:bo?100:Math.max(25,Math.min(80,+c.goal||40)),style:'pixels',fog:bo?false:!!c.fog,botsOnly:bo};
       this.newGame();this.save();this.reportLobby();return json({ok:1});
     }
     if(u.pathname==='/check'){
@@ -61,7 +62,7 @@ export class Room extends DurableObject{
       const pair=new WebSocketPair(),[client,server]=Object.values(pair);
       server.accept();
       if(p){try{p.ws?.close(4000,'outra aba')}catch{}}
-      else{p={id:this.nextId++,tok,nat:0,host:false,ws:null,on:false,name:'',n:0,t:0,spec:u.searchParams.get('spec')==='1'};this.players.set(p.id,p)}
+      else{p={id:this.nextId++,tok,nat:0,host:false,ws:null,on:false,name:'',n:0,t:0,spec:u.searchParams.get('spec')==='1'||!!this.cfg.botsOnly};this.players.set(p.id,p)}
       p.name=clean(u.searchParams.get('name'),16)||('Jogador '+p.id);if(u.searchParams.get('spec')==='1')p.spec=true;p.ws=server;p.on=true;
       if(!this.hostPlayer()||!this.hostPlayer().on)this.setHost(p);
       server.addEventListener('message',e=>this.onMsg(p,server,e.data));
@@ -137,7 +138,7 @@ export class Room extends DurableObject{
           p.nat=id;this.broadcastPl()}
         // com a partida em andamento ninguém entra: quem chega depois (ou é eliminado) só assiste
         break}
-      case 'start':if(p.host&&this.phase==='lobby'){this.phase='select';this.selT=SELECT_TIME;this.broadcastPl();this.reportLobby()}break;
+      case 'start':if(p.host&&this.phase==='lobby'){if(this.cfg.botsOnly){for(const q of this.players.values())q.spec=true;this.beginMatch();break}this.phase='select';this.selT=SELECT_TIME;this.broadcastPl();this.reportLobby()}break;
       case 'skip':if(p.host&&this.phase==='select'){this.selT=0}break;
       case 'again':if(p.host&&this.phase==='over'){this.newGame();this.all({t:'init',seed:this.seed,cs:this.game.cs,cfg:this.cfg,you:0});
         for(const q of this.players.values())this.send(q,{t:'init',seed:this.seed,cs:this.game.cs,cfg:this.cfg,you:q.id});this.broadcastPl();this.reportLobby();this.save()}break;
