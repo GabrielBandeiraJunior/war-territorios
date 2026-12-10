@@ -145,6 +145,7 @@ export class Room extends DurableObject{
       case 'send':if(this.phase==='play'&&n&&!g.over){const a=R[m.from|0],b=R[m.to|0],pc=+m.p;
         if(a&&b&&a.nat===p.nat&&[.25,.5,.75,1].includes(pc))g.sendTroops(a,b,pc)}break;
       case 'build':if(this.phase==='play'&&n&&!g.over){const r=R[m.r|0];if(r&&r.nat===p.nat)g.build(r,m.b)}break;
+      case 'missile':if(this.phase==='play'&&n&&!g.over)g.launchMissile(p.nat,m.r|0);break;
       case 'recruit':if(this.phase==='play'&&n&&!g.over){const r=R[m.r|0];if(r&&r.nat===p.nat)g.recruit(r)}break;
       case 'prop':if(this.phase==='play'&&n){const to=m.to|0;if(to!==p.nat)g.propose(p.nat,to)}break;
       case 'acc':if(this.phase==='play'&&n)g.accept(m.from|0,p.nat);break;

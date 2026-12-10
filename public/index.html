@@ -98,6 +98,8 @@ input.tx{background:#0f2236;border:1px solid #2c425c;color:#fff;padding:8px;bord
 .stt{border-collapse:collapse;font-size:12.5px;max-width:720px;width:100%}
 .stt th,.stt td{padding:4px 8px;text-align:right;border-bottom:1px solid #1b3350}.stt th:first-child,.stt td:first-child,.stt th:nth-child(2):last-child{text-align:left}
 .stt th{color:#7c93ad;font-weight:700;font-size:11px}.stt tr.me{background:#17304a}
+#gearbox{position:absolute;left:10px;bottom:56px;z-index:8;width:230px}body.nomini #mini{display:none!important}#hnat{cursor:pointer}#hnat:hover{text-decoration:underline}
+#sellist div{padding:3px 6px;border-radius:5px;cursor:pointer;font-size:13px;color:#cfe0f3}#sellist div:hover{background:#1b3350}#sellist small{color:#7c93ad}
 #tools{position:absolute;left:10px;bottom:10px;display:flex;gap:6px;z-index:7}
 #tools button{padding:6px 10px;font-size:15px;line-height:1}
 #sidebtn{display:none}
@@ -138,15 +140,19 @@ body.light #hostinfo{background:#e3f6ec;border-color:#5db187;color:#1d5a3a}body.
 <div id="stage"><canvas id="c"></canvas></div>
 <div id="tip"></div>
 <canvas id="mini" width="360" height="142" title="Minimapa (clique ou arraste para mover)"></canvas>
-<div id="tools"><button id="btheme" class="alt" title="Tema claro/escuro (T)">☀</button><button id="bsfx" class="alt" title="Efeitos sonoros">🔊</button><button id="bmus" class="alt" title="Música ambiente">🎵</button><button id="bfull" class="alt" title="Tela cheia">⛶</button><button id="bhelp" class="alt" title="Como jogar (H)">?</button><button id="bzin" class="alt" title="Aproximar (+)">+</button><button id="bzout" class="alt" title="Afastar (−)">−</button><button id="sidebtn" class="alt" title="Painel">☰</button></div>
+<div id="tools"><button id="btheme" class="alt" title="Tema claro/escuro (T)">☀</button><button id="bgear" class="alt" title="Configurações (gráficos, áudio, minimapa)">⚙</button><button id="bfull" class="alt" title="Tela cheia">⛶</button><button id="bhelp" class="alt" title="Como jogar (H)">?</button><button id="bzin" class="alt" title="Aproximar (+)">+</button><button id="bzout" class="alt" title="Afastar (−)">−</button><button id="sidebtn" class="alt" title="Painel">☰</button></div>
 
+<div id="gearbox" class="panel" style="display:none"><div class="big" style="font-size:15px;font-weight:800;color:#fff">⚙ Configurações</div>
+  <div style="font-size:11px;color:#8aa2bd;margin:6px 0 3px">GRÁFICOS (só neste dispositivo)</div><div class="seg gfxseg"><button class="alt" data-g="baixo">Baixo</button><button class="alt" data-g="medio">Médio</button><button class="alt" data-g="alto">Alto</button></div>
+  <div style="font-size:11px;color:#8aa2bd;margin:8px 0 3px">ÁUDIO</div><div style="display:flex;gap:6px"><button id="bsfx" class="alt" title="Efeitos sonoros">🔊 Efeitos</button><button id="bmus" class="alt" title="Música ambiente">🎵 Música</button></div>
+  <div style="font-size:11px;color:#8aa2bd;margin:8px 0 3px">MAPA</div><div style="display:flex;gap:6px"><button id="bmini" class="alt">🗺 Minimapa: ligado</button></div></div>
 <div id="hud" class="panel">
   <span id="hnat"></span>
   <span class="st">Ouro <b id="hgold">0</b> <small id="hinc"></small></span>
   <span class="st">Tropas <b id="htroops">0</b></span>
   <span class="st">Mundo <b id="hshare">0%</b> <small id="hgoal"></small></span>
   <span class="st">Tempo <b id="htime">0:00</b></span>
-  <span style="display:flex;gap:4px"><span class="seg gfxseg" title="Gráficos" style="gap:2px"><button class="alt" data-g="baixo" style="padding:4px 7px;font-size:11px">B</button><button class="alt" data-g="medio" style="padding:4px 7px;font-size:11px">M</button><button class="alt" data-g="alto" style="padding:4px 7px;font-size:11px">A</button></span><button id="specbtn" class="alt" style="display:none">Só assistir</button><button id="menu" class="alt">Sair</button></span>
+  <span style="display:flex;gap:4px"><button id="specbtn" class="alt" style="display:none">Só assistir</button><button id="menu" class="alt">Sair</button></span>
 </div>
 
 <div id="side">
@@ -160,6 +166,7 @@ body.light #hostinfo{background:#e3f6ec;border-color:#5db187;color:#1d5a3a}body.
   <div class="big" id="selmsg"></div>
   <div id="selsub" style="color:#9db4cd;font-size:13px"></div>
   <div id="selhint" style="color:#7c93ad;font-size:12px"></div>
+  <div id="selpickbox" style="width:100%;max-width:340px"><input id="selq" placeholder="🔎 Buscar país na lista…" style="width:100%"><div id="sellist" style="max-height:150px;overflow:auto;text-align:left;margin-top:4px"></div></div>
   <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center"><span id="link"></span><button id="copy" class="alt" style="padding:2px 8px;font-size:11px">Copiar link</button></div>
   <div style="display:flex;gap:6px"><button id="selgo">Iniciar partida</button><button id="selskip" class="alt">Começar agora</button><button id="leave" class="alt">Sair da sala</button></div>
 </div>

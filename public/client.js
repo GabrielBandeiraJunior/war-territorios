@@ -36,7 +36,7 @@ setInterval(()=>{if(!AU.mus||!AU.ctx||document.hidden)return;const t=AU.ctx.curr
 addEventListener('pointerdown',()=>{if(AU.sfx||AU.mus)auCtx()},{once:true});
 let S=4,FW=W*S,FH=H*S,NF=FW*FH;
 const $=q=>document.querySelector(q),sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const COST={rail:40,fort:90,port:70},RECRUIT={n:10,gold:3},SZ=30;
+const COST={rail:40,fort:90,port:70,silo:120,aa:100},MISS={cost:40,R:60,AAR:30},missiles=[],RECRUIT={n:10,gold:3},SZ=30;
 let NN=0,regions=[],nations=[],natBox=[],totalLand=0,style='pixels',spectOnly=false;
 const LAND=new Uint16Array(W*H),reg=new Int16Array(W*H),disp=new Uint16Array(W*H);
 let warpX=null,warpY=null;
@@ -417,6 +417,12 @@ function drawWorld(now){ // desenha uma cópia do mundo (cam.x já deslocado par
       if(gfx!=='baixo'){for(let j=1;j<=4;j++){const fj=Math.max(0,f-.035*j),tx=ax+(bx-ax)*fj,ty=ay+(by-ay)*fj;ctx.beginPath();ctx.arc(tx,ty,rr*(1-j*.17),0,7);ctx.globalAlpha=.36-j*.07;ctx.fillStyle=nations[m.nat].color;ctx.fill()}ctx.globalAlpha=1}
       ctx.beginPath();ctx.arc(x,y,rr,0,7);ctx.fillStyle=nations[m.nat].color;ctx.fill();ctx.lineWidth=mine?2.5:1.5;ctx.strokeStyle=mine?'#ffd84a':'#fff';ctx.stroke();
       if(rr>=6){ctx.fillStyle='#fff';ctx.font=`700 ${rr}px system-ui`;ctx.fillText(m.n,x,y+.5)}}}
+    {const sr=inspectReg||selReg;if(sr&&sr.nat===humanNat&&(sr.silo||sr.aa)){const R0=sr.silo?MISS.R:MISS.AAR;ctx.beginPath();ctx.arc(sr.cx*k+cam.x,sr.cy*k+cam.y,R0*k,0,7);ctx.setLineDash([8,6]);ctx.lineWidth=2;ctx.strokeStyle=sr.silo?'rgba(255,90,70,.8)':'rgba(80,190,255,.8)';ctx.stroke();ctx.setLineDash([]);ctx.fillStyle=sr.silo?'rgba(255,90,70,.07)':'rgba(80,190,255,.07)';ctx.fill()}}
+    const tnow=performance.now();for(let i=missiles.length-1;i>=0;i--){const q=missiles[i],a=regions[q.f],b=regions[q.to],f=(tnow-q.t0)/1000/q.dur;
+      if(f>=1){const bx=(b.cx)*k+cam.x,by=b.cy*k+cam.y;ring(b.cx,b.cy,q.hit?'#ff7a3a':'#5ad2ff',6);spark(b.cx,b.cy,q.hit?'#ffb03a':'#5ad2ff',24,4,1);sfx(q.hit?'lost':'build');missiles.splice(i,1);continue}
+      const dxw=wdx(a.cx,b.cx),ax=a.cx*k+cam.x,ay=a.cy*k+cam.y,bx=ax+dxw*k,by=b.cy*k+cam.y,x=ax+(bx-ax)*f,y=ay+(by-ay)*f-Math.sin(Math.PI*f)*Math.hypot(bx-ax,by-ay)*.18;
+      ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.strokeStyle='rgba(255,120,60,.35)';ctx.lineWidth=1.5;ctx.setLineDash([3,5]);ctx.stroke();ctx.setLineDash([]);
+      ctx.font='18px system-ui';ctx.fillText('🚀',x,y)}
   }
   if(phase==='play'||phase==='over'){
     for(const r of regions){if(!visible(r))continue;
@@ -425,7 +431,7 @@ function drawWorld(now){ // desenha uma cópia do mundo (cam.x já deslocado par
       const rr=Math.min(14,k*Math.sqrt(r.cells.length)*.32);if(rr<(gfx==='baixo'?8:6))continue;const x=r.cx*k+cam.x,y=r.cy*k+cam.y;
       ctx.beginPath();ctx.arc(x,y,rr,0,7);ctx.fillStyle='rgba(8,16,28,.82)';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=r.nat===humanNat?'#ffd84a':nations[r.nat].color;ctx.stroke();
       ctx.fillStyle='#fff';ctx.font=`700 ${rr*1.05}px system-ui`;ctx.fillText(Math.floor(r.armies),x,y+.5);
-      if(rr>=9&&(r.rail||r.fort||r.port)){ctx.font=`${rr*.9}px system-ui`;ctx.fillText((r.fort?'🛡':'')+(r.port?'⚓':'')+(r.rail?'🚆':''),x,y+rr+7)}}
+      if(rr>=9&&(r.rail||r.fort||r.port||r.silo||r.aa)){ctx.font=`${rr*.9}px system-ui`;ctx.fillText((r.fort?'🛡':'')+(r.port?'⚓':'')+(r.rail?'🚆':'')+(r.silo?'🚀':'')+(r.aa?'📡':''),x,y+rr+7)}}
   }
   if(ord){const k=cam.k,nc=wx=>{const s0=wx*k+cam.x;return s0+Math.round((ord.x-s0)/(W*k))*W*k},sx=nc(ord.src.cx),sy=ord.src.cy*k+cam.y,tr=regionAt({clientX:ord.x,clientY:ord.y}),ok=tr&&tr!==ord.src,ex=ok?nc(tr.cx):ord.x,ey=ok?tr.cy*k+cam.y:ord.y;
     ctx.save();ctx.lineCap='round';ctx.strokeStyle=ok?(tr.nat===humanNat?'#6ee7a0':'#ff6b5a'):'rgba(255,255,255,.55)';ctx.fillStyle=ctx.strokeStyle;ctx.lineWidth=4;ctx.setLineDash([10,7]);ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(ex,ey);ctx.stroke();ctx.setLineDash([]);
@@ -495,15 +501,15 @@ function stepSieges(dt){
     else if(!s.conq&&s.idx===0&&s.target===0)r.siege=null}
 }
 function applyReg(e,instant){
-  const[id,nat,arm,fl,so,fr]=e,r=regions[id],oldFl=(r.rail?1:0)|(r.fort?2:0)|(r.port?4:0),oldNat=r.nat;
+  const[id,nat,arm,fl,so,fr]=e,r=regions[id],oldFl=(r.rail?1:0)|(r.fort?2:0)|(r.port?4:0)|(r.silo?8:0)|(r.aa?16:0),oldNat=r.nat;
   if(!instant&&nat!==oldNat&&nations[nat]&&visible(r)){ring(r.cx,r.cy,nations[nat].color,Math.sqrt(r.cells.length)*.9+1);spark(r.cx,r.cy,nations[nat].color,16,3.2,.9)}
-  if(!instant){if(nat!==oldNat){if(nat===humanNat)sfx('conquer');else if(oldNat===humanNat)sfx('lost')}else if(nat===humanNat&&(fl&~oldFl&7))sfx('build')}
+  if(!instant){if(nat!==oldNat){if(nat===humanNat)sfx('conquer');else if(oldNat===humanNat)sfx('lost')}else if(nat===humanNat&&(fl&~oldFl&31))sfx('build')}
   if(!instant&&nat!==oldNat&&humanNat&&nations[nat]){ // avisos de captura (seu setor perdido / setor inimigo conquistado por você)
     const nm=rn(r);let msg=null,cls='';
     if(oldNat===humanNat)msg=`⚠ Seu setor <b>${nm}</b> foi capturado por ${nations[nat].name}!`;
     else if(nat===humanNat)msg=`✔ Você capturou <b>${nm}</b>${oldNat&&nations[oldNat]?' de '+nations[oldNat].name:''}!`;
     if(msg){log(msg);const t=performance.now();if(t-(applyReg.tt||0)>600){applyReg.tt=t;toast(msg)}}}
-  r.armies=arm;r.rail=!!(fl&1);r.fort=!!(fl&2);r.port=!!(fl&4);
+  r.armies=arm;r.rail=!!(fl&1);r.fort=!!(fl&2);r.port=!!(fl&4);r.silo=!!(fl&8);r.aa=!!(fl&16);
   {const fg=arm<0;if(fg!==!!r.fg){r.fg=fg;if(fogOn&&fDisp){pixRow=0;mapDirty=true}}}
   if(nat!==r.nat){
     if(instant){r.siege=null;setOwner(r,nat);for(const c of r.cells)flip(c,nat);return}
@@ -590,6 +596,7 @@ function handle(m){
       if(m.g!==undefined){myGold=m.g;myInc=m.inc}
       break}
     case 'al':{const A=nations[m.a],B=nations[m.b];if(m.v){dropProp('al'+m.a);dropProp('al'+m.b);A.allies.add(m.b);B.allies.add(m.a);allyExp.set(akey(m.a,m.b),m.e);if(m.a===humanNat||m.b===humanNat)sfx('ally')}else{A.allies.delete(m.b);B.allies.delete(m.a);allyExp.delete(akey(m.a,m.b))}updRank();break}
+    case 'ms':{missiles.push({f:m.f,to:m.to,nat:m.nat,dur:m.dur,hit:m.hit,t0:performance.now()});if(m.nat===humanNat)regions[m.f].cd=gt+25;if(m.nat===humanNat)sfx('conquer');break}
     case 'tr':{const f=nations[m.from];addProp('tr'+m.id,m.from,`${f.name} propõe uma troca`,40,[['Ver',()=>openTrade(m.from,m),true],['Recusar',()=>send({t:'trn',id:m.id})]]);break}
     case 'lg':log(m.x);if(m.x.startsWith('★'))sfx('capital');break;
     case 'tc':{if(m.v){dropProp('truce'+m.a);dropProp('truce'+m.b)}if(m.v)truces.set(akey(m.a,m.b),m.e);else truces.delete(akey(m.a,m.b));updRank();break}
@@ -643,6 +650,9 @@ function updRoomBar(){
   const list=players.map(p=>`<span style="color:${p.nat?'#ffd84a':'#9db4cd'}">${p.name}${p.nat?' → '+nations[p.nat].name:''}${p.host?' ★':''}</span>`).join(' · ');
   $('#selsub').innerHTML=(cfg.botsOnly?'<b style="color:#ffd84a">Modo só bots:</b> os bots jogam sozinhos até um dominar 100% do mundo. Você assiste. ':n?`Sua nação: <b style="color:#fff">${n.name}</b> (${n.secs.length} setores). `:'Clique num país para escolher. ')+`<div style="margin-top:4px">${list}</div>`;
   $('#selgo').style.display=isHost&&phase==='room'?'':'none';
+  {const bo=!!cfg.botsOnly;$('#selpickbox').style.display=bo?'none':'';if(!bo){const q=($('#selq').value||'').toLowerCase();
+    $('#sellist').innerHTML=nations.filter(n=>n&&n.alive&&n.secs.length>=2&&!n.pl&&n.name.toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name)).map(n=>`<div data-pk="${n.id}"><span class="dot" style="background:${n.color}"></span> ${n.name} <small>${n.secs.length} setores</small></div>`).join('')||'<div style="cursor:default">Nenhum país livre</div>';
+    $('#sellist').querySelectorAll('[data-pk]').forEach(d=>d.onclick=()=>{send({t:'pick',nat:+d.dataset.pk});const n=nations[+d.dataset.pk];if(n&&n.secs.length)focusBox(natBox[n.id])})}}
   $('#selskip').style.display=isHost&&phase==='select'?'':'none';
   $('#selhint').textContent=phase==='room'?(isHost?(cfg.botsOnly?'Você é o anfitrião: inicie quando quiser (todos assistem).':'Você é o anfitrião: inicie quando todos entrarem.'):'Aguardando o anfitrião iniciar.'):'Quem não escolher recebe uma nação aleatória; o resto fica com bots.';
   $('#link').textContent=(hostBase||location.origin)+'/?r='+cfg.id;
@@ -666,17 +676,21 @@ function updSector(){
   let h=`<div class="t"><span class="dot" style="background:${n.color}"></span>${n.name} · ${rn(r)}${n.pl?` · 👤 ${n.pl}`:n.bot?' · 🤖':''}</div>
   ${r.cap?`<div style="color:#ffd84a">★ Capital${r.capName?' · '+r.capName:''} <small style="color:#8aa2bd">(+ouro, +tropas; perdê-la custa 25% das tropas e metade do ouro)</small></div>`:''}
   <div>Tropas <b>${r.armies<0?'?':Math.floor(r.armies)}</b> · ${r.cells.length} células${r.coastal?' · litoral':''}${r.fg?' · 🌫 fora de visão':''}</div>
-  <div style="font-size:12px;color:#8aa2bd">${r.rail?'🚆 Trilho ':''}${r.fort?'🛡 Fortaleza ':''}${r.port?'⚓ Porto':''}${!r.rail&&!r.fort&&!r.port?'Sem construções':''}</div>`;
+  <div style="font-size:12px;color:#8aa2bd">${r.rail?'🚆 Trilho ':''}${r.fort?'🛡 Fortaleza ':''}${r.port?'⚓ Porto ':''}${r.silo?'🚀 Silo ':''}${r.aa?'📡 Antiaéreo':''}${!r.rail&&!r.fort&&!r.port&&!r.silo&&!r.aa?'Sem construções':''}</div>`;
+  if(!mine&&humanNat&&!spectOnly&&!allied(r.nat,humanNat)){const sil=nations[humanNat].secs.filter(s=>s.silo);if(sil.length){const dm=Math.min(...sil.map(s=>Math.hypot(wdx(s.cx,r.cx),s.cy-r.cy)));const ok=dm<=MISS.R,rd=sil.some(s=>(s.cd||0)<=gt&&Math.hypot(wdx(s.cx,r.cx),s.cy-r.cy)<=MISS.R);
+    h+=`<div class="row"><button data-ms ${!ok||!rd||Math.floor(myGold)<MISS.cost?'disabled':''} title="Destrói as construções do setor (antiaéreo inimigo pode abater). Alcance ${MISS.R}.">🚀 Lançar míssil ${MISS.cost}</button></div><div style="font-size:11px;color:#7c93ad">${ok?(rd?'Alvo dentro do alcance.':'Silo recarregando…'):'Fora do alcance do seu silo mais próximo ('+Math.round(dm)+' > '+MISS.R+').'}</div>`}}
   if(mine){const g=Math.floor(myGold);
     h+=`<div class="row"><button data-rc ${g<RECRUIT.gold?'disabled':''} title="Compra até ${RECRUIT.n} tropas para este setor (${RECRUIT.gold} de ouro cada, sem limite por setor)">⚔ Recrutar +${RECRUIT.n} tropas · ${RECRUIT.n*RECRUIT.gold} ouro</button></div>`+
     `<div class="row">`+
       `<button data-b="rail" ${r.rail||g<COST.rail?'disabled':''}>Trilho ${COST.rail}</button>`+
       `<button data-b="fort" ${r.fort||g<COST.fort?'disabled':''}>Fortaleza ${COST.fort}</button>`+
       `<button data-b="port" ${r.port||!r.coastal||g<COST.port?'disabled':''}>Porto ${COST.port}</button></div>
+    <div class="row"><button data-b="silo" ${r.silo||g<COST.silo?'disabled':''} title="Lança mísseis que destroem construções (alcance ${MISS.R})">🚀 Silo ${COST.silo}</button><button data-b="aa" ${r.aa||g<COST.aa?'disabled':''} title="Abate mísseis contra setores seus e aliados num raio de ${MISS.AAR}">📡 Antiaéreo ${COST.aa}</button></div>
     <div style="font-size:11px;color:#7c93ad;margin-top:6px">Trilho: +50% tropas e envio instantâneo entre setores ligados. Fortaleza: defesa +1 e mais tropas. Porto: ouro e alcance marítimo.</div>`}
   el.innerHTML=h;
   el.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>build(r,b.dataset.b));
   el.querySelectorAll('[data-rc]').forEach(b=>b.onclick=()=>recruit(r));
+  el.querySelectorAll('[data-ms]').forEach(b=>b.onclick=()=>send({t:'missile',r:r.id}));
   el.querySelectorAll('[data-take]').forEach(b=>b.onclick=()=>send({t:'pick',nat:+b.dataset.take}));
 }
 function updRank(){
@@ -907,7 +921,12 @@ async function showRanking(){showOverlay('rankov');$('#rankbox').textContent='Ca
   try{const l=await (await fetch('/api/ranking')).json();
     $('#rankbox').innerHTML=l.length?'<table class="stt"><tr><th>#</th><th>Jogador</th><th>Vitórias</th><th>Partidas</th><th>Setores conquistados</th></tr>'+l.map((r,i)=>`<tr><td>${i+1}</td><td>${r.n}</td><td>${r.w}</td><td>${r.g}</td><td>${r.c}</td></tr>`).join('')+'</table>':'<div style="color:#7c93ad">Ninguém no ranking ainda. Só contam partidas com 2 ou mais jogadores.</div>'}
   catch{$('#rankbox').textContent='Não foi possível carregar o ranking.'}}
-function syncAudioBtns(){$('#bsfx').textContent=AU.sfx?'🔊':'🔇';$('#bmus').style.opacity=AU.mus?1:.45}
+function syncAudioBtns(){$('#bsfx').textContent=AU.sfx?'🔊 Efeitos':'🔇 Efeitos';$('#bmus').style.opacity=AU.mus?1:.45;$('#bmus').textContent=AU.mus?'🎵 Música':'🎵 Música (off)'}
+$('#selq').oninput=()=>updRoomBar();
+$('#bgear').onclick=()=>{const g=$('#gearbox');g.style.display=g.style.display==='none'?'block':'none'};
+function syncMini(){const off=localStorage.getItem('war_mini')==='0';document.body.classList.toggle('nomini',off);$('#bmini').textContent=off?'🗺 Minimapa: desligado':'🗺 Minimapa: ligado'}
+$('#bmini').onclick=()=>{try{localStorage.setItem('war_mini',localStorage.getItem('war_mini')==='0'?'1':'0')}catch{}syncMini()};syncMini();
+$('#hnat').onclick=()=>{if(humanNat&&nations[humanNat]&&nations[humanNat].secs.length)focusBox(natBox[humanNat])};
 $('#bsfx').onclick=()=>{AU.sfx=!AU.sfx;try{localStorage.setItem('war_sfx',AU.sfx?'1':'0')}catch{}if(AU.sfx)sfx('notify');syncAudioBtns()};
 $('#bmus').onclick=()=>{AU.mus=!AU.mus;try{localStorage.setItem('war_mus',AU.mus?'1':'0')}catch{}if(AU.mus)auCtx();syncAudioBtns()};syncAudioBtns();
 $('#btheme').onclick=()=>setTheme(!light);$('#bfull').onclick=toggleFull;$('#bhelp').onclick=toggleHelp;$('#closehelp').onclick=toggleHelp;

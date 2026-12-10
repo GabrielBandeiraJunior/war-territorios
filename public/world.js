@@ -109,6 +109,17 @@ export function genWorld(seed){
   const nations=[null],natBox=[null];
   for(let id=1;id<=NN;id++)nations.push({id,name:MERGE.names.get(id)||NAMES[id-1],secs:[],cells:0,gold:0,allies:new Set(),alive:false,ai:false,aiT:0,path:null,pix:null,cx:0,cy:0,share:0,color:natColor(id),lastAlly:0,human:0,pl:null,bot:false});
   for(const g of regions){nations[g.nat].secs.push(g);nations[g.nat].cells+=g.cells.length}
+  { // cores: coloração de grafo — países vizinhos recebem cores bem distintas (matiz e brilho)
+    const PAL=[];for(let h=0;h<360;h+=30)for(const[s,l]of[[72,50],[62,31],[78,68]])PAL.push([(h+(l===31?15:l===68?8:0))%360,s,l]);
+    const nb=Array.from({length:NN+1},()=>new Set());for(const g of regions)for(const i of g.adj){const o=regions[i].nat;if(o!==g.nat){nb[g.nat].add(o);nb[o].add(g.nat)}}
+    const dist=(p,q)=>{const dh=Math.min(Math.abs(p[0]-q[0]),360-Math.abs(p[0]-q[0]))/180;return dh+Math.abs(p[2]-q[2])/45*.8};
+    const order=[];for(let id=1;id<=NN;id++)order.push(id);order.sort((x,y)=>nb[y].size-nb[x].size||x-y);
+    const col=new Array(NN+1).fill(null),use=new Array(PAL.length).fill(0);
+    for(const id of order){let best=0,bs=-1;
+      for(let k=0;k<PAL.length;k++){let m=9;for(const o of nb[id])if(col[o])m=Math.min(m,dist(PAL[k],PAL[col[o]-1]));
+        const sc=m-use[k]*.02;if(sc>bs){bs=sc;best=k}}
+      col[id]=best+1;use[best]++;const p=PAL[best];nations[id].color=`hsl(${p[0]},${p[1]}%,${p[2]}%)`}
+  }
   for(let id=1;id<=NN;id++){const n=nations[id];n.alive=n.secs.length>0;let b=[W,H,0,0];
     for(const g of n.secs){b=[Math.min(b[0],g.box[0]),Math.min(b[1],g.box[1]),Math.max(b[2],g.box[2]),Math.max(b[3],g.box[3])]}natBox.push(b)}
   let cs=regions.length;for(const g of regions)cs=(cs*31+g.cells.length*7+g.adj.length+g.nat)%1000000007;
