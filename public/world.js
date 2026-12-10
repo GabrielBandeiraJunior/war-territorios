@@ -1,6 +1,6 @@
 // Gerador de mundo determinístico — usado igual pelo servidor e pelo navegador.
 import {NAMES,FRASTER,RREG,RNAT,RNAME,RCAP,RCN} from './data.js';
-export const W=720,H=284,SZ=30,BASE_R=6,PORT_R=22,FINE=4;
+export const W=720,H=284,SZ=30,BASE_R=6,PORT_R=24,FINE=4;
 export function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 export function hash(x,y,s){let h=(x*374761393+y*668265263+s*982451653)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967296}
 export function vn(x,y,s){const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy);
@@ -101,9 +101,9 @@ export function genWorld(seed){
     per[g.nat]=(per[g.nat]||0)+1;g.idx=per[g.nat]}
   for(let a=0;a<regions.length;a++){const A=regions[a];if(!A.coastal)continue;
     for(let b=a+1;b<regions.length;b++){const B=regions[b];if(!B.coastal||A.adj.includes(b))continue;
-      if(Math.abs(A.cx-B.cx)>70||Math.abs(A.cy-B.cy)>70)continue;
+      if(Math.abs(wdx(A.cx,B.cx))>70||Math.abs(A.cy-B.cy)>70)continue; // o mapa dá a volta: leste e oeste se encontram (Pacífico)
       let bd=1e9,ca=0,cb=0;
-      for(const p of A.cs){const px=p%W,py=(p/W)|0;for(const q of B.cs){const dx=px-q%W,dy=py-((q/W)|0),d=Math.sqrt(dx*dx+dy*dy);if(d<bd){bd=d;ca=p;cb=q}}}
+      for(const p of A.cs){const px=p%W,py=(p/W)|0;for(const q of B.cs){const dx=wdx(px,q%W),dy=py-((q/W)|0),d=Math.sqrt(dx*dx+dy*dy);if(d<bd){bd=d;ca=p;cb=q}}}
       if(bd<=PORT_R){A.sea.push({to:b,d:bd,cell:cb});B.sea.push({to:a,d:bd,cell:ca})}}}
   for(let i=0;i<W*H;i++)disp[i]=reg[i]>=0?regions[reg[i]].nat:0;
   const nations=[null],natBox=[null];
@@ -116,5 +116,6 @@ export function genWorld(seed){
 }
 export const linkOk=(regions,a,b)=>{if(a.id===b.id)return false;if(a.adj.includes(b.id))return true;
   for(const l of a.sea)if(l.to===b.id)return l.d<=BASE_R||(a.port&&l.d<=PORT_R);return false};
+export const wdx=(ax,bx)=>{let d=bx-ax;if(d>W/2)d-=W;else if(d<-W/2)d+=W;return d}; // diferença em x pelo caminho mais curto (o mundo é cíclico)
 export const seaLink=(a,b)=>a.sea.find(l=>l.to===b.id);
 export const reach=(regions,a)=>{const out=new Set(a.adj);for(const l of a.sea)if(l.d<=BASE_R||(a.port&&l.d<=PORT_R))out.add(l.to);return[...out]};

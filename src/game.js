@@ -1,5 +1,5 @@
 // Simulação autoritativa (roda só no servidor).
-import {genWorld,W,H,SZ,linkOk,seaLink,reach} from '../public/world.js';
+import {genWorld,W,H,SZ,linkOk,seaLink,reach,wdx} from '../public/world.js';
 export const COST={rail:40,fort:90,port:70};
 export const RECRUIT={n:10,gold:3}; // recrutamento: até 10 tropas por clique, 3 de ouro cada (limitado ao teto de tropas do setor)
 const ROUND=.6,ALLY_TIME=600,TRADE_TTL=40,MAX_TRADE_REGS=40,MAX_TRADE_GOLD=1000000,TRUCE_TIME=120,EMB_TIME=120,EMB_COST=80,AID_CD=90,CAP_GOLD=1.2; // alianças duram 10 min de jogo e não podem ser rompidas
@@ -45,7 +45,7 @@ export class Game{
       if(this.railConnected(a,b)){a.armies-=n;b.armies+=n;return true}
       if(!linkOk(R,a,b))return false;
     }else{if(!linkOk(R,a,b)||this.peace(a.nat,b.nat))return false}
-    a.armies-=n;const l=seaLink(a,b),dd=Math.hypot(a.cx-b.cx,a.cy-b.cy);
+    a.armies-=n;const l=seaLink(a,b),dd=Math.hypot(wdx(a.cx,b.cx),a.cy-b.cy);
     const m={id:this.mid++,from:a.id,to:b.id,n,nat:a.nat,t:0,dur:Math.max(.5,dd/(l&&!a.adj.includes(b.id)?9:14))};
     this.marches.push(m);this.mk.push([m.id,m.from,m.to,m.n,m.nat,+m.dur.toFixed(2)]);return true;
   }
@@ -128,7 +128,7 @@ export class Game{
     const src=H.secs.filter(r=>r.armies>=6&&!r.sg).sort((x,y)=>y.armies-x.armies).slice(0,5);
     if(!src.length){this.emit([needy],{t:'lg',x:H.name+' não tem tropas para enviar'});return}
     const hot=A.secs.filter(r=>r.sg||this.battles.some(b=>b.to===r.id)||r.adj.some(i=>!this.peace(R[i].nat,needy))),pool=hot.length?hot:A.secs;let tot=0;
-    for(const s of src){let best=pool[0],bd=1e9;for(const d of pool){const dd=Math.hypot(s.cx-d.cx,s.cy-d.cy);if(dd<bd){bd=dd;best=d}}
+    for(const s of src){let best=pool[0],bd=1e9;for(const d of pool){const dd=Math.hypot(wdx(s.cx,d.cx),s.cy-d.cy);if(dd<bd){bd=dd;best=d}}
       const n=Math.floor((s.armies-1)*.4);if(n<1)continue;s.armies-=n;tot+=n;
       const m={id:this.mid++,from:s.id,to:best.id,n,nat:helper,t:0,dur:Math.max(.8,bd/14),aid:1};this.marches.push(m);this.mk.push([m.id,m.from,m.to,m.n,m.nat,+m.dur.toFixed(2)])}
     this.emit([helper,needy],{t:'lg',x:`Ajuda militar: ${H.name} enviou ${tot} tropas para ${A.name}`})}

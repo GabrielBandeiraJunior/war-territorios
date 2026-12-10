@@ -1,5 +1,5 @@
 import {BUILD} from './build.js';
-import {W,H,genWorld,fbm,fineNations,linkOk as _linkOk,seaLink,reach as _reach} from './world.js';
+import {W,H,genWorld,fbm,fineNations,linkOk as _linkOk,seaLink,reach as _reach,wdx} from './world.js';
 /* ---------- áudio (sintetizado, sem arquivos) ---------- */
 const AU={ctx:null,master:null,sfx:true,mus:false,t:{},ch:0};
 try{AU.sfx=localStorage.getItem('war_sfx')!=='0';AU.mus=localStorage.getItem('war_mus')==='1'}catch{}
@@ -401,13 +401,14 @@ function draw(now){
   const k=cam.k;
   if(phase!=='select'||true){
     // marchas
-    for(const m of marches){const a=regions[m.from],b=regions[m.to],f=Math.min(1,m.t/m.dur);
-      const x=(a.cx+(b.cx-a.cx)*f)*k+cam.x,y=(a.cy+(b.cy-a.cy)*f)*k+cam.y;if(x<-20||y<-20||x>cw+20||y>ch+20)continue;
-      const rr=Math.max(4,Math.min(10,k*1.1));ctx.beginPath();ctx.moveTo(a.cx*k+cam.x,a.cy*k+cam.y);ctx.lineTo(b.cx*k+cam.x,b.cy*k+cam.y);
+    for(const m of marches){const a=regions[m.from],b=regions[m.to],f=Math.min(1,m.t/m.dur),dxw=wdx(a.cx,b.cx),wrap=Math.abs(dxw)!==Math.abs(b.cx-a.cx); // wrap: rota pelo Pacífico (borda do mapa)
+      for(const off of wrap?[0,-W*k,W*k]:[0]){
+      const ax=a.cx*k+cam.x+off,ay=a.cy*k+cam.y,bx=ax+dxw*k,by=b.cy*k+cam.y,x=ax+(bx-ax)*f,y=ay+(by-ay)*f;if(x<-20||y<-20||x>cw+20||y>ch+20)continue;
+      const rr=Math.max(4,Math.min(10,k*1.1));ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);
       if(gfx!=='baixo'){ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=1.5;ctx.setLineDash([4,4]);ctx.stroke();ctx.setLineDash([])}
-      if(gfx!=='baixo'){for(let j=1;j<=4;j++){const fj=Math.max(0,f-.035*j),tx=(a.cx+(b.cx-a.cx)*fj)*k+cam.x,ty=(a.cy+(b.cy-a.cy)*fj)*k+cam.y;ctx.beginPath();ctx.arc(tx,ty,rr*(1-j*.17),0,7);ctx.globalAlpha=.36-j*.07;ctx.fillStyle=nations[m.nat].color;ctx.fill()}ctx.globalAlpha=1}
+      if(gfx!=='baixo'){for(let j=1;j<=4;j++){const fj=Math.max(0,f-.035*j),tx=ax+(bx-ax)*fj,ty=ay+(by-ay)*fj;ctx.beginPath();ctx.arc(tx,ty,rr*(1-j*.17),0,7);ctx.globalAlpha=.36-j*.07;ctx.fillStyle=nations[m.nat].color;ctx.fill()}ctx.globalAlpha=1}
       ctx.beginPath();ctx.arc(x,y,rr,0,7);ctx.fillStyle=nations[m.nat].color;ctx.fill();ctx.lineWidth=1.5;ctx.strokeStyle='#fff';ctx.stroke();
-      if(rr>=6){ctx.fillStyle='#fff';ctx.font=`700 ${rr}px system-ui`;ctx.fillText(m.n,x,y+.5)}}
+      if(rr>=6){ctx.fillStyle='#fff';ctx.font=`700 ${rr}px system-ui`;ctx.fillText(m.n,x,y+.5)}}}
   }
   if(phase==='play'||phase==='over'){
     for(const r of regions){if(!visible(r))continue;
