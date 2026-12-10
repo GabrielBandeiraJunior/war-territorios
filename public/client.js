@@ -36,7 +36,7 @@ setInterval(()=>{if(!AU.mus||!AU.ctx||document.hidden)return;const t=AU.ctx.curr
 addEventListener('pointerdown',()=>{if(AU.sfx||AU.mus)auCtx()},{once:true});
 let S=4,FW=W*S,FH=H*S,NF=FW*FH;
 const $=q=>document.querySelector(q),sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const COST={rail:40,fort:90,port:70},SZ=30;
+const COST={rail:40,fort:90,port:70},RECRUIT={n:10,gold:3},SZ=30;
 let NN=0,regions=[],nations=[],natBox=[],totalLand=0,style='pixels',spectOnly=false;
 const LAND=new Uint16Array(W*H),reg=new Int16Array(W*H),disp=new Uint16Array(W*H);
 let warpX=null,warpY=null;
@@ -418,6 +418,10 @@ function draw(now){
       ctx.fillStyle='#fff';ctx.font=`700 ${rr*1.05}px system-ui`;ctx.fillText(Math.floor(r.armies),x,y+.5);
       if(rr>=9&&(r.rail||r.fort||r.port)){ctx.font=`${rr*.9}px system-ui`;ctx.fillText((r.fort?'🛡':'')+(r.port?'⚓':'')+(r.rail?'🚆':''),x,y+rr+7)}}
   }
+  if(ord){const k=cam.k,sx=ord.src.cx*k+cam.x,sy=ord.src.cy*k+cam.y,tr=regionAt({clientX:ord.x,clientY:ord.y}),ok=tr&&tr!==ord.src,ex=ok?tr.cx*k+cam.x:ord.x,ey=ok?tr.cy*k+cam.y:ord.y;
+    ctx.save();ctx.lineCap='round';ctx.strokeStyle=ok?(tr.nat===humanNat?'#6ee7a0':'#ff6b5a'):'rgba(255,255,255,.55)';ctx.fillStyle=ctx.strokeStyle;ctx.lineWidth=4;ctx.setLineDash([10,7]);ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(ex,ey);ctx.stroke();ctx.setLineDash([]);
+    const an=Math.atan2(ey-sy,ex-sx);ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(ex-16*Math.cos(an-.45),ey-16*Math.sin(an-.45));ctx.lineTo(ex-16*Math.cos(an+.45),ey-16*Math.sin(an+.45));ctx.closePath();ctx.fill();
+    ctx.beginPath();ctx.arc(sx,sy,7,0,7);ctx.fill();ctx.restore()}
   if(fxp.length){for(const p of fxp){const a=1-p.t/p.l,x=p.x*k+cam.x,y=p.y*k+cam.y;if(x<-40||y<-40||x>cw+40||y>ch+40)continue;ctx.globalAlpha=Math.max(0,a);
     if(p.ring){ctx.beginPath();ctx.arc(x,y,Math.max(2,p.ring*k*(1-a)),0,7);ctx.strokeStyle=p.c;ctx.lineWidth=3*a+.5;ctx.stroke()}
     else{ctx.beginPath();ctx.arc(x,y,p.r*(.6+a*.6),0,7);ctx.fillStyle=p.c;ctx.fill()}}ctx.globalAlpha=1}
@@ -487,6 +491,11 @@ function applyReg(e,instant){
   const[id,nat,arm,fl,so,fr]=e,r=regions[id],oldFl=(r.rail?1:0)|(r.fort?2:0)|(r.port?4:0),oldNat=r.nat;
   if(!instant&&nat!==oldNat&&nations[nat]&&visible(r)){ring(r.cx,r.cy,nations[nat].color,Math.sqrt(r.cells.length)*.9+1);spark(r.cx,r.cy,nations[nat].color,16,3.2,.9)}
   if(!instant){if(nat!==oldNat){if(nat===humanNat)sfx('conquer');else if(oldNat===humanNat)sfx('lost')}else if(nat===humanNat&&(fl&~oldFl&7))sfx('build')}
+  if(!instant&&nat!==oldNat&&humanNat&&nations[nat]){ // avisos de captura (seu setor perdido / setor inimigo conquistado por você)
+    const nm=rn(r);let msg=null,cls='';
+    if(oldNat===humanNat)msg=`⚠ Seu setor <b>${nm}</b> foi capturado por ${nations[nat].name}!`;
+    else if(nat===humanNat)msg=`✔ Você capturou <b>${nm}</b>${oldNat&&nations[oldNat]?' de '+nations[oldNat].name:''}!`;
+    if(msg){log(msg);const t=performance.now();if(t-(applyReg.tt||0)>600){applyReg.tt=t;toast(msg)}}}
   r.armies=arm;r.rail=!!(fl&1);r.fort=!!(fl&2);r.port=!!(fl&4);
   {const fg=arm<0;if(fg!==!!r.fg){r.fg=fg;if(fogOn&&fDisp){pixRow=0;mapDirty=true}}}
   if(nat!==r.nat){
@@ -512,6 +521,7 @@ const akey=(a,b)=>a<b?a+","+b:b+","+a;
 const send=o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))};
 const sendTroops=(a,b,p)=>{sfx('send');return send({t:'send',from:a.id,to:b.id,p})};
 const build=(r,type)=>send({t:'build',r:r.id,b:type});
+const recruit=r=>{send({t:'recruit',r:r.id});sfx('notify')};
 function showOverlay(id){for(const o of['menuov','roomsov','rankov','loading','end'])$('#'+o).style.display=(o===id||(id==='menu'&&o==='menuov'))?'flex':'none'}
 async function loadWorld(seed,cs){
   worldReady=false;$('#loadtxt').textContent='GERANDO MUNDO…';showOverlay('loading');await sleep(40);
@@ -572,13 +582,13 @@ function handle(m){
       if(m.ar){const s=new Set(m.ar);for(const x of marches)if(s.has(x.id)){const b=regions[x.to];if(b&&nations[x.nat]&&visible(b))spark(b.cx,b.cy,nations[x.nat].color,6,2.2,.6)}marches=marches.filter(x=>!s.has(x.id))}
       if(m.g!==undefined){myGold=m.g;myInc=m.inc}
       break}
-    case 'al':{const A=nations[m.a],B=nations[m.b];if(m.v){A.allies.add(m.b);B.allies.add(m.a);allyExp.set(akey(m.a,m.b),m.e);if(m.a===humanNat||m.b===humanNat)sfx('ally')}else{A.allies.delete(m.b);B.allies.delete(m.a);allyExp.delete(akey(m.a,m.b))}updRank();break}
-    case 'tr':{sfx('notify');const f=nations[m.from];toast(`${f.name} propõe uma troca`,[['Ver',()=>openTrade(m.from,m)],['Recusar',()=>send({t:'trn',id:m.id})]]);break}
+    case 'al':{const A=nations[m.a],B=nations[m.b];if(m.v){dropProp('al'+m.a);dropProp('al'+m.b);A.allies.add(m.b);B.allies.add(m.a);allyExp.set(akey(m.a,m.b),m.e);if(m.a===humanNat||m.b===humanNat)sfx('ally')}else{A.allies.delete(m.b);B.allies.delete(m.a);allyExp.delete(akey(m.a,m.b))}updRank();break}
+    case 'tr':{const f=nations[m.from];addProp('tr'+m.id,m.from,`${f.name} propõe uma troca`,40,[['Ver',()=>openTrade(m.from,m),true],['Recusar',()=>send({t:'trn',id:m.id})]]);break}
     case 'lg':log(m.x);if(m.x.startsWith('★'))sfx('capital');break;
-    case 'tc':{if(m.v)truces.set(akey(m.a,m.b),m.e);else truces.delete(akey(m.a,m.b));updRank();break}
+    case 'tc':{if(m.v){dropProp('truce'+m.a);dropProp('truce'+m.b)}if(m.v)truces.set(akey(m.a,m.b),m.e);else truces.delete(akey(m.a,m.b));updRank();break}
     case 'eb':{if(m.v)embs.set(m.from+'>'+m.to,m.e);else embs.delete(m.from+'>'+m.to);break}
-    case 'dprop':{sfx('notify');const f=nations[m.from];toast(m.k==='aid'?`${f.name} pede ajuda militar`:`${f.name} propõe cessar-fogo de 2 min`,[['Aceitar',()=>send({t:'dpa',k:m.k,from:m.from})],['Recusar',()=>{}]]);break}
-    case 'prop':{sfx('notify');const f=nations[m.from];toast(`${f.name} propõe aliança`,[['Aceitar',()=>send({t:'acc',from:m.from})],['Recusar',()=>{}]]);break}
+    case 'dprop':{const f=nations[m.from];addProp(m.k+m.from,m.from,m.k==='aid'?`${f.name} pede ajuda militar`:`${f.name} propõe cessar-fogo de 2 min`,30,[['Aceitar',()=>send({t:'dpa',k:m.k,from:m.from})],['Recusar',()=>{}]]);break}
+    case 'prop':{const f=nations[m.from];addProp('al'+m.from,m.from,`${f.name} propõe aliança`,30,[['Aceitar',()=>send({t:'acc',from:m.from})],['Recusar',()=>{}]]);break}
     case 'elim':sfx('lose');toast('Você foi eliminado e agora está espectando. Use "Voltar a jogar" para assumir outra nação.');humanNat=0;selReg=null;spectOnly=true;updHud();break;
     case 'end':{
       phase='over';const mine=humanNat&&m.win.includes(humanNat);if(humanNat)sfx(mine?'win':'lose');
@@ -605,6 +615,7 @@ function startPlayUI(){
 }
 const perf={t0:0,n:0,done:false};
 function frame(now){
+  if(props.size&&now-propT>400){propT=now;tickProps()}
   const rdt=Math.min(.1,(now-last)/1000);last=now;
   if(phase==='play'&&!perf.done){if(!perf.t0){perf.t0=now;perf.n=0}perf.n++;const el=(now-perf.t0)/1000;
     if(el>7){perf.done=true;const fps=perf.n/el;if(fps<22&&gfx!=='baixo'){const nx=gfx==='alto'?'medio':'baixo';toast(`Desempenho baixo (${fps.toFixed(0)} fps). Usar gráficos ${nx==='medio'?'médios':'baixos'}?`,[['Sim',()=>applyGfx(nx,true)],['Não',()=>{}]])}}}
@@ -641,14 +652,15 @@ function updHud(){
   updSector();updRank();
 }
 function updSector(){
-  const r=inspectReg,el=$('#secbody');if(!r){return}
+  const r=inspectReg,el=$('#secbody');if(!r){el.innerHTML='<div style="color:#7c93ad">Nenhum setor selecionado. Clique num setor para ver os detalhes.</div>';return}
   const n=nations[r.nat],mine=r.nat===humanNat;
   let h=`<div class="t"><span class="dot" style="background:${n.color}"></span>${n.name} · ${rn(r)}${n.pl?` · 👤 ${n.pl}`:n.bot?' · 🤖':''}</div>
   ${r.cap?`<div style="color:#ffd84a">★ Capital${r.capName?' · '+r.capName:''} <small style="color:#8aa2bd">(+ouro, +tropas; perdê-la custa 25% das tropas e metade do ouro)</small></div>`:''}
   <div>Tropas <b>${r.armies<0?'?':Math.floor(r.armies)}</b> · ${r.cells.length} células${r.coastal?' · litoral':''}${r.fg?' · 🌫 fora de visão':''}</div>
   <div style="font-size:12px;color:#8aa2bd">${r.rail?'🚆 Trilho ':''}${r.fort?'🛡 Fortaleza ':''}${r.port?'⚓ Porto':''}${!r.rail&&!r.fort&&!r.port?'Sem construções':''}</div>`;
   if(mine){const g=Math.floor(myGold);
-    h+=`<div class="row">`+
+    h+=`<div class="row"><button data-rc ${g<RECRUIT.gold?'disabled':''} title="Compra até ${RECRUIT.n} tropas para este setor (${RECRUIT.gold} de ouro cada, respeitando o limite do setor)">⚔ Recrutar +${RECRUIT.n} tropas · ${RECRUIT.n*RECRUIT.gold} ouro</button></div>`+
+    `<div class="row">`+
       `<button data-b="rail" ${r.rail||g<COST.rail?'disabled':''}>Trilho ${COST.rail}</button>`+
       `<button data-b="fort" ${r.fort||g<COST.fort?'disabled':''}>Fortaleza ${COST.fort}</button>`+
       `<button data-b="port" ${r.port||!r.coastal||g<COST.port?'disabled':''}>Porto ${COST.port}</button></div>
@@ -656,6 +668,7 @@ function updSector(){
   else if(!humanNat&&!spectOnly&&phase==='play'&&!n.pl&&n.alive)h+=`<div class="row"><button data-take="${n.id}">Assumir ${n.name}</button></div>`;
   el.innerHTML=h;
   el.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>build(r,b.dataset.b));
+  el.querySelectorAll('[data-rc]').forEach(b=>b.onclick=()=>recruit(r));
   el.querySelectorAll('[data-take]').forEach(b=>b.onclick=()=>send({t:'pick',nat:+b.dataset.take}));
 }
 function updRank(){
@@ -670,6 +683,20 @@ function updRank(){
 }
 /* ---------- menu de nação (botão direito) e trocas ---------- */
 const cmenu=document.createElement('div');cmenu.id='ctxmenu';document.body.appendChild(cmenu);
+/* ---------- lista de propostas recebidas (lado esquerdo) ---------- */
+const props=new Map(),propBox=document.createElement('div');propBox.id='props';document.body.appendChild(propBox);let propT=0;
+function addProp(key,from,text,ttl,acts){props.set(key,{key,from,text,exp:performance.now()+ttl*1000,acts});sfx('notify');renderProps()}
+function dropProp(key){if(props.delete(key))renderProps()}
+function renderProps(){
+  if(phase==='menu'||!props.size){propBox.style.display='none';propBox.innerHTML='';return}
+  propBox.style.display='flex';propBox.innerHTML='<div class="ph">PROPOSTAS ('+props.size+')</div>';
+  for(const p of props.values()){const d=document.createElement('div');d.className='pi';d.innerHTML='<div class="pn"><i style="background:'+(nations[p.from]?nations[p.from].color:'#888')+'"></i>'+p.text+' <span class="pt" data-k="'+p.key+'"></span></div><div class="pb"></div>';
+    const pb=d.querySelector('.pb');for(const[t,f,keep]of p.acts){const b=document.createElement('button');b.textContent=t;b.className=t==='Aceitar'?'':'alt';b.onclick=()=>{f();if(!keep)dropProp(p.key)};pb.appendChild(b)}
+    propBox.appendChild(d)}
+  tickProps()}
+function tickProps(){const n=performance.now();let ch=false;for(const[k,p]of props)if(p.exp<=n){props.delete(k);ch=true}
+  if(ch){renderProps();return}
+  propBox.querySelectorAll('.pt').forEach(e=>{const p=props.get(e.dataset.k);if(p)e.textContent=Math.max(0,Math.ceil((p.exp-n)/1000))+'s'})}
 const tdlg=document.createElement('div');tdlg.id='tradeov';tdlg.className='overlay';document.body.appendChild(tdlg);
 function hideMenu(){cmenu.style.display='none'}
 const embOn=nid=>humanNat&&((embs.get(humanNat+'>'+nid)||0)>gt||(embs.get(nid+'>'+humanNat)||0)>gt);
@@ -699,7 +726,7 @@ function openTrade(other,incoming){
   <div style="display:flex;gap:8px;justify-content:flex-end">${inc?'<button id="tok">Aceitar</button><button id="tno" class="alt">Recusar</button>':'<button id="tok">Enviar proposta</button><button id="tno" class="alt">Cancelar</button>'}</div></div>`;
   tdlg.style.display='flex';
   if(inc){tdlg.querySelectorAll('input[type=checkbox]').forEach(i=>i.disabled=true);
-    $('#tok').onclick=()=>{send({t:'tra',id:inc.id});tdlg.style.display='none'};$('#tno').onclick=()=>{send({t:'trn',id:inc.id});tdlg.style.display='none'};return}
+    $('#tok').onclick=()=>{send({t:'tra',id:inc.id});dropProp('tr'+inc.id);tdlg.style.display='none'};$('#tno').onclick=()=>{send({t:'trn',id:inc.id});dropProp('tr'+inc.id);tdlg.style.display='none'};return}
   $('#tok').onclick=()=>{
     const pick=k=>[...tdlg.querySelectorAll('[data-'+k+']:checked')].map(i=>+i.dataset[k]);
     const give={g:Math.max(0,Math.floor(+$('#tgg').value||0)),r:pick('g')},get={g:Math.max(0,Math.floor(+$('#tgr').value||0)),r:pick('r')};
@@ -757,7 +784,7 @@ async function createRoom(){
 function toMenu(msg){
   hideReconn();curSeed=null;
   if(ws){const s=ws;ws=null;try{s.onclose=null;s.close()}catch{}}
-  phase='menu';worldReady=false;queue=[];players=[];humanNat=0;snap=null;
+  phase='menu';props.clear();renderProps();worldReady=false;queue=[];players=[];humanNat=0;snap=null;
   for(const id of['#selbar','#hud','#side'])$(id).style.display='none';
   showOverlay('menu');history.replaceState(null,'','/');$('#menumsg').textContent=msg||'';refreshRooms();
 }
@@ -791,26 +818,31 @@ function drawMini(now){
 const miniGo=e=>{const r=mini.getBoundingClientRect(),wx=(e.clientX-r.left)/r.width*W,wy=(e.clientY-r.top)/r.height*H;cam.x=cw/2-wx*cam.k;cam.y=ch/2-wy*cam.k;clampCam();camT=performance.now()};
 mini.addEventListener('pointerdown',e=>{mini.setPointerCapture(e.pointerId);mdrag=true;miniGo(e);e.stopPropagation()});
 mini.addEventListener('pointermove',e=>{if(mdrag)miniGo(e)});mini.addEventListener('pointerup',()=>{mdrag=false});mini.addEventListener('pointercancel',()=>{mdrag=false});
+let ord=null; // ordem por arrasto: {src,x,y} (botão esquerdo, arrastar de um setor seu até outro)
 let drag=null;const ptrs=new Map();let pinch=null,lp=0;
 function zoomAt(f,x,y){const k0=cam.k;cam.k=Math.max(minK(),Math.min(45,cam.k*f));const s=cam.k/k0;cam.x=x-(x-cam.x)*s;cam.y=y-(y-cam.y)*s;clampCam();camT=performance.now()}
 cv.addEventListener('pointerdown',e=>{hideMenu();cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(ptrs.size===2){const[a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1};drag=null;clearTimeout(lp);return}
-  drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y,moved:false,btn:e.button};
+  drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y,moved:false,btn:e.button,order:null};
+  if(e.button===0&&e.pointerType==='mouse'&&phase==='play'&&humanNat&&!spectOnly){const r0=regionAt(e);if(r0&&r0.nat===humanNat)drag.order=r0}
   if(e.pointerType==='touch'&&phase==='play'){clearTimeout(lp);const px=e.clientX,py=e.clientY; // toque longo = menu da nação (equivale ao botão direito)
     lp=setTimeout(()=>{if(drag&&!drag.moved){drag.moved=true;const r=regionAt({clientX:px,clientY:py});if(r){selReg=null;showNatMenu(r.nat,px,py)}}},520)}});
-cv.addEventListener('pointercancel',e=>{clearTimeout(lp);ptrs.delete(e.pointerId);pinch=null;drag=null});
+cv.addEventListener('pointercancel',e=>{ord=null;clearTimeout(lp);ptrs.delete(e.pointerId);pinch=null;drag=null});
 cv.addEventListener('pointermove',e=>{
   if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(pinch&&ptrs.size>=2){const[a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y)||1;zoomAt(d/pinch.d,(a.x+b.x)/2,(a.y+b.y)/2);pinch.d=d;return}
   if(drag&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>4)clearTimeout(lp);
+  if(drag&&drag.order){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>6){drag.moved=true;ord={src:drag.order,x:e.clientX,y:e.clientY};const t0=$('#tip');t0.style.display='none'}return}
   if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>4)drag.moved=true;if(drag.moved){cam.x=drag.cx+dx;cam.y=drag.cy+dy;clampCam();camT=performance.now();return}}
   const r=regionAt(e),t=$('#tip');hoverReg=r?r.id:-1;
   if(r&&phase!=='menu'){t.style.display='block';t.style.left=(e.clientX+14)+'px';t.style.top=(e.clientY+14)+'px';
     t.innerHTML=picking()?`<b>${nations[r.nat].name}</b>${nations[r.nat].pl?' · 👤 '+nations[r.nat].pl:''}${r.cap?' · ★ '+(r.capName||'capital'):''}`:`<b>${nations[r.nat].name}</b> · ${rn(r)}${r.cap?' ★':''} · ${r.armies<0?'?':Math.floor(r.armies)} tropas`}else t.style.display='none'});
 cv.addEventListener('pointerup',e=>{
   clearTimeout(lp);ptrs.delete(e.pointerId);if(pinch){if(ptrs.size<2)pinch=null;drag=null;return}
-  const d=drag;drag=null;if(!d||d.moved)return;
-  if(d.btn===2){selReg=null;const r=phase==='play'?regionAt(e):null;if(r)showNatMenu(r.nat,e.clientX,e.clientY);return}if(d.btn!==0)return;hideMenu();
+  const d=drag;drag=null;const od=ord;ord=null;
+  if(d&&d.order&&d.moved){const r=regionAt(e);if(r&&r!==d.order){hideMenu();selReg=null;inspectReg=r;sendTroops(d.order,r,pct);updSector()}return}
+  if(!d||d.moved)return;
+  if(d.btn===2){selReg=null;inspectReg=null;updSector();const r=phase==='play'?regionAt(e):null;if(r)showNatMenu(r.nat,e.clientX,e.clientY);return}if(d.btn!==0)return;hideMenu();
   const r=regionAt(e);if(!r)return;
   if(picking()){if(!nations[r.nat].pl||nations[r.nat].pl&&players.find(p=>p.id===me.id&&p.nat===r.nat))send({t:'pick',nat:r.nat});return}
   if(phase!=='play')return;
@@ -829,7 +861,7 @@ addEventListener('resize',()=>{resize()});
 addEventListener('keydown',e=>{
   if(e.target.tagName==='INPUT'||e.ctrlKey||e.metaKey||e.altKey)return;
   const k=e.key.toLowerCase(),play=phase==='play';
-  if(k==='escape'){selReg=null;hideMenu();tdlg.style.display='none';$('#helpov').style.display='none'}
+  if(k==='escape'){selReg=null;inspectReg=null;updSector();hideMenu();tdlg.style.display='none';$('#helpov').style.display='none'}
   else if(k==='h'||k==='?'){toggleHelp()}
   else if(k==='t'){setTheme(!light)}
   else if(play&&'1234'.includes(k)){pct=[.25,.5,.75,1][+k-1];syncPct()}

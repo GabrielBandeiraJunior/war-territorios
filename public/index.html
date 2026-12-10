@@ -31,6 +31,14 @@ button:disabled{opacity:.35;cursor:default}
 button.alt{background:#1a2a3d;border-color:#2c425c}
 button.on{background:#2b6aa3;border-color:#7fb8ee}
 .panel{background:#0b1a2bee;border:1px solid #1b3350;border-radius:10px;padding:10px}
+#props{position:absolute;left:10px;top:118px;width:250px;max-height:calc(100% - 330px);overflow:auto;display:none;flex-direction:column;gap:6px;z-index:5}
+#props .ph{font-size:11px;letter-spacing:.12em;color:#ffd84a;font-weight:700}
+#props .pi{background:rgba(8,18,32,.92);border:1px solid #2a4a70;border-radius:8px;padding:7px 9px;font-size:13px}
+#props .pn{display:flex;gap:6px;align-items:center;margin-bottom:6px;line-height:1.25}#props .pn i{flex:none;width:10px;height:10px;border-radius:50%}
+#props .pt{margin-left:auto;color:#8fb3d9;font-size:11px;white-space:nowrap}
+#props .pb{display:flex;gap:6px}#props .pb button{flex:1;padding:5px 8px;font-size:12px}
+body.light #props .pi{background:rgba(255,255,255,.95);border-color:#9bb6d3;color:#102030}
+@media(max-width:760px){#props{width:min(230px,60vw);top:150px}}
 #hud{position:absolute;left:10px;top:10px;display:none;gap:14px;align-items:center;flex-wrap:wrap;max-width:calc(100% - 320px)}
 #hud b{color:#fff}.dot{width:12px;height:12px;border-radius:50%;display:inline-block;border:2px solid #fff;vertical-align:-1px;margin-right:6px}
 #hud .st{font-size:13px;color:#9db4cd}

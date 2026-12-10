@@ -1,6 +1,7 @@
 // Simulação autoritativa (roda só no servidor).
 import {genWorld,W,H,SZ,linkOk,seaLink,reach} from '../public/world.js';
 export const COST={rail:40,fort:90,port:70};
+export const RECRUIT={n:10,gold:3}; // recrutamento: até 10 tropas por clique, 3 de ouro cada (limitado ao teto de tropas do setor)
 const ROUND=.6,ALLY_TIME=600,TRADE_TTL=40,MAX_TRADE_REGS=40,MAX_TRADE_GOLD=1000000,TRUCE_TIME=120,EMB_TIME=120,EMB_COST=80,AID_CD=90,CAP_GOLD=1.2; // alianças duram 10 min de jogo e não podem ser rompidas
 const rn=r=>r.name||('setor '+r.idx);
 const sizeF=r=>Math.max(.6,Math.min(1.8,Math.sqrt(r.cells.length/SZ)));
@@ -72,10 +73,15 @@ export class Game{
     if(!r.sg||(r.sg.own!==b.nat&&this.frac(r)===0))r.sg={own:b.nat,D0:Math.max(1,r.armies)};
     const na=Math.min(3,b.n),nd=Math.min(3,Math.floor(r.armies)),bonus=r.fort?1:0;
     const ra=Array.from({length:na},()=>1+(Math.random()*6|0)).sort((x,y)=>y-x),rd=Array.from({length:nd},()=>1+(Math.random()*6|0)).sort((x,y)=>y-x);
-    let la=0,ld=0;for(let i=0;i<Math.min(na,nd);i++)ra[i]>rd[i]+bonus?ld++:la++;
+    let la=0,ld=0;for(let i=0;i<Math.min(na,nd);i++){const x=ra[i],y=rd[i]+bonus;(x>y||(x===y&&Math.random()<.5))?ld++:la++} // empate no dado: 50% para cada lado (antes sempre favorecia o defensor)
     b.n-=la;r.armies-=ld;{const sa=this.st[b.nat],sd=this.st[r.nat];sa.dead+=la;sd.dead+=ld;sa.kills+=ld;sd.kills+=la}
     if(r.armies<1){this.conquer(b,r);b.n=0}
   }
+  capOf(r){return 26+(r.fort?30:0)+(r.rail?6:0)+(r.cap?10:0)}
+  recruit(r){const n=this.nations[r.nat];if(!n||!n.alive)return false;
+    const room=Math.floor(this.capOf(r)-r.armies),amt=Math.min(RECRUIT.n,room,Math.floor(n.gold/RECRUIT.gold));
+    if(room<1){this.emit([r.nat],{t:'lg',x:'Setor já está no limite de tropas'});return false}
+    if(amt<1)return false;n.gold-=amt*RECRUIT.gold;r.armies+=amt;return true}
   build(r,type){const n=this.nations[r.nat];
     if(!COST[type]||r[type]||n.gold<COST[type]||(type==='port'&&!r.coastal))return false;n.gold-=COST[type];r[type]=true;return true}
   allyKey(a,b){return a<b?a*1000+b:b*1000+a}
@@ -208,7 +214,7 @@ export class Game{
   }
   /* ----- passo ----- */
   stepEcon(dt){const mul=this.incMul();
-    for(const r of this.regions){const f=sizeF(r),cap=26+(r.fort?30:0)+(r.rail?6:0)+(r.cap?10:0);
+    for(const r of this.regions){const f=sizeF(r),cap=this.capOf(r);
       if(r.armies<cap){r.acc+=dt*f/6*(r.rail?1.5:1)*(r.cap?1.5:1);if(r.acc>=1){r.acc-=1;r.armies+=1}}
       const g=dt*(.28*f+(r.port?.9:0)+(r.cap?CAP_GOLD:0))*mul[r.nat];this.nations[r.nat].gold+=g;this.st[r.nat].gold+=g}
   }
