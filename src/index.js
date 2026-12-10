@@ -116,7 +116,7 @@ export class Room extends DurableObject{
   }
   fogOn(){return !!this.cfg.fog&&this.phase==='play'}
   snapMsg(p){const g=this.game,fog=this.fogOn(),v=fog&&p.nat?g.visFor(p.nat):null;let L=null;
-    if(fog){p.last=new Int32Array(g.regions.length*6).fill(-9);L=p.last}
+    if(fog){p.last=new Int32Array(g.regions.length*7).fill(-9);L=p.last}
     let mk=g.marches.map(m=>[m.id,m.from,m.to,m.n,m.nat,+(m.dur-m.t).toFixed(2)]);if(v)mk=mk.filter(e=>v[e[1]]||v[e[2]]);
     return{t:'snap',gt:g.gt,regs:g.fullRegs(v,L),al:g.allyPairs(),tc:g.truceList(),eb:g.embList(),mk,
     g:p.nat?Math.floor(g.nations[p.nat].gold):0,inc:p.nat?+g.income(g.nations[p.nat]).toFixed(2):0}}
@@ -214,7 +214,7 @@ export class Room extends DurableObject{
     for(const p of this.players.values()){
       if(!p.on)continue;let regs=shared,mkp=mk;
       if(fog){const v=p.nat?(cache.get(p.nat)||(cache.set(p.nat,g.visFor(p.nat)),cache.get(p.nat))):null;
-        if(!p.last)p.last=new Int32Array(g.regions.length*6).fill(-9);regs=g.deltaRegs(v,p.last);if(v)mkp=mk.filter(e=>v[e[1]]||v[e[2]])}
+        if(!p.last)p.last=new Int32Array(g.regions.length*7).fill(-9);regs=g.deltaRegs(v,p.last);if(v)mkp=mk.filter(e=>v[e[1]]||v[e[2]])}
       const base={t:'d',gt:+g.gt.toFixed(1)};if(regs.length)base.r=regs;if(mkp.length)base.mk=mkp;if(ar.length)base.ar=ar;
       const m=p.nat?{...base,g:Math.floor(g.nations[p.nat].gold),inc:+g.income(g.nations[p.nat]).toFixed(2)}:base;
       this.send(p,m)}

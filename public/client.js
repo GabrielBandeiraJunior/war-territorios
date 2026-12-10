@@ -431,6 +431,14 @@ function drawWorld(now){ // desenha uma cópia do mundo (cam.x já deslocado par
       if(r.cap&&k>=1.5){const sz=Math.max(10,Math.min(20,k*1.7)),x=r.cx*k+cam.x,y=r.cy*k+cam.y-Math.min(14,k*Math.sqrt(r.cells.length)*.32)-sz*.45;ctx.drawImage(starImg(),x-sz*.7,y-sz*.7,sz*1.4,sz*1.4)}
       if(r.armies<0)continue;
       const rr=Math.min(14,k*Math.sqrt(r.cells.length)*.32);if(rr<(gfx==='baixo'?8:6))continue;const x=r.cx*k+cam.x,y=r.cy*k+cam.y;
+      {const s=r.siege;if(s&&!s.conq&&r.att>0&&s.idx>0&&s.idx<s.order.length){ // impasse: atacantes no lado dominado, defensores no lado que resiste
+        const tn=performance.now();if(!s.cc||tn-s.cc.t>450){let ax=0,ay=0,dx=0,dy=0,na=0,nd=0;const st=Math.max(1,Math.floor(s.order.length/300));
+          for(let i=0;i<s.order.length;i+=st){const c=s.order[i],cx=c%W+.5,cy=((c/W)|0)+.5;if(i<s.idx){ax+=cx;ay+=cy;na++}else{dx+=cx;dy+=cy;nd++}}
+          s.cc={t:tn,ax:na?ax/na:r.cx,ay:na?ay/na:r.cy,dx:nd?dx/nd:r.cx,dy:nd?dy/nd:r.cy}}
+        const r2=Math.max(7,rr*.85),pts=[[s.cc.ax,s.cc.ay,Math.floor(r.att),nations[s.own].color,'⚔'],[s.cc.dx,s.cc.dy,Math.floor(r.armies),nations[r.nat].color,'🛡']];
+        for(const[px,py,n,col,ic]of pts){const X=px*k+cam.x,Y=py*k+cam.y;ctx.beginPath();ctx.arc(X,Y,r2,0,7);ctx.fillStyle='rgba(8,16,28,.88)';ctx.fill();ctx.lineWidth=3;ctx.strokeStyle=col;ctx.stroke();
+          ctx.fillStyle='#fff';ctx.font=`700 ${r2*1.05}px system-ui`;ctx.fillText(n,X,Y+.5);if(r2>=9){ctx.font=`${r2*.75}px system-ui`;ctx.fillText(ic,X,Y-r2-4)}}
+        continue}}
       ctx.beginPath();ctx.arc(x,y,rr,0,7);ctx.fillStyle='rgba(8,16,28,.82)';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=r.nat===humanNat?'#ffd84a':nations[r.nat].color;ctx.stroke();
       ctx.fillStyle='#fff';ctx.font=`700 ${rr*1.05}px system-ui`;ctx.fillText(Math.floor(r.armies),x,y+.5);
       if(rr>=9&&(r.rail||r.fort||r.port||r.silo||r.aa||r.radar||r.air)){ctx.font=`${rr*.9}px system-ui`;ctx.fillText((r.fort?'🛡':'')+(r.port?'⚓':'')+(r.rail?'🚆':'')+(r.silo?'🚀':'')+(r.aa?'📡':'')+(r.radar?'📻':'')+(r.air?'🛫':''),x,y+rr+7)}}
@@ -503,7 +511,7 @@ function stepSieges(dt){
     else if(!s.conq&&s.idx===0&&s.target===0)r.siege=null}
 }
 function applyReg(e,instant){
-  const[id,nat,arm,fl,so,fr]=e,r=regions[id],oldArm=r.armies,oldFl=(r.rail?1:0)|(r.fort?2:0)|(r.port?4:0)|(r.silo?8:0)|(r.aa?16:0)|(r.radar?32:0)|(r.air?64:0),oldNat=r.nat;
+  const[id,nat,arm,fl,so,fr,att]=e,r=regions[id],oldArm=r.armies,oldFl=(r.rail?1:0)|(r.fort?2:0)|(r.port?4:0)|(r.silo?8:0)|(r.aa?16:0)|(r.radar?32:0)|(r.air?64:0),oldNat=r.nat;
   if(!instant&&nat!==oldNat&&nations[nat]&&visible(r)){ring(r.cx,r.cy,nations[nat].color,Math.sqrt(r.cells.length)*.9+1);spark(r.cx,r.cy,nations[nat].color,16,3.2,.9)}
   if(!instant){if(nat!==oldNat){if(nat===humanNat)sfx('conquer');else if(oldNat===humanNat)sfx('lost')}else if(nat===humanNat&&(fl&~oldFl&127))sfx('build')}
   if(!instant&&nat!==oldNat&&humanNat&&nations[nat]){ // avisos de captura (seu setor perdido / setor inimigo conquistado por você)
@@ -512,7 +520,7 @@ function applyReg(e,instant){
     else if(nat===humanNat)msg=`✔ Você capturou <b>${nm}</b>${oldNat&&nations[oldNat]?' de '+nations[oldNat].name:''}!`;
     if(msg){log(msg);const t=performance.now();if(t-(applyReg.tt||0)>600){applyReg.tt=t;toast(msg)}}}
   if(!instant&&visible(r)){if(fl&~oldFl&127){ring(r.cx,r.cy,'#7dffb0',5);spark(r.cx,r.cy,'#7dffb0',14,2.4,.9)}else if(nat===oldNat&&oldArm>=0&&arm>=0&&arm<oldArm-1){spark(r.cx,r.cy,'#ff5a4a',Math.min(14,(oldArm-arm)*2),2.6,.6)}}
-  r.armies=arm;r.rail=!!(fl&1);r.fort=!!(fl&2);r.port=!!(fl&4);r.silo=!!(fl&8);r.aa=!!(fl&16);r.radar=!!(fl&32);r.air=!!(fl&64);
+  r.att=att||0;r.armies=arm;r.rail=!!(fl&1);r.fort=!!(fl&2);r.port=!!(fl&4);r.silo=!!(fl&8);r.aa=!!(fl&16);r.radar=!!(fl&32);r.air=!!(fl&64);
   {const fg=arm<0;if(fg!==!!r.fg){r.fg=fg;if(fogOn&&fDisp){pixRow=0;mapDirty=true}}}
   if(nat!==r.nat){
     if(instant){r.siege=null;setOwner(r,nat);for(const c of r.cells)flip(c,nat);return}

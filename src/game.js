@@ -14,7 +14,7 @@ export class Game{
     const w=genWorld(seed);this.w=w;this.regions=w.regions;this.nations=w.nations;this.NN=w.NN;this.totalLand=w.totalLand;this.cs=w.cs;
     this.gt=0;this.marches=[];this.missiles=[];this.battles=[];this.mid=1;this.mk=[];this.ar=[];this.pend=new Map();this.allyExp=new Map();this.trades=new Map();this.tid=1;
     this.truces=new Map();this.emb=new Map();this.aidCd=new Map();this.initStats();this.econAcc=0;this.winAcc=0;this.started=false;this.over=false;
-    this.last=new Int32Array(this.regions.length*6).fill(-9);
+    this.last=new Int32Array(this.regions.length*7).fill(-9);
   }
   emit(nats,m){this.hooks.emit(nats,m)}
   initStats(){this.st=this.nations.map(n=>n?{conq:0,lost:0,kills:0,dead:0,gold:0,peak:0}:null)}
@@ -312,17 +312,17 @@ export class Game{
   }
   /* ----- estado para enviar ----- */
   regEntry(r){const fr=Math.round(this.frac(r)*100);
-    return[r.id,r.nat,Math.floor(r.armies),(r.rail?1:0)|(r.fort?2:0)|(r.port?4:0)|(r.silo?8:0)|(r.aa?16:0)|(r.radar?32:0)|(r.air?64:0),r.sg?r.sg.own:0,r.sg?fr:0]}
+    return[r.id,r.nat,Math.floor(r.armies),(r.rail?1:0)|(r.fort?2:0)|(r.port?4:0)|(r.silo?8:0)|(r.aa?16:0)|(r.radar?32:0)|(r.air?64:0),r.sg?r.sg.own:0,r.sg?fr:0,r.sg?this.battles.reduce((s,b)=>b.to===r.id&&b.nat===r.sg.own?s+b.n:s,0):0]} // [..., dono do cerco, % cercado, tropas atacantes]
   visFor(nid){const R=this.regions,v=new Uint8Array(R.length);
     for(const id of[nid,...this.nations[nid].allies])for(const r of this.nations[id].secs){v[r.id]=1;for(const i of r.adj)v[i]=1;
       if(r.radar)for(const o of R)if(!v[o.id]&&Math.hypot(wdx(r.cx,o.cx),r.cy-o.cy)<=MISS.radarR)v[o.id]=1} // radar: revela setores num raio
     if(this.spy)for(const s of this.spy)if(s.exp>this.gt&&(s.nat===nid||this.nations[nid].allies.has(s.nat)))for(const i of s.ids)v[i]=1;
     return v}
-  entry(r,v){return v&&!v[r.id]?[r.id,r.nat,-1,0,0,0]:this.regEntry(r)}
-  fullRegs(v,L){const out=[];for(const r of this.regions){const e=this.entry(r,v);out.push(e);if(L)L.set(e,r.id*6)}return out}
+  entry(r,v){return v&&!v[r.id]?[r.id,r.nat,-1,0,0,0,0]:this.regEntry(r)}
+  fullRegs(v,L){const out=[];for(const r of this.regions){const e=this.entry(r,v);out.push(e);if(L)L.set(e,r.id*7)}return out}
   deltaRegs(v,L=this.last){const out=[];
-    for(const r of this.regions){const e=this.entry(r,v),o=r.id*6;
-      if(L[o+1]!==e[1]||L[o+2]!==e[2]||L[o+3]!==e[3]||L[o+4]!==e[4]||L[o+5]!==e[5]){out.push(e);L.set(e,o)}}
+    for(const r of this.regions){const e=this.entry(r,v),o=r.id*7;
+      if(L[o+1]!==e[1]||L[o+2]!==e[2]||L[o+3]!==e[3]||L[o+4]!==e[4]||L[o+5]!==e[5]||L[o+6]!==e[6]){out.push(e);L.set(e,o)}}
     return out}
   allyPairs(){const out=[];for(const n of this.nations){if(!n)continue;for(const a of n.allies)if(a>n.id)out.push([n.id,a,this.allyExp.get(this.allyKey(n.id,a))||0])}return out}
   /* ----- persistência: serializa / restaura a partida ----- */
