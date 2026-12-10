@@ -152,6 +152,7 @@ export class Room extends DurableObject{
         else if(c==='ally'){if(!p.nat||!this.game)break;const g=this.game;msg.to=-1;for(const q of this.players.values())if(q.nat&&(q.nat===p.nat||g.allied(q.nat,p.nat)))this.send(q,msg)}
         else{const tq=this.players.get(m.to|0);if(!tq||tq===p)break;msg.to=tq.id;msg.toName=tq.name;this.send(p,msg);this.send(tq,msg)}
         break}
+      case 'air':if(this.phase==='play'&&n&&!g.over)g.launchAir(p.nat,m.r|0,m.k);break;
       case 'missile':if(this.phase==='play'&&n&&!g.over)g.launchMissile(p.nat,m.r|0);break;
       case 'recruit':if(this.phase==='play'&&n&&!g.over){const r=R[m.r|0];if(r&&r.nat===p.nat)g.recruit(r)}break;
       case 'prop':if(this.phase==='play'&&n){const to=m.to|0;if(to!==p.nat)g.propose(p.nat,to)}break;
