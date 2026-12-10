@@ -1,0 +1,39 @@
+// Testes automáticos do servidor/jogo: npm test
+import {Game,COST,MISS,RECRUIT} from '../src/game.js';
+import {genWorld,wdx} from '../public/world.js';
+let ok=0,bad=0;const t=(n,c)=>{if(c){ok++}else{bad++;console.log('✘ FALHOU:',n)}};
+const mk=(o={})=>{const ev=[];const g=new Game(+o.seed||11,{bots:true,goal:40,...o},{emit:(n,m)=>ev.push(m),elim:()=>{}});g.start();g.ev=ev;return g};
+const pair=g=>{const R=g.regions;for(const a of R)for(const i of a.adj)if(R[i].nat!==a.nat)return[a,R[i]]};
+const dist=(a,b)=>Math.hypot(wdx(a.cx,b.cx),a.cy-b.cy);
+
+// mundo
+{const w=genWorld(5),w2=genWorld(5);t('mundo determinístico',w.cs===w2.cs&&w.nations[3].color===w2.nations[3].color);
+ let par=0;for(const r of w.regions)for(const i of r.adj){const o=w.regions[i].nat;if(o!==r.nat&&w.nations[o].color===w.nations[r.nat].color)par++}t('vizinhos com cores diferentes',par===0)}
+// construções, recrutar
+{const g=mk(),[a]=pair(g),n=g.nations[a.nat];n.gold=1000;
+ for(const k of['rail','fort','silo','aa','radar'])t('construir '+k,g.build(a,k)&&a[k]===true);
+ t('ouro cobrado',n.gold===1000-COST.rail-COST.fort-COST.silo-COST.aa-COST.radar);
+ t('não constrói 2x',!g.build(a,'silo'));
+ const f=g.regEntry(a)[3];t('flags silo/aa/radar',(f&8)&&(f&16)&&(f&32));
+ const d=g.dump(),g2=mk();g2.load(d);t('persistência das construções',g2.regions[a.id].silo&&g2.regions[a.id].aa&&g2.regions[a.id].radar);
+ const b=g.regions.find(r=>r.nat===a.nat&&r!==a);n.gold=100;const a0=b.armies;g.recruit(b);t('recrutar +10 por 30 de ouro',b.armies===a0+RECRUIT.n&&Math.round(n.gold)===100-RECRUIT.n*RECRUIT.gold)}
+// mísseis
+{const g=mk(),[a,b]=pair(g),A=g.nations[a.nat],B=g.nations[b.nat];A.gold=5000;a.silo=true;
+ b.fort=b.port=b.rail=true;
+ t('míssil dentro do alcance',dist(a,b)<=MISS.R&&g.launchMissile(a.nat,b.id));
+ t('recarga do silo',!g.launchMissile(a.nat,b.id));
+ g.gt+=MISS.cd+1;g.step(30);t('míssil destrói construções',!b.fort&&!b.port&&!b.rail);
+ // antiaéreo
+ const ro=Math.random;Math.random=()=>0;b.fort=true;const c=g.regions.find(r=>r.nat===b.nat&&r!==b&&dist(r,b)<=MISS.AAR)||b;c.aa=true;
+ g.gt+=MISS.cd+1;g.launchMissile(a.nat,b.id);g.step(30);Math.random=ro;t('antiaéreo abate míssil',b.fort===true);
+ // alcance
+ const far=g.regions.find(r=>r.nat!==a.nat&&dist(a,r)>MISS.R);g.gt+=100;t('fora do alcance é recusado',!far||!g.launchMissile(a.nat,far.id));
+ // limite por minuto
+ const g3=mk(),[a3,b3]=pair(g3);g3.nations[a3.nat].gold=1e6;a3.silo=true;let sent=0;for(let i=0;i<8;i++){g3.gt+=1;a3.cd=0;if(g3.launchMissile(a3.nat,b3.id))sent++}
+ t('limite de '+MISS.max+' mísseis/min (enviados '+sent+')',sent===MISS.max)}
+// radar
+{const g=mk(),[a,b]=pair(g),R=g.regions;const far=R.find(r=>r.nat!==a.nat&&!a.adj.includes(r.id)&&!R[a.adj[0]].adj.includes(r.id)&&dist(a,r)<MISS.radarR&&dist(a,r)>12);
+ const v0=g.visFor(a.nat);const was=far?v0[far.id]:0;a.radar=true;const v1=g.visFor(a.nat);t('radar revela setores',!far||(!was&&v1[far.id]===1))}
+// modo só bots termina
+{const g=mk({botsOnly:true,goal:100,seed:42});let w=null;for(let i=0;i<4*3600*2&&!w;i++)w=g.step(.25);t('modo só bots tem vencedor',!!w&&w.pct>=.999)}
+console.log(bad?`\n${bad} falha(s), ${ok} ok`:`✔ ${ok} testes passaram`);process.exit(bad?1:0);
