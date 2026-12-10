@@ -3,7 +3,7 @@ import {build} from 'esbuild';
 import fs from 'node:fs';
 import path from 'node:path';
 import {execSync} from 'node:child_process';
-const here=import.meta.dirname,dist=path.join(here,'dist');
+const here=import.meta.dirname,dist=process.env.WAR_DIST?path.resolve(process.env.WAR_DIST):path.join(here,'dist');
 fs.rmSync(dist,{recursive:true,force:true});fs.mkdirSync(dist,{recursive:true});
 await build({entryPoints:[path.join(here,'server.mjs')],bundle:true,platform:'node',format:'cjs',target:'node22',outfile:path.join(dist,'server.cjs'),
   alias:{'cloudflare:workers':path.join(here,'shim.mjs')},external:['bufferutil','utf-8-validate'],

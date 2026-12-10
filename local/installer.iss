@@ -2,6 +2,9 @@
 #ifndef Versao
   #define Versao "1.0.0"
 #endif
+#ifndef Dist
+  #define Dist "dist"
+#endif
 [Setup]
 AppId={{6F1B7C2E-4D0A-4B8B-9E55-5A1E0C0DE001}
 AppName=WAR - Servidor local
@@ -12,7 +15,7 @@ DefaultGroupName=WAR
 DisableProgramGroupPage=yes
 PrivilegesRequired=admin
 PrivilegesRequiredOverridesAllowed=commandline
-OutputDir=dist
+OutputDir={#Dist}
 OutputBaseFilename=WAR-Instalador
 Compression=lzma2/max
 SolidCompression=yes
@@ -32,7 +35,7 @@ Name: "radmin"; Description: "Instalar o Radmin VPN (necessário para jogar com 
 Name: "firewall"; Description: "Liberar o WAR no Firewall do Windows (evita o aviso na primeira vez)"; Check: IsAdminInstallMode; Flags: checkedonce
 
 [Files]
-Source: "dist\WAR-Servidor.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Dist}\WAR-Servidor.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "LEIA-ME.txt"; DestDir: "{app}"; Flags: ignoreversion isreadme
 
 [Icons]
