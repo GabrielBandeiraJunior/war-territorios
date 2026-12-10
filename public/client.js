@@ -620,7 +620,7 @@ function startPlayUI(){
   phase='play';$('#selbar').style.display='none';$('#hud').style.display='flex';$('#side').style.display='flex';
   if(humanNat&&nations[humanNat].secs.length)focusBox(natBox[humanNat]);
   inspectReg=humanNat?nations[humanNat].secs[0]:null;selReg=null;mapDirty=true;updHud();
-  log(humanNat?`Você comanda ${nations[humanNat].name}. Bom jogo!`:'Você é espectador. Clique numa nação sem jogador para assumir.');
+  log(humanNat?`Você comanda ${nations[humanNat].name}. Bom jogo!`:'Você é espectador: a partida já começou, então só dá para assistir.');
 }
 const perf={t0:0,n:0,done:false};
 function frame(now){
@@ -656,7 +656,7 @@ function updHud(){
     $('#hshare').textContent=(n.cells/totalLand*100).toFixed(1)+'%'+(n.allies.size?` (+aliados ${(s*100).toFixed(1)}%)`:'')}
   else{$('#hnat').innerHTML='<b>Espectador</b>';$('#hgold').textContent='–';$('#hinc').textContent='';$('#htroops').textContent='–';$('#hshare').textContent='–'}
   $('#hgoal').textContent='meta '+cfg.goal+'%';
-  {const sb=$('#specbtn');sb.style.display=!humanNat&&phase==='play'?'':'none';sb.textContent=spectOnly?'Voltar a jogar':'Só assistir'}
+  $('#specbtn').style.display='none'; // sem "voltar a jogar": não se entra numa partida já iniciada
   const t=Math.floor(gt);$('#htime').textContent=`${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`;
   updSector();updRank();
 }
@@ -668,13 +668,12 @@ function updSector(){
   <div>Tropas <b>${r.armies<0?'?':Math.floor(r.armies)}</b> · ${r.cells.length} células${r.coastal?' · litoral':''}${r.fg?' · 🌫 fora de visão':''}</div>
   <div style="font-size:12px;color:#8aa2bd">${r.rail?'🚆 Trilho ':''}${r.fort?'🛡 Fortaleza ':''}${r.port?'⚓ Porto':''}${!r.rail&&!r.fort&&!r.port?'Sem construções':''}</div>`;
   if(mine){const g=Math.floor(myGold);
-    h+=`<div class="row"><button data-rc ${g<RECRUIT.gold?'disabled':''} title="Compra até ${RECRUIT.n} tropas para este setor (${RECRUIT.gold} de ouro cada, respeitando o limite do setor)">⚔ Recrutar +${RECRUIT.n} tropas · ${RECRUIT.n*RECRUIT.gold} ouro</button></div>`+
+    h+=`<div class="row"><button data-rc ${g<RECRUIT.gold?'disabled':''} title="Compra até ${RECRUIT.n} tropas para este setor (${RECRUIT.gold} de ouro cada, sem limite por setor)">⚔ Recrutar +${RECRUIT.n} tropas · ${RECRUIT.n*RECRUIT.gold} ouro</button></div>`+
     `<div class="row">`+
       `<button data-b="rail" ${r.rail||g<COST.rail?'disabled':''}>Trilho ${COST.rail}</button>`+
       `<button data-b="fort" ${r.fort||g<COST.fort?'disabled':''}>Fortaleza ${COST.fort}</button>`+
       `<button data-b="port" ${r.port||!r.coastal||g<COST.port?'disabled':''}>Porto ${COST.port}</button></div>
     <div style="font-size:11px;color:#7c93ad;margin-top:6px">Trilho: +50% tropas e envio instantâneo entre setores ligados. Fortaleza: defesa +1 e mais tropas. Porto: ouro e alcance marítimo.</div>`}
-  else if(!humanNat&&!spectOnly&&phase==='play'&&!n.pl&&n.alive)h+=`<div class="row"><button data-take="${n.id}">Assumir ${n.name}</button></div>`;
   el.innerHTML=h;
   el.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>build(r,b.dataset.b));
   el.querySelectorAll('[data-rc]').forEach(b=>b.onclick=()=>recruit(r));
@@ -855,7 +854,7 @@ cv.addEventListener('pointerup',e=>{
   const r=regionAt(e);if(!r)return;
   if(picking()){if(!nations[r.nat].pl||nations[r.nat].pl&&players.find(p=>p.id===me.id&&p.nat===r.nat))send({t:'pick',nat:r.nat});return}
   if(phase!=='play')return;
-  if(!humanNat){inspectReg=r;if(spectOnly||!r.nat||nations[r.nat].pl){updSector();return}send({t:'pick',nat:r.nat});updSector();return}
+  if(!humanNat){inspectReg=r;updSector();return} // espectador: só inspeciona
   inspectReg=r;
   if(selReg&&r!==selReg&&selReg.nat===humanNat){
     sendTroops(selReg,r,pct);updSector();return}
@@ -891,7 +890,7 @@ document.querySelectorAll('#fogSeg button').forEach(b=>b.onclick=()=>document.qu
 document.querySelectorAll('#botSeg button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#botSeg button').forEach(x=>x.classList.toggle('on',x===b))});
 $('#goal').oninput=()=>$('#goalv').textContent=$('#goal').value;
 $('#create').onclick=createRoom;$('#selgo').onclick=()=>send({t:'start'});$('#selskip').onclick=()=>send({t:'skip'});
-$('#lostspec').onclick=()=>{$('#lost').style.display='none';toast('Você está espectando. Use "Voltar a jogar" para assumir outra nação.')};
+$('#lostspec').onclick=()=>{$('#lost').style.display='none';toast('Você está espectando a partida.')};
 $('#lostrep').onclick=()=>{const s=$('#loststats');s.style.display=s.style.display==='none'?'flex':'none';$('#lostrep').textContent=s.style.display==='none'?'📊 Ver relatório':'📊 Ocultar relatório'};
 $('#lostleave').onclick=()=>{$('#lost').style.display='none';toMenu()};
 $('#menu').onclick=()=>toMenu();$('#leave').onclick=()=>toMenu();$('#again').onclick=()=>send({t:'again'});

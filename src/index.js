@@ -135,9 +135,7 @@ export class Room extends DurableObject{
         if(this.phase==='lobby'||this.phase==='select'){
           for(const q of this.players.values())if(q!==p&&q.nat===id)return;
           p.nat=id;this.broadcastPl()}
-        else if(this.phase==='play'&&!p.nat&&!N[id].human&&N[id].secs.length){
-          p.nat=id;N[id].human=p.id;N[id].ai=false;N[id].bot=false;N[id].lastProp=g.gt;this.broadcastPl();this.send(p,this.snapMsg(p));
-          g.emit(null,{t:'lg',x:`${p.name} assumiu ${N[id].name}`})}
+        // com a partida em andamento ninguém entra: quem chega depois (ou é eliminado) só assiste
         break}
       case 'start':if(p.host&&this.phase==='lobby'){this.phase='select';this.selT=SELECT_TIME;this.broadcastPl();this.reportLobby()}break;
       case 'skip':if(p.host&&this.phase==='select'){this.selT=0}break;

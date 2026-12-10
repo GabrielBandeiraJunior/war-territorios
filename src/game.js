@@ -1,7 +1,7 @@
 // Simulação autoritativa (roda só no servidor).
 import {genWorld,W,H,SZ,linkOk,seaLink,reach,wdx} from '../public/world.js';
 export const COST={rail:40,fort:90,port:70};
-export const RECRUIT={n:10,gold:3}; // recrutamento: até 10 tropas por clique, 3 de ouro cada (limitado ao teto de tropas do setor)
+export const RECRUIT={n:10,gold:3}; // recrutamento: até 10 tropas por clique, 3 de ouro cada (sem teto por setor)
 const ROUND=.6,ALLY_TIME=600,TRADE_TTL=40,MAX_TRADE_REGS=40,MAX_TRADE_GOLD=1000000,TRUCE_TIME=120,EMB_TIME=120,EMB_COST=80,AID_CD=90,CAP_GOLD=1.2; // alianças duram 10 min de jogo e não podem ser rompidas
 const rn=r=>r.name||('setor '+r.idx);
 const sizeF=r=>Math.max(.6,Math.min(1.8,Math.sqrt(r.cells.length/SZ)));
@@ -79,8 +79,7 @@ export class Game{
   }
   capOf(r){return 26+(r.fort?30:0)+(r.rail?6:0)+(r.cap?10:0)}
   recruit(r){const n=this.nations[r.nat];if(!n||!n.alive)return false;
-    const room=Math.floor(this.capOf(r)-r.armies),amt=Math.min(RECRUIT.n,room,Math.floor(n.gold/RECRUIT.gold));
-    if(room<1){this.emit([r.nat],{t:'lg',x:'Setor já está no limite de tropas'});return false}
+    const amt=Math.min(RECRUIT.n,Math.floor(n.gold/RECRUIT.gold)); // sem limite de tropas por setor ao recrutar
     if(amt<1)return false;n.gold-=amt*RECRUIT.gold;r.armies+=amt;return true}
   build(r,type){const n=this.nations[r.nat];
     if(!COST[type]||r[type]||n.gold<COST[type]||(type==='port'&&!r.coastal))return false;n.gold-=COST[type];r[type]=true;return true}
