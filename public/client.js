@@ -720,6 +720,10 @@ function updSector(){
   el.querySelectorAll('[data-take]').forEach(b=>b.onclick=()=>send({t:'pick',nat:+b.dataset.take}));
 }
 function updRank(){
+  {const me=humanNat?nations[humanNat]:null,al=me?nations.filter(n=>n&&n.id!==humanNat&&allied(n.id,humanNat)&&n.secs.length).sort((x,y)=>y.cells-x.cells):[];
+    $('#allies').style.display=al.length?'':'none';
+    $('#allybody').innerHTML=al.map(n=>{const left=Math.max(0,Math.ceil((allyExp.get(akey(n.id,humanNat))||0)-gt));return `<div class="rk" data-n="${n.id}"><i style="background:${n.color}"></i><span>${n.name}${n.pl?` 👤${n.pl}`:''} 🤝</span><b>${(n.cells/totalLand*100).toFixed(1)}%</b><small style="color:#8aa2bd;margin-left:6px">${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}</small></div>`}).join('');
+    $('#allybody').querySelectorAll('.rk').forEach(d=>d.onclick=()=>{const n=nations[+d.dataset.n];if(n.secs.length)focusBox(natBox[n.id])})}
   const list=nations.filter(n=>n&&n.secs.length).sort((a,b)=>b.cells-a.cells);
   const top=list.slice(0,9);const me2=humanNat?nations[humanNat]:null;if(me2&&me2.secs.length&&!top.includes(me2))top.push(me2);
   $('#rankbody').innerHTML=top.map(n=>{const al=humanNat&&allied(n.id,humanNat)&&n.id!==humanNat;
