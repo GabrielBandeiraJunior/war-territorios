@@ -43,3 +43,8 @@ Teste local: `npx wrangler dev`
 - `futuro` — recursos que só valem mais tarde. `npm run ship` nessa branch só faz commit e push (sem deploy; `--release` é bloqueado).
 - Para levar algo do `futuro` ao ar: `git checkout main && git merge futuro`, depois `npm run ship`.
 - Correção urgente feita na `main` deve ser trazida para o futuro: `git checkout futuro && git merge main`.
+
+## Terrenos (branch `futuro`)
+- Cada setor tem um terreno (planície, floresta, montanha, deserto, tundra) calculado de **elevação real** (tiles terrarium) + regiões climáticas. A grade fica em `public/terrain.js`, gerada por `node scripts/bake-terrain.mjs <pasta com tiles X_Y.png zoom 3>`.
+- Efeitos (valores sutis em `TER`, `public/world.js`): vantagem do defensor nos empates dos dados, velocidade das marchas e produção de ouro. Deserto só reduz a economia.
+- Visual: tema de mapa "Terrenos" e camada "Terrenos no mapa" (⚙).

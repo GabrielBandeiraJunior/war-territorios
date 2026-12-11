@@ -1,6 +1,6 @@
 // Testes automáticos do servidor/jogo: npm test
 import {Game,COST,MISS,AIR,RECRUIT,OCC,TECH,PACT,DAMG} from '../src/game.js';
-import {genWorld,wdx} from '../public/world.js';
+import {genWorld,wdx,TER} from '../public/world.js';
 let ok=0,bad=0;const t=(n,c)=>{if(c){ok++}else{bad++;console.log('✘ FALHOU:',n)}};
 const mk=(o={})=>{const ev=[];const g=new Game(+o.seed||11,{bots:true,goal:40,...o},{emit:(n,m)=>ev.push(m),elim:()=>{}});g.start();g.ev=ev;return g};
 const pair=g=>{const R=g.regions;for(const a of R)for(const i of a.adj)if(R[i].nat!==a.nat)return[a,R[i]]};
@@ -73,4 +73,22 @@ const dist=(a,b)=>Math.hypot(wdx(a.cx,b.cx),a.cy-b.cy);
  x.armies=30;g5.sendTroops(x,y,1);t('atacar rompe o acordo',!g5.hasPact(x.nat,y.nat));
  const g6=mk({bots:false}),nn=g6.nations[g6.regions[3].nat];nn.rp=77;nn.tech.m=2;g6.regions[3].dam=.4;g6.regions[3].fab=true;g6.pact(nn.id,g6.regions[0].nat===nn.id?g6.regions[20].nat:g6.regions[0].nat);
  const g7=mk({bots:false});g7.load(JSON.parse(JSON.stringify(g6.dump())));const m7=g7.nations[nn.id];t('persistência: pesquisa, dano, fábrica e acordos',m7.rp===77&&m7.tech.m===2&&g7.regions[3].dam===.4&&g7.regions[3].fab&&g7.pacts.size===1)}
+ {const g8=mk({bots:false}),[x8,y8]=pair(g8);x8.armies=40;y8.armies=12;g8.sendTroops(x8,y8,1);g8.step(.7);t('ataque abre cerco no setor',!!y8.sg&&g8.frac(y8)>0||y8.nat===x8.nat);
+  if(y8.nat!==x8.nat){g8.retreat(x8.nat,y8.id,x8.id);g8.step(.2);t('sem atacantes o cerco acaba (setor nao fica pela metade)',!y8.sg&&g8.frac(y8)===0)}
+  const g9=mk({bots:false}),[x9,y9]=pair(g9);x9.armies=12;y9.armies=30;g9.sendTroops(x9,y9,1);for(let i=0;i<200&&g9.battles.length;i++)g9.step(.6);t('batalha sempre termina com cerco limpo ou setor conquistado',!g9.battles.length&&(!y9.sg||y9.nat===x9.nat||g9.frac(y9)===0))}
+// terrenos (relevo real)
+{const w=genWorld(5),c=[0,0,0,0,0];for(const r of w.regions)c[r.ter]++;
+ t('terreno: todo setor tem terreno válido',w.regions.every(r=>Number.isInteger(r.ter)&&r.ter>=0&&r.ter<5));
+ t('terreno: o mundo tem os 5 tipos',c.every(n=>n>0));
+ const by=n=>w.regions.find(r=>w.nations[r.nat].name===n);
+ t('terreno: Himalaia/Tibete é montanha, Saara é deserto, Amazônia é floresta',w.regions.some(r=>{const lat=84-r.cy*.5,lon=r.cx*.5-180;return r.ter===2&&lat>28&&lat<34&&lon>80&&lon<100})&&w.regions.some(r=>{const lat=84-r.cy*.5,lon=r.cx*.5-180;return r.ter===3&&lat>20&&lat<28&&lon>-5&&lon<25})&&w.regions.some(r=>{const lat=84-r.cy*.5,lon=r.cx*.5-180;return r.ter===1&&lat>-8&&lat<0&&lon>-70&&lon<-55}));
+ t('terreno: deserto só penaliza economia',TER[3].def===1&&TER[3].mv===1&&TER[3].eco<1);
+ const g=mk({bots:false});const n=g.nations.find(x=>x&&x.secs.length>3);const i0=g.income(n);const r0=n.secs[0],old=r0.ter;r0.ter=3;const i1=g.income(n);r0.ter=0;const i2=g.income(n);r0.ter=old;
+ t('terreno: setor desértico rende menos ouro que planície',i1<i2||r0.cap===undefined&&i1<=i2);
+ const [a,b]=pair(g);a.armies=40;const dur=ter=>{b.ter=ter;g.marches.length=0;const A=g.regions.find(r=>r.nat===a.nat&&!a.adj.includes(b.id)&&r!==a&&r.adj.some(j=>!a.adj.includes(j)));return null};
+ // tempo de marcha: montanha mais lenta que planície (mesmo par de setores)
+ {const g2=mk({bots:false});let x=null,y=null;for(const r of g2.regions){for(const j of r.adj){const o=g2.regions[j];if(o.nat===r.nat){x=r;y=o;break}}if(x)break}
+  x.armies=50;y.ter=0;const m1=g2.marches.length;g2.railConnected=()=>false;g2.sendTroops(x,y,.5);const d1=g2.marches[g2.marches.length-1]?.dur;x.armies=50;y.ter=2;g2.sendTroops(x,y,.5);const d2=g2.marches[g2.marches.length-1]?.dur;
+  t('terreno: marcha para montanha é mais lenta',d1!==undefined&&d2!==undefined&&d2>d1*1.4)}
+}
 console.log(bad?`\n${bad} falha(s), ${ok} ok`:`✔ ${ok} testes passaram`);process.exit(bad?1:0);

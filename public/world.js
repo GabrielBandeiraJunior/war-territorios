@@ -1,6 +1,15 @@
 // Gerador de mundo determinístico — usado igual pelo servidor e pelo navegador.
 import {NAMES,FRASTER,RREG,RNAT,RNAME,RCAP,RCN} from './data.js';
+import {terrainGrid} from './terrain.js';
 export const W=720,H=284,SZ=30,BASE_R=6,PORT_R=24,FINE=4;
+// Terrenos (relevo real baked em terrain.js). def = vantagem do defensor (desempate nos dados), mv = velocidade das marchas, eco = produção de ouro.
+// Deserto só penaliza a economia. Valores "sutis": o terreno ajuda mas não decide batalhas.
+export const TER=[
+  {id:0,n:'Planície',ic:'🌾',def:1,mv:1,eco:1},
+  {id:1,n:'Floresta',ic:'🌲',def:1.1,mv:.85,eco:.9},
+  {id:2,n:'Montanha',ic:'⛰',def:1.25,mv:.65,eco:.8},
+  {id:3,n:'Deserto',ic:'🏜',def:1,mv:1,eco:.7},
+  {id:4,n:'Tundra',ic:'❄',def:1.1,mv:.75,eco:.8}];
 export function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 export function hash(x,y,s){let h=(x*374761393+y*668265263+s*982451653)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967296}
 export function vn(x,y,s){const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy);
@@ -142,6 +151,7 @@ export function genWorld(seed){
   }
   for(let id=1;id<=NN;id++){const n=nations[id];n.alive=n.secs.length>0;let b=[W,H,0,0];
     for(const g of n.secs){b=[Math.min(b[0],g.box[0]),Math.min(b[1],g.box[1]),Math.max(b[2],g.box[2]),Math.max(b[3],g.box[3])]}natBox.push(b)}
+  {const TG=terrainGrid();for(const g of regions){const c=[0,0,0,0,0];for(const i of g.cells)c[TG[i]]++;let b=0;for(let k=1;k<5;k++)if(c[k]>c[b])b=k;g.ter=b}}
   let cs=regions.length;for(const g of regions)cs=(cs*31+g.cells.length*7+g.adj.length+g.nat)%1000000007;
   return{NN,NAMES,LAND,reg,disp,regions,nations,natBox,totalLand,cs};
 }
