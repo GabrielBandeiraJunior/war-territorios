@@ -51,4 +51,7 @@ const dist=(a,b)=>Math.hypot(wdx(a.cx,b.cx),a.cy-b.cy);
 
 // população: setores quase desabitados mobilizam bem mais devagar que os populosos
 {const g=mk({bots:false});const R=g.regions,lo=R.reduce((a,r)=>r.pf<a.pf?r:a),hi=R.reduce((a,r)=>r.pf>a.pf?r:a);t('população: pf mínimo << máximo',lo.pf<hi.pf/10&&g.capOf(lo)<g.capOf(hi)&&g.recruitN(lo)<g.recruitN(hi))}
+// ataque a vizinho: luta imediata (sem marcha) e profundidade proporcional às tropas
+{const run=n=>{const g=mk({bots:false}),[a,b]=pair(g);a.armies=n+1;b.armies=12;const m0=g.marches.length,ok=g.sendTroops(a,b,1);const imm=g.marches.length===m0&&g.battles.length===1;g.step(.7);return{ok,imm,d:g.frac(b)}};
+ const lo=run(3),hi=run(25);t('ataque a vizinho começa na hora, sem marcha',lo.ok&&lo.imm&&hi.imm);t('mais tropas = invasão mais profunda',hi.d>lo.d+.2)}
 console.log(bad?`\n${bad} falha(s), ${ok} ok`:`✔ ${ok} testes passaram`);process.exit(bad?1:0);

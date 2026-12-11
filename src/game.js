@@ -29,7 +29,9 @@ export class Game{
     this.refreshAI();this.shares();
   }
   refreshAI(){for(const n of this.nations){if(!n)continue;n.ai=!!(n.alive&&!n.human&&this.settings.bots);n.bot=n.ai}}
-  frac(r){const s=r.sg;if(!s)return 0;s.D0=Math.max(s.D0,r.armies);return Math.max(0,Math.min(.97,1-r.armies/s.D0))}
+  // profundidade da invasão: quanto mais tropas atacando (em relação à defesa), mais fundo a frente avança dentro do setor
+  frac(r){const s=r.sg;if(!s)return 0;s.D0=Math.max(s.D0,r.armies);const att=this.battles.reduce((x,b)=>b.to===r.id&&b.nat===s.own?x+b.n:x,0);
+    return Math.max(0,Math.min(.97,Math.max(1-r.armies/s.D0,att>0?att/(att+r.armies):0)))}
   /* ----- ações ----- */
   setOwner(r,nid){
     const old=this.nations[r.nat];old.secs.splice(old.secs.indexOf(r),1);old.cells-=r.cells.length;
@@ -48,6 +50,8 @@ export class Game{
       if(this.railConnected(a,b)){a.armies-=n;b.armies+=n;return true}
       if(!linkOk(R,a,b))return false;
     }else{if(!linkOk(R,a,b)||this.peace(a.nat,b.nat))return false}
+    if(b.nat!==a.nat&&a.adj.includes(b.id)){ // ataque a setor inimigo vizinho: a luta começa NA HORA, na fronteira (sem marchar até o centro)
+      a.armies-=n;const ex=this.battles.find(x=>x.to===b.id&&x.nat===a.nat);if(ex)ex.n+=n;else this.battles.push({from:a.id,to:b.id,n,nat:a.nat,timer:ROUND});return true}
     a.armies-=n;const dd=Math.hypot(wdx(a.cx,b.cx),a.cy-b.cy);
     const m={id:this.mid++,from:a.id,to:b.id,n,nat:a.nat,t:0,dur:Math.max(.5,dd/(!a.adj.includes(b.id)?9:14))};
     this.marches.push(m);this.mk.push([m.id,m.from,m.to,m.n,m.nat,+m.dur.toFixed(2)]);return true;
