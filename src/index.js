@@ -28,17 +28,17 @@ export class Lobby extends DurableObject{
 
 /* ---------------- Room: uma partida ---------------- */
 export class Room extends DurableObject{
-  cfg=null;game=null;phase='lobby';selT=SELECT_TIME;players=new Map();timer=null;lastT=0;bc=0;pc=0;lastReg=0;overAt=0;idleAt=0;
+  cfg=null;game=null;paused=false;phase='lobby';selT=SELECT_TIME;players=new Map();timer=null;lastT=0;bc=0;pc=0;lastReg=0;overAt=0;idleAt=0;
   nextId=1;
   constructor(ctx,env){super(ctx,env);ctx.blockConcurrencyWhile(async()=>{try{const s=await ctx.storage.get('room');if(s)this.restore(s)}catch(e){console.log('restore falhou',e&&e.message)}})}
   // estado da sala sobrevive a reinício/descarregamento do servidor (jogadores reconectam pelo token)
   save(){if(!this.cfg)return;const o={cfg:this.cfg,seed:this.seed,phase:this.phase,selT:this.selT,nextId:this.nextId,
-      players:[...this.players.values()].map(p=>({id:p.id,tok:p.tok,name:p.name,nat:p.nat,host:p.host,spec:!!p.spec}))};
+      paused:!!this.paused,players:[...this.players.values()].map(p=>({id:p.id,tok:p.tok,name:p.name,nat:p.nat,host:p.host,spec:!!p.spec}))};
     if(this.phase==='play'||this.phase==='over')o.game=this.game.dump();
     this.ctx.waitUntil(this.ctx.storage.put('room',o).catch(()=>{}))}
   restore(s){this.cfg=s.cfg;this.newGame(s.seed);this.nextId=s.nextId||1;
     for(const q of s.players)this.players.set(q.id,{id:q.id,tok:q.tok,name:q.name,nat:q.nat,host:q.host,spec:q.spec,ws:null,on:false,n:0,t:0,leftAt:Date.now()});
-    this.phase=s.phase;this.selT=s.selT;if(s.game)this.game.load(s.game)}
+    this.phase=s.phase;this.selT=s.selT;this.paused=!!s.paused;if(s.game)this.game.load(s.game)}
   async fetch(req){
     const u=new URL(req.url);
     if(u.pathname==='/init'){
@@ -109,7 +109,7 @@ export class Room extends DurableObject{
       const n=this.game.nations[p.nat];p.leftAt=0;
       if(n&&n.alive&&!n.human){n.human=p.id;this.game.refreshAI()}
       else if(!n||n.human!==p.id)p.nat=0}
-    this.send(p,{t:'init',seed:this.seed,cs:this.game.cs,cfg:this.cfg,you:p.id,tok:p.tok,ver:BUILD});
+    this.send(p,{t:'init',seed:this.seed,cs:this.game.cs,cfg:this.cfg,you:p.id,tok:p.tok,ver:BUILD});if(this.paused)this.send(p,{t:'pz',v:true});
     if(this.chatLog&&this.chatLog.length)this.send(p,{t:'chathist',h:this.chatLog});
     this.send(p,this.plMsg());
     if(this.phase==='play'||this.phase==='over')this.send(p,this.snapMsg(p));
@@ -132,6 +132,7 @@ export class Room extends DurableObject{
     let m;try{m=JSON.parse(raw)}catch{return}
     const g=this.game,N=g.nations,R=g.regions,n=p.nat?N[p.nat]:null;
     switch(m.t){
+      case 'pause':{if(!p.host||this.phase!=='play')return;this.paused=!!m.v;this.all({t:'pz',v:this.paused});this.save();break}
       case 'spec':{p.spec=!!m.v;if(p.spec&&!n){}this.broadcastPl();break}
       case 'pick':{if(p.spec)return;const id=m.nat|0;if(!N[id]||!N[id].alive||N[id].human&&N[id].human!==p.id)return;
         if(this.phase==='lobby'||this.phase==='select'){
@@ -188,7 +189,7 @@ export class Room extends DurableObject{
       const before=Math.ceil(this.selT);this.selT-=dt;if(Math.ceil(this.selT)!==before)this.broadcastPl();
       if(this.selT<=0)this.beginMatch();
       return}
-    if(this.phase!=='play')return;
+    if(this.phase!=='play'||this.paused)return;
     // jogadores desconectados: bot assume depois de 20s
     for(const p of this.players.values())if(!p.on&&p.nat&&p.leftAt&&now-p.leftAt>20000){
       const n=g.nations[p.nat];if(n&&n.human===p.id){n.human=0;g.refreshAI()}p.leftAt=0;this.broadcastPl()}
