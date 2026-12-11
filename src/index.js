@@ -158,7 +158,7 @@ export class Room extends DurableObject{
       case 'tech':if(this.phase==='play'&&n&&!g.over)g.buyTech(p.nat,m.k);break;
       case 'recon':if(this.phase==='play'&&n&&!g.over){const r=R[m.r|0];if(r&&r.nat===p.nat)g.reconstruct(r)}break;
       case 'missile':if(this.phase==='play'&&n&&!g.over)g.launchMissile(p.nat,m.r|0);break;
-      case 'recruit':if(this.phase==='play'&&n&&!g.over){const r=R[m.r|0];if(r&&r.nat===p.nat)g.recruit(r)}break;
+      case 'recruit':if(this.phase==='play'&&n&&!g.over){const r=R[m.r|0];if(r&&r.nat===p.nat)g.recruit(r,m.n|0)}break;
       case 'prop':if(this.phase==='play'&&n){const to=m.to|0;if(to!==p.nat)g.propose(p.nat,to)}break;
       case 'acc':if(this.phase==='play'&&n)g.accept(m.from|0,p.nat);break;
       case 'trade':if(this.phase==='play'&&n&&!g.over)g.proposeTrade(p.nat,m.to|0,m.give,m.get);break;
