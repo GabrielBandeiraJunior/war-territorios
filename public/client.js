@@ -1193,8 +1193,7 @@ addEventListener('keydown',e=>{
   else if(k==='l'&&phase!=='menu'){togglePlayers()}
   else if(k==='q'&&play&&humanNat){$('#bres').click()}
   else if(k==='m'&&phase!=='menu'){cycleView()}
-  else if(play&&'1234'.includes(k)){pct=[.25,.5,.75,1][+k-1];syncPct()}
-  else if(play&&k==='5'){pct=.05;syncPct()}else if(play&&k==='6'){pct=.15;syncPct()}else if(play&&k==='7'){pct=.45;syncPct()}
+  else if(play&&/^[0-9]$/.test(k)){pct=k==='0'?1:+k/10;syncPct()} // 1=10% … 9=90%, 0=100%
   else if(k==='+'||k==='='){zoomAt(1.3,cw/2,ch/2)}
   else if(k==='-'||k==='_'){zoomAt(1/1.3,cw/2,ch/2)}
   else if(['arrowleft','a'].includes(k)){cam.x+=70;clampCam();camT=performance.now()}
@@ -1206,6 +1205,8 @@ addEventListener('keydown',e=>{
   else return;
   if(k.startsWith('arrow')||k==='+'||k==='-')e.preventDefault();
 });
+// garante que a lista de propostas nunca fique sob o painel do setor (altura varia com o texto/tela)
+setInterval(()=>{const p=document.getElementById('props'),h=document.getElementById('secinfo');if(!p||!h||!document.body.classList.contains('playing'))return;p.style.top='';if(p.offsetParent===null||h.offsetParent===null)return;const hb=h.getBoundingClientRect().bottom,cs=getComputedStyle(p),pb=p.getBoundingClientRect();if(pb.top<hb+6&&pb.right>h.getBoundingClientRect().left&&pb.left<h.getBoundingClientRect().right)p.style.top=(parseFloat(cs.top)+(hb+6-pb.top))+'px'},400);
 function syncPct(){document.querySelectorAll('#pcts button').forEach(b=>b.classList.toggle('on',+b.dataset.p/100===pct));
   if(sendMode==='qty'&&selReg&&selReg.nat===humanNat)sendQty=Math.max(1,Math.floor((selReg.armies-1)*pct)); // teclas 1-7 também ajustam a barra de quantidade
   updSendN()}
@@ -1217,7 +1218,7 @@ function updSendN(){const e=$('#sendn');if(!e)return;const r=selReg&&humanNat&&s
   let t;if(!r)t='Selecione um setor seu';else if(sendMode==='qty'){const mx=Math.floor(r.armies-1),sl=$('#sendr');if(sendSel!==r.id){sendSel=r.id;sendQty=Math.max(1,Math.floor(mx/2))}if(sendQty>mx)sendQty=Math.max(1,mx);
     sl.max=Math.max(1,mx);if(+sl.value!==sendQty)sl.value=sendQty;sl.disabled=mx<1;t=mx>=1?`Enviará <b style="color:#fff">${sendQty}</b> de ${Math.floor(r.armies)} tropas`:'Tropas insuficientes'}
   else{const n=Math.floor((r.armies-1)*pct);t=n>=1?`Enviará <b style="color:#fff">${n}</b> de ${Math.floor(r.armies)} tropas`:`Tropas insuficientes para ${Math.round(pct*100)}%`}
-  if(e._t!==t){e._t=t;e.innerHTML=t}document.body.classList.toggle('selown',!!r&&phase==='play')}
+  if(e._t!==t){e._t=t;e.innerHTML=t}document.body.classList.toggle('selown',!!humanNat&&phase==='play')}
 setInterval(updSendN,250);
 document.querySelectorAll('#pcts button').forEach(b=>b.onclick=()=>{pct=+b.dataset.p/100;syncPct()});
 document.querySelectorAll('#fogSeg button').forEach(b=>b.onclick=()=>document.querySelectorAll('#fogSeg button').forEach(x=>x.classList.toggle('on',x===b)));
