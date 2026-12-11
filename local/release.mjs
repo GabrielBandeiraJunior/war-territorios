@@ -13,10 +13,10 @@ if(!v){const last=tags.map(t=>t.replace(/^v/,'').split('.').map(Number)).filter(
 v=v.replace(/^v/,'');const tag='v'+v;
 if(tags.includes(tag)){console.error('A versão '+tag+' já existe.');process.exit(1)}
 const notes=process.argv[3]||'Nova versão do servidor local do WAR. Dê dois cliques em WAR-Servidor.exe e leia o LEIA-ME.txt.';
-sh('node build.mjs');sh('node installer.mjs '+v);
+sh('node build.mjs',{env:{...process.env,WAR_VERSION:v}});sh('node installer.mjs '+v);
 const zip=path.join(here,'WAR-Servidor.zip');fs.rmSync(zip,{force:true});
 sh(`powershell -NoProfile -Command "Compress-Archive -Force -Path '${dist.replace(/\\/g,'/')}/WAR-Servidor.exe','LEIA-ME.txt' -DestinationPath 'WAR-Servidor.zip'"`);
 const head=out('git rev-parse --short HEAD');
 fs.writeFileSync(path.join(dist,'notes.md'),notes+'\n\nCommit: `'+head+'`\n\n**Como usar:** baixe e execute `WAR-Instalador.exe` (instala tudo sozinho, inclusive o Radmin VPN). Amigos entram pelo Radmin VPN em `http://IP:PORTA`. O `.zip` é a versão portátil, sem instalação.\n');
-sh(`gh release create ${tag} "${path.join(dist,'WAR-Instalador.exe')}" "${zip}" --title "WAR ${tag}" --notes-file "${path.join(dist,'notes.md')}" --latest`);
+sh(`gh release create ${tag} "${path.join(dist,'WAR-Instalador.exe')}" "${zip}" "${path.join(dist,'WAR-Servidor.exe')}" --title "WAR ${tag}" --notes-file "${path.join(dist,'notes.md')}" --latest`);
 console.log('\nPublicado: '+tag);

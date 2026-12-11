@@ -1,5 +1,5 @@
 import {BUILD} from './build.js';
-import {W,H,genWorld,fbm,fineNations,linkOk as _linkOk,seaLink,reach as _reach,wdx} from './world.js';
+import {W,H,genWorld,fbm,fineNations,linkOk as _linkOk,seaLink,reach as _reach,wdx,pfOf} from './world.js';
 /* ---------- áudio (sintetizado, sem arquivos) ---------- */
 const AU={ctx:null,master:null,sfx:true,mus:false,t:{},ch:0};
 try{AU.sfx=localStorage.getItem('war_sfx')!=='0';AU.mus=localStorage.getItem('war_mus')==='1'}catch{}
@@ -37,7 +37,7 @@ setInterval(()=>{if(!AU.mus||!AU.ctx||document.hidden)return;const t=AU.ctx.curr
 addEventListener('pointerdown',()=>{if(AU.sfx||AU.mus)auCtx()},{once:true});
 let S=4,FW=W*S,FH=H*S,NF=FW*FH;
 const $=q=>document.querySelector(q),sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const COST={rail:40,fort:90,port:70,silo:120,aa:100,radar:80,air:110},AIR={R:55,cost:{b:60,s:25},max:6},MISS={cost:40,R:60,AAR:30,radarR:35,max:4},missiles=[],RECRUIT={n:10,gold:3},SZ=30,recN=r=>Math.max(2,Math.round(RECRUIT.n*Math.min(1.5,Math.max(.2,r.pf))));
+const COST={rail:40,fort:90,port:70,silo:120,aa:100,radar:80,air:110,fab:130,uni:150},TECH={m:{name:'Mísseis',ico:'🚀',cost:[60,140,260],R:[60,72,86,100],info:['alcance 60','alcance 72 · recarga menor','alcance 86 · recarga menor','alcance 100 · recarga mínima']},r:{name:'Radar',ico:'📻',cost:[60,140,260],R:[35,45,58,72]},a:{name:'Antiaéreo',ico:'📡',cost:[60,140,260],R:[30,38,46,55],chance:[0,.05,.1,.15]}},AIR={R:55,cost:{b:60,s:25},max:6},MISS={cost:40,R:60,AAR:30,radarR:35,max:4},missiles=[],RECRUIT={n:10,gold:3},SZ=30,recN=r=>Math.max(2,Math.round(RECRUIT.n*Math.min(1.5,Math.max(.2,r.pf))));
 let NN=0,regions=[],nations=[],natBox=[],totalLand=0,style='pixels',spectOnly=false;
 const LAND=new Uint16Array(W*H),reg=new Int16Array(W*H),disp=new Uint16Array(W*H);
 let warpX=null,warpY=null;
@@ -418,7 +418,7 @@ function drawWorld(now){ // desenha uma cópia do mundo (cam.x já deslocado par
       if(gfx!=='baixo'){for(let j=1;j<=4;j++){const fj=Math.max(0,f-.035*j),tx=ax+(bx-ax)*fj,ty=ay+(by-ay)*fj;ctx.beginPath();ctx.arc(tx,ty,rr*(1-j*.17),0,7);ctx.globalAlpha=.36-j*.07;ctx.fillStyle=nations[m.nat].color;ctx.fill()}ctx.globalAlpha=1}
       ctx.beginPath();ctx.arc(x,y,rr,0,7);ctx.fillStyle=nations[m.nat].color;ctx.fill();ctx.lineWidth=mine?2.5:1.5;ctx.strokeStyle=mine?'#ffd84a':'#fff';ctx.stroke();
       if(rr>=6){ctx.fillStyle='#fff';ctx.font=`700 ${rr}px system-ui`;ctx.fillText(m.n,x,y+.5)}}}
-    {const sr=inspectReg||selReg;if(sr&&sr.nat===humanNat&&(sr.silo||sr.aa||sr.radar||sr.air)){const R0=sr.silo?MISS.R:sr.air?AIR.R:sr.aa?MISS.AAR:MISS.radarR;ctx.beginPath();ctx.arc(sr.cx*k+cam.x,sr.cy*k+cam.y,R0*k,0,7);ctx.setLineDash([8,6]);ctx.lineWidth=2;ctx.strokeStyle=sr.silo?'rgba(255,90,70,.8)':'rgba(80,190,255,.8)';ctx.stroke();ctx.setLineDash([]);ctx.fillStyle=sr.silo?'rgba(255,90,70,.07)':'rgba(80,190,255,.07)';ctx.fill()}}
+    {const sr=inspectReg||selReg;if(sr&&sr.nat===humanNat&&(sr.silo||sr.aa||sr.radar||sr.air)){const R0=sr.silo?tkR(humanNat,'m'):sr.air?AIR.R:sr.aa?tkR(humanNat,'a'):tkR(humanNat,'r');ctx.beginPath();ctx.arc(sr.cx*k+cam.x,sr.cy*k+cam.y,R0*k,0,7);ctx.setLineDash([8,6]);ctx.lineWidth=2;ctx.strokeStyle=sr.silo?'rgba(255,90,70,.8)':'rgba(80,190,255,.8)';ctx.stroke();ctx.setLineDash([]);ctx.fillStyle=sr.silo?'rgba(255,90,70,.07)':'rgba(80,190,255,.07)';ctx.fill()}}
     const tnow=performance.now();for(let i=missiles.length-1;i>=0;i--){const q=missiles[i],a=regions[q.f],b=regions[q.to],f=(tnow-q.t0)/1000/q.dur;
       if(f>=1){const bx=(b.cx)*k+cam.x,by=b.cy*k+cam.y;ring(b.cx,b.cy,(q.hit&&q.k!=='s')?'#ff7a3a':'#5ad2ff',q.hit?(q.k?7:12):7);ring(b.cx,b.cy,'#ffd84a',5);spark(b.cx,b.cy,(q.hit&&q.k!=='s')?'#ffb03a':'#5ad2ff',q.hit?(q.k?20:60):30,q.hit?(q.k?3:6):4,1.3);if(q.hit&&!q.k)spark(b.cx,b.cy,'#777',30,2.5,1.6);sfx(q.hit?'lost':'build');missiles.splice(i,1);continue}
       const dxw=wdx(a.cx,b.cx),ax=a.cx*k+cam.x,ay=a.cy*k+cam.y,bx=ax+dxw*k,by=b.cy*k+cam.y,x=ax+(bx-ax)*f,y=ay+(by-ay)*f-Math.sin(Math.PI*f)*Math.hypot(bx-ax,by-ay)*(q.k?.04:.18);
@@ -441,7 +441,7 @@ function drawWorld(now){ // desenha uma cópia do mundo (cam.x já deslocado par
         continue}}
       ctx.beginPath();ctx.arc(x,y,rr,0,7);ctx.fillStyle='rgba(8,16,28,.82)';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=r.nat===humanNat?'#ffd84a':nations[r.nat].color;ctx.stroke();
       ctx.fillStyle='#fff';ctx.font=`700 ${rr*1.05}px system-ui`;ctx.fillText(Math.floor(r.armies),x,y+.5);
-      if(rr>=9&&(r.rail||r.fort||r.port||r.silo||r.aa||r.radar||r.air)){ctx.font=`${rr*.9}px system-ui`;ctx.fillText((r.fort?'🛡':'')+(r.port?'⚓':'')+(r.rail?'🚆':'')+(r.silo?'🚀':'')+(r.aa?'📡':'')+(r.radar?'📻':'')+(r.air?'🛫':''),x,y+rr+7)}}
+      if(rr>=9&&(r.rail||r.fort||r.port||r.silo||r.aa||r.radar||r.air||r.fab||r.uni||r.dam||r.occ)){ctx.font=`${rr*.9}px system-ui`;ctx.fillText((r.occ?'🏴':'')+(r.dam?'💥':'')+(r.fab?'🏭':'')+(r.uni?'🎓':'')+(r.fort?'🛡':'')+(r.port?'⚓':'')+(r.rail?'🚆':'')+(r.silo?'🚀':'')+(r.aa?'📡':'')+(r.radar?'📻':'')+(r.air?'🛫':''),x,y+rr+7)}}
   }
   if(ord){const k=cam.k,nc=wx=>{const s0=wx*k+cam.x;return s0+Math.round((ord.x-s0)/(W*k))*W*k},sx=nc(ord.src.cx),sy=ord.src.cy*k+cam.y,tr=regionAt({clientX:ord.x,clientY:ord.y}),ok=tr&&tr!==ord.src,ex=ok?nc(tr.cx):ord.x,ey=ok?tr.cy*k+cam.y:ord.y;
     ctx.save();ctx.lineCap='round';ctx.strokeStyle=ok?(tr.nat===humanNat?'#6ee7a0':'#ff6b5a'):'rgba(255,255,255,.55)';ctx.fillStyle=ctx.strokeStyle;ctx.lineWidth=4;ctx.setLineDash([10,7]);ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(ex,ey);ctx.stroke();ctx.setLineDash([]);
@@ -511,16 +511,16 @@ function stepSieges(dt){
     else if(!s.conq&&s.idx===0&&s.target===0)r.siege=null}
 }
 function applyReg(e,instant){
-  const[id,nat,arm,fl,so,fr,att]=e,r=regions[id],oldArm=r.armies,oldFl=(r.rail?1:0)|(r.fort?2:0)|(r.port?4:0)|(r.silo?8:0)|(r.aa?16:0)|(r.radar?32:0)|(r.air?64:0),oldNat=r.nat;
+  const[id,nat,arm,fl,so,fr,att]=e,r=regions[id],oldArm=r.armies,oldFl=(r.rail?1:0)|(r.fort?2:0)|(r.port?4:0)|(r.silo?8:0)|(r.aa?16:0)|(r.radar?32:0)|(r.air?64:0)|(r.fab?128:0)|(r.uni?256:0),oldNat=r.nat;
   if(!instant&&nat!==oldNat&&nations[nat]&&visible(r)){ring(r.cx,r.cy,nations[nat].color,Math.sqrt(r.cells.length)*.9+1);spark(r.cx,r.cy,nations[nat].color,16,3.2,.9)}
-  if(!instant){if(nat!==oldNat){if(nat===humanNat)sfx('conquer');else if(oldNat===humanNat)sfx('lost')}else if(nat===humanNat&&(fl&~oldFl&127))sfx('build')}
+  if(!instant){if(nat!==oldNat){if(nat===humanNat)sfx('conquer');else if(oldNat===humanNat)sfx('lost')}else if(nat===humanNat&&(fl&~oldFl&511))sfx('build')}
   if(!instant&&nat!==oldNat&&humanNat&&nations[nat]){ // avisos de captura (seu setor perdido / setor inimigo conquistado por você)
     const nm=rn(r);let msg=null,cls='';
     if(oldNat===humanNat)msg=`⚠ Seu setor <b>${nm}</b> foi capturado por ${nations[nat].name}!`;
     else if(nat===humanNat)msg=`✔ Você capturou <b>${nm}</b>${oldNat&&nations[oldNat]?' de '+nations[oldNat].name:''}!`;
     if(msg){log(msg);const t=performance.now();if(t-(applyReg.tt||0)>600){applyReg.tt=t;toast(msg)}}}
-  if(!instant&&visible(r)){if(fl&~oldFl&127){ring(r.cx,r.cy,'#7dffb0',5);spark(r.cx,r.cy,'#7dffb0',14,2.4,.9)}else if(nat===oldNat&&oldArm>=0&&arm>=0&&arm<oldArm-1){spark(r.cx,r.cy,'#ff5a4a',Math.min(14,(oldArm-arm)*2),2.6,.6)}}
-  r.att=att||0;r.armies=arm;r.rail=!!(fl&1);r.fort=!!(fl&2);r.port=!!(fl&4);r.silo=!!(fl&8);r.aa=!!(fl&16);r.radar=!!(fl&32);r.air=!!(fl&64);
+  if(!instant&&visible(r)){if(fl&~oldFl&511){ring(r.cx,r.cy,'#7dffb0',5);spark(r.cx,r.cy,'#7dffb0',14,2.4,.9)}else if(nat===oldNat&&oldArm>=0&&arm>=0&&arm<oldArm-1){spark(r.cx,r.cy,'#ff5a4a',Math.min(14,(oldArm-arm)*2),2.6,.6)}}
+  r.att=att||0;r.armies=arm;r.rail=!!(fl&1);r.fort=!!(fl&2);r.port=!!(fl&4);r.silo=!!(fl&8);r.aa=!!(fl&16);r.radar=!!(fl&32);r.air=!!(fl&64);r.fab=!!(fl&128);r.uni=!!(fl&256);r.dam=fl&1024?2:fl&512?1:0;r.occ=!!(fl&2048);
   {const fg=arm<0;if(fg!==!!r.fg){r.fg=fg;if(fogOn&&fDisp){pixRow=0;mapDirty=true}}}
   if(nat!==r.nat){
     if(instant){r.siege=null;setOwner(r,nat);for(const c of r.cells)flip(c,nat);return}
@@ -536,7 +536,9 @@ function applyReg(e,instant){
   }else if(r.siege&&!r.siege.conq)r.siege.target=0;
 }
 const income=n=>{let s=0;for(const r of n.secs){const f=Math.max(.6,Math.min(1.8,Math.sqrt(r.cells.length/SZ)));s+=.28*f+(r.port?.9:0)}return s};
-let myGold=0,myInc=0,lastProp=0;
+let myGold=0,myInc=0,lastProp=0,myRp=0,myTk={m:0,r:0,a:0},techs=[];const pacts=new Map();
+const tkR=(nat,k)=>{const t=nat===humanNat?myTk:(techs[nat]?{m:techs[nat][0],r:techs[nat][1],a:techs[nat][2]}:{m:0,r:0,a:0});return TECH[k].R[t[k]|0]};
+const fabK=()=>humanNat?Math.min(3,nations[humanNat].secs.filter(s=>s.fab).length):0,recG=()=>RECRUIT.gold*(1-.15*fabK());
 const truces=new Map(),embs=new Map(),rn=r=>r.name||('setor '+r.idx),peaceC=(a,b)=>allied(a,b)||(truces.get(akey(a,b))||0)>gt;
 const allyExp=new Map(); // par "a,b" -> tempo de jogo em que a aliança expira
 const akey=(a,b)=>a<b?a+","+b:b+","+a;
@@ -596,7 +598,8 @@ function handle(m){
       allyExp.clear();for(const[a,b,e]of m.al){nations[a].allies.add(b);nations[b].allies.add(a);allyExp.set(akey(a,b),e)}
       marches=m.mk.map(([id,from,to,n,nat,left])=>({id,from,to,n,nat,t:0,dur:left}));
       truces.clear();for(const[a,b,e]of m.tc||[])truces.set(akey(a,b),e);embs.clear();for(const[a,b,e]of m.eb||[])embs.set(a+'>'+b,e);
-      myGold=m.g;myInc=m.inc;
+      myGold=m.g;myInc=m.inc;myRp=m.rp|0;if(m.tk)myTk=m.tk;if(m.techs)techs=m.techs;pacts.clear();for(const[a,b,e]of m.tr||[])pacts.set(akey(a,b),e);
+      if(m.pp)m.pp.forEach((v,i)=>{regions[i].pop=v/100;regions[i].pf=pfOf(regions[i].pop)});
       if(phase!=='play'&&phase!=='over')startPlayUI();
       updHud();break}
     case 'd':{
@@ -605,7 +608,8 @@ function handle(m){
       if(m.mk)for(const[id,from,to,n,nat,dur]of m.mk){marches.push({id,from,to,n,nat,t:0,dur});
         if(humanNat&&nat!==humanNat&&regions[to]&&regions[to].nat===humanNat&&!allied(nat,humanNat)){const t=performance.now();if(t-(chat.at||0)>4000){chat.at=t;sfx('alarm');toast(`⚠ <b>${nations[nat].name}</b> está atacando <b>${rn(regions[to])}</b> (${n} tropas)!`)}}}
       if(m.ar){const s=new Set(m.ar);for(const x of marches)if(s.has(x.id)){const b=regions[x.to];if(b&&nations[x.nat]&&visible(b))spark(b.cx,b.cy,nations[x.nat].color,6,2.2,.6)}marches=marches.filter(x=>!s.has(x.id))}
-      if(m.g!==undefined){myGold=m.g;myInc=m.inc}
+      if(m.pp)for(const[i,v]of m.pp){const r=regions[i];r.pop=v/100;r.pf=pfOf(r.pop)}
+      if(m.techs)techs=m.techs;if(m.g!==undefined){myGold=m.g;myInc=m.inc}if(m.rp!==undefined){const ch=m.rp!==myRp||JSON.stringify(m.tk)!==JSON.stringify(myTk);myRp=m.rp;myTk=m.tk||myTk;if(ch&&$('#resov').style.display==='flex')renderRes()}
       break}
     case 'al':{const A=nations[m.a],B=nations[m.b];if(m.v){dropProp('al'+m.a);dropProp('al'+m.b);A.allies.add(m.b);B.allies.add(m.a);allyExp.set(akey(m.a,m.b),m.e);if(m.a===humanNat||m.b===humanNat)sfx('ally')}else{A.allies.delete(m.b);B.allies.delete(m.a);allyExp.delete(akey(m.a,m.b))}updRank();break}
     case 'chat':chAdd(m);break;
@@ -614,8 +618,9 @@ function handle(m){
     case 'tr':{const f=nations[m.from];addProp('tr'+m.id,m.from,`${f.name} propõe uma troca`,40,[['Ver',()=>openTrade(m.from,m),true],['Recusar',()=>send({t:'trn',id:m.id})]]);break}
     case 'lg':log(m.x);if(m.x.startsWith('★'))sfx('capital');break;
     case 'tc':{if(m.v){dropProp('truce'+m.a);dropProp('truce'+m.b)}if(m.v)truces.set(akey(m.a,m.b),m.e);else truces.delete(akey(m.a,m.b));updRank();break}
+    case 'pc':{if(m.v)pacts.set(akey(m.a,m.b),m.e);else pacts.delete(akey(m.a,m.b));break}
     case 'eb':{if(m.v)embs.set(m.from+'>'+m.to,m.e);else embs.delete(m.from+'>'+m.to);break}
-    case 'dprop':{const f=nations[m.from];addProp(m.k+m.from,m.from,m.k==='aid'?`${f.name} pede ajuda militar`:`${f.name} propõe cessar-fogo de 2 min`,30,[['Aceitar',()=>send({t:'dpa',k:m.k,from:m.from})],['Recusar',()=>{}]]);break}
+    case 'dprop':{const f=nations[m.from];addProp(m.k+m.from,m.from,m.k==='aid'?`${f.name} pede ajuda militar`:m.k==='pact'?`${f.name} propõe um acordo comercial (+10% de ouro, 6 min)`:`${f.name} propõe cessar-fogo de 2 min`,30,[['Aceitar',()=>send({t:'dpa',k:m.k,from:m.from})],['Recusar',()=>{}]]);break}
     case 'prop':{const f=nations[m.from];addProp('al'+m.from,m.from,`${f.name} propõe aliança`,30,[['Aceitar',()=>send({t:'acc',from:m.from})],['Recusar',()=>{}]]);break}
     case 'elim':{sfx('lose');humanNat=0;selReg=null;inspectReg=null;spectOnly=true;updHud();
       showStats(m.stats||[],'loststats');$('#loststats').style.display='none';
@@ -690,22 +695,25 @@ function updSector(){
   let h=`<div class="t"><span class="dot" style="background:${n.color}"></span>${n.name} · ${rn(r)}${n.pl?` · 👤 ${n.pl}`:n.bot?' · 🤖':''}</div>
   ${r.cap?`<div style="color:#ffd84a">★ Capital${r.capName?' · '+r.capName:''} <small style="color:#8aa2bd">(+ouro, +tropas; perdê-la custa 25% das tropas e metade do ouro)</small></div>`:''}
   <div>👥 ~${r.pop>=1?r.pop.toFixed(r.pop<10?1:0):r.pop>=.01?Math.round(r.pop*1000)+' mil':'quase desabitado'}${r.pop>=1?' mi':''} · mobilização ${r.pf<.3?'muito lenta':r.pf<.7?'lenta':r.pf<1.3?'normal':'rápida'}${r.coastal?' · litoral':''}${r.fg?' · 🌫 fora de visão':''}</div>
-  <div style="font-size:12px;color:#8aa2bd">${r.rail?'🚆 Trilho ':''}${r.fort?'🛡 Fortaleza ':''}${r.port?'⚓ Porto ':''}${r.silo?'🚀 Silo ':''}${r.aa?'📡 Antiaéreo ':''}${r.radar?'📻 Radar ':''}${r.air?'🛫 Aeroporto':''}${!r.rail&&!r.fort&&!r.port&&!r.silo&&!r.aa&&!r.radar&&!r.air?'Sem construções':''}</div>`;
+  <div style="font-size:12px;color:#8aa2bd">${r.rail?'🚆 Trilho ':''}${r.fort?'🛡 Fortaleza ':''}${r.port?'⚓ Porto ':''}${r.silo?'🚀 Silo ':''}${r.aa?'📡 Antiaéreo ':''}${r.radar?'📻 Radar ':''}${r.air?'🛫 Aeroporto ':''}${r.fab?'🏭 Fábrica estatal ':''}${r.uni?'🎓 Universidade':''}${!r.rail&&!r.fort&&!r.port&&!r.silo&&!r.aa&&!r.radar&&!r.air&&!r.fab&&!r.uni?'Sem construções':''}</div>
+  ${r.occ?'<div style="font-size:12px;color:#ffb86b">🏴 Setor ocupado: rende pouco até a ocupação acabar</div>':''}${r.dam?`<div style="font-size:12px;color:#ff8a7a">💥 Setor ${r.dam>1?'muito ':''}danificado: produção reduzida${mine?` · <button class="alt" data-recon style="padding:2px 8px;font-size:11px" ${g<Math.ceil(60*(r.dam>1?.7:.3)*Math.max(.6,Math.min(1.8,Math.sqrt(r.cells.length/SZ))))?'disabled':''}>🛠 Reconstruir</button>`:''}</div>`:''}`;
   if(!mine&&humanNat&&!spectOnly){const bs=nations[humanNat].secs.filter(s=>s.air);if(bs.length){const dm=Math.min(...bs.map(s=>Math.hypot(wdx(s.cx,r.cx),s.cy-r.cy))),ok=dm<=AIR.R,g2=Math.floor(myGold),ally=allied(r.nat,humanNat);
     h+=`<div class="row"><button data-air="b" ${!ok||ally||g2<AIR.cost.b?'disabled':''} title="Mata até 40% das tropas (máx. 25). Antiaéreo pode abater.">✈ Bombardear ${AIR.cost.b}</button><button data-air="s" ${!ok||g2<AIR.cost.s?'disabled':''} title="Revela os setores ao redor por 25 s">🕵 Espionar ${AIR.cost.s}</button></div>${ok?'':`<div style="font-size:11px;color:#7c93ad">Fora do alcance do aeroporto (${Math.round(dm)} > ${AIR.R}).</div>`}`}}
   if(!mine&&humanNat&&!spectOnly&&!allied(r.nat,humanNat)){const sil=nations[humanNat].secs.filter(s=>s.silo);if(sil.length){const dm=Math.min(...sil.map(s=>Math.hypot(wdx(s.cx,r.cx),s.cy-r.cy)));const ok=dm<=MISS.R,rd=sil.some(s=>(s.cd||0)<=gt&&Math.hypot(wdx(s.cx,r.cx),s.cy-r.cy)<=MISS.R);
     h+=`<div class="row"><button data-ms ${!ok||!rd||Math.floor(myGold)<MISS.cost?'disabled':''} title="Destrói as construções do setor (antiaéreo inimigo pode abater). Alcance ${MISS.R}.">🚀 Lançar míssil ${MISS.cost}</button></div><div style="font-size:11px;color:#7c93ad">${ok?(rd?'Alvo dentro do alcance.':'Silo recarregando…'):'Fora do alcance do seu silo mais próximo ('+Math.round(dm)+' > '+MISS.R+').'}</div>`}}
   if(mine){const g=Math.floor(myGold);
-    h+=`<div class="row"><button data-rc ${g<RECRUIT.gold?'disabled':''} title="Compra tropas para este setor (${RECRUIT.gold} de ouro cada, sem limite por setor). Setores mais populosos recrutam mais por clique.">⚔ Recrutar +${recN(r)} tropas · ${recN(r)*RECRUIT.gold} ouro</button></div>`+
+    h+=`<div class="row"><button data-rc ${g<recG()?'disabled':''} title="Compra tropas para este setor (${RECRUIT.gold} de ouro cada, sem limite por setor). Setores mais populosos recrutam mais por clique.">⚔ Recrutar +${recN(r)} tropas · ${Math.ceil(recN(r)*recG())} ouro</button></div>`+
     `<div class="row">`+
       `<button data-b="rail" ${r.rail||g<COST.rail?'disabled':''}>Trilho ${COST.rail}</button>`+
       `<button data-b="fort" ${r.fort||g<COST.fort?'disabled':''}>Fortaleza ${COST.fort}</button>`+
       `<button data-b="port" ${r.port||!r.coastal||g<COST.port?'disabled':''}>Porto ${COST.port}</button></div>
-    <div class="row"><button data-b="silo" ${r.silo||g<COST.silo?'disabled':''} title="Lança mísseis que destroem construções (alcance ${MISS.R})">🚀 Silo ${COST.silo}</button><button data-b="aa" ${r.aa||g<COST.aa?'disabled':''} title="Abate mísseis contra setores seus e aliados num raio de ${MISS.AAR}">📡 Antiaéreo ${COST.aa}</button><button data-b="radar" ${r.radar||g<COST.radar?'disabled':''} title="Revela setores inimigos num raio de ${MISS.radarR} (útil com névoa de guerra)">📻 Radar ${COST.radar}</button><button data-b="air" ${r.air||g<COST.air?'disabled':''} title="Lança bombardeiros e aviões espiões (alcance ${AIR.R})">🛫 Aeroporto ${COST.air}</button></div>
+    <div class="row"><button data-b="silo" ${r.silo||g<COST.silo?'disabled':''} title="Lança mísseis que destroem construções (alcance ${tkR(humanNat,'m')})">🚀 Silo ${COST.silo}</button><button data-b="aa" ${r.aa||g<COST.aa?'disabled':''} title="Abate mísseis contra setores seus e aliados num raio de ${tkR(humanNat,'a')}">📡 Antiaéreo ${COST.aa}</button><button data-b="radar" ${r.radar||g<COST.radar?'disabled':''} title="Revela setores inimigos num raio de ${tkR(humanNat,'r')} (útil com névoa de guerra)">📻 Radar ${COST.radar}</button><button data-b="air" ${r.air||g<COST.air?'disabled':''} title="Lança bombardeiros e aviões espiões (alcance ${AIR.R})">🛫 Aeroporto ${COST.air}</button></div>
+    <div class="row"><button data-b="fab" ${r.fab||g<COST.fab?'disabled':''} title="Fábrica estatal: -15% no custo de recrutar e -12% nos mísseis/aviões (até 3 fábricas). Alvo prioritário de bombas!">🏭 Fábrica ${COST.fab}</button><button data-b="uni" ${r.uni||g<COST.uni?'disabled':''} title="Universidade: gera pontos de pesquisa para a árvore de tecnologia (🎓 no canto)">🎓 Universidade ${COST.uni}</button></div>
     <div style="font-size:11px;color:#7c93ad;margin-top:6px">Trilho: +50% tropas e envio instantâneo entre setores ligados. Fortaleza: defesa +1 e mais tropas. Porto: ouro e alcance marítimo.</div>`}
   el.innerHTML=h;
   el.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>build(r,b.dataset.b));
   el.querySelectorAll('[data-rc]').forEach(b=>b.onclick=()=>recruit(r));
+  el.querySelectorAll('[data-recon]').forEach(b=>b.onclick=()=>send({t:'recon',r:r.id}));
   el.querySelectorAll('[data-ms]').forEach(b=>b.onclick=()=>send({t:'missile',r:r.id}));
   el.querySelectorAll('[data-air]').forEach(b=>b.onclick=()=>send({t:'air',r:r.id,k:b.dataset.air}));
   el.querySelectorAll('[data-take]').forEach(b=>b.onclick=()=>send({t:'pick',nat:+b.dataset.take}));
@@ -745,13 +753,13 @@ function showNatMenu(nid,x,y){
   const left=al?Math.max(0,Math.ceil((allyExp.get(akey(nid,humanNat))||0)-gt)):0;
   cmenu.innerHTML=`<div class="ct"><span class="dot" style="background:${n.color}"></span>${n.name}${n.pl?' · 👤 '+n.pl:n.bot?' · 🤖':''}</div>`+
     (mine?'<div class="ci">Sua nação</div>':!humanNat?'<div class="ci">Entre numa nação para negociar</div>':
-    `<button data-o="ally" ${al?'disabled':''}>${al?'Aliados · restam '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'🤝 Propor aliança (10 min)'}</button><button data-o="trade" ${embOn(nid)?'disabled':''}>⇄ Propor troca…${embOn(nid)?' (embargo)':''}</button>`+
+    `<button data-o="ally" ${al?'disabled':''}>${al?'Aliados · restam '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'🤝 Propor aliança (10 min)'}</button><button data-o="trade" ${embOn(nid)?'disabled':''}>⇄ Propor troca…${embOn(nid)?' (embargo)':''}</button><button data-o="pact" ${embOn(nid)||(pacts.get(akey(nid,humanNat))||0)>gt?'disabled':''}>${(pacts.get(akey(nid,humanNat))||0)>gt?'📜 Acordo comercial ativo':'📜 Acordo comercial (+10% ouro)'}</button>`+
     (al?'<button data-o="aid">🛡 Pedir ajuda militar</button>':(()=>{const tl=Math.ceil((truces.get(akey(nid,humanNat))||0)-gt),eo=(embs.get(humanNat+'>'+nid)||0)>gt;
       return `<button data-o="truce" ${tl>0?'disabled':''}>${tl>0?'🕊 Cessar-fogo · restam '+Math.floor(tl/60)+':'+String(tl%60).padStart(2,'0'):'🕊 Propor cessar-fogo (2 min)'}</button><button data-o="emb" ${eo||myGold<80?'disabled':''}>${eo?'⛔ Embargo ativo':'⛔ Impor embargo (80 ouro)'}</button>`})()));
   cmenu.style.display='block';
   const w=cmenu.offsetWidth,h=cmenu.offsetHeight;cmenu.style.left=Math.min(x,innerWidth-w-8)+'px';cmenu.style.top=Math.min(y,innerHeight-h-8)+'px';
   cmenu.querySelector('[data-o=ally]')?.addEventListener('click',()=>{send({t:'prop',to:nid});hideMenu()});
-  for(const k of['aid','truce','emb'])cmenu.querySelector('[data-o='+k+']')?.addEventListener('click',()=>{send({t:'dip',k,to:nid});hideMenu()});
+  for(const k of['aid','truce','emb','pact'])cmenu.querySelector('[data-o='+k+']')?.addEventListener('click',()=>{send({t:'dip',k,to:nid});hideMenu()});
   cmenu.querySelector('[data-o=trade]')?.addEventListener('click',()=>{hideMenu();openTrade(nid)});
 }
 function openTrade(other,incoming){
@@ -990,6 +998,29 @@ fetch('/api/serverinfo').then(r=>r.ok?r.json():null).then(j=>{if(!j||!j.local)re
     (rad.length?'<div><small>Amigos no <b>Radmin VPN</b> conectam por (navegador: http://IP:PORTA):</small></div>'+rad.map(row).join(''):'<div style="color:#ffd84a">Radmin VPN não detectado. Abra o Radmin, entre na rede e reinicie o servidor.</div>')+
     (oth.length?'<div style="margin-top:6px"><small>Mesma rede local / outras redes:</small></div>'+oth.map(row).join(''):'');
   $('#hostinfo').style.display='block';$('#hostinfo').querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>copyText(b.dataset.cp))}).catch(()=>{});
+// pesquisa: árvore de tecnologia (universidades geram pontos)
+function renderRes(){const lv=k=>myTk[k]|0,nU=humanNat?nations[humanNat].secs.filter(s=>s.uni).length:0;
+  const eff={m:['alcance dos mísseis 60 → 72 → 86 → 100 e silos recarregam mais rápido','Míssil'],r:['alcance do radar 35 → 45 → 58 → 72','Radar'],a:['alcance do antiaéreo 30 → 38 → 46 → 55 e +5% de chance de abate por nível','Antiaéreo']};
+  $('#resbody').innerHTML=`<div style="text-align:center;color:#9db4cd">Pontos de pesquisa: <b style="color:#7dffb0;font-size:20px">${myRp}</b> <small>(${nU?nU+' universidade'+(nU>1?'s':'')+' · +'+(Math.min(4,nU)*.6).toFixed(1)+'/s':'construa 🎓 universidades para gerar pontos'})</small></div>`+
+  ['m','r','a'].map(k=>{const l=lv(k),max=l>=3,cost=max?0:TECH[k].cost[l];return `<div class="opt"><label>${TECH[k].ico} ${TECH[k].name.toUpperCase()} · nível ${l}/3</label><div style="font-size:12px;color:#8aa2bd">${eff[k][0]}</div><button data-tk="${k}" ${max||myRp<cost?'disabled':''}>${max?'Nível máximo':'Pesquisar nível '+(l+1)+' · '+cost+' pontos'}</button></div>`}).join('');
+  $('#resbody').querySelectorAll('[data-tk]').forEach(b=>b.onclick=()=>{send({t:'tech',k:b.dataset.tk});sfx('notify')})}
+$('#bres').onclick=()=>{const o=$('#resov');if(o.style.display==='flex'){o.style.display='none';return}renderRes();o.style.display='flex'};
+$('#resclose').onclick=()=>{$('#resov').style.display='none'};
+// atualização automática (só no servidor local/executável): botão chamativo quando há versão nova
+{const btn=$('#updbtn');let busy=false;
+  const check=()=>fetch('/api/update/check').then(r=>r.ok?r.json():null).then(j=>{if(!j||busy)return;
+    btn.dataset.cur=j.cur||'';
+    if(j.newer&&j.canApply){btn.textContent='⬇ Nova versão v'+j.latest+' disponível — Atualizar agora';btn.dataset.page='';btn.style.display='block'}
+    else if(j.newer){btn.textContent='⬇ Nova versão v'+j.latest+' — baixar';btn.dataset.page=j.page;btn.style.display='block'}
+    else btn.style.display='none';
+    const v=$('#vtag');if(v)v.textContent=j.cur&&j.cur!=='dev'?'v'+j.cur:''}).catch(()=>{});
+  btn.onclick=async()=>{if(btn.dataset.page){window.open(btn.dataset.page,'_blank');return}
+    busy=true;btn.style.display='none';$('#updov').style.display='flex';
+    try{const r=await fetch('/api/update/apply',{method:'POST'}),j=await r.json();if(!j.ok)throw new Error(j.error||'falha')}catch(e){busy=false;$('#updov').style.display='none';toast('Não foi possível atualizar: '+e.message);check();return}
+    $('#updsub').textContent='Reiniciando o servidor…';let down=false;const v0=(btn.dataset.cur||'');
+    const poll=setInterval(()=>fetch('/api/serverinfo',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.version&&(down||j.version!==v0)){clearInterval(poll);location.reload()}}).catch(()=>{down=true}),700);
+    setTimeout(()=>{clearInterval(poll);$('#updtxt').textContent='Demorou mais que o normal';$('#updsub').textContent='Feche e abra o WAR de novo.'},90000)};
+  fetch('/api/serverinfo').then(r=>r.ok?r.json():null).then(j=>{if(j&&j.local){check();setInterval(check,300000)}}).catch(()=>{})}
 showOverlay('menu');refreshRooms();setInterval(()=>{if(phase==='menu'&&$('#roomsov').style.display==='flex')refreshRooms()},4000);
 applyGfx(gfx);
 if(qr){$('#menumsg').innerHTML=`Convite para a sala <b>${qr}</b>`;$('#code').value=qr}

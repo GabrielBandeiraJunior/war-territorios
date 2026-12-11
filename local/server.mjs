@@ -3,7 +3,10 @@ import http from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {exec} from 'node:child_process';
+import {exec,spawn} from 'node:child_process';
+import crypto from 'node:crypto';
+import {pipeline} from 'node:stream/promises';
+import {Readable} from 'node:stream';
 import {createRequire} from 'node:module';
 import {WebSocketServer} from 'ws';
 import worker,{Room,Lobby} from '../src/index.js';
@@ -13,6 +16,8 @@ let sea=null;try{const s=require('node:sea');if(s.isSea())sea=s}catch{}
 const argPort=process.argv.find(a=>a.startsWith('--port='));
 const PORT=+(argPort?argPort.slice(7):process.env.PORT)||8787;
 const HOME=(()=>{const d=sea?path.dirname(process.execPath):process.cwd();try{fs.accessSync(d,fs.constants.W_OK);return d}catch{const h=path.join(process.env.LOCALAPPDATA||os.homedir(),"WAR");fs.mkdirSync(h,{recursive:true});return h}})();
+const VERSION=typeof __WAR_VERSION__!=='undefined'?__WAR_VERSION__:'dev';
+const REPO='GabrielBandeiraJunior/war-territorios';
 const PUB=path.resolve(import.meta.dirname||'.','../public');
 
 /* ---- "Durable Objects" em memória + ranking salvo em arquivo ---- */
@@ -33,6 +38,35 @@ function addrs(){const out=[];
     const radmin=/radmin/i.test(name)||a.address.startsWith('26.');
     out.push({name,ip:a.address,kind:radmin?'radmin':'lan'})}
   return out.sort((a,b)=>(a.kind==='radmin'?0:1)-(b.kind==='radmin'?0:1))}
+
+/* ---- atualização automática (GitHub Releases) ---- */
+if(sea){try{fs.rmSync(process.execPath+'.old',{force:true})}catch{}} // sobra da atualização anterior
+const cmpV=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
+let upd={at:0,data:null,asset:null},updating=false;
+async function checkUpdate(force){
+  if(!force&&upd.data&&Date.now()-upd.at<600000)return upd.data;
+  try{const r=await fetch(process.env.WAR_UPDATE_FEED||('https://api.github.com/repos/'+REPO+'/releases/latest'),{headers:{'user-agent':'WAR-Servidor','accept':'application/vnd.github+json'},signal:AbortSignal.timeout(8000)});
+    if(!r.ok)throw new Error('http '+r.status);const j=await r.json(),ver=String(j.tag_name||'').replace(/^v/,''),as=(j.assets||[]).find(a=>a.name==='WAR-Servidor.exe');
+    upd={at:Date.now(),asset:as||null,data:{cur:VERSION,latest:ver,newer:VERSION!=='dev'&&/^\d+\.\d+\.\d+$/.test(ver)&&cmpV(ver,VERSION)>0,canApply:!!sea&&!!as,page:j.html_url||('https://github.com/'+REPO+'/releases/latest')}}}
+  catch{if(!upd.data)upd={at:Date.now()-540000,asset:null,data:{cur:VERSION,latest:VERSION,newer:false,canApply:false,page:'https://github.com/'+REPO+'/releases/latest'}};else upd.at=Date.now()-540000}
+  return upd.data}
+// baixa o novo .exe, troca o arquivo em execução (renomeia o antigo) e reinicia sozinho
+async function applyUpdate(){
+  if(updating)return{ok:true};const d=await checkUpdate(true);
+  if(!d.newer||!d.canApply||!upd.asset)return{ok:false,error:'sem atualização disponível'};
+  const a=upd.asset,url=a.browser_download_url;if(!process.env.WAR_UPDATE_FEED&&!String(url).startsWith('https://github.com/'+REPO+'/releases/download/'))return{ok:false,error:'origem inválida'};
+  updating=true;const exe=process.execPath,nw=exe+'.new',old=exe+'.old';
+  try{const r=await fetch(url,{redirect:'follow',headers:{'user-agent':'WAR-Servidor'}});if(!r.ok||!r.body)throw new Error('download falhou ('+r.status+')');
+    await pipeline(Readable.fromWeb(r.body),fs.createWriteStream(nw));
+    const st=fs.statSync(nw);if(a.size&&st.size!==a.size)throw new Error('arquivo incompleto');
+    if(/^sha256:/.test(a.digest||'')){const h=crypto.createHash('sha256').update(fs.readFileSync(nw)).digest('hex');if(h!==a.digest.slice(7))throw new Error('verificação falhou')}
+    fs.rmSync(old,{force:true});fs.renameSync(exe,old);
+    try{fs.renameSync(nw,exe)}catch(e){fs.renameSync(old,exe);throw e}
+    const args=process.argv.filter(x=>x.startsWith('--')&&x!=='--no-open'&&x!=='--retry');
+    spawn(exe,[...args,'--no-open','--retry'],{detached:true,stdio:'ignore',cwd:path.dirname(exe)}).unref();
+    setTimeout(()=>process.exit(0),500);return{ok:true}}
+  catch(e){updating=false;try{fs.rmSync(nw,{force:true})}catch{}return{ok:false,error:String(e.message||e)}}}
+const isLoop=req=>{const a=req.socket.remoteAddress||'';return/^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(a)&&/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.host||'')};
 
 /* ---- arquivos estáticos ---- */
 const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.png':'image/png','.ico':'image/x-icon','.webmanifest':'application/manifest+json'};
@@ -56,7 +90,9 @@ const server=http.createServer(async(req,res)=>{
   try{
     const u=new URL(req.url,'http://x');
     if(u.pathname==='/api/serverinfo'){res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});
-      res.end(JSON.stringify({local:true,port:PORT,addrs:addrs()}));return}
+      res.end(JSON.stringify({local:true,port:PORT,addrs:addrs(),version:VERSION}));return}
+    if(u.pathname==='/api/update/check'){const d=await checkUpdate(u.searchParams.get('force')==='1'&&isLoop(req));res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify({...d,updating}));return}
+    if(u.pathname==='/api/update/apply'&&req.method==='POST'){const ok=isLoop(req)?await applyUpdate():{ok:false,error:'só o anfitrião pode atualizar'};res.writeHead(ok.ok?200:403,{'content-type':'application/json'});res.end(JSON.stringify(ok));return}
     if(LIVE&&u.pathname==='/__live'){res.writeHead(200,{'content-type':'text/event-stream','cache-control':'no-store',connection:'keep-alive'});res.write('retry: 1000\n\n');liveClients.add(res);req.on('close',()=>liveClients.delete(res));return}
     if(req.method==='GET'&&serveStatic(req,res))return;
     const chunks=[];for await(const c of req)chunks.push(c);
@@ -77,6 +113,7 @@ server.on('upgrade',async(req,socket,head)=>{
   }catch(e){console.error(e);try{socket.destroy()}catch{}}
 });
 server.on('error',e=>{
+  if(e.code==='EADDRINUSE'&&process.argv.includes('--retry')&&(globalThis.__retry=(globalThis.__retry||0)+1)<40){setTimeout(()=>server.listen(PORT,'0.0.0.0'),500);return}
   if(e.code==='EADDRINUSE')console.error(`\n  A porta ${PORT} já está em uso. Feche o outro servidor ou rode com:  WAR-Servidor.exe --port=8800\n`);
   else console.error(e);
   setTimeout(()=>process.exit(1),8000)});
@@ -90,5 +127,5 @@ server.listen(PORT,'0.0.0.0',()=>{
   for(const x of lan)console.log(`  Mesma rede (Wi-Fi/cabo):   http://${x.ip}:${PORT}`);
   console.log('\n  Se o Windows perguntar sobre o Firewall, clique em PERMITIR (redes privadas e públicas).');
   console.log('  Para encerrar, feche esta janela. As partidas acabam quando o servidor fecha.\n');
-  if(!process.argv.includes('--no-open'))exec(`start "" "http://localhost:${PORT}"`);
+  if(!process.argv.includes('--no-open')){const url='http://localhost:'+PORT;exec(`start "" msedge --app="${url}" --window-size=1360,820`,e=>{if(e)exec(`start "" "${url}"`)})} // abre numa janela de aplicativo (sem barra de abas); se não der, no navegador padrão
 });

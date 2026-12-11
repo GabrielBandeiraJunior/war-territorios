@@ -64,7 +64,12 @@ body.light #props .pi{background:rgba(255,255,255,.95);border-color:#9bb6d3;colo
 .card{background:#0b1a2b;border:1px solid #1f3a58;border-radius:14px;padding:26px 30px;width:min(440px,92vw);display:flex;flex-direction:column;gap:14px}
 .card h1{font-size:34px;letter-spacing:.3em;color:#fff;text-align:center}
 .card .sub{text-align:center;color:#7c93ad;margin-top:-8px;font-size:13px}
-.mopts{display:contents}.mgrid{display:flex;flex-direction:column;gap:14px}.mcol{display:flex;flex-direction:column;gap:14px}.mh{display:none}
+.mopts{display:contents}#updbtn{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:50;padding:11px 22px;font-size:15px;font-weight:800;letter-spacing:.03em;color:#05230f;background:linear-gradient(180deg,#7dffb0,#2fd66f);border:2px solid #d8ffe6;border-radius:999px;cursor:pointer;box-shadow:0 0 0 0 #7dffb0aa;animation:updpulse 1.6s infinite}
+#updbtn:hover{filter:brightness(1.1)}
+@keyframes updpulse{0%{box-shadow:0 0 0 0 #7dffb0aa}70%{box-shadow:0 0 0 16px #7dffb000}100%{box-shadow:0 0 0 0 #7dffb000}}
+.updbar{width:260px;height:8px;border-radius:6px;background:#1f3a58;overflow:hidden;margin-top:10px}.updbar i{display:block;width:40%;height:100%;background:#7dffb0;animation:updslide 1.1s infinite ease-in-out}
+@keyframes updslide{0%{margin-left:-40%}100%{margin-left:100%}}
+.mgrid{display:flex;flex-direction:column;gap:14px}.mcol{display:flex;flex-direction:column;gap:14px}.mh{display:none}
 @media (min-width:900px){
   #menuov{background:radial-gradient(ellipse at 50% 20%,#12304f 0%,#061220 70%)}
   #menuwrap{width:min(1040px,94vw);max-height:94vh;overflow:auto;padding:36px 44px 40px;gap:8px;background:#0b1a2bf2;box-shadow:0 24px 80px #000a}
@@ -164,7 +169,7 @@ body.light #hostinfo{background:#e3f6ec;border-color:#5db187;color:#1d5a3a}body.
 <div id="stage"><canvas id="c"></canvas></div>
 <div id="tip"></div>
 <canvas id="mini" width="360" height="142" title="Minimapa (clique ou arraste para mover)"></canvas>
-<div id="tools"><button id="btheme" class="alt" title="Tema claro/escuro (T)">☀</button><button id="bchat" class="alt" title="Chat (Enter)" style="position:relative">💬<span id="chatbadge" style="display:none;position:absolute;top:-5px;right:-5px;background:#e04646;color:#fff;border-radius:9px;font-size:10px;padding:1px 5px"></span></button><button id="bgear" class="alt" title="Configurações (gráficos, áudio, minimapa)">⚙</button><button id="bfull" class="alt" title="Tela cheia">⛶</button><button id="bhelp" class="alt" title="Como jogar (H)">?</button><button id="bzin" class="alt" title="Aproximar (+)">+</button><button id="bzout" class="alt" title="Afastar (−)">−</button><button id="sidebtn" class="alt" title="Painel">☰</button></div>
+<div id="tools"><button id="btheme" class="alt" title="Tema claro/escuro (T)">☀</button><button id="bres" class="alt" title="Pesquisa e tecnologia">🎓</button><button id="bchat" class="alt" title="Chat (Enter)" style="position:relative">💬<span id="chatbadge" style="display:none;position:absolute;top:-5px;right:-5px;background:#e04646;color:#fff;border-radius:9px;font-size:10px;padding:1px 5px"></span></button><button id="bgear" class="alt" title="Configurações (gráficos, áudio, minimapa)">⚙</button><button id="bfull" class="alt" title="Tela cheia">⛶</button><button id="bhelp" class="alt" title="Como jogar (H)">?</button><button id="bzin" class="alt" title="Aproximar (+)">+</button><button id="bzout" class="alt" title="Afastar (−)">−</button><button id="sidebtn" class="alt" title="Painel">☰</button></div>
 
 <div id="chatbox" class="panel" style="display:none"><div style="display:flex;gap:4px;align-items:center"><div class="seg" id="chtabs"><button class="alt on" data-c="all">Sala</button><button class="alt" data-c="ally">Aliados</button><button class="alt" data-c="pm">Privado</button></div><select id="chto" style="display:none;max-width:110px"></select><button id="chx" class="alt" style="margin-left:auto;padding:2px 8px">✕</button></div>
   <div id="chlog"></div>
@@ -201,7 +206,7 @@ body.light #hostinfo{background:#e3f6ec;border-color:#5db187;color:#1d5a3a}body.
 
 <div id="menuov" class="overlay">
   <div class="card" id="menuwrap">
-    <h1>WAR</h1><div class="sub">conquista de territórios em tempo real · multiplayer</div>
+    <h1>WAR</h1><div class="sub">conquista de territórios em tempo real · multiplayer <span id="vtag" style="opacity:.6"></span></div>
     <div id="menumsg" style="text-align:center;color:#ffd84a;font-size:13px"></div>
     <div id="hostinfo" style="display:none"></div>
   <div class="mgrid"><div class="mcol" id="mplay"><h3 class="mh">Jogar</h3>
@@ -223,6 +228,9 @@ body.light #hostinfo{background:#e3f6ec;border-color:#5db187;color:#1d5a3a}body.
   </div></div>
   </div>
 </div>
+<button id="updbtn" style="display:none"></button>
+<div id="updov" class="overlay" style="z-index:60"><div class="card" style="text-align:center;align-items:center"><div id="updtxt" style="font-size:20px;color:#fff;font-weight:800">Atualizando o WAR…</div><div class="sub" id="updsub" style="margin:0">Baixando a nova versão. O jogo reinicia sozinho em instantes.</div><div class="updbar"><i></i></div></div></div>
+<div id="resov" class="overlay" style="z-index:30"><div class="card"><h2 style="color:#fff;font-size:18px">🎓 Pesquisa e tecnologia</h2><div id="resbody" style="display:flex;flex-direction:column;gap:14px"></div><button id="resclose" class="alt">Fechar</button></div></div>
 <div id="roomsov" class="overlay"><div class="card"><h2 style="color:#fff;font-size:18px">Salas abertas</h2><div id="rooms"></div><button id="closerooms" class="alt">Voltar</button></div></div>
 <div id="rankov" class="overlay"><div class="card" style="width:min(560px,94vw)"><h2 style="color:#fff;font-size:18px">🏆 Ranking de jogadores</h2><div id="rankbox" style="max-height:60vh;overflow:auto"></div><button id="closerank" class="alt">Voltar</button></div></div>
 <div id="loading" class="overlay"><div id="loadtxt">GERANDO MUNDO…</div></div>

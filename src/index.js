@@ -119,7 +119,7 @@ export class Room extends DurableObject{
     if(fog){p.last=new Int32Array(g.regions.length*7).fill(-9);L=p.last}
     let mk=g.marches.map(m=>[m.id,m.from,m.to,m.n,m.nat,+(m.dur-m.t).toFixed(2)]);if(v)mk=mk.filter(e=>v[e[1]]||v[e[2]]);
     return{t:'snap',gt:g.gt,regs:g.fullRegs(v,L),al:g.allyPairs(),tc:g.truceList(),eb:g.embList(),mk,
-    g:p.nat?Math.floor(g.nations[p.nat].gold):0,inc:p.nat?+g.income(g.nations[p.nat]).toFixed(2):0}}
+    g:p.nat?Math.floor(g.nations[p.nat].gold):0,inc:p.nat?+g.income(g.nations[p.nat]).toFixed(2):0,tr:g.pactList(),pp:g.regions.map(r=>Math.round(r.pop*100)),rp:p.nat?Math.floor(g.nations[p.nat].rp||0):0,tk:p.nat?g.nations[p.nat].tech:null,techs:g.nations.map(n=>n&&n.tech?[n.tech.m,n.tech.r,n.tech.a]:0)}}
   reportLobby(del){
     if(!this.cfg)return;
     const stub=this.env.LOBBY.get(this.env.LOBBY.idFromName('main'));
@@ -153,14 +153,16 @@ export class Room extends DurableObject{
         else{const tq=this.players.get(m.to|0);if(!tq||tq===p)break;msg.to=tq.id;msg.toName=tq.name;this.send(p,msg);this.send(tq,msg)}
         break}
       case 'air':if(this.phase==='play'&&n&&!g.over)g.launchAir(p.nat,m.r|0,m.k);break;
+      case 'tech':if(this.phase==='play'&&n&&!g.over)g.buyTech(p.nat,m.k);break;
+      case 'recon':if(this.phase==='play'&&n&&!g.over){const r=R[m.r|0];if(r&&r.nat===p.nat)g.reconstruct(r)}break;
       case 'missile':if(this.phase==='play'&&n&&!g.over)g.launchMissile(p.nat,m.r|0);break;
       case 'recruit':if(this.phase==='play'&&n&&!g.over){const r=R[m.r|0];if(r&&r.nat===p.nat)g.recruit(r)}break;
       case 'prop':if(this.phase==='play'&&n){const to=m.to|0;if(to!==p.nat)g.propose(p.nat,to)}break;
       case 'acc':if(this.phase==='play'&&n)g.accept(m.from|0,p.nat);break;
       case 'trade':if(this.phase==='play'&&n&&!g.over)g.proposeTrade(p.nat,m.to|0,m.give,m.get);break;
       case 'tra':if(this.phase==='play'&&n&&!g.over)g.answerTrade(m.id|0,p.nat,true);break;
-      case 'dip':if(this.phase==='play'&&n&&!g.over&&['truce','aid','emb'].includes(m.k)){const to=m.to|0;if(to!==p.nat)g.dip(m.k,p.nat,to)}break;
-      case 'dpa':if(this.phase==='play'&&n&&['truce','aid'].includes(m.k))g.dipAccept(m.k,m.from|0,p.nat);break;
+      case 'dip':if(this.phase==='play'&&n&&!g.over&&['truce','aid','emb','pact'].includes(m.k)){const to=m.to|0;if(to!==p.nat)g.dip(m.k,p.nat,to)}break;
+      case 'dpa':if(this.phase==='play'&&n&&['truce','aid','pact'].includes(m.k))g.dipAccept(m.k,m.from|0,p.nat);break;
       case 'trn':if(this.phase==='play'&&n)g.answerTrade(m.id|0,p.nat,false);break;
     }
   }
@@ -211,12 +213,14 @@ export class Room extends DurableObject{
   }
   broadcastDelta(){
     const g=this.game,fog=this.fogOn(),shared=fog?null:g.deltaRegs(null),mk=g.mk,ar=g.ar,cache=new Map();g.mk=[];g.ar=[];
+    const pp=[...g.popD].map(id=>{const r=g.regions[id];r.popS=r.pop;return[id,Math.round(r.pop*100)]});g.popD.clear();
     for(const p of this.players.values()){
       if(!p.on)continue;let regs=shared,mkp=mk;
       if(fog){const v=p.nat?(cache.get(p.nat)||(cache.set(p.nat,g.visFor(p.nat)),cache.get(p.nat))):null;
         if(!p.last)p.last=new Int32Array(g.regions.length*7).fill(-9);regs=g.deltaRegs(v,p.last);if(v)mkp=mk.filter(e=>v[e[1]]||v[e[2]])}
       const base={t:'d',gt:+g.gt.toFixed(1)};if(regs.length)base.r=regs;if(mkp.length)base.mk=mkp;if(ar.length)base.ar=ar;
-      const m=p.nat?{...base,g:Math.floor(g.nations[p.nat].gold),inc:+g.income(g.nations[p.nat]).toFixed(2)}:base;
+      if(pp.length)base.pp=pp;if(this.pc%30===0)base.techs=g.nations.map(n=>n&&n.tech?[n.tech.m,n.tech.r,n.tech.a]:0);
+      const m=p.nat?{...base,g:Math.floor(g.nations[p.nat].gold),inc:+g.income(g.nations[p.nat]).toFixed(2),rp:Math.floor(g.nations[p.nat].rp||0),tk:g.nations[p.nat].tech}:base;
       this.send(p,m)}
   }
 }

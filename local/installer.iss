@@ -38,6 +38,9 @@ Name: "firewall"; Description: "Liberar o WAR no Firewall do Windows (evita o av
 Source: "{#Dist}\WAR-Servidor.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "LEIA-ME.txt"; DestDir: "{app}"; Flags: ignoreversion isreadme
 
+[Dirs]
+Name: "{app}"; Permissions: users-modify
+
 [Icons]
 Name: "{autoprograms}\WAR\WAR - Servidor"; Filename: "{app}\WAR-Servidor.exe"; WorkingDir: "{app}"
 Name: "{autoprograms}\WAR\Como jogar (LEIA-ME)"; Filename: "{app}\LEIA-ME.txt"

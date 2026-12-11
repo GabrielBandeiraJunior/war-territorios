@@ -1,5 +1,5 @@
 // Testes automáticos do servidor/jogo: npm test
-import {Game,COST,MISS,AIR,RECRUIT} from '../src/game.js';
+import {Game,COST,MISS,AIR,RECRUIT,OCC,TECH,PACT,DAMG} from '../src/game.js';
 import {genWorld,wdx} from '../public/world.js';
 let ok=0,bad=0;const t=(n,c)=>{if(c){ok++}else{bad++;console.log('✘ FALHOU:',n)}};
 const mk=(o={})=>{const ev=[];const g=new Game(+o.seed||11,{bots:true,goal:40,...o},{emit:(n,m)=>ev.push(m),elim:()=>{}});g.start();g.ev=ev;return g};
@@ -54,4 +54,22 @@ const dist=(a,b)=>Math.hypot(wdx(a.cx,b.cx),a.cy-b.cy);
 // ataque a vizinho: luta imediata (sem marcha) e profundidade proporcional às tropas
 {const run=n=>{const g=mk({bots:false}),[a,b]=pair(g);a.armies=n+1;b.armies=12;const m0=g.marches.length,ok=g.sendTroops(a,b,1);const imm=g.marches.length===m0&&g.battles.length===1;g.step(.7);return{ok,imm,d:g.frac(b)}};
  const lo=run(3),hi=run(25);t('ataque a vizinho começa na hora, sem marcha',lo.ok&&lo.imm&&hi.imm);t('mais tropas = invasão mais profunda',hi.d>lo.d+.2)}
+// economia: saque/ocupação, fábrica, pesquisa, dano/reconstrução, refugiados, acordo comercial, persistência
+{const g=mk({bots:false}),[a,b]=pair(g),A=g.nations[a.nat],B=g.nations[b.nat];
+ A.gold=0;B.gold=1000;a.armies=60;b.armies=1;const prev=b.nat;g.sendTroops(a,b,1);g.step(8);
+ t('conquista: saque de ouro',b.nat===a.nat&&g.ev.some(e=>/Saque/.test(e.x||'')));t('conquista: setor ocupado rende menos',b.occ>0&&g.prodMul(b)<.5);
+ const g2=mk({bots:false}),n2=g2.nations[g2.regions[0].nat],mine=n2.secs;n2.gold=1e4;const k0=g2.recGold(n2),w0=g2.wcost(n2,MISS.cost);
+ t('fábrica estatal reduz custo de recrutar e de armas',g2.build(mine[0],'fab')&&g2.recGold(n2)<k0&&g2.wcost(n2,MISS.cost)<w0);
+ t('fábrica: vários contam até o limite',(()=>{for(const r of mine.slice(1,6))g2.build(r,'fab');return g2.fabK(n2)===3})());
+ g2.build(mine[0],'uni');const rp0=n2.rp||0;g2.step(20);t('universidade gera pesquisa',n2.rp>rp0);
+ n2.rp=500;const R0=g2.missR(n2);t('pesquisa: míssil melhor',g2.buyTech(n2.id,'m')&&g2.missR(n2)>R0&&n2.rp===440);
+ n2.rp=500;g2.buyTech(n2.id,'r');t('pesquisa: radar melhor',g2.radR(n2)>TECH.r.R[0]);
+ const g3=mk({bots:false}),r3=g3.regions[5],N3=g3.nations[r3.nat];N3.gold=500;g3.damage(r3,DAMG.bomb);const pm=g3.prodMul(r3);const c=g3.reconCost(r3),g0=N3.gold;
+ t('dano reduz produção',pm<1);t('reconstruir custa ouro e restaura',g3.reconstruct(r3)&&r3.dam===0&&N3.gold===g0-c&&g3.prodMul(r3)===1);
+ const g4=mk({bots:false}),v=g4.regions.find(r=>r.adj.some(i=>g4.regions[i].nat===r.nat)),nb=g4.regions[v.adj.find(i=>g4.regions[i].nat===v.nat)];const p0=v.pop,q0=nb.pop;g4.refugees(v,.2);
+ t('refugiados: setor atacado perde população e o vizinho ganha',v.pop<p0&&nb.pop>q0);
+ const g5=mk({bots:false}),[x,y]=pair(g5);const m0=g5.incMul()[x.nat];g5.pact(x.nat,y.nat);t('acordo comercial aumenta o ouro dos dois',g5.incMul()[x.nat]>m0&&g5.incMul()[y.nat]>1);
+ x.armies=30;g5.sendTroops(x,y,1);t('atacar rompe o acordo',!g5.hasPact(x.nat,y.nat));
+ const g6=mk({bots:false}),nn=g6.nations[g6.regions[3].nat];nn.rp=77;nn.tech.m=2;g6.regions[3].dam=.4;g6.regions[3].fab=true;g6.pact(nn.id,g6.regions[0].nat===nn.id?g6.regions[20].nat:g6.regions[0].nat);
+ const g7=mk({bots:false});g7.load(JSON.parse(JSON.stringify(g6.dump())));const m7=g7.nations[nn.id];t('persistência: pesquisa, dano, fábrica e acordos',m7.rp===77&&m7.tech.m===2&&g7.regions[3].dam===.4&&g7.regions[3].fab&&g7.pacts.size===1)}
 console.log(bad?`\n${bad} falha(s), ${ok} ok`:`✔ ${ok} testes passaram`);process.exit(bad?1:0);
