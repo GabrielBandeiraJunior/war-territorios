@@ -978,7 +978,11 @@ addEventListener('keydown',e=>{
   else return;
   if(k.startsWith('arrow')||k==='+'||k==='-')e.preventDefault();
 });
-function syncPct(){document.querySelectorAll('#pcts button').forEach(b=>b.classList.toggle('on',+b.dataset.p/100===pct))}
+function syncPct(){document.querySelectorAll('#pcts button').forEach(b=>b.classList.toggle('on',+b.dataset.p/100===pct));updSendN()}
+function updSendN(){const e=$('#sendn');if(!e)return;const r=selReg&&humanNat&&selReg.nat===humanNat?selReg:null;
+  let t;if(!r)t='Selecione um setor seu';else{const n=Math.floor((r.armies-1)*pct);t=n>=1?`Enviará <b style="color:#fff">${n}</b> de ${Math.floor(r.armies)} tropas`:`Tropas insuficientes para ${Math.round(pct*100)}%`}
+  if(e._t!==t){e._t=t;e.innerHTML=t}}
+setInterval(updSendN,250);
 document.querySelectorAll('#pcts button').forEach(b=>b.onclick=()=>{pct=+b.dataset.p/100;syncPct()});
 document.querySelectorAll('#fogSeg button').forEach(b=>b.onclick=()=>document.querySelectorAll('#fogSeg button').forEach(x=>x.classList.toggle('on',x===b)));
 document.querySelectorAll('#diffSeg button').forEach(b=>b.onclick=()=>document.querySelectorAll('#diffSeg button').forEach(x=>x.classList.toggle('on',x===b)));
