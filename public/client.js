@@ -852,7 +852,7 @@ function showStats(st,target){
   drawEndViz(el);
 }
 function startPlayUI(){
-  phase='play';document.body.classList.add('playing');$('#bbar').style.display='flex';$('#selbar').style.display='none';$('#hud').style.display='flex';$('#side').style.display='flex';
+  phase='play';setPaused(paused);document.body.classList.add('playing');$('#bbar').style.display='flex';$('#selbar').style.display='none';$('#hud').style.display='flex';$('#side').style.display='flex';
   if(humanNat&&nations[humanNat].secs.length)focusBox(natBox[humanNat]);
   inspectReg=humanNat?nations[humanNat].secs[0]:null;selReg=null;mapDirty=true;updHud();
   log(humanNat?`Você comanda ${nations[humanNat].name}. Bom jogo!`:'Você é espectador: a partida já começou, então só dá para assistir.');
