@@ -520,7 +520,7 @@ function showNatCard(nid,x,y){const n=nations[nid];if(!n||!n.secs.length||phase!
   let tr=0,vis=0;for(const r of n.secs)if(r.armies>=0){tr+=Math.floor(r.armies);vis++}
   const al=[...n.allies].map(a=>nations[a]).filter(a=>a&&a.secs.length).slice(0,3).map(a=>a.name).join(', ');
   natCard.innerHTML=`<div class="nch">${flagImg(nid)}<div><b>${n.name}</b>${n.pl?`<br><small>👤 ${chEsc(n.pl)}</small>`:n.bot?'<br><small>🤖 bot</small>':''}</div></div><div class="ncl"><span>Mundo</span><b>${(n.cells/totalLand*100).toFixed(1)}%</b></div><div class="ncl"><span>Setores</span><b>${n.secs.length}</b></div>${vis?`<div class="ncl"><span>Tropas${vis<n.secs.length?' (visíveis)':''}</span><b>${tr}</b></div>`:''}${al?`<div class="ncl"><span>Aliados</span><b>${chEsc(al)}</b></div>`:''}${rel?`<div class="ncl"><b>${rel}</b></div>`:''}`;
-  natCard.style.display='block';const w=natCard.offsetWidth,h=natCard.offsetHeight;natCard.style.left=Math.max(6,Math.min(innerWidth-w-6,x+18))+'px';natCard.style.top=Math.max(6,Math.min(innerHeight-h-6,y+18))+'px'}
+  $('#tip').style.display='none';natCard.style.display='block';const w=natCard.offsetWidth,h=natCard.offsetHeight;natCard.style.left=Math.max(6,Math.min(innerWidth-w-6,x+18))+'px';natCard.style.top=Math.max(6,Math.min(innerHeight-h-6,y+18))+'px'}
 function hideNatCard(){clearTimeout(ncT);ncN=0;natCard.style.display='none'}
 // cursor temático
 const CUR_ATK='url("data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'32\' height=\'32\'><circle cx=\'16\' cy=\'16\' r=\'9\' fill=\'none\' stroke=\'%23ff4b3a\' stroke-width=\'2.5\'/><path d=\'M16 2v9M16 21v9M2 16h9M21 16h9\' stroke=\'%23ff4b3a\' stroke-width=\'2.5\'/></svg>") 16 16,crosshair';
@@ -1238,7 +1238,7 @@ cv.addEventListener('pointermove',e=>{
   if(drag&&drag.order){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>6){drag.moved=true;ord={src:drag.order,x:e.clientX,y:e.clientY};const t0=$('#tip');t0.style.display='none'}return}
   if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>4)drag.moved=true;if(drag.moved){cam.x=drag.cx+dx;cam.y=drag.cy+dy;clampCam();camT=performance.now();return}}
   const r=regionAt(e),t=$('#tip');hoverReg=r?r.id:-1;
-  if(r&&phase!=='menu'){t.style.display='block';t.style.left=(e.clientX+14)+'px';t.style.top=(e.clientY+14)+'px';
+  if(r&&phase!=='menu'&&natCard.style.display!=='block'){t.style.display='block';t.style.left=(e.clientX+14)+'px';t.style.top=(e.clientY+14)+'px';
     t.innerHTML=picking()?`<b>${nations[r.nat].name}</b>${nations[r.nat].pl?' · 👤 '+nations[r.nat].pl:''}${r.cap?' · ★ '+(r.capName||'capital'):''}`:`<b>${nations[r.nat].name}</b> · ${rn(r)}${r.cap?' ★':''} · ${r.armies<0?'?':Math.floor(r.armies)} tropas`}else t.style.display='none'});
 cv.addEventListener('pointerup',e=>{
   clearTimeout(lp);ptrs.delete(e.pointerId);if(pinch){if(ptrs.size<2)pinch=null;drag=null;return}
