@@ -1235,11 +1235,12 @@ addEventListener('keydown',e=>{
   if(e.target.tagName==='INPUT'||e.ctrlKey||e.metaKey||e.altKey)return;
   const k=e.key.toLowerCase(),play=phase==='play';
   if(k==='enter'&&phase!=='menu'){chOpen(true);e.preventDefault();return}
-  if(k==='escape'){selReg=null;multi.clear();inspectReg=null;updSector();hideMenu();tdlg.style.display='none';$('#helpov').style.display='none';$('#resov').style.display='none';$('#plov').style.display='none';gearShow(false)}
+  if(k==='escape'){selReg=null;multi.clear();inspectReg=null;updSector();hideMenu();tdlg.style.display='none';$('#helpov').style.display='none';$('#resov').style.display='none';$('#plov').style.display='none';$('#dipov').style.display='none';gearShow(false)}
   else if(k==='h'||k==='?'){toggleHelp()}
   else if(k==='t'){setTheme(!light)}
   else if(k==='l'&&phase!=='menu'){togglePlayers()}
   else if(k==='q'&&play&&humanNat){$('#bres').click()}
+  else if(k==='g'&&play&&humanNat){toggleDip()}
   else if(k==='m'&&phase!=='menu'){cycleView()}
   else if(play&&/^[0-9]$/.test(k)){pct=k==='0'?1:+k/10;syncPct()} // 1=10% … 9=90%, 0=100%
   else if(k==='+'||k==='='){zoomAt(1.3,cw/2,ch/2)}
@@ -1360,6 +1361,19 @@ function renderPlayers(){if($('#plov').style.display!=='flex')return;
   $('#plbody').innerHTML=rows.length?rows.map(p=>{const n=p.nat?nations[p.nat]:null,pc=n&&totalLand?(n.cells/totalLand*100).toFixed(1)+'%':'';
     return `<div class="pr ${p.id===me.id?'me':''} ${p.on===false?'off':''}" data-n="${p.nat||0}"><i style="background:${n?n.color:'#6b7f95'}"></i><div><b>${chEsc(p.name)}</b>${p.host?' ★':''}<small><span class="on ${p.on===false?'x':''}"></span>${p.on===false?'desconectado':'online'} · ${p.spec?'espectador':n?(n.alive&&n.secs.length?'comanda '+n.name:n.name+' (eliminado)'):'escolhendo país'}</small></div><span class="pct">${pc}</span></div>`}).join(''):'<div class="muted">Sem jogadores.</div>';
   $('#plbody').querySelectorAll('.pr').forEach(el=>el.onclick=()=>{const id=+el.dataset.n;if(id&&natBox[id]&&nations[id].secs.length){focusBox(natBox[id]);$('#plov').style.display='none'}})}
+const fmtT=l=>{l=Math.max(0,Math.ceil(l));return Math.floor(l/60)+':'+String(l%60).padStart(2,'0')};
+function renderDip(){const el=$('#dipbody');if(!el||!humanNat)return;const me0=humanNat,other=(a,b)=>a===me0?b:a;
+  const sec=(title,arr)=>`<div><h4>${title}</h4>${arr.length?arr.join(''):'<div class="dn">Nenhum</div>'}</div>`;
+  const row=(nid,txt,tag)=>{const n=nations[nid];return `<div class="dr" data-n="${nid}"><i style="background:${n.color}"></i><b>${n.name}${n.pl?' · 👤 '+chEsc(n.pl):''}</b><small>${txt}</small><button class="alt" data-m="${nid}" title="Abrir diplomacia">⚙</button></div>`};
+  const mine=m=>[...m].filter(([k])=>k.split(',').map(Number).includes(me0));
+  const al=[...nations[me0].allies].map(id=>row(id,'⏳ '+fmtT((allyExp.get(akey(id,me0))||0)-gt)));
+  const pc=mine(pacts).map(([k,e])=>{const[a,b]=k.split(',').map(Number);return row(other(a,b),'⏳ '+fmtT(e-gt))});
+  const tc=mine(truces).filter(([k,e])=>e>gt).map(([k,e])=>{const[a,b]=k.split(',').map(Number);return row(other(a,b),'⏳ '+fmtT(e-gt))});
+  const eo=[],ei=[];for(const[k,e]of embs){const[f,t]=k.split('>').map(Number);if(e<=gt)continue;if(f===me0)eo.push(row(t,'⏳ '+fmtT(e-gt)));else if(t===me0)ei.push(row(f,'⏳ '+fmtT(e-gt)))}
+  el.innerHTML=sec('🤝 ALIANÇAS',al)+sec('📜 PACTOS DE NÃO AGRESSÃO',pc)+sec('🕊 CESSAR-FOGO',tc)+sec('🚫 EMBARGOS QUE VOCÊ IMPÔS',eo)+sec('⛔ EMBARGOS CONTRA VOCÊ',ei);
+  el.querySelectorAll('.dr').forEach(d=>d.onclick=e=>{const id=+d.dataset.n;if(e.target.closest('button')){const b=e.target.closest('button').getBoundingClientRect();$('#dipov').style.display='none';showNatMenu(id,b.left,b.bottom);return}if(nations[id].secs.length){focusBox(natBox[id]);$('#dipov').style.display='none'}})}
+const toggleDip=()=>{const o=$('#dipov');if(o.style.display==='flex'){o.style.display='none';return}if(!humanNat)return;renderDip();o.style.display='flex'};
+$('#bdip').onclick=toggleDip;$('#dipclose').onclick=()=>{$('#dipov').style.display='none'};setInterval(()=>{if($('#dipov').style.display==='flex')renderDip()},1000);
 const togglePlayers=()=>{const o=$('#plov');if(o.style.display==='flex'){o.style.display='none';return}o.style.display='flex';renderPlayers()};
 $('#bplay').onclick=togglePlayers;$('#plclose').onclick=()=>{$('#plov').style.display='none'};
 $('#bres').onclick=()=>{const o=$('#resov');if(o.style.display==='flex'){o.style.display='none';return}renderRes();o.style.display='flex'};
