@@ -567,7 +567,7 @@ const akey=(a,b)=>a<b?a+","+b:b+","+a;
 
 /* ---------- rede ---------- */
 const send=o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))};
-const sendTroops=(a,b,p)=>{sfx('send');return send({t:'send',from:a.id,to:b.id,p})};
+const sendTroops=(a,b,p)=>{if(Math.floor((a.armies-1)*p)<1){toast('Poucas tropas em '+rn(a)+' para enviar '+Math.round(p*100)+'% — escolha uma porcentagem maior');return}sfx('send');return send({t:'send',from:a.id,to:b.id,p})};
 const build=(r,type)=>send({t:'build',r:r.id,b:type});
 const recruit=r=>{send({t:'recruit',r:r.id});sfx('notify')};
 function showOverlay(id){for(const o of['menuov','roomsov','rankov','loading','end','lost'])$('#'+o).style.display=(o===id||(id==='menu'&&o==='menuov'))?'flex':'none'}
