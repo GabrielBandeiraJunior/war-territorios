@@ -408,6 +408,10 @@ export class Game{
     for(const id of[nid,...this.nations[nid].allies])for(const r of this.nations[id].secs){v[r.id]=1;for(const i of r.adj)v[i]=1;
       if(r.radar){const rr=this.radR(this.nations[id]);for(const o of R)if(!v[o.id]&&Math.hypot(wdx(r.cx,o.cx),r.cy-o.cy)<=rr)v[o.id]=1}} // radar: revela setores num raio
     if(this.spy)for(const s of this.spy)if(s.exp>this.gt&&(s.nat===nid||this.nations[nid].allies.has(s.nat)))for(const i of s.ids)v[i]=1;
+    { // névoa: setores em combate ficam visíveis para os dois lados (quem ataca vê o alvo; quem é atacado vê de onde vêm as tropas)
+      const mine=new Set([nid,...this.nations[nid].allies]);
+      for(const b of this.battles){const f=this.regions[b.from],t=this.regions[b.to];if(!f||!t)continue;if(mine.has(b.nat)){v[t.id]=1;v[f.id]=1}else if(mine.has(t.nat)){v[f.id]=1;v[t.id]=1}}
+      for(const m of this.marches){const f=this.regions[m.from],t=this.regions[m.to];if(!f||!t)continue;if(mine.has(m.nat))v[t.id]=1;else if(mine.has(t.nat))v[f.id]=1}}
     return v}
   entry(r,v){return v&&!v[r.id]?[r.id,r.nat,-1,0,0,0,0]:this.regEntry(r)}
   fullRegs(v,L){const out=[];for(const r of this.regions){const e=this.entry(r,v);out.push(e);if(L)L.set(e,r.id*7)}return out}

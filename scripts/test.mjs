@@ -38,6 +38,9 @@ const dist=(a,b)=>Math.hypot(wdx(a.cx,b.cx),a.cy-b.cy);
  // limite por minuto
  const g3=mk({bots:false}),[a3,b3]=pair(g3);g3.nations[a3.nat].gold=1e6;a3.silo=true;let sent=0;for(let i=0;i<8;i++){g3.gt+=1;a3.cd=0;if(g3.launchMissile(a3.nat,b3.id))sent++}
  t('limite de '+MISS.max+' mísseis/min (enviados '+sent+')',sent===MISS.max)}
+// névoa de guerra: combate revela os dois lados
+{const g=mk({bots:false}),[a,b]=pair(g);const far=g.regions.find(r=>r.nat!==a.nat&&!g.visFor(a.nat)[r.id]&&!g.visFor(r.nat)[a.id]);
+ if(far){const src=a,B=far;g.marches.push({id:9999,from:src.id,to:B.id,n:5,nat:src.nat,t:0,dur:20});t('névoa: atacante vê o setor atacado',g.visFor(src.nat)[B.id]===1);t('névoa: atacado vê de onde vem o ataque',g.visFor(B.nat)[src.id]===1);g.marches.pop();t('névoa: sem ataque continua oculto',!g.visFor(src.nat)[B.id])}}
 // aviões
 {const g=mk({bots:false}),[a,b]=pair(g),A=g.nations[a.nat];A.gold=5000;t('construir aeroporto',g.build(a,'air')&&(g.regEntry(a)[3]&64)===64);
  b.armies=40;t('bombardeiro lançado',dist(a,b)<=AIR.R&&g.launchAir(a.nat,b.id,'b'));g.step(2.5);t('bombardeio mata tropas',b.armies<40&&b.armies>=24);
