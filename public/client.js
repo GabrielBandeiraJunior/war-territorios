@@ -400,7 +400,8 @@ function drawWorld(now){ // desenha uma cópia do mundo (cam.x já deslocado par
     if(gfx!=='baixo'&&cam.k>=1.2)for(const r of regions)if(r.siege&&!r.siege.conq&&r.siege.idx>0&&visible(r)){ctx.beginPath();ctx.arc(r.cx,r.cy,Math.sqrt(r.cells.length)*.6+.3*pulse,0,7);ctx.strokeStyle=`rgba(255,${90+pulse*110|0},60,${.4+.5*pulse})`;ctx.lineWidth=px*2.4;ctx.stroke()}
     if(selReg){
       hl(selReg,'rgba(255,255,255,.2)','#fff',4);
-      for(const l of reach(selReg)){const t=regions[l];
+      if(selReg.nat!==humanNat){for(const l of selReg.adj){const t=regions[l];if(t.nat===humanNat)hl(t,`rgba(120,255,160,${.12+.12*pulse})`,'rgba(120,255,160,.8)',3)}} // setor em impasse selecionado: destinos possíveis do recuo
+      else for(const l of reach(selReg)){const t=regions[l];
         if(t.nat===selReg.nat)hl(t,`rgba(120,255,160,${.08+.1*pulse})`);
         else if(!peaceC(t.nat,selReg.nat))hl(t,`rgba(255,60,60,${.1+.14*pulse})`,`rgba(255,90,90,${.5+.5*pulse})`,3)}
     }
@@ -698,7 +699,6 @@ function updSector(){
   <div>👥 ~${r.pop>=1?r.pop.toFixed(r.pop<10?1:0):r.pop>=.01?Math.round(r.pop*1000)+' mil':'quase desabitado'}${r.pop>=1?' mi':''} · mobilização ${r.pf<.3?'muito lenta':r.pf<.7?'lenta':r.pf<1.3?'normal':'rápida'}${r.coastal?' · litoral':''}${r.fg?' · 🌫 fora de visão':''}</div>
   <div style="font-size:12px;color:#8aa2bd">${r.rail?'🚆 Trilho ':''}${r.fort?'🛡 Fortaleza ':''}${r.port?'⚓ Porto ':''}${r.silo?'🚀 Silo ':''}${r.aa?'📡 Antiaéreo ':''}${r.radar?'📻 Radar ':''}${r.air?'🛫 Aeroporto ':''}${r.fab?'🏭 Fábrica estatal ':''}${r.uni?'🎓 Universidade':''}${!r.rail&&!r.fort&&!r.port&&!r.silo&&!r.aa&&!r.radar&&!r.air&&!r.fab&&!r.uni?'Sem construções':''}</div>
   ${r.occ?'<div style="font-size:12px;color:#ffb86b">🏴 Setor ocupado: rende pouco até a ocupação acabar</div>':''}${r.dam?`<div style="font-size:12px;color:#ff8a7a">💥 Setor ${r.dam>1?'muito ':''}danificado: produção reduzida${mine?` · <button class="alt" data-recon style="padding:2px 8px;font-size:11px" ${myGold<Math.ceil(60*(r.dam>1?.7:.3)*Math.max(.6,Math.min(1.8,Math.sqrt(r.cells.length/SZ))))?'disabled':''}>🛠 Reconstruir</button>`:''}</div>`:''}`;
-  if(!mine&&humanNat&&!spectOnly&&r.att>0&&r.siege&&!r.siege.conq&&!allied(r.nat,humanNat))h+=`<div class="row"><button data-retreat title="As tropas que atacam este setor voltam para o setor de origem">↩ Recuar tropas</button></div>`;
   if(!mine&&humanNat&&!spectOnly){const bs=nations[humanNat].secs.filter(s=>s.air);if(bs.length){const dm=Math.min(...bs.map(s=>Math.hypot(wdx(s.cx,r.cx),s.cy-r.cy))),ok=dm<=AIR.R,g2=Math.floor(myGold),ally=allied(r.nat,humanNat);
     h+=`<div class="row"><button data-air="b" ${!ok||ally||g2<AIR.cost.b?'disabled':''} title="Mata até 40% das tropas (máx. 25). Antiaéreo pode abater.">✈ Bombardear ${AIR.cost.b}</button><button data-air="s" ${!ok||g2<AIR.cost.s?'disabled':''} title="Revela os setores ao redor por 25 s">🕵 Espionar ${AIR.cost.s}</button></div>${ok?'':`<div style="font-size:11px;color:#7c93ad">Fora do alcance do aeroporto (${Math.round(dm)} > ${AIR.R}).</div>`}`}}
   if(!mine&&humanNat&&!spectOnly&&!allied(r.nat,humanNat)){const sil=nations[humanNat].secs.filter(s=>s.silo);if(sil.length){const dm=Math.min(...sil.map(s=>Math.hypot(wdx(s.cx,r.cx),s.cy-r.cy)));const ok=dm<=MISS.R,rd=sil.some(s=>(s.cd||0)<=gt&&Math.hypot(wdx(s.cx,r.cx),s.cy-r.cy)<=MISS.R);
@@ -715,7 +715,6 @@ function updSector(){
   el.innerHTML=h;
   el.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>build(r,b.dataset.b));
   el.querySelectorAll('[data-rc]').forEach(b=>b.onclick=()=>recruit(r));
-  el.querySelectorAll('[data-retreat]').forEach(b=>b.onclick=()=>send({t:'retreat',r:r.id}));
   el.querySelectorAll('[data-recon]').forEach(b=>b.onclick=()=>send({t:'recon',r:r.id}));
   el.querySelectorAll('[data-ms]').forEach(b=>b.onclick=()=>send({t:'missile',r:r.id}));
   el.querySelectorAll('[data-air]').forEach(b=>b.onclick=()=>send({t:'air',r:r.id,k:b.dataset.air}));
@@ -902,7 +901,10 @@ cv.addEventListener('pointerup',e=>{
   if(picking()){if(!nations[r.nat].pl||nations[r.nat].pl&&players.find(p=>p.id===me.id&&p.nat===r.nat))send({t:'pick',nat:r.nat});return}
   if(phase!=='play')return;
   if(!humanNat){inspectReg=r;updSector();return} // espectador: só inspeciona
-  inspectReg=r;
+  const impasse=x=>x&&x.nat!==humanNat&&x.att>0&&x.siege&&!x.siege.conq&&x.siege.own===humanNat;
+  if(selReg&&impasse(selReg)&&r.nat===humanNat){send({t:'retreat',r:selReg.id,d:r.id});toast('↩ Tropas recuando de '+rn(selReg)+' para '+rn(r));selReg=null;inspectReg=r;updSector();return} // recuar: selecione o setor em impasse e depois um setor seu
+  const again=inspectReg===r;inspectReg=r;
+  if((!selReg||again)&&impasse(r)){selReg=r;toast('Setor em impasse selecionado: clique num setor seu para recuar as tropas para lá');updSector();return}
   if(selReg&&r!==selReg&&selReg.nat===humanNat){
     sendTroops(selReg,r,pct);updSector();return}
   if(r.nat===humanNat)selReg=r;

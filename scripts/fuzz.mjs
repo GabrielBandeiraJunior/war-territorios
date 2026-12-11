@@ -17,6 +17,7 @@ for(let s=1;s<=seeds;s++){
    h=>{const r=R[ri()|0];if(r&&r.nat===h)g.build(r,['rail','fort','port','silo','aa','radar','air','fab','uni',J()][Math.random()*10|0])},
    h=>{const r=R[ri()|0];if(r&&r.nat===h)g.recruit(r)},
    h=>{const r=R[ri()|0];if(r&&r.nat===h)g.reconstruct(r)},
+   h=>g.retreat(h,ri()),h=>{const a=g.nations[h].secs[Math.random()*g.nations[h].secs.length|0];if(a&&a.adj.length)g.sendTroops(a,R[a.adj[0]],.05)},
    h=>g.buyTech(h,['m','r','a',J()][Math.random()*4|0]),
    h=>g.launchMissile(h,ri()),h=>g.launchAir(h,ri(),['b','s',J()][Math.random()*3|0]),
    h=>{const t=ni();if(t!==h)g.propose(h,t)},h=>g.accept(ni()|0,h),

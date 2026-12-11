@@ -145,7 +145,7 @@ export class Room extends DurableObject{
         for(const q of this.players.values())this.send(q,{t:'init',seed:this.seed,cs:this.game.cs,cfg:this.cfg,you:q.id});this.broadcastPl();this.reportLobby();this.save()}break;
       case 'send':if(this.phase==='play'&&n&&!g.over){const a=R[m.from|0],b=R[m.to|0],pc=+m.p;
         if(a&&b&&a.nat===p.nat&&[.05,.15,.25,.45,.5,.75,1].includes(pc))g.sendTroops(a,b,pc)}break;
-      case 'retreat':if(this.phase==='play'&&n&&!g.over)g.retreat(p.nat,m.r|0);break;
+      case 'retreat':if(this.phase==='play'&&n&&!g.over)g.retreat(p.nat,m.r|0,m.d===undefined?-1:m.d|0);break;
       case 'build':if(this.phase==='play'&&n&&!g.over){const r=R[m.r|0];if(r&&r.nat===p.nat)g.build(r,m.b)}break;
       case 'chat':{const x=clean(m.x,240);const now=Date.now();if(!x||now-(p.ct||0)<700)break;p.ct=now;
         const c=m.c==='ally'?'ally':m.c==='pm'?'pm':'all';const msg={t:'chat',id:this.chatId=(this.chatId||0)+1,from:p.id,name:p.name,nat:p.nat||0,c,x,ts:now};
