@@ -307,7 +307,7 @@ function buildPix(){
 // atualiza o que mudou (células que trocaram de dono e mudança de espessura das bordas com o zoom), com orçamento de tempo
 function pixUpdate(){
   if(!fineC)return;const t0=performance.now();
-  const bw=cam.k<S?2:1,pv=cam.k<2.6?0:cam.k<5?1:2;if(bw!==pixBW||pv!==pixProv){pixBW=bw;pixProv=pv;pixRow=0}
+  const bw=cam.k<S?2:1,pv=cam.k<2.6?0:cam.k<5?1:2;if(bw!==pixBW||pv!==pixProv){if(performance.now()-camT>350){pixBW=bw;pixProv=pv;pixRow=0}else mapDirty=true} // só repinta tudo quando o zoom assenta (evita travadas ao dar zoom)
   for(const c of pixDirty){pixDirty.delete(c);const x=c%W,y=(c/W)|0,u0=x*S-2,v0=y*S-2,u1=x*S+S+1,v1=y*S+S+1;
     for(let v=Math.max(0,v0);v<=Math.min(FH-1,v1);v++)for(let u=Math.max(0,u0);u<=Math.min(FW-1,u1);u++){const p=v*FW+u;if(fLand[p]){votePix(u,v);fDisp[p]=vd}}
     paintPix(u0-1,v0-1,u1+1,v1+1);if(performance.now()-t0>10)return}
@@ -401,6 +401,11 @@ function stripeUpdate(now){if(now-(stripeUpdate.t||0)<350||!fImg)return;stripeUp
     if(want!==!!r.stripe){r.stripe=want;paintPix((r.box[0]-1)*S,(r.box[1]-1)*S,(r.box[2]+2)*S,(r.box[3]+2)*S);mapDirty=true}}}
 function relUpdate(now){if(now-relC.t<500)return;relC.t=now;relC.al=[];relC.en=[];relC.dm=[];if(!humanNat)return;const seen=new Set();
   for(const r of regions){if(r.dam&&visible(r))relC.dm.push(r);if(r.nat===humanNat||!visible(r))continue;if(allied(r.nat,humanNat)){relC.al.push(r);continue}if(!peaceC(r.nat,humanNat)&&r.adj.some(i=>regions[i].nat===humanNat))relC.en.push(r)}}
+const _ns=new Map(),_mw=new Map();
+function numSprite(txt,sz,col){const key=txt+'|'+Math.round(sz*2)+'|'+col+'|'+dpr;let e=_ns.get(key);if(e)return e;if(_ns.size>900)_ns.clear();
+  const f=`700 ${sz}px system-ui`,m=document.createElement('canvas').getContext('2d');m.font=f;const w=Math.ceil(m.measureText(txt).width)+4,h=Math.ceil(sz*1.5),c=document.createElement('canvas');c.width=Math.ceil(w*dpr);c.height=Math.ceil(h*dpr);
+  const g=c.getContext('2d');g.scale(dpr,dpr);g.font=f;g.textAlign='center';g.textBaseline='middle';g.fillStyle=col;g.fillText(txt,w/2,h/2+.5);e={c,w,h};_ns.set(key,e);return e}
+function measureCached(font,txt){const k=font+'|'+txt;let v=_mw.get(k);if(v===undefined){if(_mw.size>2000)_mw.clear();v=ctx.measureText(txt).width;_mw.set(k,v)}return v}
 function drawWorld(now){const atl=mapTheme==='atlas',CF=atl?'rgba(242,232,206,.93)':'rgba(8,16,28,.82)',CF2=atl?'rgba(242,232,206,.95)':'rgba(8,16,28,.88)',CT=atl?'#3a2a1e':'#fff'; // desenha uma cópia do mundo (cam.x já deslocado para a cópia)
   ctx.setTransform(dpr*cam.k,0,0,dpr*cam.k,dpr*cam.x,dpr*cam.y);ctx.lineJoin=ctx.lineCap='round';
   const px=1/cam.k,pulse=gfx==='baixo'?.5:.5+.5*Math.sin(now/200);
@@ -460,7 +465,7 @@ function drawWorld(now){const atl=mapTheme==='atlas',CF=atl?'rgba(242,232,206,.9
           ctx.fillStyle=CT;ctx.font=`700 ${r2*1.05}px system-ui`;ctx.fillText(n,X,Y+.5);if(r2>=9){ctx.font=`${r2*.75}px system-ui`;ctx.fillText(ic,X,Y-r2-4)}}
         continue}}
       ctx.beginPath();ctx.arc(x,y,rr,0,7);ctx.fillStyle=CF;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=r.nat===humanNat?(atl?'#b8860b':'#ffd84a'):nations[r.nat].color;ctx.stroke();
-      ctx.fillStyle=CT;ctx.font=`700 ${rr*1.05}px system-ui`;ctx.fillText(Math.floor(r.armies),x,y+.5);
+      {const sp=numSprite(String(Math.floor(r.armies)),rr*1.05,CT);ctx.drawImage(sp.c,x-sp.w/2,y-sp.h/2,sp.w,sp.h)}ctx.fillStyle=CT;
       if(rr>=9&&(r.rail||r.fort||r.port||r.silo||r.aa||r.radar||r.air||r.fab||r.uni||r.dam||r.occ)){ctx.font=`${rr*.9}px system-ui`;ctx.fillText((r.occ?'🏴':'')+(r.dam?'💥':'')+(r.fab?'🏭':'')+(r.uni?'🎓':'')+(r.fort?'🛡':'')+(r.port?'⚓':'')+(r.rail?'🚆':'')+(r.silo?'🚀':'')+(r.aa?'📡':'')+(r.radar?'📻':'')+(r.air?'🛫':''),x,y+rr+7)}}
   }
   if(ord){const k=cam.k,nc=wx=>{const s0=wx*k+cam.x;return s0+Math.round((ord.x-s0)/(W*k))*W*k},sx=nc(ord.src.cx),sy=ord.src.cy*k+cam.y,tr=regionAt({clientX:ord.x,clientY:ord.y}),ok=tr&&tr!==ord.src,ex=ok?nc(tr.cx):ord.x,ey=ok?tr.cy*k+cam.y:ord.y;
@@ -479,9 +484,9 @@ function drawWorld(now){const atl=mapTheme==='atlas',CF=atl?'rgba(242,232,206,.9
       const x=n.cx*k+cam.x,y=n.cy*k+cam.y;if(x<-50||y<-30||x>cw+50||y>ch+30)continue;list.push([n,sz,x,y])}
     list.sort((p,q)=>q[0].cells-p[0].cells);
     for(const[n,sz,x,y]of list){
-      ctx.font=atl?`700 ${sz}px Georgia,'Times New Roman',serif`:`700 ${sz}px system-ui`;if(atl)ctx.letterSpacing=Math.max(1,sz*.12)+'px';const w=ctx.measureText(n.name).width/2+3,h=sz/2+2;
+      ctx.font=atl?`700 ${sz}px Georgia,'Times New Roman',serif`:`700 ${sz}px system-ui`;if(atl)ctx.letterSpacing=Math.max(1,sz*.12)+'px';const w=measureCached(ctx.font+ctx.letterSpacing,n.name)/2+3,h=sz/2+2;
       if(placed.some(r=>Math.abs(r[0]-x)<r[2]+w&&Math.abs(r[1]-y)<r[3]+h))continue;placed.push([x,y,w,h]);
-      if(gfx!=='baixo'||light){ctx.lineWidth=3;ctx.strokeStyle=atl?'rgba(244,236,214,.9)':'rgba(5,13,24,.85)';ctx.strokeText(n.name,x,y)}ctx.fillStyle=atl?'#3a2a1e':'#fff';ctx.fillText(n.name,x,y);if(atl)ctx.letterSpacing='0px';
+      if((gfx!=='baixo'||light)&&now-camT>200){ctx.lineWidth=3;ctx.strokeStyle=atl?'rgba(244,236,214,.9)':'rgba(5,13,24,.85)';ctx.strokeText(n.name,x,y)}ctx.fillStyle=atl?'#3a2a1e':'#fff';ctx.fillText(n.name,x,y);if(atl)ctx.letterSpacing='0px';
       if(n.pl&&sz>=10){ctx.font=`600 ${Math.max(9,sz*.55)}px system-ui`;ctx.fillStyle=atl?'#7a1f1f':'#ffd84a';ctx.strokeText('👤 '+n.pl,x,y+sz*.8);ctx.fillText('👤 '+n.pl,x,y+sz*.8)}}
   }
 }
@@ -602,7 +607,7 @@ function onMsg(e){
 function handle(m){
   switch(m.t){
     case 'pl':{
-      players=m.players;selT=m.selT;botSet=new Set(m.bots||[]);
+      players=m.players;selT=m.selT;setTimeout(renderPlayers,0);botSet=new Set(m.bots||[]);
       const mine=players.find(p=>p.id===me.id);isHost=!!(mine&&mine.host);
       for(let id=1;id<=NN;id++){nations[id].pl=null;nations[id].bot=botSet.has(id)}
       for(const p of players)if(p.nat)nations[p.nat].pl=p.name;
@@ -762,7 +767,7 @@ function updSector(){
   el.querySelectorAll('[data-take]').forEach(b=>b.onclick=()=>send({t:'pick',nat:+b.dataset.take}));
 }
 const allyWarn=new Set();
-function updRank(){sampleHist();
+function updRank(){sampleHist();renderPlayers();
   {const me=humanNat?nations[humanNat]:null,al=me?nations.filter(n=>n&&n.id!==humanNat&&allied(n.id,humanNat)&&n.secs.length).sort((x,y)=>y.cells-x.cells):[];
     $('#allies').style.display=al.length?'':'none';
     $('#allybody').innerHTML=al.map(n=>{const left=Math.max(0,Math.ceil((allyExp.get(akey(n.id,humanNat))||0)-gt));const pc=Math.min(100,left/600*100),low=left<60;if(low&&!allyWarn.has(n.id)){allyWarn.add(n.id);toast(`⏳ Aliança com <b>${n.name}</b> termina em menos de 1 minuto`)}if(!low)allyWarn.delete(n.id);return `<div class="rk al ${low?'low':''}" data-n="${n.id}"><i style="background:${n.color}"></i><span>${n.name}${n.pl?` 👤${n.pl}`:''} 🤝</span><b>${(n.cells/totalLand*100).toFixed(1)}%</b><small>${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}</small><u style="width:${pc}%"></u></div>`}).join('');
@@ -961,9 +966,10 @@ addEventListener('keydown',e=>{
   if(e.target.tagName==='INPUT'||e.ctrlKey||e.metaKey||e.altKey)return;
   const k=e.key.toLowerCase(),play=phase==='play';
   if(k==='enter'&&phase!=='menu'){chOpen(true);e.preventDefault();return}
-  if(k==='escape'){selReg=null;inspectReg=null;updSector();hideMenu();tdlg.style.display='none';$('#helpov').style.display='none';$('#resov').style.display='none'}
+  if(k==='escape'){selReg=null;inspectReg=null;updSector();hideMenu();tdlg.style.display='none';$('#helpov').style.display='none';$('#resov').style.display='none';$('#plov').style.display='none'}
   else if(k==='h'||k==='?'){toggleHelp()}
   else if(k==='t'){setTheme(!light)}
+  else if(k==='l'&&phase!=='menu'){togglePlayers()}
   else if(k==='q'&&play&&humanNat){$('#bres').click()}
   else if(play&&'1234'.includes(k)){pct=[.25,.5,.75,1][+k-1];syncPct()}
   else if(play&&k==='5'){pct=.05;syncPct()}else if(play&&k==='6'){pct=.15;syncPct()}else if(play&&k==='7'){pct=.45;syncPct()}
@@ -1066,6 +1072,13 @@ function renderRes(){const lv=k=>myTk[k]|0,nU=humanNat?nations[humanNat].secs.fi
   $('#resbody').innerHTML=`<div style="text-align:center;color:#9db4cd">Pontos de pesquisa: <b style="color:#7dffb0;font-size:20px">${myRp}</b> <small>(${nU?nU+' universidade'+(nU>1?'s':'')+' · +'+(Math.min(4,nU)*.6).toFixed(1)+'/s':'construa 🎓 universidades para gerar pontos'})</small></div>`+
   ['m','r','a'].map(k=>{const l=lv(k),max=l>=3,cost=max?0:TECH[k].cost[l];return `<div class="opt"><label>${TECH[k].ico} ${TECH[k].name.toUpperCase()} · nível ${l}/3</label><div style="font-size:12px;color:#8aa2bd">${eff[k][0]}</div><button data-tk="${k}" ${max||myRp<cost?'disabled':''}>${max?'Nível máximo':'Pesquisar nível '+(l+1)+' · '+cost+' pontos'}</button></div>`}).join('');
   $('#resbody').querySelectorAll('[data-tk]').forEach(b=>b.onclick=()=>{send({t:'tech',k:b.dataset.tk});sfx('notify')})}
+function renderPlayers(){if($('#plov').style.display!=='flex')return;
+  const rows=players.slice().sort((a,b)=>(!!b.nat-!!a.nat)||((b.nat?nations[b.nat].cells:0)-(a.nat?nations[a.nat].cells:0))||a.name.localeCompare(b.name));
+  $('#plbody').innerHTML=rows.length?rows.map(p=>{const n=p.nat?nations[p.nat]:null,pc=n&&totalLand?(n.cells/totalLand*100).toFixed(1)+'%':'';
+    return `<div class="pr ${p.id===me.id?'me':''} ${p.on===false?'off':''}" data-n="${p.nat||0}"><i style="background:${n?n.color:'#6b7f95'}"></i><div><b>${chEsc(p.name)}</b>${p.host?' ★':''}<small><span class="on ${p.on===false?'x':''}"></span>${p.on===false?'desconectado':'online'} · ${p.spec?'espectador':n?(n.alive&&n.secs.length?'comanda '+n.name:n.name+' (eliminado)'):'escolhendo país'}</small></div><span class="pct">${pc}</span></div>`}).join(''):'<div style="color:#8aa2bd">Sem jogadores.</div>';
+  $('#plbody').querySelectorAll('.pr').forEach(el=>el.onclick=()=>{const id=+el.dataset.n;if(id&&natBox[id]&&nations[id].secs.length){focusBox(natBox[id]);$('#plov').style.display='none'}})}
+const togglePlayers=()=>{const o=$('#plov');if(o.style.display==='flex'){o.style.display='none';return}o.style.display='flex';renderPlayers()};
+$('#bplay').onclick=togglePlayers;$('#plclose').onclick=()=>{$('#plov').style.display='none'};
 $('#bres').onclick=()=>{const o=$('#resov');if(o.style.display==='flex'){o.style.display='none';return}renderRes();o.style.display='flex'};
 $('#resclose').onclick=()=>{$('#resov').style.display='none'};
 // atualização automática (só no servidor local/executável): botão chamativo quando há versão nova
