@@ -20,7 +20,7 @@ sh('git add -A');
 if(!out('git status --porcelain')){console.log('Nada para commitar.')}
 else{
   const m=msg.replace(/"/g,'\\"');
-  sh(`git -c user.name="GabrielBandeiraJunior" -c user.email="gabrielbandeirajunior@users.noreply.github.com" commit -q -m "${m}" -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"`);
+  sh(`git -c user.name="GabrielBandeiraJunior" -c user.email="gabrielbandeirajunior@users.noreply.github.com" commit -q -m "${m}" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"`);
   console.log(out('git log --oneline -1'))}
 step('Push');
 sh('git push -u origin '+branch);
