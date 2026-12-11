@@ -15,7 +15,7 @@ export const PACT={t:360,bonus:.1,max:3}; // acordo comercial: +10% de ouro para
 export const AIR={R:55,spd:40,cd:12,cost:{b:60,s:25},chance:.7,spyDur:25,spyR:14,kill:.4,maxKill:25,max:6}; // aeroporto lança bombardeiros (b) e aviões espiões (s)
 export const MISS={cost:40,R:60,AAR:30,cd:25,spd:25,chance:.8,max:4,win:60,radarR:35}; // míssil: custo, alcance máx. (células), alcance do antiaéreo, recarga do silo (s), velocidade, chance de abate
 export const RECRUIT={n:10,gold:3}; // recrutamento: até 10 tropas por clique, 3 de ouro cada (sem teto por setor)
-const ROUND=.6,ALLY_TIME=600,TRADE_TTL=40,MAX_TRADE_REGS=40,MAX_TRADE_GOLD=1000000,TRUCE_TIME=120,EMB_TIME=120,EMB_COST=80,AID_CD=90,CAP_GOLD=1.2; // alianças duram 10 min de jogo e não podem ser rompidas
+const ROUND=.6,SIEGE_MAX=150,ALLY_TIME=600,TRADE_TTL=40,MAX_TRADE_REGS=40,MAX_TRADE_GOLD=1000000,TRUCE_TIME=120,EMB_TIME=120,EMB_COST=80,AID_CD=90,CAP_GOLD=1.2; // alianças duram 10 min de jogo e não podem ser rompidas
 const rn=r=>r.name||('setor '+r.idx);
 const sizeF=r=>Math.max(.6,Math.min(1.8,Math.sqrt(r.cells.length/SZ)));
 
@@ -119,11 +119,17 @@ export class Game{
       const loot=Math.floor(P.gold*.5);P.gold-=loot;A.gold+=loot;
       this.emit(null,{t:'lg',x:`★ ${A.name} capturou a capital de ${P.name}${r.capName?' ('+r.capName+')':''}! Tropas de ${P.name} -25% e metade do ouro saqueado`})}
   }
+  settleSiege(r){
+    const bs=this.battles.filter(x=>x.to===r.id&&x.nat===r.sg.own&&x.n>0),n=bs.reduce((q,x)=>q+x.n,0),d=Math.floor(r.armies);
+    if(!bs.length){r.sg=null;return}
+    if(n>d){const b=bs[0];for(const x of bs)if(x!==b){b.n+=x.n;x.n=0}b.n=Math.max(1,n-d);r.armies=0;this.conquer(b,r);b.n=0}
+    else{r.armies=Math.max(1,r.armies-n);for(const x of bs)x.n=0}
+    this.battles=this.battles.filter(x=>x.n>0);if(r.sg&&r.sg.own!==r.nat||!this.battles.some(x=>x.to===r.id))r.sg=null}
   resolveRound(b){
     const r=this.regions[b.to];
     if(r.nat===b.nat){r.armies+=b.n;b.n=0;return}
     if(this.peace(r.nat,b.nat)){b.n=0;return}
-    if(!r.sg||(r.sg.own!==b.nat&&this.frac(r)===0))r.sg={own:b.nat,D0:Math.max(1,r.armies)};
+    if(!r.sg||(r.sg.own!==b.nat&&this.frac(r)===0))r.sg={own:b.nat,D0:Math.max(1,r.armies),t0:this.gt};
     const na=Math.min(3,b.n),nd=Math.min(3,Math.floor(r.armies)),bonus=(r.fort?1:0)-(this.settings.botsOnly&&b.nat===this.leadId?this.leadBonus:0); // modo só bots: o líder ganha vantagem crescente para fechar a partida
     const ra=Array.from({length:na},()=>1+(Math.random()*6|0)).sort((x,y)=>y-x),rd=Array.from({length:nd},()=>1+(Math.random()*6|0)).sort((x,y)=>y-x);
     let la=0,ld=0;for(let i=0;i<Math.min(na,nd);i++){const x=ra[i],y=rd[i]+bonus;(x>y||(x===y&&Math.random()<.5))?ld++:la++} // empate no dado: 50% para cada lado (antes sempre favorecia o defensor)
@@ -374,8 +380,10 @@ export class Game{
     if(arr.length){this.marches=this.marches.filter(m=>m.t<m.dur);for(const m of arr)this.arrive(m)}
     for(const b of this.battles){b.timer+=dt;while(b.timer>=ROUND&&b.n>0){b.timer-=ROUND;this.resolveRound(b)}}
     this.battles=this.battles.filter(b=>b.n>0);
-    const tgt=new Set(this.battles.map(b=>b.to));
-    for(const r of this.regions)if(r.sg&&!tgt.has(r.id)&&this.frac(r)===0)r.sg=null;
+    // cerco longo demais (exércitos gigantes se desgastando): decide pelo lado com mais tropas, para nunca travar
+    for(const r of this.regions)if(r.sg){if(r.sg.t0===undefined)r.sg.t0=this.gt;if(this.gt-r.sg.t0>SIEGE_MAX)this.settleSiege(r)}
+    // sem tropas atacando o setor, o cerco acaba na hora: o defensor segura o setor inteiro (nunca fica metade de cada lado)
+    for(const r of this.regions)if(r.sg&&!this.battles.some(b=>b.to===r.id&&b.nat===r.sg.own))r.sg=null;
     for(const[k,e]of this.allyExp)if(e<=this.gt){const a=Math.floor(k/1000),b=k%1000;this.breakAlly(a,b,true);
       this.emit([a,b],{t:'lg',x:'A aliança entre '+this.nations[a].name+' e '+this.nations[b].name+' expirou'})}
     for(const[k,o]of this.trades)if(o.exp<this.gt)this.trades.delete(k);

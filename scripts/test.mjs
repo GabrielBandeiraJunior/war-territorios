@@ -73,4 +73,7 @@ const dist=(a,b)=>Math.hypot(wdx(a.cx,b.cx),a.cy-b.cy);
  x.armies=30;g5.sendTroops(x,y,1);t('atacar rompe o acordo',!g5.hasPact(x.nat,y.nat));
  const g6=mk({bots:false}),nn=g6.nations[g6.regions[3].nat];nn.rp=77;nn.tech.m=2;g6.regions[3].dam=.4;g6.regions[3].fab=true;g6.pact(nn.id,g6.regions[0].nat===nn.id?g6.regions[20].nat:g6.regions[0].nat);
  const g7=mk({bots:false});g7.load(JSON.parse(JSON.stringify(g6.dump())));const m7=g7.nations[nn.id];t('persistência: pesquisa, dano, fábrica e acordos',m7.rp===77&&m7.tech.m===2&&g7.regions[3].dam===.4&&g7.regions[3].fab&&g7.pacts.size===1)}
+ {const g8=mk({bots:false}),[x8,y8]=pair(g8);x8.armies=40;y8.armies=12;g8.sendTroops(x8,y8,1);g8.step(.7);t('ataque abre cerco no setor',!!y8.sg&&g8.frac(y8)>0||y8.nat===x8.nat);
+  if(y8.nat!==x8.nat){g8.retreat(x8.nat,y8.id,x8.id);g8.step(.2);t('sem atacantes o cerco acaba (setor nao fica pela metade)',!y8.sg&&g8.frac(y8)===0)}
+  const g9=mk({bots:false}),[x9,y9]=pair(g9);x9.armies=3000;y9.armies=3000;g9.sendTroops(x9,y9,1);for(let i=0;i<400&&g9.battles.length;i++)g9.step(.6);t('cerco gigante termina (nunca trava)',!g9.battles.length&&(!y9.sg||y9.nat===x9.nat))}
 console.log(bad?`\n${bad} falha(s), ${ok} ok`:`✔ ${ok} testes passaram`);process.exit(bad?1:0);
