@@ -15,7 +15,7 @@ execSync(`node --experimental-sea-config "${path.join(dist,'sea-config.json')}"`
 const exe=path.join(dist,'WAR-Servidor.exe');fs.copyFileSync(process.execPath,exe);
 // ícone e informações do .exe (antes de injetar o jogo)
 const {rcedit}=await import('rcedit');
-await rcedit(exe,{icon:path.join(here,'assets','war.ico'),'version-string':{ProductName:'WAR',FileDescription:'WAR - Servidor local',CompanyName:'Gabriel Bandeira Junior',OriginalFilename:'WAR-Servidor.exe',InternalName:'WAR-Servidor'}});
+await rcedit(exe,{icon:path.join(here,'assets','war.ico'),'version-string':{ProductName:'WAR',FileDescription:'WAR - Servidor local',CompanyName:'WAR',OriginalFilename:'WAR-Servidor.exe',InternalName:'WAR-Servidor'}});
 execSync(`npx postject "${exe}" NODE_SEA_BLOB "${path.join(dist,'sea.blob')}" --sentinel-fuse NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2`,{stdio:'inherit',cwd:here});
 { // subsistema GUI: o .exe abre sem janela de console (o jogo roda no navegador/janela de app)
   const buf=fs.readFileSync(exe),pe=buf.readUInt32LE(0x3c);if(buf.toString('latin1',pe,pe+4)==='PE\0\0'){buf.writeUInt16LE(2,pe+24+68);fs.writeFileSync(exe,buf)}}

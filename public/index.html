@@ -89,6 +89,7 @@ body.light #props .pi{background:rgba(255,255,255,.95);border-color:#9bb6d3;colo
 }
 .opt{display:flex;flex-direction:column;gap:6px}.opt label{font-size:12px;letter-spacing:.1em;color:#7c93ad;font-weight:700}
 .seg{display:flex;gap:6px}.seg button{flex:1}
+#pcts{flex-wrap:wrap}#pcts button{min-width:44px;padding:7px 4px}
 #selbar{position:absolute;left:50%;top:12px;transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:6px;text-align:center;z-index:4;min-width:340px}
 #selbar .big{font-size:22px;font-weight:800;color:#fff}
 #endmsg{font-size:48px;font-weight:800;color:#fff;letter-spacing:.12em}
@@ -190,7 +191,7 @@ body.light #hostinfo{background:#e3f6ec;border-color:#5db187;color:#1d5a3a}body.
 
 <div id="side">
   <div class="panel" id="secinfo"><h3>SETOR</h3><div id="secbody" style="color:#8aa2bd;font-size:13px">Clique num setor para ver detalhes. Selecione um setor seu e clique num vizinho para enviar tropas.</div></div>
-  <div class="panel"><h3>ENVIAR</h3><div class="seg" id="pcts"><button class="alt" data-p="25">25%</button><button class="alt on" data-p="50">50%</button><button class="alt" data-p="75">75%</button><button class="alt" data-p="100">100%</button></div></div>
+  <div class="panel"><h3>ENVIAR</h3><div class="seg" id="pcts"><button class="alt" data-p="5">5%</button><button class="alt" data-p="15">15%</button><button class="alt" data-p="25">25%</button><button class="alt" data-p="45">45%</button><button class="alt on" data-p="50">50%</button><button class="alt" data-p="75">75%</button><button class="alt" data-p="100">100%</button></div></div>
   <div class="panel" id="rank"><h3>NAÇÕES</h3><div id="rankbody"></div></div>
   <div class="panel"><div id="log"></div></div>
 </div>

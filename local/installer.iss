@@ -9,7 +9,7 @@
 AppId={{6F1B7C2E-4D0A-4B8B-9E55-5A1E0C0DE001}
 AppName=WAR - Servidor local
 AppVersion={#Versao}
-AppPublisher=Gabriel Bandeira Junior
+AppPublisher=WAR
 DefaultDirName={autopf}\WAR
 DefaultGroupName=WAR
 DisableProgramGroupPage=yes

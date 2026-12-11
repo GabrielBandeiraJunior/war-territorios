@@ -430,7 +430,8 @@ function drawWorld(now){ // desenha uma cópia do mundo (cam.x já deslocado par
     for(const r of regions){if(!visible(r))continue;
       if(r.cap&&k>=1.5){const sz=Math.max(10,Math.min(20,k*1.7)),x=r.cx*k+cam.x,y=r.cy*k+cam.y-Math.min(14,k*Math.sqrt(r.cells.length)*.32)-sz*.45;ctx.drawImage(starImg(),x-sz*.7,y-sz*.7,sz*1.4,sz*1.4)}
       if(r.armies<0)continue;
-      const rr=Math.min(14,k*Math.sqrt(r.cells.length)*.32);if(rr<(gfx==='baixo'?8:6))continue;const x=r.cx*k+cam.x,y=r.cy*k+cam.y;
+      const rr=Math.min(14,k*Math.sqrt(r.cells.length)*.32);if(rr<(gfx==='baixo'?8:6)||(gfx==='alto'&&k<fitK*1.3))continue; // no Alto, com a visão mais ampla (zoom mínimo) as quantidades de tropas somem e voltam com um pouco mais de zoom
+      const x=r.cx*k+cam.x,y=r.cy*k+cam.y;
       {const s=r.siege;if(s&&!s.conq&&r.att>0&&s.idx>0&&s.idx<s.order.length){ // impasse: atacantes no lado dominado, defensores no lado que resiste
         const tn=performance.now();if(!s.cc||tn-s.cc.t>450){let ax=0,ay=0,dx=0,dy=0,na=0,nd=0;const st=Math.max(1,Math.floor(s.order.length/300));
           for(let i=0;i<s.order.length;i+=st){const c=s.order[i],cx=c%W+.5,cy=((c/W)|0)+.5;if(i<s.idx){ax+=cx;ay+=cy;na++}else{dx+=cx;dy+=cy;nd++}}
@@ -914,6 +915,7 @@ addEventListener('keydown',e=>{
   else if(k==='h'||k==='?'){toggleHelp()}
   else if(k==='t'){setTheme(!light)}
   else if(play&&'1234'.includes(k)){pct=[.25,.5,.75,1][+k-1];syncPct()}
+  else if(play&&k==='5'){pct=.05;syncPct()}else if(play&&k==='6'){pct=.15;syncPct()}else if(play&&k==='7'){pct=.45;syncPct()}
   else if(k==='+'||k==='='){zoomAt(1.3,cw/2,ch/2)}
   else if(k==='-'||k==='_'){zoomAt(1/1.3,cw/2,ch/2)}
   else if(['arrowleft','a'].includes(k)){cam.x+=70;clampCam();camT=performance.now()}
