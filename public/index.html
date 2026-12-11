@@ -154,7 +154,7 @@ input.tx{background:#0f2236;border:1px solid #2c425c;color:#fff;padding:8px;bord
 #tools{position:absolute;left:10px;bottom:10px;display:flex;gap:6px;z-index:7}
 #tools button{padding:6px 10px;font-size:15px;line-height:1}
 #sidebtn{display:none}
-#mini{position:absolute;inset:auto auto 54px 10px;width:220px;height:87px;border:1px solid #2b4a6c;border-radius:6px;background:#0a1a2c;z-index:4;display:none;cursor:pointer;touch-action:none}
+#mini{position:absolute;inset:auto auto 54px 10px;width:220px;height:106px;border:1px solid #2b4a6c;border-radius:6px;background:#0a1a2c;z-index:4;display:none;cursor:pointer;touch-action:none}
 body.light #mini{border-color:#a9c2db}
 #helpov{z-index:12}
 .helpcard{width:min(720px,95vw);max-height:92vh;overflow:auto;gap:10px;user-select:text}
@@ -179,7 +179,7 @@ body.light .helpcard p,body.light .helpcard li{color:#2a4058}body.light .helpcar
   .tcols{grid-template-columns:1fr}.awards{grid-template-columns:1fr 1fr}
   .card{padding:18px 16px}.card h1{font-size:28px}
   #tools{bottom:calc(10px + env(safe-area-inset-bottom))}
-  #mini{width:150px;height:59px;inset:auto auto calc(54px + env(safe-area-inset-bottom)) 10px}
+  #mini{width:150px;height:72px;inset:auto auto calc(54px + env(safe-area-inset-bottom)) 10px}
   #toasts{bottom:56px;max-width:94vw}
   .stt{font-size:11px}.stt th,.stt td{padding:3px 4px}
 }
@@ -257,7 +257,7 @@ html,body{position:fixed;inset:0;width:100%;overscroll-behavior:none;-webkit-tap
   #topstack{right:calc(430px + var(--sr))}#secinfo{max-height:62px;font-size:12px;padding:4px 10px}#secbody .row{display:none}
   body.playing #tools{left:auto;right:calc(8px + var(--sr));top:calc(6px + var(--st));bottom:auto}
   #tools{gap:3px}#tools button{min-height:34px;min-width:34px!important;padding:4px 5px;font-size:14px}
-  body.playing #mini{left:auto;right:calc(8px + var(--sr));top:calc(46px + var(--st));bottom:auto;width:130px;height:51px}
+  body.playing #mini{left:auto;right:calc(8px + var(--sr));top:calc(46px + var(--st));bottom:auto;width:130px;height:63px}
   #bbar{padding:4px 8px}#bbar button{min-height:34px;padding:3px 7px}
   body.playing.selown #sendp{bottom:calc(52px + var(--sb));padding:4px 8px;flex-direction:row;align-items:center;gap:8px}#sendp #pcts{flex:1}#sendp #pcts button{padding:4px 0;min-height:34px}#sendp #sendn{width:104px;font-size:12px;text-align:left!important;line-height:1.25}
   #props{top:calc(150px + var(--st));width:min(240px,42vw);max-height:calc(100% - 270px)}
@@ -361,7 +361,7 @@ body.tt-atlas #dipbody .dr{background:#352a1e;border-color:#7a6548}body.light #d
 <body>
 <div id="stage"><canvas id="c"></canvas></div>
 <div id="tip"></div>
-<canvas id="mini" width="360" height="142" title="Minimapa (clique ou arraste para mover)"></canvas>
+<canvas id="mini" width="360" height="174" title="Minimapa (clique ou arraste para mover)"></canvas>
 <div id="tools"><button id="btheme" class="alt" title="Tema claro/escuro (T)">☀</button><button id="bvm" class="alt" title="Tipo de mapa (M)">🗺</button><button id="bplay" class="alt" title="Jogadores na partida (L)">👥</button><button id="bdip" class="alt" title="Acordos e relações com outros países (G)">🤝</button><button id="bchat" class="alt" title="Chat (Enter)" style="position:relative">💬<span id="chatbadge" style="display:none;position:absolute;top:-5px;right:-5px;background:#e04646;color:#fff;border-radius:9px;font-size:10px;padding:1px 5px"></span></button><button id="bgear" class="alt" title="Configurações (gráficos, áudio, minimapa)">⚙</button><button id="bfull" class="alt" title="Tela cheia">⛶</button><button id="bhelp" class="alt" title="Como jogar (H)">?</button><button id="bzin" class="alt" title="Aproximar (+)">+</button><button id="bzout" class="alt" title="Afastar (−)">−</button><button id="sidebtn" class="alt" title="Painel">☰</button></div>
 
 <div id="chatbox" class="panel" style="display:none"><div style="display:flex;gap:4px;align-items:center"><div class="seg" id="chtabs"><button class="alt on" data-c="all">Sala</button><button class="alt" data-c="ally">Aliados</button><button class="alt" data-c="pm">Privado</button></div><select id="chto" style="display:none;max-width:110px"></select><button id="chx" class="alt" style="margin-left:auto;padding:2px 8px">✕</button></div>

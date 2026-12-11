@@ -1,0 +1,81 @@
+// Ícones vetoriais realistas (mísseis, aviões e construções), desenhados em caixa 64x64 e guardados em sprites.
+// Cada camada: {d: caminho SVG, f: preenchimento, s: contorno, w: espessura, t: [a,b,c,d,e,f] transformação opcional}
+const O='#2b3440'; // contorno escuro
+const L=(d,f,s=O,w=1.6,t)=>({d,f,s,w,t});
+const MISSILE=[
+  L('M6 27 L1 13 L15 13 L22 27 Z','#7d8795'),L('M6 37 L1 51 L15 51 L22 37 Z','#7d8795'),
+  L('M9 25 L4 19 L12 19 L16 25Z','#5c6572',null),
+  L('M8 26 H44 C52 26 58 30 63 32 C58 34 52 38 44 38 H8 Z','#e6eaf0'),
+  L('M50 27 C55 29 59 31 63 32 C59 33 55 35 50 37 Z','#c0392b'),
+  L('M30 26 H35 V38 H30 Z','#c0392b',null),L('M18 26 H21 V38 H18 Z','#2b3440',null),
+  L('M36 29 C40 28 44 28 46 29 L46 35 C44 36 40 36 36 35Z','#cfd6df',null),
+  L('M8 28 L-1 32 L8 36 Z','#ffb03a',null),L('M8 30 L3 32 L8 34 Z','#fff3b0',null)];
+const BOMBER=[
+  L('M34 30 L12 3 L21 3 L47 30 Z','#8d99a8'),L('M34 34 L12 61 L21 61 L47 34 Z','#8d99a8'),
+  L('M9 29 L2 19 L9 19 L17 29 Z','#7d8795'),L('M9 35 L2 45 L9 45 L17 35 Z','#7d8795'),
+  L('M5 29 H46 C55 29 60 31 63 32 C60 33 55 35 46 35 H5 Z','#c5ced9'),
+  L('M48 30 C52 30 56 31 59 32 C56 33 52 34 48 34 Z','#33506b',null),
+  L('M22 12 a2.6 2.6 0 1 0 .01 0 Z','#4b5663',null),L('M22 52 a2.6 2.6 0 1 0 .01 0 Z','#4b5663',null),
+  L('M28 21 a2.4 2.4 0 1 0 .01 0 Z','#4b5663',null),L('M28 43 a2.4 2.4 0 1 0 .01 0 Z','#4b5663',null)];
+const SPY=[
+  L('M30 31 L25 5 L30 5 L40 31 Z','#7aa6c8'),L('M30 33 L25 59 L30 59 L40 33 Z','#7aa6c8'),
+  L('M6 31 L1 22 L6 22 L14 31 Z','#6592b4'),L('M6 33 L1 42 L6 42 L14 33 Z','#6592b4'),
+  L('M3 30 H48 C56 30 61 31 63 32 C61 33 56 34 48 34 H3 Z','#dfe8f0'),
+  L('M40 28.6 C44 26.6 48 27 51 29.6 L51 30 H40Z','#33506b',null),
+  L('M18 29 a4.5 3 0 1 0 .01 0 Z','#2b3440',null)];
+const FAB=[
+  L('M42 9 H50 V32 H42 Z','#5b6572'),L('M43 6 a4 3 0 1 0 .01 0 Z','#cfd6df',null),L('M48 2 a5 3.5 0 1 0 .01 0 Z','#e2e7ee',null),
+  L('M5 56 V32 L17 21 V32 L29 21 V32 L41 21 V32 H59 V56 Z','#8c97a5'),
+  L('M10 38 H17 V45 H10Z M22 38 H29 V45 H22Z M34 38 H41 V45 H34Z','#ffd84a',null),L('M46 42 H55 V56 H46Z','#4a5563',null)];
+const UNI=[
+  L('M4 22 L32 6 L60 22 Z','#d7c79a'),L('M4 56 H60 V60 H4Z','#b9a878'),L('M8 50 H56 V56 H8Z','#cdbb8a'),
+  L('M11 24 H17 V50 H11Z M22 24 H28 V50 H22Z M36 24 H42 V50 H36Z M47 24 H53 V50 H47Z','#efe6c8'),
+  L('M32 11 a4 4 0 1 0 .01 0 Z','#c0392b',null)];
+const FORT=[
+  L('M6 58 V24 H13 V16 H19 V24 H25 V16 H31 V24 H33 V16 H39 V24 H45 V16 H51 V24 H58 V58 Z','#a58b6d'),
+  L('M24 58 V40 Q32 31 40 40 V58 Z','#4a3b2d'),L('M6 24 H58 V28 H6Z','#8d7559',null),
+  L('M32 15 V3','#2b3440',O,2),L('M32 3 L44 7 L32 11 Z','#c0392b',null)];
+const PORT=[
+  {d:'M32 20 V54',s:'#e8eef5',w:5},{d:'M20 30 H44',s:'#e8eef5',w:5},{d:'M12 40 Q14 58 32 58 Q50 58 52 40',s:'#e8eef5',w:5},
+  {d:'M32 12 a6 6 0 1 0 .01 0',s:'#e8eef5',w:4.5},{d:'M7 41 L12 38 L15 45Z M57 41 L52 38 L49 45Z',f:'#e8eef5',s:'#e8eef5',w:1}];
+const RAIL=[
+  L('M2 54 H62 V58 H2Z','#6a7480'),{d:'M6 58 V62 M16 58 V62 M26 58 V62 M36 58 V62 M46 58 V62 M56 58 V62',s:'#6b4b2a',w:3},
+  L('M4 30 H44 L50 36 V50 H4Z','#c0392b'),L('M34 16 H50 V36 H34Z','#a83225'),L('M37 19 H47 V28 H37Z','#bfe3ff',null),
+  L('M10 20 H20 V30 H10Z','#3b4452'),L('M12 12 a5 4 0 1 0 .01 0 Z','#e2e7ee',null),
+  L('M4 40 H12 V44 H4Z','#ffd84a',null),
+  L('M12 56 a6 6 0 1 0 .01 0 Z M28 56 a6 6 0 1 0 .01 0 Z M42 56 a6 6 0 1 0 .01 0 Z','#2b3440',null)];
+const SILO=[
+  L('M8 58 V34 Q8 28 14 28 H50 Q56 28 56 34 V58 Z','#8c97a5'),L('M14 34 H50 V58 H14Z','#59636f',null),
+  L('M28 4 C33 9 36 17 36 30 H28 C28 17 31 9 28 4 Z','#e6eaf0',null,0,[1,0,0,1,4,0]),L('M30 5.5 C32.5 8 34 12 35 16 H27 C28 12 29 8 30 5.5Z','#c0392b',null,0,[1,0,0,1,4,0]),
+  L('M30 30 H38 V38 H30Z','#2b3440',null),L('M12 58 H52 V62 H12Z','#4a5563',null)];
+const AA=[
+  L('M4 50 H60 V58 H4Z','#4a5563'),L('M10 58 a4 4 0 1 0 .01 0 Z M28 58 a4 4 0 1 0 .01 0 Z M46 58 a4 4 0 1 0 .01 0 Z','#2b3440',null),
+  L('M16 38 H48 V50 H16Z','#6b7a5e'),
+  L('M22 38 L42 8 L49 13 L29 43 Z','#7d8795'),L('M30 38 L50 8 L57 13 L37 43 Z','#7d8795'),
+  L('M40 6 L46 2 L50 9 L44 11Z','#c0392b',null),L('M48 6 L54 2 L58 9 L52 11Z','#c0392b',null)];
+const RADAR=[
+  L('M29 32 H35 V52 H29Z','#6a7480'),L('M18 52 H46 V60 H18Z','#4a5563'),
+  L('M8 18 Q10 2 34 6 Q24 12 20 30 Q10 28 8 18 Z','#e6eaf0'),L('M34 6 L46 14','#2b3440',O,2),L('M46 14 a2.4 2.4 0 1 0 .01 0 Z','#c0392b',null),
+  {d:'M44 26 Q52 22 52 14',s:'#5ad2ff',w:2.2},{d:'M48 32 Q60 26 58 12',s:'#5ad2ff',w:2.2}];
+const AIR=[
+  L('M2 44 H62 V58 H2Z','#4a5563'),{d:'M8 51 H16 M24 51 H32 M40 51 H48 M54 51 H60',s:'#ffd84a',w:2.4},
+  L('M46 18 H54 V44 H46Z','#aeb8c4'),L('M42 11 H58 V19 H42Z','#33506b'),L('M50 5 V11','#2b3440',O,2),
+  {...L('M32 30 L12 3 L21 3 L47 30 Z','#c5ced9'),t:[.62,0,0,.62,0,16]},
+  {...L('M5 29 H46 C55 29 60 31 63 32 C60 33 55 35 46 35 H5 Z','#c5ced9'),t:[.62,0,0,.62,0,16]},
+  {...L('M32 34 L12 61 L21 61 L47 34 Z','#c5ced9'),t:[.62,0,0,.62,0,16]}];
+export const ICONS={missile:MISSILE,bomber:BOMBER,spy:SPY,fab:FAB,uni:UNI,fort:FORT,port:PORT,rail:RAIL,silo:SILO,aa:AA,radar:RADAR,air:AIR};
+const cache=new Map(),paths=new Map();
+const P2=d=>{let p=paths.get(d);if(!p){p=new Path2D(d);paths.set(d,p)}return p};
+function paint(g,name){
+  for(const l of ICONS[name]){g.save();if(l.t)g.transform(...l.t);const p=P2(l.d);
+    if(l.f){g.fillStyle=l.f;g.fill(p)}if(l.s&&l.w){g.strokeStyle=l.s;g.lineWidth=l.w;g.lineJoin=g.lineCap='round';g.stroke(p)}g.restore()}}
+// sprite do ícone com `px` pixels de lado (resolução dobrada para ficar nítido)
+export function iconSprite(name,px){
+  const r=Math.max(16,Math.round(px/8)*8),key=name+r;let c=cache.get(key);if(c)return c;
+  c=document.createElement('canvas');c.width=c.height=r*2;const g=c.getContext('2d');g.scale(r*2/64,r*2/64);paint(g,name);cache.set(key,c);return c}
+export function drawIcon(ctx,name,x,y,px,ang=0,shadow=true){
+  const s=iconSprite(name,px);ctx.save();ctx.translate(x,y);if(ang)ctx.rotate(ang);if(shadow){ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=px*.14;ctx.shadowOffsetY=px*.06}
+  ctx.drawImage(s,-px/2,-px/2,px,px);ctx.restore()}
+// <img> pronto para usar dentro de textos HTML (legendas, painéis)
+const urls=new Map();
+export function iconImg(name,px=16){let u=urls.get(name);if(!u){u=iconSprite(name,64).toDataURL();urls.set(name,u)}return `<img class="bi" src="${u}" width="${px}" height="${px}" alt="" style="vertical-align:-3px">`}

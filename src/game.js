@@ -45,8 +45,8 @@ export class Game{
     return Math.max(0,Math.min(.97,Math.max(1-r.armies/s.D0,att>0?att/(att+r.armies):0)))}
   /* ----- ações ----- */
   setOwner(r,nid){
-    const old=this.nations[r.nat];old.secs.splice(old.secs.indexOf(r),1);old.cells-=r.cells.length;
-    r.nat=nid;const n=this.nations[nid];n.secs.push(r);n.cells+=r.cells.length;
+    const old=this.nations[r.nat];old.secs.splice(old.secs.indexOf(r),1);old.cells-=r.wc;
+    r.nat=nid;const n=this.nations[nid];n.secs.push(r);n.cells+=r.wc;
     if(!old.secs.length&&old.alive){old.alive=false;
       for(const a of[...old.allies])this.breakAlly(old.id,a,true);
       this.emit(null,{t:'lg',x:`${old.name} foi eliminada`});
@@ -430,7 +430,7 @@ export class Game{
     this.gt=d.gt;this.mid=d.mid;this.tid=d.tid;this.econAcc=d.econAcc||0;this.winAcc=d.winAcc||0;this.started=d.started;this.over=d.over;
     for(const n of this.nations)if(n){n.secs=[];n.cells=0}
     this.regions.forEach((r,i)=>{const[nat,ar,acc,fl,dam,occ,pop]=d.reg[i];r.dam=dam||0;r.occ=occ||0;r.fab=!!(fl&128);r.uni=!!(fl&256);r.pop=pop||r.pop0;r.pf=pfOf(r.pop);r.popS=r.pop;r.nat=nat;r.armies=ar;r.acc=acc;r.rail=!!(fl&1);r.fort=!!(fl&2);r.port=!!(fl&4);r.silo=!!(fl&8);r.aa=!!(fl&16);r.radar=!!(fl&32);r.air=!!(fl&64);r.sg=null;r.siege=null;
-      const n=this.nations[nat];n.secs.push(r);n.cells+=r.cells.length});
+      const n=this.nations[nat];n.secs.push(r);n.cells+=r.wc});
     this.nations.forEach((n,i)=>{if(!n)return;const s=d.nat[i];n.alive=!!s[0];n.gold=s[1];n.allies=new Set(s[2]);n.human=s[3];n.lastProp=s[4];n.rp=s[5]||0;n.tech=s[6]||{m:0,r:0,a:0};n.aiT=2+Math.random()*4});
     this.pacts=new Map(d.pacts||[]);this.popD=new Set();
     this.allyExp=new Map(d.allyExp);this.truces=new Map(d.truces);this.emb=new Map(d.emb);this.aidCd=new Map(d.aidCd);

@@ -1,7 +1,7 @@
 // Gerador de mundo determinístico — usado igual pelo servidor e pelo navegador.
 import {NAMES,FRASTER,RREG,RNAT,RNAME,RCAP,RCN} from './data.js';
 import {terrainGrid} from './terrain.js';
-export const W=720,H=284,SZ=30,BASE_R=6,PORT_R=24,FINE=4;
+export const W=720,H=348,SZ=30,BASE_R=6,PORT_R=24,FINE=4;
 // Terrenos (relevo real baked em terrain.js). def = vantagem do defensor (desempate nos dados), mv = velocidade das marchas, eco = produção de ouro.
 // Deserto só penaliza a economia. Valores "sutis": o terreno ajuda mas não decide batalhas.
 export const TER=[
@@ -70,12 +70,11 @@ function mergePlan(raw){
       if(c){best=[g,c[0]];break}}
     if(!best)break;
     const[g,n]=best;grp[g]=n;size[n]+=size[g];mem.set(n,[...mem.get(n),...mem.get(g)]);mem.delete(g)}
-  const map=new Uint16Array(NN+1).map((_,i)=>i),names=new Map();
+  const map=new Uint16Array(NN+1).map((_,i)=>i),names=new Map(),flag=new Map();
   for(const[rep,m]of mem){if(m.length<2)continue;
     const ms=[...m].sort((x,y)=>cnt[y]-cnt[x]);for(const i of ms)map[i]=rep;
-    const nm=ms.map(i=>NAMES[i-1]);
-    names.set(rep,nm.length<=3?(nm.length===2?nm.join(' e '):nm.slice(0,-1).join(', ')+' e '+nm[nm.length-1]):nm[0]+', '+nm[1]+' e +'+(nm.length-2))}
-  return{map,names};
+    names.set(rep,NAMES[ms[0]-1]);flag.set(rep,ms[0])} // o território fundido leva o nome e a bandeira do maior país (os menores deixam o nome)
+  return{map,names,flag};
 }
 export function genWorld(seed){
   const NN=NAMES.length;if(!RAW)decodeBaked();if(!MERGE)MERGE=mergePlan(RAW);
@@ -96,6 +95,9 @@ export function genWorld(seed){
     for(let c=1;c<=NN;c++){const bi=((ca[c*2]<<8)|ca[c*2+1])-1;if(bi>=0&&remap[bi]>=0){const g=regions[remap[bi]];g.cap=true;g.capName=cn[c]||''}}}
   for(let i=0;i<W*H;i++){const r=reg[i];if(r<0)continue;const g=regions[r],x=i%W,y=(i/W)|0;g.cells.push(i);
     if(x<g.box[0])g.box[0]=x;if(y<g.box[1])g.box[1]=y;if(x>g.box[2])g.box[2]=x;if(y>g.box[3])g.box[3]=y;}
+  { // peso de terra: a Antártica (enorme em células por causa da projeção) conta como ~9,5% da terra do mundo, como na vida real
+    const ai=NAMES.indexOf('Antártica')+1;let other=0,ant=0;for(const g of regions){if(g.nat===ai)ant+=g.cells.length;else other+=g.cells.length}
+    const f=ai&&ant?(.095*other/.905)/ant:1;for(const g of regions)g.wc=g.nat===ai?g.cells.length*f:g.cells.length;totalLand=other+ant*f}
   const adj=regions.map(()=>new Set());
   const g_coast=i=>{const x=i%W;return(x>0&&reg[i-1]<0)||(x<W-1&&reg[i+1]<0)||(i>=W&&reg[i-W]<0)||(i<W*H-W&&reg[i+W]<0)};
   for(let i=0;i<W*H;i++){const r=reg[i];if(r<0)continue;const x=i%W;
@@ -116,8 +118,8 @@ export function genWorld(seed){
       if(bd<=PORT_R){A.sea.push({to:b,d:bd,cell:cb});B.sea.push({to:a,d:bd,cell:ca})}}}
   for(let i=0;i<W*H;i++)disp[i]=reg[i]>=0?regions[reg[i]].nat:0;
   const nations=[null],natBox=[null];
-  for(let id=1;id<=NN;id++)nations.push({id,name:MERGE.names.get(id)||NAMES[id-1],secs:[],cells:0,gold:0,allies:new Set(),alive:false,ai:false,aiT:0,path:null,pix:null,cx:0,cy:0,share:0,color:natColor(id),lastAlly:0,human:0,pl:null,bot:false});
-  for(const g of regions){nations[g.nat].secs.push(g);nations[g.nat].cells+=g.cells.length}
+  for(let id=1;id<=NN;id++)nations.push({id,fl:MERGE.flag.get(id)||id,name:MERGE.names.get(id)||NAMES[id-1],secs:[],cells:0,gold:0,allies:new Set(),alive:false,ai:false,aiT:0,path:null,pix:null,cx:0,cy:0,share:0,color:natColor(id),lastAlly:0,human:0,pl:null,bot:false});
+  for(const g of regions){nations[g.nat].secs.push(g);nations[g.nat].cells+=g.wc}
   { // cores: coloração de grafo em espaço perceptual (Lab): países próximos recebem cores bem distintas, mesmo sem fazer fronteira
     const lab=(h,sa,l)=>{sa/=100;l/=100;const k=n=>(n+h/30)%12,a=sa*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,9-k(n),1));
       const lin=c=>c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4),r=lin(f(0)),g=lin(f(8)),bl=lin(f(4));
@@ -144,7 +146,7 @@ export function genWorld(seed){
       if(g.nat===3){if(lon>60)d*=.3;if(lon>105)d*=.45}
       if(g.nat===5&&lat>52)d*=.3; if(g.nat===8&&lat>-30&&lat<-12&&lon>128&&lon<142)d*=.5;
       if(g.coastal)d*=1.35;if(g.cap)d*=3;return d};
-    const P={1:335,2:5.2,3:144,4:68,5:39,6:29,7:1410,8:26,9:19.5,10:215,11:.057,12:5.5,13:1420,14:275,15:46,16:19.5,17:128,18:60,19:124,20:45,21:48,22:6,23:3.4,24:36,25:89,26:22,27:10.3,28:34,29:37,30:46,31:6.8,32:235,33:52,34:26,35:10.5,36:33,37:123,38:18,39:35,40:54,41:2.6,42:12,43:28,44:10,45:4.7,46:115,47:35,48:17,49:41,50:38,51:34,52:59,53:71,54:85,55:65,56:112,57:20,58:224,59:5.6,60:5.5,61:99,62:6.5,63:67,64:18,65:30,66:11,67:28,68:2.6,69:55,70:44,71:34,72:4.6,73:84,74:6.8,75:102,76:7.5,77:.7,78:10.4,79:38,80:.6,81:16,82:9.2,83:23,84:7,85:19,86:14,87:28,88:4.5,89:.8,90:2.4,91:11,92:.38,93:10,94:26,95:22,96:30,97:48,98:.29,99:12,100:34,101:18,102:52,103:172,104:3.4,105:20,106:6,107:17,108:6,109:16,110:5.9,111:18,112:13,113:11.7,114:9.6,115:21,116:6.5,117:19,118:1.9,119:5.3,120:5.1,121:.6,122:3.7,123:9.4,124:10.5,125:18,126:14,127:2.8,128:4.4,129:1.4,130:23.5,131:2.6,132:4,134:5.4,136:8.4,138:22,139:22,140:1.7,145:.78,146:2.1,148:2.3,150:1.3,154:25,157:4.3};
+    const P={160:.005,1:335,2:5.2,3:144,4:68,5:39,6:29,7:1410,8:26,9:19.5,10:215,11:.057,12:5.5,13:1420,14:275,15:46,16:19.5,17:128,18:60,19:124,20:45,21:48,22:6,23:3.4,24:36,25:89,26:22,27:10.3,28:34,29:37,30:46,31:6.8,32:235,33:52,34:26,35:10.5,36:33,37:123,38:18,39:35,40:54,41:2.6,42:12,43:28,44:10,45:4.7,46:115,47:35,48:17,49:41,50:38,51:34,52:59,53:71,54:85,55:65,56:112,57:20,58:224,59:5.6,60:5.5,61:99,62:6.5,63:67,64:18,65:30,66:11,67:28,68:2.6,69:55,70:44,71:34,72:4.6,73:84,74:6.8,75:102,76:7.5,77:.7,78:10.4,79:38,80:.6,81:16,82:9.2,83:23,84:7,85:19,86:14,87:28,88:4.5,89:.8,90:2.4,91:11,92:.38,93:10,94:26,95:22,96:30,97:48,98:.29,99:12,100:34,101:18,102:52,103:172,104:3.4,105:20,106:6,107:17,108:6,109:16,110:5.9,111:18,112:13,113:11.7,114:9.6,115:21,116:6.5,117:19,118:1.9,119:5.3,120:5.1,121:.6,122:3.7,123:9.4,124:10.5,125:18,126:14,127:2.8,128:4.4,129:1.4,130:23.5,131:2.6,132:4,134:5.4,136:8.4,138:22,139:22,140:1.7,145:.78,146:2.1,148:2.3,150:1.3,154:25,157:4.3};
     const tot=new Map(),dd=new Map();for(const g of regions){const w=g.cells.length*dens(g);dd.set(g,w);tot.set(g.nat,(tot.get(g.nat)||0)+w)}
     for(const g of regions){g.pop=(P[g.nat]??g.cells.length*.1)*dd.get(g)/tot.get(g.nat);
       g.pop0=g.pop;g.pf=pfOf(g.pop)} // fator de mobilização: 1 = setor típico (~2,5 milhões)
