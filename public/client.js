@@ -804,8 +804,8 @@ function setSendMode(m){sendMode=m==='qty'?'qty':'pct';try{localStorage.setItem(
 const sendTroops=(a,b,p)=>{
   if(sendMode==='qty'){const mx=Math.floor(a.armies-1);if(mx<1){toast('Poucas tropas em '+rn(a)+' para enviar');return}const n=Math.max(1,Math.min(sendQty||Math.floor(mx/2)||1,mx));sfx('send');return send({t:'send',from:a.id,to:b.id,n})}
   if(Math.floor((a.armies-1)*p)<1){toast('Poucas tropas em '+rn(a)+' para enviar '+Math.round(p*100)+'% — escolha uma porcentagem maior');return}sfx('send');return send({t:'send',from:a.id,to:b.id,p})};
-const build=(r,type)=>{const L=selAll();if(L.length>1&&L.includes(r)){let n=0;for(const x of L){send({t:'build',r:x.id,b:type});n++}toast('Construindo em '+n+' setores selecionados')}else send({t:'build',r:r.id,b:type})};
-const recruit=r=>{const L=selAll();for(const x of(L.length>1&&L.includes(r)?L:[r]))send({t:'recruit',r:x.id,n:recSel});sfx('notify')};
+const build=(r,type)=>{const L=selAll();if(L.length>1){let n=0;for(const x of L){send({t:'build',r:x.id,b:type});n++}toast('Construindo em '+n+' setores selecionados')}else send({t:'build',r:r.id,b:type})};
+const recruit=r=>{const L=selAll();for(const x of(L.length>1?L:[r]))send({t:'recruit',r:x.id,n:recSel});sfx('notify')};
 function showOverlay(id){for(const o of['menuov','roomsov','rankov','loading','end','lost'])$('#'+o).style.display=(o===id||(id==='menu'&&o==='menuov'))?'flex':'none'}
 async function loadWorld(seed,cs){
   worldReady=false;$('#loadtxt').textContent='GERANDO MUNDO…';showOverlay('loading');await sleep(40);
@@ -994,7 +994,7 @@ function updSector(){
     <div class="row"><button data-b="fab" ${r.fab||g<COST.fab?'disabled':''} title="Fábrica estatal ${COST.fab}: -15% no custo de recrutar e -12% nos mísseis/aviões (até 3 fábricas). Alvo prioritário de bombas!">🏭<span class="n"> Fábrica</span> ${COST.fab}</button><button data-b="uni" ${r.uni||g<COST.uni?'disabled':''} title="Universidade ${COST.uni}: gera pontos de pesquisa para a árvore de tecnologia (🎓 no canto)">🎓<span class="n"> Universidade</span> ${COST.uni}</button></div>
     <div style="font-size:11px;color:#7c93ad;margin-top:6px">Trilho: +50% tropas e envio instantâneo entre setores ligados. Fortaleza: defesa +1 e mais tropas. Porto: ouro e alcance marítimo.</div>`}
   el.innerHTML=h;
-  const bb=$('#bbuild');bb.innerHTML=bh||'<span class="hint">Selecione um setor seu para construir ou recrutar</span>';
+  const bb=$('#bbuild');bb.innerHTML=bh?(selAll().length>1?`<span class="hint" style="color:#9fd0ff">⛶ ${selAll().length} setores · </span>`+bh:bh):'<span class="hint">Selecione um setor seu para construir ou recrutar</span>';
   if(mine){const gg=Math.floor(myGold);bb.querySelectorAll('[data-b],[data-rc]').forEach(b=>{const c=b.dataset.b?COST[b.dataset.b]:Math.ceil(recN(r)*recG());if(!b.disabled||gg>=c)return;const done=b.textContent.includes('✔');b.classList.add('poor');b.style.setProperty('--p',Math.max(0,Math.min(100,gg/c*100))+'%');b.title+=` — faltam ${c-gg} de ouro`})}
   bb.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>build(r,b.dataset.b));
   bb.querySelectorAll('[data-rc]').forEach(b=>b.onclick=()=>recruit(r));const rs=bb.querySelector('#rcsel');if(rs)rs.onchange=()=>{recSel=+rs.value;try{localStorage.setItem('war_recn',recSel)}catch{}rs.blur();updSector()};
@@ -1177,13 +1177,19 @@ const miniGo=e=>{const r=mini.getBoundingClientRect(),wx=(e.clientX-r.left)/r.wi
 mini.addEventListener('pointerdown',e=>{mini.setPointerCapture(e.pointerId);mdrag=true;miniGo(e);e.stopPropagation()});
 mini.addEventListener('pointermove',e=>{if(mdrag)miniGo(e)});mini.addEventListener('pointerup',()=>{mdrag=false});mini.addEventListener('pointercancel',()=>{mdrag=false});
 let ord=null; // ordem por arrasto: {src,x,y} (botão esquerdo, arrastar de um setor seu até outro)
-const paintAdd=e=>e.ctrlKey&&e.shiftKey;
+let marqEl=null;function marqHide(){if(marqEl)marqEl.style.display='none'}
+function marqUpd(q,x,y){if(!marqEl){marqEl=document.createElement('div');marqEl.id='marq';document.body.appendChild(marqEl)}
+  const x0=Math.min(q.x,x),y0=Math.min(q.y,y),x1=Math.max(q.x,x),y1=Math.max(q.y,y);Object.assign(marqEl.style,{display:'block',left:x0+'px',top:y0+'px',width:(x1-x0)+'px',height:(y1-y0)+'px'});
+  const rc=cv.getBoundingClientRect(),set=new Set(q.base);let last=null;
+  for(const r of regions){if(r.nat!==humanNat)continue;const px=rc.left+r.cx*cam.k+cam.x,py=rc.top+r.cy*cam.k+cam.y;if(px>=x0&&px<=x1&&py>=y0&&py<=y1){set.add(r.id);last=r}}
+  const sig=set.size+':'+(last?last.id:-1);if(sig===q.n)return;q.n=sig;multi=set;selReg=last||(set.size?regions[[...set].pop()]:null);inspectReg=selReg;updSector()}
 let pointerLast={t:0,x:0,y:0};let drag=null;const ptrs=new Map();let pinch=null,lp=0;
 function zoomAt(f,x,y){const k0=cam.k;cam.k=Math.max(minK(),Math.min(45,cam.k*f));const s=cam.k/k0;cam.x=x-(x-cam.x)*s;cam.y=y-(y-cam.y)*s;clampCam();camT=performance.now()}
 cv.addEventListener('pointerdown',e=>{hideMenu();cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(ptrs.size===2){const[a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2};drag=null;ord=null;clearTimeout(lp);return}
   drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y,moved:false,btn:e.button,order:null};
-  if(e.button===0&&e.ctrlKey&&e.pointerType==='mouse'&&phase==='play'&&humanNat&&!spectOnly){drag.paint=true;const r0=regionAt(e);if(r0&&r0.nat===humanNat){if(!e.shiftKey){multi.clear();selReg=null}multiSet(r0,true);updSector()}return} // Ctrl+arrastar = seleciona vários
+  if(e.button===0&&(e.ctrlKey||e.shiftKey)&&e.pointerType==='mouse'&&phase==='play'&&humanNat&&!spectOnly){ // Ctrl/Shift+arrastar = quadrado de seleção (Ctrl substitui, Shift soma); Shift+clique = marca/desmarca um setor
+    const base=new Set(e.shiftKey?(multi.size?multi:(selReg&&selReg.nat===humanNat?[selReg.id]:[])):[]);drag.marq={x:e.clientX,y:e.clientY,base,sh:e.shiftKey,n:-1};return}
   if(e.button===0&&phase==='play'&&humanNat&&!spectOnly&&(e.pointerType==='mouse'||e.pointerType==='touch')){const r0=regionAt(e);if(r0&&r0.nat===humanNat&&(e.pointerType==='mouse'||selReg===r0))drag.order=r0} // no toque: arrastar a partir do setor já selecionado = ordem; fora dele = mover o mapa
   if(e.pointerType==='touch'){const t=performance.now();if(pointerLast.t&&t-pointerLast.t<300&&Math.hypot(e.clientX-pointerLast.x,e.clientY-pointerLast.y)<30){zoomAt(1.8,e.clientX,e.clientY);drag=null;pointerLast.t=0;return}pointerLast={t,x:e.clientX,y:e.clientY}} // toque duplo = aproxima
   if(e.pointerType==='touch'&&phase==='play'){clearTimeout(lp);const px=e.clientX,py=e.clientY; // toque longo = menu da nação (equivale ao botão direito)
@@ -1193,7 +1199,7 @@ cv.addEventListener('pointermove',e=>{
   if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(pinch&&ptrs.size>=2){const[a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y)||1;const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;cam.x+=mx-pinch.cx;cam.y+=my-pinch.cy;zoomAt(d/pinch.d,mx,my);pinch.d=d;pinch.cx=mx;pinch.cy=my;return}
   if(drag&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>4)clearTimeout(lp);
-  if(drag&&drag.paint){const r=regionAt(e);if(r&&r.nat===humanNat&&!multi.has(r.id)){multiSet(r,true);updSector()}return}
+  if(drag&&drag.marq){const q=drag.marq;if(!drag.moved&&Math.hypot(e.clientX-q.x,e.clientY-q.y)<=5)return;drag.moved=true;marqUpd(q,e.clientX,e.clientY);return}
   if(drag&&drag.order){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>6){drag.moved=true;ord={src:drag.order,x:e.clientX,y:e.clientY};const t0=$('#tip');t0.style.display='none'}return}
   if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>4)drag.moved=true;if(drag.moved){cam.x=drag.cx+dx;cam.y=drag.cy+dy;clampCam();camT=performance.now();return}}
   const r=regionAt(e),t=$('#tip');hoverReg=r?r.id:-1;
@@ -1202,7 +1208,8 @@ cv.addEventListener('pointermove',e=>{
 cv.addEventListener('pointerup',e=>{
   clearTimeout(lp);ptrs.delete(e.pointerId);if(pinch){if(ptrs.size<2)pinch=null;drag=null;return}
   const d=drag;drag=null;const od=ord;ord=null;
-  if(d&&d.paint){if(multi.size>1)toast('✔ '+multi.size+' setores selecionados — clique no destino para enviar tropas (Esc limpa)');return}
+  if(d&&d.marq){marqHide();if(d.moved){updSector();if(multi.size>1)toast('✔ '+multi.size+' setores selecionados — clique no destino, recrute ou construa (Esc limpa)');return}
+    if(!d.marq.sh){const r=regionAt(e);if(r&&r.nat===humanNat){multi.clear();selReg=r;inspectReg=r;updSector()}return}} // Ctrl+clique = seleciona só esse setor
   if(d&&d.order&&d.moved){const r=regionAt(e);if(r&&r!==d.order){hideMenu();selReg=null;inspectReg=r;sendTroops(d.order,r,pct);updSector()}return}
   if(!d||d.moved)return;
   if(d.btn===2){selReg=null;multi.clear();inspectReg=null;updSector();const r=phase==='play'?regionAt(e):null;if(r)showNatMenu(r.nat,e.clientX,e.clientY);return}if(d.btn!==0)return;hideMenu();

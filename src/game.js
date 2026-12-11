@@ -141,7 +141,7 @@ export class Game{
   capOf(r){return Math.round(10+16*Math.min(1.5,Math.max(.15,r.pf))+(r.fort?30:0)+(r.rail?6:0)+(r.cap?10:0))}
   recruitN(r){return Math.max(2,Math.round(RECRUIT.n*Math.min(1.5,Math.max(.2,r.pf))))}
   recruit(r,want){const n=this.nations[r.nat];if(!n||!n.alive)return false;
-    if(this.settings.botsOnly&&this.champ&&r.nat!==this.champ)return false; // modo só bots: com um campeão, os outros não recrutam
+    if(this.settings.botsOnly&&this.champ&&r.nat!==this.champ)return false;
     const u=this.recGold(n),amt=Math.min(RECRUIT.opts.includes(want)?want:this.recruitN(r),Math.floor(n.gold/u+1e-9)); // sem limite de tropas por setor ao recrutar
     if(amt<1)return false;n.gold-=amt*u;r.armies+=amt;return true}
   /* ----- mísseis: silo lança (alcance MISS.R), antiaéreo do alvo/aliados (alcance MISS.AAR) abate ----- */
@@ -327,11 +327,10 @@ export class Game{
       return false};
     const diplo=()=>{if(!D.ally||this.settings.botsOnly||Math.random()>.1||n.allies.size>=2)return false;const nbr=new Set();for(const a of secs)for(const i of a.adj){const t=R[i].nat;if(t!==n.id&&!this.allied(t,n.id)&&this.nations[t].alive)nbr.add(t)}
       const arr=[...nbr].filter(t=>this.nations[t].cells>=n.cells*.6);if(!arr.length)return false;this.propose(n.id,arr[(Math.random()*arr.length)|0]);return true};
-    const acts=[attack,reinforce,builds,diplo,econ];if(D.mis>0)acts.push(()=>this.aiMissile(n),()=>this.aiAir(n));if(this.settings.botsOnly)acts.push(()=>this.aiAmphibious(n));
-    if(this.settings.botsOnly){const port=()=>{if(n.share<.4||n.gold<COST.port||secs.some(x=>x.port))return false;const c=secs.find(x=>x.coastal);return !!(c&&this.build(c,'port'))};
-    for(const f of [port,attack,()=>Math.random()<.5&&this.aiAmphibious(n),()=>this.aiRecruit(n),reinforce])if(f())return;return}
+    const acts=[attack,reinforce,builds,diplo,econ,()=>Math.random()<(this.settings.botsOnly?.5:.6*D.build)&&this.aiRecruit(n)];if(D.mis>0)acts.push(()=>this.aiMissile(n),()=>this.aiAir(n));
+    if(this.settings.botsOnly){acts.push(()=>Math.random()<(n.share>.5?1:.5)&&this.aiAmphibious(n),()=>{if(n.gold<COST.port||secs.some(x=>x.port))return false;const c=secs.find(x=>x.coastal);return !!(c&&this.build(c,'port'))})} // modo só bots: faz tudo que um jogador faz (construir, pesquisar, recrutar, mísseis, aviões, desembarque)
     // ataque tem prioridade na maioria das vezes; o resto vem em ordem aleatória. Para na primeira ação que der certo.
-    const rest=acts.slice(1).sort(()=>Math.random()-.5),order=Math.random()<.6?[attack,...rest]:[...rest.slice(0,2),attack,...rest.slice(2)];
+    const rest=acts.slice(1).sort(()=>Math.random()-.5),order=Math.random()<(this.settings.botsOnly?1:.6)?[attack,...rest]:[...rest.slice(0,2),attack,...rest.slice(2)];
     for(const f of order)if(f())return;
   }
   aiAir(n){if(this.gt<300||Math.random()>.5*this.D.mis)return false;const R=this.regions;
@@ -347,7 +346,8 @@ export class Game{
       if(best&&this.launchMissile(n.id,best.id))return true}return false}
   // modo só bots: sem alcance marítimo curto, para que ilhas distantes também sejam conquistadas (100% do mundo)
   // recruta tropas nas fronteiras (uma compra por decisão) para que alguém consiga romper o impasse e dominar tudo
-  aiRecruit(n){const R=this.regions;if(n.gold<RECRUIT.n*RECRUIT.gold*1.5)return false;const fr=n.secs.filter(s=>s.port||s.adj.some(i=>R[i].nat!==n.id&&!this.peace(R[i].nat,n.id))).sort((x,y)=>y.armies-x.armies)[0];return !!(fr&&this.recruit(fr))}
+  aiRecruit(n){const R=this.regions;if(n.gold<RECRUIT.n*RECRUIT.gold*1.5)return false;const pool=n.secs.filter(s=>s.port||s.adj.some(i=>R[i].nat!==n.id&&!this.peace(R[i].nat,n.id))),fr=(pool.length?pool:n.secs).slice().sort((x,y)=>y.armies-x.armies)[0];if(!fr)return false;
+    return this.recruit(fr)}
   aiAmphibious(n){const R=this.regions;
     const srcs=n.secs.filter(a=>a.port&&a.coastal&&a.armies>=14).sort((x,y)=>y.armies-x.armies).slice(0,3);if(!srcs.length)return false;
     for(const a of srcs){let best=null,bd=1e9;
