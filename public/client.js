@@ -530,7 +530,7 @@ function drawWorld2(now,hl,px,k){
 }
 // espectador: seguir uma nação / câmera automática
 const spec={follow:0,auto:false,t:0};
-function specUpd(){const on=phase==='play'&&!humanNat;$('#specbar').style.display=on?'flex':'none';if(!on)return;
+function specUpd(){const on=phase==='play'&&!humanNat;$('#specbar').style.display=on?'flex':'none';document.body.classList.toggle('spectating',on);if(!on)return;
   const sel=$('#specsel'),cur=sel.value,list=nations.filter(n=>n&&n.secs.length).sort((a,b)=>b.cells-a.cells).slice(0,24);
   const h='<option value="0">Seguir nação…</option>'+list.map(n=>`<option value="${n.id}">${n.name} (${(n.cells/totalLand*100).toFixed(1)}%)</option>`).join('');
   if(sel.dataset.h!==h){sel.innerHTML=h;sel.dataset.h=h;sel.value=cur}}
@@ -569,7 +569,8 @@ const BLD=[['fab','🏭','Fábrica'],['uni','🎓','Universidade'],['fort','🛡
 function legendHtml(){if(viewMode==='terrain'||(viewMode==='normal'&&mapTheme==='terreno'))return TER.map((t,i)=>`<span><i style="background:rgb(${TERC[i].join(',')})"></i>${t.n}</span>`).join('');
   if(viewMode==='build'){const mine=humanNat?nations[humanNat].secs:[];return BLD.map(([k,ic,nm])=>`<span>${ic} ${nm}${humanNat?` <b>${mine.filter(r=>r[k]).length}</b>`:''}</span>`).join('')+'<span style="color:#8aa2bd">· números = suas construções</span>'}
   if(viewMode==='troops')return '<span>perdendo</span><span class="grad"></span><span>crescendo</span><span style="color:#8aa2bd">· tropas por segundo em cada setor</span>';return ''}
-function updLegend(){const el=$('#terleg'),h=legendHtml();el.innerHTML=h;el.classList.toggle('on',!!h)}
+function updLegend(){const el=$('#terleg'),h=legendHtml();if(el.parentNode!==$('#secinfo'))$('#secinfo').appendChild(el);el.innerHTML=h;el.classList.toggle('on',!!h);document.body.classList.toggle('vleg',!!h);requestAnimationFrame(()=>document.documentElement.style.setProperty('--vlh',(h?el.offsetHeight+8:30)+'px'))}
+addEventListener('resize',()=>{if(viewMode!=='normal'||mapTheme==='terreno')updLegend()});
 function setView(m){if(!VMS.includes(m))m='normal';viewMode=m;
   if(m==='terrain'&&mapTheme!=='terreno'){prevTheme=mapTheme;setMapTheme('terreno')}else if(m!=='terrain'&&prevTheme){const p=prevTheme;prevTheme=null;setMapTheme(p)}
   document.querySelectorAll('#vmodes button').forEach(b=>b.classList.toggle('on',b.dataset.vm===viewMode));$('#bvm').textContent=VIC[viewMode];$('#bvm').title='Tipo de mapa: '+VNM[viewMode]+' (M)';updLegend();mapDirty=true}
@@ -1061,7 +1062,7 @@ $('#specsel').onchange=e=>{spec.follow=+e.target.value;spec.t=0};$('#specauto').
 $('#rplgo').onclick=()=>{if(rpl.p>=rpl.tEnd-.5)rplSeek(0);rpl.play=!rpl.play;$('#rplgo').textContent=rpl.play?'⏸':'▶';if(rpl.play)rpl.raf=requestAnimationFrame(rplFrame)};
 $('#rplbar').oninput=e=>{rpl.play=false;$('#rplgo').textContent='▶';rplSeek(e.target.value/1000)};
 /* ---------- pausa e partidas salvas ---------- */
-function setPaused(v){paused=!!v;$('#pausetag').style.display=paused&&phase==='play'?'block':'none';const b=$('#pausebtn');if(b){b.textContent=paused?'▶':'⏸';b.title=paused?'Continuar a partida':'Pausar (só quem criou a sala)'}}
+function setPaused(v){paused=!!v;document.body.classList.toggle('paused',paused&&phase==='play');$('#pausetag').style.display=paused&&phase==='play'?'block':'none';const b=$('#pausebtn');if(b){b.textContent=paused?'▶':'⏸';b.title=paused?'Continuar a partida':'Pausar (só quem criou a sala)'}}
 function pauseBtnUpd(){const b=$('#pausebtn');if(b)b.style.display=isHost&&phase==='play'&&!cfg.botsOnly?'':'none'}
 $('#pausebtn').onclick=()=>send({t:'pause',v:!paused});
 const SAVEK='war_saved';
@@ -1101,7 +1102,7 @@ function toMenu(msg){
   if(ws){const s=ws;ws=null;try{s.onclose=null;s.close()}catch{}}
   phase='menu';props.clear();renderProps();worldReady=false;queue=[];players=[];humanNat=0;snap=null;
   document.body.classList.remove('playing');for(const id of['#selbar','#hud','#side','#bbar'])$(id).style.display='none';
-  paused=false;$('#pausetag').style.display='none';if(viewMode!=='normal')setView('normal');showOverlay('menu');history.replaceState(null,'','/');$('#menumsg').textContent=msg||'';refreshRooms();renderSaves();
+  paused=false;document.body.classList.remove('paused');$('#pausetag').style.display='none';if(viewMode!=='normal')setView('normal');showOverlay('menu');history.replaceState(null,'','/');$('#menumsg').textContent=msg||'';refreshRooms();renderSaves();
 }
 /* ---------- entrada ---------- */
 const hitCtx=document.createElement('canvas').getContext('2d');
@@ -1261,7 +1262,7 @@ function chRender(){const el=$('#chlog');if(!el)return;const me0=me.id;
   el.scrollTop=el.scrollHeight}
 function chBadge(){const b=$('#chatbadge');b.style.display=chat.unread?'':'none';b.textContent=chat.unread>9?'9+':chat.unread}
 function chPlayers(){const s=$('#chto'),v=s.value;s.innerHTML=players.filter(p=>p.id!==me.id).map(p=>`<option value="${p.id}">${chEsc(p.name)}</option>`).join('');if(v)s.value=v}
-function chOpen(on){chat.open=on;$('#chatbox').style.display=on?'flex':'none';if(on){gearShow(false);chat.unread=0;chBadge();chPlayers();chRender();setTimeout(()=>$('#chin').focus(),50)}}
+function chOpen(on){chat.open=on;document.body.classList.toggle('chatopen',!!on);$('#chatbox').style.display=on?'flex':'none';if(on){gearShow(false);chat.unread=0;chBadge();chPlayers();chRender();setTimeout(()=>$('#chin').focus(),50)}}
 function chSend(){const i=$('#chin'),x=i.value.trim();if(!x)return;const o={t:'chat',x,c:chat.tab};if(chat.tab==='pm'){o.to=+$('#chto').value;if(!o.to)return}send(o);i.value=''}
 function chAdd(m,hist){chat.log.push(m);if(chat.log.length>200)chat.log.shift();
   if(chat.open){if(m.c===chat.tab)chRender();else{chat.unread++;chBadge()}}else if(!hist&&m.from!==me.id){chat.unread++;chBadge();sfx('notify')}}
