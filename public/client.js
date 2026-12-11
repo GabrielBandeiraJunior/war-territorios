@@ -706,17 +706,49 @@ function drawWorld(now){const atl=mapTheme==='atlas'||mapTheme==='terreno',CF=at
   if(k<10&&GOV.labels){
     // só os maiores países aparecem com o mapa afastado; quanto mais zoom, mais nomes. Rótulos que colidem são omitidos.
     const minSz=k<2?15:k<3?12:k<5?10:9,placed=[],list=[];
+    _lfBudget=3;
     for(let id=1;id<=NN;id++){const n=nations[id];if(!n.secs.length)continue;
-      const sz=Math.min(24,Math.sqrt(n.cells)*k*.55);if(sz<minSz)continue;
-      const x=n.cx*k+cam.x,y=n.cy*k+cam.y;if(x<-50||y<-30||x>cw+50||y>ch+30)continue;list.push([n,sz,x,y])}
+      if(Math.sqrt(n.cells)*k*1.3<minSz)continue; // pequeno demais para este zoom
+      const lf=labelFit(n);if(!lf)continue;
+      const sz=Math.min(24,lf.fw*k*.97);if(sz<minSz)continue;
+      const x=lf.cx*k+cam.x,y=lf.cy*k+cam.y;if(x<-80||y<-60||x>cw+80||y>ch+60)continue;list.push([n,sz,x,y,lf])}
     list.sort((p,q)=>q[0].cells-p[0].cells);
-    for(const[n,sz,x,y]of list){
-      ctx.font=mapTheme==='atlas'?`700 ${sz}px Georgia,'Times New Roman',serif`:`700 ${sz}px system-ui`;if(mapTheme==='atlas')ctx.letterSpacing=Math.max(1,sz*.12)+'px';const w=measureCached(ctx.font+ctx.letterSpacing,n.name)/2+3,h=sz/2+2;
+    for(const[n,sz,x,y,lf]of list){
+      ctx.font=mapTheme==='atlas'?`700 ${sz}px Georgia,'Times New Roman',serif`:`700 ${sz}px system-ui`;if(mapTheme==='atlas')ctx.letterSpacing=Math.max(1,sz*.12)*.5+'px';
+      let mw=0;for(const ln of lf.lines)mw=Math.max(mw,measureCached(ctx.font+ctx.letterSpacing,ln));const w=mw/2+2,h=lf.hh*k/2;
       if(placed.some(r=>Math.abs(r[0]-x)<r[2]+w&&Math.abs(r[1]-y)<r[3]+h))continue;placed.push([x,y,w,h]);
-      if(GOV.lblo&&now-camT>200){ctx.lineWidth=3;ctx.strokeStyle=atl?'rgba(244,236,214,.9)':'rgba(5,13,24,.85)';ctx.strokeText(n.name,x,y)}ctx.fillStyle=atl?'#3a2a1e':'#fff';ctx.fillText(n.name,x,y);if(mapTheme==='atlas')ctx.letterSpacing='0px';
-      if(n.pl&&sz>=10){ctx.font=`600 ${Math.max(9,sz*.55)}px system-ui`;ctx.fillStyle=atl?'#7a1f1f':'#ffd84a';ctx.strokeText('👤 '+n.pl,x,y+sz*.8);ctx.fillText('👤 '+n.pl,x,y+sz*.8)}}
+      const top=y-lf.hh*k/2,lh=1.05*sz;
+      lf.lines.forEach((ln,i)=>{const yy=top+(i+.5)*lh;
+        if(GOV.lblo&&now-camT>200){ctx.lineWidth=3;ctx.strokeStyle=atl?'rgba(244,236,214,.9)':'rgba(5,13,24,.85)';ctx.strokeText(ln,x,yy)}ctx.fillStyle=atl?'#3a2a1e':'#fff';ctx.fillText(ln,x,yy)});
+      if(mapTheme==='atlas')ctx.letterSpacing='0px';
+      if(n.pl&&sz>=10){const yp=top+lf.lines.length*lh+.4*sz;ctx.font=`600 ${Math.max(9,sz*.55)}px system-ui`;ctx.fillStyle=atl?'#7a1f1f':'#ffd84a';ctx.strokeText('👤 '+n.pl,x,yp);ctx.fillText('👤 '+n.pl,x,yp)}}
   }
 }
+/* ---------- rótulos dos países: o maior texto que cabe DENTRO do território (1 ou 2 linhas) ---------- */
+let _lfS=null;
+let _lfBudget=3;
+function labelFit(n){
+  const cells=n.cells,ok=n._lf!==undefined&&n._lfs===n.secs.length&&n._lfp===!!n.pl&&n._lft===mapTheme&&Math.abs(cells-n._lfc)<=Math.max(2,n._lfc*.04);
+  if(ok)return n._lf;if(n._lf!==undefined&&_lfBudget<=0)return n._lf; // limita recálculos por quadro (usa o anterior)
+  _lfBudget--;
+  const b=natBox[n.id];if(!b)return null;const bx=b[0],by=b[1],bw=b[2]-b[0]+1,bh=b[3]-b[1]+1;
+  n._lfc=cells;n._lfs=n.secs.length;n._lfp=!!n.pl;n._lft=mapTheme;
+  if(bw<2||bh<2||bw*bh>260000){n._lf=null;return null}
+  const need=(bw+1)*(bh+1);if(!_lfS||_lfS.length<need)_lfS=new Int32Array(need+1024);const S=_lfS,st=bw+1;
+  for(let x=0;x<=bw;x++)S[x]=0;
+  for(let y=0;y<bh;y++){let row=0;S[(y+1)*st]=0;const o=(by+y)*W+bx;for(let x=0;x<bw;x++){if(disp[o+x]===n.id)row++;S[(y+1)*st+x+1]=S[y*st+x+1]+row}}
+  const atlas=mapTheme==='atlas';ctx.font=atlas?"700 100px Georgia,'Times New Roman',serif":'700 100px system-ui';
+  const adj=atlas?1.12:1,wd=t=>measureCached(ctx.font,t)/100*adj,name=n.name,opts=[{L:[name],r:wd(name)}];
+  const ws=name.split(' ');if(ws.length>1){let bs=null;for(let i=1;i<ws.length;i++){const a=ws.slice(0,i).join(' '),c=ws.slice(i).join(' '),r=Math.max(wd(a),wd(c));if(!bs||r<bs.r)bs={L:[a,c],r}}opts.push(bs)}
+  const pl=n.pl?1:0,step=bw*bh>20000?3:bw*bh>3000?2:1,cx0=n.cx-bx,cy0=n.cy-by;let res=null;
+  for(let fw=Math.min(40,bh,bw);fw>=1.2&&!res;fw*=.9){
+    for(const o of opts){const w=o.r*fw+1,hh=(o.L.length*1.05+pl*.75)*fw+.6;if(w>bw||hh>bh)continue;
+      const wi=Math.ceil(w),hi=Math.ceil(hh);let bd=1e18,px=0,py=0;
+      for(let y=0;y+hi<=bh;y+=step)for(let x=0;x+wi<=bw;x+=step){
+        const f=S[(y+hi)*st+x+wi]-S[y*st+x+wi]-S[(y+hi)*st+x]+S[y*st+x];if(f<wi*hi*.95)continue;
+        const dx=x+wi/2-cx0,dy=y+hi/2-cy0,d=dx*dx+dy*dy;if(d<bd){bd=d;px=x;py=y}}
+      if(bd<1e18){res={fw,cx:bx+px+wi/2,cy:by+py+hi/2,lines:o.L,hh};break}}}
+  n._lf=res;return res}
 function applyGfx(level,manual){
   if(!GFX[level])return;gfx=level;if(manual){gfxAuto=false;GOO={};goSave();try{localStorage.setItem('war_gfx',level)}catch{}}goRecalc();goRender();
   document.querySelectorAll('.gfxseg button').forEach(b=>b.classList.toggle('on',b.dataset.g===gfx));
