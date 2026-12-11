@@ -429,6 +429,9 @@ function renderMap(){
   }
   snap={x:cam.x,y:cam.y,k:cam.k};mapDirty=dirtyNat.size>0||pixDirty.size>0||pixRow<FH;lastRender=performance.now();
 }
+let multi=new Set(); // seleção múltipla (Ctrl+arrastar / Shift+clique): ids dos setores seus
+const selAll=()=>{if(multi.size>1)return[...multi].map(i=>regions[i]).filter(r=>r&&r.nat===humanNat);return selReg&&selReg.nat===humanNat?[selReg]:[]};
+const multiSet=(r,on)=>{if(!r||r.nat!==humanNat)return;if(on){if(!multi.size&&selReg&&selReg.nat===humanNat)multi.add(selReg.id);multi.add(r.id);selReg=r}else{multi.delete(r.id);if(selReg===r)selReg=multi.size?regions[[...multi].pop()]:null}};
 let hoverReg=-1,selReg=null,inspectReg=null,pct=.5,selNat=0,humanNat=0;
 let lastDrawT=0;
 function draw(now){
@@ -635,6 +638,7 @@ function drawWorld(now){const atl=mapTheme==='atlas'||mapTheme==='terreno',CF=at
     if(phase==='play'&&GOV.relb&&cam.k>=.9){relUpdate(now);for(const r of relC.al)hl(r,null,'rgba(90,255,140,.9)',2.4);for(const r of relC.en)hl(r,null,'rgba(255,80,80,.6)',1.8);for(const r of relC.dm)hl(r,r.dam>1?'rgba(30,8,0,.5)':'rgba(40,16,0,.3)',null,0)}
     if(inspectReg&&inspectReg!==selReg)hl(inspectReg,null,'rgba(255,255,255,.8)',3);
     if(GOV.siegering&&cam.k>=1.2)for(const r of regions)if(r.siege&&!r.siege.conq&&r.siege.idx>0&&visible(r)){ctx.beginPath();ctx.arc(r.cx,r.cy,Math.sqrt(r.cells.length)*.6+.3*pulse,0,7);ctx.strokeStyle=`rgba(255,${90+pulse*110|0},60,${.4+.5*pulse})`;ctx.lineWidth=px*2.4;ctx.stroke()}
+    if(multi.size>1)for(const i of multi){const m=regions[i];if(m&&m!==selReg&&m.nat===humanNat)hl(m,'rgba(255,255,255,.22)','#fff',3)}
     if(selReg){
       hl(selReg,'rgba(255,255,255,.2)','#fff',4);
       if(selReg.nat!==humanNat){for(const l of selReg.adj){const t=regions[l];if(t.nat===humanNat)hl(t,`rgba(120,255,160,${.12+.12*pulse})`,'rgba(120,255,160,.8)',3)}} // setor em impasse selecionado: destinos possíveis do recuo
@@ -800,8 +804,8 @@ function setSendMode(m){sendMode=m==='qty'?'qty':'pct';try{localStorage.setItem(
 const sendTroops=(a,b,p)=>{
   if(sendMode==='qty'){const mx=Math.floor(a.armies-1);if(mx<1){toast('Poucas tropas em '+rn(a)+' para enviar');return}const n=Math.max(1,Math.min(sendQty||Math.floor(mx/2)||1,mx));sfx('send');return send({t:'send',from:a.id,to:b.id,n})}
   if(Math.floor((a.armies-1)*p)<1){toast('Poucas tropas em '+rn(a)+' para enviar '+Math.round(p*100)+'% — escolha uma porcentagem maior');return}sfx('send');return send({t:'send',from:a.id,to:b.id,p})};
-const build=(r,type)=>send({t:'build',r:r.id,b:type});
-const recruit=r=>{send({t:'recruit',r:r.id,n:recSel});sfx('notify')};
+const build=(r,type)=>{const L=selAll();if(L.length>1&&L.includes(r)){let n=0;for(const x of L){send({t:'build',r:x.id,b:type});n++}toast('Construindo em '+n+' setores selecionados')}else send({t:'build',r:r.id,b:type})};
+const recruit=r=>{const L=selAll();for(const x of(L.length>1&&L.includes(r)?L:[r]))send({t:'recruit',r:x.id,n:recSel});sfx('notify')};
 function showOverlay(id){for(const o of['menuov','roomsov','rankov','loading','end','lost'])$('#'+o).style.display=(o===id||(id==='menu'&&o==='menuov'))?'flex':'none'}
 async function loadWorld(seed,cs){
   worldReady=false;$('#loadtxt').textContent='GERANDO MUNDO…';showOverlay('loading');await sleep(40);
@@ -811,7 +815,7 @@ async function loadWorld(seed,cs){
   if(w.cs!==cs)console.warn('mundo diferente do servidor',w.cs,cs);
   await sleep(10);buildStatic();buildOcean();await sleep(10);
   for(let id=1;id<=NN;id++)buildNat(id);dirtyNat.clear();
-  hist=[];histT=-99;marches=[];logs=[];{const el=$('#log');if(el)el.innerHTML=''};selReg=null;inspectReg=null;snap=null;mapDirty=true;fitWorld();
+  multi.clear();hist=[];histT=-99;marches=[];logs=[];{const el=$('#log');if(el)el.innerHTML=''};selReg=null;inspectReg=null;snap=null;mapDirty=true;fitWorld();
   showOverlay(null);worldReady=true;
 }
 let curSeed=null;
@@ -1173,11 +1177,13 @@ const miniGo=e=>{const r=mini.getBoundingClientRect(),wx=(e.clientX-r.left)/r.wi
 mini.addEventListener('pointerdown',e=>{mini.setPointerCapture(e.pointerId);mdrag=true;miniGo(e);e.stopPropagation()});
 mini.addEventListener('pointermove',e=>{if(mdrag)miniGo(e)});mini.addEventListener('pointerup',()=>{mdrag=false});mini.addEventListener('pointercancel',()=>{mdrag=false});
 let ord=null; // ordem por arrasto: {src,x,y} (botão esquerdo, arrastar de um setor seu até outro)
+const paintAdd=e=>e.ctrlKey&&e.shiftKey;
 let pointerLast={t:0,x:0,y:0};let drag=null;const ptrs=new Map();let pinch=null,lp=0;
 function zoomAt(f,x,y){const k0=cam.k;cam.k=Math.max(minK(),Math.min(45,cam.k*f));const s=cam.k/k0;cam.x=x-(x-cam.x)*s;cam.y=y-(y-cam.y)*s;clampCam();camT=performance.now()}
 cv.addEventListener('pointerdown',e=>{hideMenu();cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(ptrs.size===2){const[a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2};drag=null;ord=null;clearTimeout(lp);return}
   drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y,moved:false,btn:e.button,order:null};
+  if(e.button===0&&e.ctrlKey&&e.pointerType==='mouse'&&phase==='play'&&humanNat&&!spectOnly){drag.paint=true;const r0=regionAt(e);if(r0&&r0.nat===humanNat){if(!e.shiftKey){multi.clear();selReg=null}multiSet(r0,true);updSector()}return} // Ctrl+arrastar = seleciona vários
   if(e.button===0&&phase==='play'&&humanNat&&!spectOnly&&(e.pointerType==='mouse'||e.pointerType==='touch')){const r0=regionAt(e);if(r0&&r0.nat===humanNat&&(e.pointerType==='mouse'||selReg===r0))drag.order=r0} // no toque: arrastar a partir do setor já selecionado = ordem; fora dele = mover o mapa
   if(e.pointerType==='touch'){const t=performance.now();if(pointerLast.t&&t-pointerLast.t<300&&Math.hypot(e.clientX-pointerLast.x,e.clientY-pointerLast.y)<30){zoomAt(1.8,e.clientX,e.clientY);drag=null;pointerLast.t=0;return}pointerLast={t,x:e.clientX,y:e.clientY}} // toque duplo = aproxima
   if(e.pointerType==='touch'&&phase==='play'){clearTimeout(lp);const px=e.clientX,py=e.clientY; // toque longo = menu da nação (equivale ao botão direito)
@@ -1187,6 +1193,7 @@ cv.addEventListener('pointermove',e=>{
   if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(pinch&&ptrs.size>=2){const[a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y)||1;const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;cam.x+=mx-pinch.cx;cam.y+=my-pinch.cy;zoomAt(d/pinch.d,mx,my);pinch.d=d;pinch.cx=mx;pinch.cy=my;return}
   if(drag&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>4)clearTimeout(lp);
+  if(drag&&drag.paint){const r=regionAt(e);if(r&&r.nat===humanNat&&!multi.has(r.id)){multiSet(r,true);updSector()}return}
   if(drag&&drag.order){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>6){drag.moved=true;ord={src:drag.order,x:e.clientX,y:e.clientY};const t0=$('#tip');t0.style.display='none'}return}
   if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>4)drag.moved=true;if(drag.moved){cam.x=drag.cx+dx;cam.y=drag.cy+dy;clampCam();camT=performance.now();return}}
   const r=regionAt(e),t=$('#tip');hoverReg=r?r.id:-1;
@@ -1195,20 +1202,23 @@ cv.addEventListener('pointermove',e=>{
 cv.addEventListener('pointerup',e=>{
   clearTimeout(lp);ptrs.delete(e.pointerId);if(pinch){if(ptrs.size<2)pinch=null;drag=null;return}
   const d=drag;drag=null;const od=ord;ord=null;
+  if(d&&d.paint){if(multi.size>1)toast('✔ '+multi.size+' setores selecionados — clique no destino para enviar tropas (Esc limpa)');return}
   if(d&&d.order&&d.moved){const r=regionAt(e);if(r&&r!==d.order){hideMenu();selReg=null;inspectReg=r;sendTroops(d.order,r,pct);updSector()}return}
   if(!d||d.moved)return;
-  if(d.btn===2){selReg=null;inspectReg=null;updSector();const r=phase==='play'?regionAt(e):null;if(r)showNatMenu(r.nat,e.clientX,e.clientY);return}if(d.btn!==0)return;hideMenu();
+  if(d.btn===2){selReg=null;multi.clear();inspectReg=null;updSector();const r=phase==='play'?regionAt(e):null;if(r)showNatMenu(r.nat,e.clientX,e.clientY);return}if(d.btn!==0)return;hideMenu();
   const r=regionAt(e);if(!r)return;
   if(picking()){if(!nations[r.nat].pl||nations[r.nat].pl&&players.find(p=>p.id===me.id&&p.nat===r.nat))send({t:'pick',nat:r.nat});return}
   if(phase!=='play')return;
   if(!humanNat){inspectReg=r;updSector();return} // espectador: só inspeciona
   const impasse=x=>x&&x.nat!==humanNat&&x.att>0&&x.siege&&!x.siege.conq&&x.siege.own===humanNat;
   if(selReg&&impasse(selReg)&&r.nat===humanNat){send({t:'retreat',r:selReg.id,d:r.id});toast('↩ Tropas recuando de '+rn(selReg)+' para '+rn(r));selReg=null;inspectReg=r;updSector();return} // recuar: selecione o setor em impasse e depois um setor seu
+  if(e.shiftKey&&r.nat===humanNat){multiSet(r,!multi.has(r.id));if(multi.size===1){selReg=regions[[...multi][0]]}inspectReg=r;updSector();if(multi.size>1)toast(multi.size+' setores selecionados — clique no destino para enviar tropas');return}
+  if(multi.size>1){const L=selAll();if(L.length>1&&!multi.has(r.id)){let n=0;for(const x of L)if(x!==r&&linkOk(x,r)){sendTroops(x,r,pct);n++}if(!n)toast('Nenhum dos setores selecionados alcança esse destino');inspectReg=r;updSector();return}multi.clear();selReg=r;inspectReg=r;updSector();return}
   const again=inspectReg===r;inspectReg=r;
   if((!selReg||again)&&impasse(r)){selReg=r;toast('Setor em impasse selecionado: clique num setor seu para recuar as tropas para lá');updSector();return}
   if(selReg&&r!==selReg&&selReg.nat===humanNat){
     sendTroops(selReg,r,pct);updSector();return}
-  if(r.nat===humanNat)selReg=r;
+  if(r.nat===humanNat){selReg=r;multi.clear()}
   updSector();
 });
 cv.addEventListener('contextmenu',e=>e.preventDefault());
@@ -1225,7 +1235,7 @@ addEventListener('keydown',e=>{
   if(e.target.tagName==='INPUT'||e.ctrlKey||e.metaKey||e.altKey)return;
   const k=e.key.toLowerCase(),play=phase==='play';
   if(k==='enter'&&phase!=='menu'){chOpen(true);e.preventDefault();return}
-  if(k==='escape'){selReg=null;inspectReg=null;updSector();hideMenu();tdlg.style.display='none';$('#helpov').style.display='none';$('#resov').style.display='none';$('#plov').style.display='none';gearShow(false)}
+  if(k==='escape'){selReg=null;multi.clear();inspectReg=null;updSector();hideMenu();tdlg.style.display='none';$('#helpov').style.display='none';$('#resov').style.display='none';$('#plov').style.display='none';gearShow(false)}
   else if(k==='h'||k==='?'){toggleHelp()}
   else if(k==='t'){setTheme(!light)}
   else if(k==='l'&&phase!=='menu'){togglePlayers()}
@@ -1253,7 +1263,7 @@ function syncPct(){document.querySelectorAll('#pcts button').forEach(b=>b.classL
   document.querySelectorAll('#smode button').forEach(b=>b.onclick=()=>setSendMode(b.dataset.sm));setSendMode(sendMode);
   document.querySelectorAll('.wavesck').forEach(c=>{c.checked=GOV.waves;c.onchange=()=>setGO('waves',c.checked)})}
 function updSendN(){const e=$('#sendn');if(!e)return;const r=selReg&&humanNat&&selReg.nat===humanNat?selReg:null;
-  let t;if(!r)t='Selecione um setor seu';else if(sendMode==='qty'){const mx=Math.floor(r.armies-1),sl=$('#sendr');if(sendSel!==r.id){sendSel=r.id;sendQty=Math.max(1,Math.floor(mx/2))}if(sendQty>mx)sendQty=Math.max(1,mx);
+  let t;if(multi.size>1&&selAll().length>1)t=`<b style="color:#fff">${selAll().length}</b> setores · ${sendMode==='qty'?'quantidade fixa':Math.round(pct*100)+'% de cada'}`;else if(!r)t='Selecione um setor seu (Ctrl+arrastar ou Shift+clique = vários)';else if(sendMode==='qty'){const mx=Math.floor(r.armies-1),sl=$('#sendr');if(sendSel!==r.id){sendSel=r.id;sendQty=Math.max(1,Math.floor(mx/2))}if(sendQty>mx)sendQty=Math.max(1,mx);
     sl.max=Math.max(1,mx);if(+sl.value!==sendQty)sl.value=sendQty;sl.disabled=mx<1;t=mx>=1?`Enviará <b style="color:#fff">${sendQty}</b> de ${Math.floor(r.armies)} tropas`:'Tropas insuficientes'}
   else{const n=Math.floor((r.armies-1)*pct);t=n>=1?`Enviará <b style="color:#fff">${n}</b> de ${Math.floor(r.armies)} tropas`:`Tropas insuficientes para ${Math.round(pct*100)}%`}
   if(e._t!==t){e._t=t;e.innerHTML=t}document.body.classList.toggle('selown',!!humanNat&&phase==='play')}
@@ -1372,4 +1382,4 @@ $('#resclose').onclick=()=>{$('#resov').style.display='none'};
 showOverlay('menu');refreshRooms();renderSaves();setInterval(()=>{if(phase==='menu'&&$('#roomsov').style.display==='flex')refreshRooms()},4000);
 applyGfx(gfx);
 if(qr){$('#menumsg').innerHTML=`Convite para a sala <b>${qr}</b>`;$('#code').value=qr}
-window.__dbg={GOV,setGO,goAll,goReset,send,setTerOn,setView,get viewMode(){return viewMode},handle,markFight,rec,podium,replayInit,showNatCard,alertScan,setPaused,get paused(){return paused},toMenu,boom,goldPop,showStats,setMapTheme,get hist(){return hist},get nations(){return nations},get regions(){return regions},get cam(){return cam},get phase(){return phase},get humanNat(){return humanNat},get marches(){return marches},get selReg(){return selReg},set selReg(v){selReg=v},get gold(){return myGold},get players(){return players}};
+window.__dbg={get multi(){return multi},GOV,setGO,goAll,goReset,send,setTerOn,setView,get viewMode(){return viewMode},handle,markFight,rec,podium,replayInit,showNatCard,alertScan,setPaused,get paused(){return paused},toMenu,boom,goldPop,showStats,setMapTheme,get hist(){return hist},get nations(){return nations},get regions(){return regions},get cam(){return cam},get phase(){return phase},get humanNat(){return humanNat},get marches(){return marches},get selReg(){return selReg},set selReg(v){selReg=v},get gold(){return myGold},get players(){return players}};
