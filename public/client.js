@@ -288,7 +288,9 @@ function pixColor(u,v){
     if(k===0){if(u===0)continue;q=p-1}else if(k===1){if(u===FW-1)continue;q=p+1}else if(k===2){if(v===0)continue;q=p-FW}else{if(v===FH-1)continue;q=p+FW}
     if(!fLand[q])return C_COAST;
     const dq=fDisp[q];if(dq!==d){if(pixBW===2||d>dq)nat=true}else if(pixProv&&fReg[q]!==r&&r>fReg[q])prov=true}
-  return nat?C_WHITE:prov?darken(base,pixProv===1?.8:.6):base}
+  if(nat)return C_WHITE;if(prov)return darken(base,pixProv===1?.8:.6);
+  if(r>=0&&regions[r].stripe&&((u+v)&3)<2)return darken(base,.68); // setor em impasse: listras diagonais no tom de cada lado (conquistado x a conquistar)
+  return base}
 function paintPix(u0,v0,u1,v1){
   u0=Math.max(0,u0);v0=Math.max(0,v0);u1=Math.min(FW-1,u1);v1=Math.min(FH-1,v1);if(u1<u0||v1<v0)return;
   for(let v=v0;v<=v1;v++)for(let u=u0;u<=u1;u++)f32[v*FW+u]=pixColor(u,v);
@@ -394,6 +396,9 @@ function draw(now){
   requestAnimationFrame(draw);
 }
 const relC={t:-1e9,al:[],en:[],dm:[]};
+function stripeUpdate(now){if(now-(stripeUpdate.t||0)<350||!fImg)return;stripeUpdate.t=now;
+  for(const r of regions){const want=!!(r.siege&&!r.siege.conq&&r.att>0&&r.siege.idx>0&&r.siege.idx<r.siege.order.length);
+    if(want!==!!r.stripe){r.stripe=want;paintPix((r.box[0]-1)*S,(r.box[1]-1)*S,(r.box[2]+2)*S,(r.box[3]+2)*S);mapDirty=true}}}
 function relUpdate(now){if(now-relC.t<500)return;relC.t=now;relC.al=[];relC.en=[];relC.dm=[];if(!humanNat)return;const seen=new Set();
   for(const r of regions){if(r.dam&&visible(r))relC.dm.push(r);if(r.nat===humanNat||!visible(r))continue;if(allied(r.nat,humanNat)){relC.al.push(r);continue}if(!peaceC(r.nat,humanNat)&&r.adj.some(i=>regions[i].nat===humanNat))relC.en.push(r)}}
 function drawWorld(now){const atl=mapTheme==='atlas',CF=atl?'rgba(242,232,206,.93)':'rgba(8,16,28,.82)',CF2=atl?'rgba(242,232,206,.95)':'rgba(8,16,28,.88)',CT=atl?'#3a2a1e':'#fff'; // desenha uma cópia do mundo (cam.x já deslocado para a cópia)
@@ -405,6 +410,7 @@ function drawWorld(now){const atl=mapTheme==='atlas',CF=atl?'rgba(242,232,206,.9
     for(const id of[hn,...takenNats(),selNat])if(id)for(const r of nations[id].secs)hl(r,id===selNat?'rgba(255,255,255,.3)':id===hn?'rgba(255,255,255,.16)':'rgba(255,255,255,.1)',id===selNat?'#fff':null,3);
   }else{
     if(hoverReg>=0)hl(regions[hoverReg],'rgba(255,255,255,.12)');
+    if(phase==='play')stripeUpdate(now);
     if(phase==='play'&&gfx!=='baixo'&&cam.k>=.9){relUpdate(now);for(const r of relC.al)hl(r,null,'rgba(90,255,140,.9)',2.4);for(const r of relC.en)hl(r,null,'rgba(255,80,80,.6)',1.8);for(const r of relC.dm)hl(r,r.dam>1?'rgba(30,8,0,.5)':'rgba(40,16,0,.3)',null,0)}
     if(inspectReg&&inspectReg!==selReg)hl(inspectReg,null,'rgba(255,255,255,.8)',3);
     if(gfx!=='baixo'&&cam.k>=1.2)for(const r of regions)if(r.siege&&!r.siege.conq&&r.siege.idx>0&&visible(r)){ctx.beginPath();ctx.arc(r.cx,r.cy,Math.sqrt(r.cells.length)*.6+.3*pulse,0,7);ctx.strokeStyle=`rgba(255,${90+pulse*110|0},60,${.4+.5*pulse})`;ctx.lineWidth=px*2.4;ctx.stroke()}
@@ -958,6 +964,7 @@ addEventListener('keydown',e=>{
   if(k==='escape'){selReg=null;inspectReg=null;updSector();hideMenu();tdlg.style.display='none';$('#helpov').style.display='none';$('#resov').style.display='none'}
   else if(k==='h'||k==='?'){toggleHelp()}
   else if(k==='t'){setTheme(!light)}
+  else if(k==='q'&&play&&humanNat){$('#bres').click()}
   else if(play&&'1234'.includes(k)){pct=[.25,.5,.75,1][+k-1];syncPct()}
   else if(play&&k==='5'){pct=.05;syncPct()}else if(play&&k==='6'){pct=.15;syncPct()}else if(play&&k==='7'){pct=.45;syncPct()}
   else if(k==='+'||k==='='){zoomAt(1.3,cw/2,ch/2)}
