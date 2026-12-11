@@ -39,6 +39,12 @@ button.on{background:#2b6aa3;border-color:#7fb8ee}
 #props .pb{display:flex;gap:6px}#props .pb button{flex:1;padding:5px 8px;font-size:12px}
 body.light #props .pi{background:rgba(255,255,255,.95);border-color:#9bb6d3;color:#102030}
 @media(max-width:760px){#props{width:min(230px,60vw);top:150px}}
+#bbar{position:absolute;left:10px;right:310px;bottom:10px;display:none;align-items:center;gap:8px;z-index:6;padding:7px 10px;overflow-x:auto;white-space:nowrap}
+#bbar .st{font-size:14px;color:#9db4cd;flex:none}#bbar b{color:#fff}#bbar button{padding:5px 7px;font-size:12.5px;flex:none}
+.bsep{width:1px;align-self:stretch;background:#2b4a6c;flex:none}
+#bbuild{display:flex;gap:6px;align-items:center}#bbuild .row{display:contents}#bbuild div[style*="font-size:11px"]{display:none}#bbuild .hint{display:inline;color:#7c93ad;font-size:12px}
+body.playing #tools{bottom:66px}body.playing #mini{bottom:112px}body.playing #chatbox,body.playing #gearbox{bottom:112px}body.playing #toasts{bottom:70px}
+@media(max-width:760px){#bbar{right:10px;bottom:calc(10px + env(safe-area-inset-bottom))}body.playing #tools{bottom:calc(66px + env(safe-area-inset-bottom))}}
 #hud{position:absolute;left:10px;top:10px;display:none;gap:14px;align-items:center;flex-wrap:wrap;max-width:calc(100% - 320px)}
 #hud b{color:#fff}.dot{width:12px;height:12px;border-radius:50%;display:inline-block;border:2px solid #fff;vertical-align:-1px;margin-right:6px}
 #hud .st{font-size:13px;color:#9db4cd}
@@ -170,7 +176,7 @@ body.light #hostinfo{background:#e3f6ec;border-color:#5db187;color:#1d5a3a}body.
 <div id="stage"><canvas id="c"></canvas></div>
 <div id="tip"></div>
 <canvas id="mini" width="360" height="142" title="Minimapa (clique ou arraste para mover)"></canvas>
-<div id="tools"><button id="btheme" class="alt" title="Tema claro/escuro (T)">☀</button><button id="bres" class="alt" title="Pesquisa e tecnologia">🎓</button><button id="bchat" class="alt" title="Chat (Enter)" style="position:relative">💬<span id="chatbadge" style="display:none;position:absolute;top:-5px;right:-5px;background:#e04646;color:#fff;border-radius:9px;font-size:10px;padding:1px 5px"></span></button><button id="bgear" class="alt" title="Configurações (gráficos, áudio, minimapa)">⚙</button><button id="bfull" class="alt" title="Tela cheia">⛶</button><button id="bhelp" class="alt" title="Como jogar (H)">?</button><button id="bzin" class="alt" title="Aproximar (+)">+</button><button id="bzout" class="alt" title="Afastar (−)">−</button><button id="sidebtn" class="alt" title="Painel">☰</button></div>
+<div id="tools"><button id="btheme" class="alt" title="Tema claro/escuro (T)">☀</button><button id="bchat" class="alt" title="Chat (Enter)" style="position:relative">💬<span id="chatbadge" style="display:none;position:absolute;top:-5px;right:-5px;background:#e04646;color:#fff;border-radius:9px;font-size:10px;padding:1px 5px"></span></button><button id="bgear" class="alt" title="Configurações (gráficos, áudio, minimapa)">⚙</button><button id="bfull" class="alt" title="Tela cheia">⛶</button><button id="bhelp" class="alt" title="Como jogar (H)">?</button><button id="bzin" class="alt" title="Aproximar (+)">+</button><button id="bzout" class="alt" title="Afastar (−)">−</button><button id="sidebtn" class="alt" title="Painel">☰</button></div>
 
 <div id="chatbox" class="panel" style="display:none"><div style="display:flex;gap:4px;align-items:center"><div class="seg" id="chtabs"><button class="alt on" data-c="all">Sala</button><button class="alt" data-c="ally">Aliados</button><button class="alt" data-c="pm">Privado</button></div><select id="chto" style="display:none;max-width:110px"></select><button id="chx" class="alt" style="margin-left:auto;padding:2px 8px">✕</button></div>
   <div id="chlog"></div>
@@ -180,10 +186,9 @@ body.light #hostinfo{background:#e3f6ec;border-color:#5db187;color:#1d5a3a}body.
   <div style="font-size:11px;color:#8aa2bd;margin:6px 0 3px">GRÁFICOS (só neste dispositivo)</div><div class="seg gfxseg"><button class="alt" data-g="baixo">Baixo</button><button class="alt" data-g="medio">Médio</button><button class="alt" data-g="alto">Alto</button></div>
   <div style="font-size:11px;color:#8aa2bd;margin:8px 0 3px">ÁUDIO</div><div style="display:flex;gap:6px"><button id="bsfx" class="alt" title="Efeitos sonoros">🔊 Efeitos</button><button id="bmus" class="alt" title="Música ambiente">🎵 Música</button></div>
   <div style="font-size:11px;color:#8aa2bd;margin:8px 0 3px">MAPA</div><div style="display:flex;gap:6px"><button id="bmini" class="alt">🗺 Minimapa: ligado</button></div></div>
+<div id="bbar" class="panel"><span class="st">💰 <b id="hgold">0</b> <small id="hinc"></small></span><span class="st">⚔ <b id="htroops">0</b></span><button id="bres" class="alt" title="Pesquisa e tecnologia">🎓 Pesquisa</button><span class="bsep"></span><div id="bbuild"></div></div>
 <div id="hud" class="panel">
   <span id="hnat"></span>
-  <span class="st">Ouro <b id="hgold">0</b> <small id="hinc"></small></span>
-  <span class="st">Tropas <b id="htroops">0</b></span>
   <span class="st">Mundo <b id="hshare">0%</b> <small id="hgoal"></small></span>
   <span class="st">Tempo <b id="htime">0:00</b></span>
   <span style="display:flex;gap:4px"><button id="specbtn" class="alt" style="display:none">Só assistir</button><button id="menu" class="alt">Sair</button></span>

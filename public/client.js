@@ -645,7 +645,7 @@ function showStats(st,target){
   <table class="stt"><tr><th>Nação</th><th>Final</th><th>Pico</th><th>Conquistas</th><th>Perdas</th><th>Baixas causadas</th><th>Ouro</th></tr>${st.map(r=>`<tr class="${r.id===humanNat?'me':''}"><td>${nm(r)}</td><td>${(r.share*100).toFixed(1)}%</td><td>${(r.peak*100).toFixed(1)}%</td><td>${r.conq}</td><td>${r.lost}</td><td>${r.kills}</td><td>${r.gold}</td></tr>`).join('')}</table>`;
 }
 function startPlayUI(){
-  phase='play';$('#selbar').style.display='none';$('#hud').style.display='flex';$('#side').style.display='flex';
+  phase='play';document.body.classList.add('playing');$('#bbar').style.display='flex';$('#selbar').style.display='none';$('#hud').style.display='flex';$('#side').style.display='flex';
   if(humanNat&&nations[humanNat].secs.length)focusBox(natBox[humanNat]);
   inspectReg=humanNat?nations[humanNat].secs[0]:null;selReg=null;mapDirty=true;updHud();
   log(humanNat?`Você comanda ${nations[humanNat].name}. Bom jogo!`:'Você é espectador: a partida já começou, então só dá para assistir.');
@@ -692,7 +692,8 @@ function updHud(){
   updSector();updRank();
 }
 function updSector(){
-  const r=inspectReg,el=$('#secbody');if(!r){el.innerHTML='<div style="color:#7c93ad">Nenhum setor selecionado. Clique num setor para ver os detalhes.</div>';return}
+  const r=inspectReg,el=$('#secbody');if(!r){el.innerHTML='<div style="color:#7c93ad">Nenhum setor selecionado. Clique num setor para ver os detalhes.</div>';$('#bbuild').innerHTML='<span class="hint">Selecione um setor seu para construir ou recrutar</span>';return}
+  let bh='';
   const n=nations[r.nat],mine=r.nat===humanNat;
   let h=`<div class="t"><span class="dot" style="background:${n.color}"></span>${n.name} · ${rn(r)}${n.pl?` · 👤 ${n.pl}`:n.bot?' · 🤖':''}</div>
   ${r.cap?`<div style="color:#ffd84a">★ Capital${r.capName?' · '+r.capName:''} <small style="color:#8aa2bd">(+ouro, +tropas; perdê-la custa 25% das tropas e metade do ouro)</small></div>`:''}
@@ -704,17 +705,18 @@ function updSector(){
   if(!mine&&humanNat&&!spectOnly&&!allied(r.nat,humanNat)){const sil=nations[humanNat].secs.filter(s=>s.silo);if(sil.length){const dm=Math.min(...sil.map(s=>Math.hypot(wdx(s.cx,r.cx),s.cy-r.cy)));const ok=dm<=MISS.R,rd=sil.some(s=>(s.cd||0)<=gt&&Math.hypot(wdx(s.cx,r.cx),s.cy-r.cy)<=MISS.R);
     h+=`<div class="row"><button data-ms ${!ok||!rd||Math.floor(myGold)<MISS.cost?'disabled':''} title="Destrói as construções do setor (antiaéreo inimigo pode abater). Alcance ${MISS.R}.">🚀 Lançar míssil ${MISS.cost}</button></div><div style="font-size:11px;color:#7c93ad">${ok?(rd?'Alvo dentro do alcance.':'Silo recarregando…'):'Fora do alcance do seu silo mais próximo ('+Math.round(dm)+' > '+MISS.R+').'}</div>`}}
   if(mine){const g=Math.floor(myGold);
-    h+=`<div class="row"><button data-rc ${g<recG()?'disabled':''} title="Compra tropas para este setor (${RECRUIT.gold} de ouro cada, sem limite por setor). Setores mais populosos recrutam mais por clique.">⚔ Recrutar +${recN(r)} tropas · ${Math.ceil(recN(r)*recG())} ouro</button></div>`+
+    bh=`<span class="st" style="font-size:12px;color:#7c93ad">📍 ${rn(r)}</span><div class="row"><button data-rc ${g<recG()?'disabled':''} title="Recrutar: compra tropas para este setor (${RECRUIT.gold} de ouro cada, sem limite por setor). Setores mais populosos recrutam mais por clique.">⚔ +${recN(r)} · ${Math.ceil(recN(r)*recG())}💰</button></div>`+
     `<div class="row">`+
-      `<button data-b="rail" ${r.rail||g<COST.rail?'disabled':''}>Trilho ${COST.rail}</button>`+
-      `<button data-b="fort" ${r.fort||g<COST.fort?'disabled':''}>Fortaleza ${COST.fort}</button>`+
-      `<button data-b="port" ${r.port||!r.coastal||g<COST.port?'disabled':''}>Porto ${COST.port}</button></div>
-    <div class="row"><button data-b="silo" ${r.silo||g<COST.silo?'disabled':''} title="Lança mísseis que destroem construções (alcance ${tkR(humanNat,'m')})">🚀 Silo ${COST.silo}</button>${myTk.a>0||r.aa?`<button data-b="aa" ${r.aa||g<COST.aa?'disabled':''} title="Abate mísseis contra setores seus e aliados num raio de ${tkR(humanNat,'a')}">📡 Antiaéreo ${COST.aa}</button>`:''}${myTk.r>0||r.radar?`<button data-b="radar" ${r.radar||g<COST.radar?'disabled':''} title="Revela setores inimigos num raio de ${tkR(humanNat,'r')} (útil com névoa de guerra)">📻 Radar ${COST.radar}</button>`:''}<button data-b="air" ${r.air||g<COST.air?'disabled':''} title="Lança bombardeiros e aviões espiões (alcance ${AIR.R})">🛫 Aeroporto ${COST.air}</button></div>
-    <div class="row"><button data-b="fab" ${r.fab||g<COST.fab?'disabled':''} title="Fábrica estatal: -15% no custo de recrutar e -12% nos mísseis/aviões (até 3 fábricas). Alvo prioritário de bombas!">🏭 Fábrica ${COST.fab}</button><button data-b="uni" ${r.uni||g<COST.uni?'disabled':''} title="Universidade: gera pontos de pesquisa para a árvore de tecnologia (🎓 no canto)">🎓 Universidade ${COST.uni}</button></div>
+      `<button data-b="rail" ${r.rail||g<COST.rail?'disabled':''} title="Trilho ${COST.rail}: +50% de tropas e envio instantâneo entre setores ligados">🚆 ${COST.rail}</button>`+
+      `<button data-b="fort" ${r.fort||g<COST.fort?'disabled':''} title="Fortaleza ${COST.fort}: defesa +1 e mais tropas">🛡 ${COST.fort}</button>`+
+      `<button data-b="port" ${r.port||!r.coastal||g<COST.port?'disabled':''} title="Porto ${COST.port}: ouro e alcance marítimo">⚓ ${COST.port}</button></div>
+    <div class="row"><button data-b="silo" ${r.silo||g<COST.silo?'disabled':''} title="Silo ${COST.silo}. Lança mísseis que destroem construções (alcance ${tkR(humanNat,'m')})">🚀 ${COST.silo}</button>${myTk.a>0||r.aa?`<button data-b="aa" ${r.aa||g<COST.aa?'disabled':''} title="Antiaéreo ${COST.aa}. Abate mísseis contra setores seus e aliados num raio de ${tkR(humanNat,'a')}">📡 ${COST.aa}</button>`:''}${myTk.r>0||r.radar?`<button data-b="radar" ${r.radar||g<COST.radar?'disabled':''} title="Radar ${COST.radar}. Revela setores inimigos num raio de ${tkR(humanNat,'r')} (útil com névoa de guerra)">📻 ${COST.radar}</button>`:''}<button data-b="air" ${r.air||g<COST.air?'disabled':''} title="Aeroporto ${COST.air}. Lança bombardeiros e aviões espiões (alcance ${AIR.R})">🛫 ${COST.air}</button></div>
+    <div class="row"><button data-b="fab" ${r.fab||g<COST.fab?'disabled':''} title="Fábrica estatal ${COST.fab}: -15% no custo de recrutar e -12% nos mísseis/aviões (até 3 fábricas). Alvo prioritário de bombas!">🏭 ${COST.fab}</button><button data-b="uni" ${r.uni||g<COST.uni?'disabled':''} title="Universidade ${COST.uni}: gera pontos de pesquisa para a árvore de tecnologia (🎓 no canto)">🎓 ${COST.uni}</button></div>
     <div style="font-size:11px;color:#7c93ad;margin-top:6px">Trilho: +50% tropas e envio instantâneo entre setores ligados. Fortaleza: defesa +1 e mais tropas. Porto: ouro e alcance marítimo.</div>`}
   el.innerHTML=h;
-  el.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>build(r,b.dataset.b));
-  el.querySelectorAll('[data-rc]').forEach(b=>b.onclick=()=>recruit(r));
+  const bb=$('#bbuild');bb.innerHTML=bh||'<span class="hint">Selecione um setor seu para construir ou recrutar</span>';
+  bb.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>build(r,b.dataset.b));
+  bb.querySelectorAll('[data-rc]').forEach(b=>b.onclick=()=>recruit(r));
   el.querySelectorAll('[data-recon]').forEach(b=>b.onclick=()=>send({t:'recon',r:r.id}));
   el.querySelectorAll('[data-ms]').forEach(b=>b.onclick=()=>send({t:'missile',r:r.id}));
   el.querySelectorAll('[data-air]').forEach(b=>b.onclick=()=>send({t:'air',r:r.id,k:b.dataset.air}));
@@ -838,7 +840,7 @@ function toMenu(msg){
   hideReconn();curSeed=null;
   if(ws){const s=ws;ws=null;try{s.onclose=null;s.close()}catch{}}
   phase='menu';props.clear();renderProps();worldReady=false;queue=[];players=[];humanNat=0;snap=null;
-  for(const id of['#selbar','#hud','#side'])$(id).style.display='none';
+  document.body.classList.remove('playing');for(const id of['#selbar','#hud','#side','#bbar'])$(id).style.display='none';
   showOverlay('menu');history.replaceState(null,'','/');$('#menumsg').textContent=msg||'';refreshRooms();
 }
 /* ---------- entrada ---------- */
