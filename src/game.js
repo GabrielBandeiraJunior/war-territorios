@@ -171,7 +171,7 @@ export class Game{
     const had=r.rail||r.fort||r.port||r.silo||r.aa||r.radar||r.air||r.fab||r.uni;r.rail=r.fort=r.port=r.silo=r.aa=r.radar=r.air=r.fab=r.uni=false;this.damage(r,DAMG.missile);this.refugees(r,REF.missile);
     if(had)this.emit([ms.nat,ms.def],{t:'lg',x:'💥 Míssil de '+this.nations[ms.nat].name+' destruiu as construções de '+this.nations[ms.def].name})}
   build(r,type){const n=this.nations[r.nat];
-    if(!COST[type]||r[type]||(type==='aa'&&r.aa)||n.gold<COST[type]||(type==='port'&&!r.coastal))return false;n.gold-=COST[type];r[type]=true;return true}
+    if(!COST[type]||r[type]||(type==='radar'&&!this.tl(n,'r'))||(type==='aa'&&!this.tl(n,'a'))||(type==='aa'&&r.aa)||n.gold<COST[type]||(type==='port'&&!r.coastal))return false;n.gold-=COST[type];r[type]=true;return true}
   allyKey(a,b){return a<b?a*1000+b:b*1000+a}
   ally(a,b){this.nations[a].allies.add(b);this.nations[b].allies.add(a);const e=+(this.gt+ALLY_TIME).toFixed(1);this.allyExp.set(this.allyKey(a,b),e);this.truces.delete(this.allyKey(a,b));
     this.battles=this.battles.filter(x=>!((x.nat===a&&this.regions[x.to].nat===b)||(x.nat===b&&this.regions[x.to].nat===a)));

@@ -11,6 +11,7 @@ const dist=(a,b)=>Math.hypot(wdx(a.cx,b.cx),a.cy-b.cy);
  let par=0;for(const r of w.regions)for(const i of r.adj){const o=w.regions[i].nat;if(o!==r.nat&&w.nations[o].color===w.nations[r.nat].color)par++}t('vizinhos com cores diferentes',par===0)}
 // construções, recrutar
 {const g=mk(),[a]=pair(g),n=g.nations[a.nat];n.gold=1000;
+ t('antiaéreo/radar exigem pesquisa',!g.build(a,'aa')&&!g.build(a,'radar'));n.tech={m:0,r:1,a:1};
  for(const k of['rail','fort','silo','aa','radar'])t('construir '+k,g.build(a,k)&&a[k]===true);
  t('ouro cobrado',n.gold===1000-COST.rail-COST.fort-COST.silo-COST.aa-COST.radar);
  t('não constrói 2x',!g.build(a,'silo'));
