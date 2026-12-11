@@ -997,7 +997,8 @@ fetch('/api/serverinfo').then(r=>r.ok?r.json():null).then(j=>{if(!j||!j.local)re
   $('#hostinfo').innerHTML='<div style="font-weight:700;color:#fff;margin-bottom:4px">🖥 Servidor hospedado neste PC</div>'+
     (rad.length?'<div><small>Amigos no <b>Radmin VPN</b> conectam por (navegador: http://IP:PORTA):</small></div>'+rad.map(row).join(''):'<div style="color:#ffd84a">Radmin VPN não detectado. Abra o Radmin, entre na rede e reinicie o servidor.</div>')+
     (oth.length?'<div style="margin-top:6px"><small>Mesma rede local / outras redes:</small></div>'+oth.map(row).join(''):'');
-  $('#hostinfo').style.display='block';$('#hostinfo').querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>copyText(b.dataset.cp))}).catch(()=>{});
+  if(j.version&&j.version!=='dev')$('#hostinfo').insertAdjacentHTML('beforeend','<div><button class="alt" id="quitsrv" style="padding:3px 10px;font-size:11px">⏻ Encerrar servidor</button></div>');
+  $('#hostinfo').style.display='block';{const q=$('#quitsrv');if(q)q.onclick=()=>{if(confirm('Encerrar o servidor? As partidas em andamento acabam.'))fetch('/api/quit',{method:'POST'}).finally(()=>{document.body.innerHTML='<div style="color:#fff;font:20px system-ui;padding:40px;text-align:center">Servidor encerrado. Pode fechar esta janela.</div>'})}}$('#hostinfo').querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>copyText(b.dataset.cp))}).catch(()=>{});
 // pesquisa: árvore de tecnologia (universidades geram pontos)
 function renderRes(){const lv=k=>myTk[k]|0,nU=humanNat?nations[humanNat].secs.filter(s=>s.uni).length:0;
   const eff={m:['alcance dos mísseis 60 → 72 → 86 → 100 e silos recarregam mais rápido','Míssil'],r:['alcance do radar 35 → 45 → 58 → 72','Radar'],a:['alcance do antiaéreo 30 → 38 → 46 → 55 e +5% de chance de abate por nível','Antiaéreo']};

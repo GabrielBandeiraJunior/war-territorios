@@ -91,6 +91,7 @@ const server=http.createServer(async(req,res)=>{
     const u=new URL(req.url,'http://x');
     if(u.pathname==='/api/serverinfo'){res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});
       res.end(JSON.stringify({local:true,port:PORT,addrs:addrs(),version:VERSION}));return}
+    if(u.pathname==='/api/quit'&&req.method==='POST'){if(!isLoop(req)){res.writeHead(403);res.end('{}');return}res.writeHead(200,{'content-type':'application/json'});res.end('{"ok":true}');setTimeout(()=>process.exit(0),200);return}
     if(u.pathname==='/api/update/check'){const d=await checkUpdate(u.searchParams.get('force')==='1'&&isLoop(req));res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify({...d,updating}));return}
     if(u.pathname==='/api/update/apply'&&req.method==='POST'){const ok=isLoop(req)?await applyUpdate():{ok:false,error:'só o anfitrião pode atualizar'};res.writeHead(ok.ok?200:403,{'content-type':'application/json'});res.end(JSON.stringify(ok));return}
     if(LIVE&&u.pathname==='/__live'){res.writeHead(200,{'content-type':'text/event-stream','cache-control':'no-store',connection:'keep-alive'});res.write('retry: 1000\n\n');liveClients.add(res);req.on('close',()=>liveClients.delete(res));return}
@@ -114,10 +115,13 @@ server.on('upgrade',async(req,socket,head)=>{
 });
 server.on('error',e=>{
   if(e.code==='EADDRINUSE'&&process.argv.includes('--retry')&&(globalThis.__retry=(globalThis.__retry||0)+1)<40){setTimeout(()=>server.listen(PORT,'0.0.0.0'),500);return}
+  if(e.code==='EADDRINUSE'&&!process.argv.includes('--no-open')){fetch('http://localhost:'+PORT+'/api/serverinfo').then(r=>r.json()).then(j=>{if(j&&j.local){openApp();setTimeout(()=>process.exit(0),800)}else throw 0}).catch(()=>console.error('A porta '+PORT+' já está em uso.'));return}
   if(e.code==='EADDRINUSE')console.error(`\n  A porta ${PORT} já está em uso. Feche o outro servidor ou rode com:  WAR-Servidor.exe --port=8800\n`);
   else console.error(e);
   setTimeout(()=>process.exit(1),8000)});
 
+// abre numa janela de aplicativo (sem barra de abas); se não der, no navegador padrão
+function openApp(){const url='http://localhost:'+PORT;exec(`start "" msedge --app="${url}" --window-size=1360,820`,e=>{if(e)exec(`start "" "${url}"`)})}
 server.listen(PORT,'0.0.0.0',()=>{
   const a=addrs(),rad=a.filter(x=>x.kind==='radmin'),lan=a.filter(x=>x.kind!=='radmin');
   console.log('\n  ============  WAR — SERVIDOR LOCAL  ============\n');
@@ -127,5 +131,5 @@ server.listen(PORT,'0.0.0.0',()=>{
   for(const x of lan)console.log(`  Mesma rede (Wi-Fi/cabo):   http://${x.ip}:${PORT}`);
   console.log('\n  Se o Windows perguntar sobre o Firewall, clique em PERMITIR (redes privadas e públicas).');
   console.log('  Para encerrar, feche esta janela. As partidas acabam quando o servidor fecha.\n');
-  if(!process.argv.includes('--no-open')){const url='http://localhost:'+PORT;exec(`start "" msedge --app="${url}" --window-size=1360,820`,e=>{if(e)exec(`start "" "${url}"`)})} // abre numa janela de aplicativo (sem barra de abas); se não der, no navegador padrão
+  if(!process.argv.includes('--no-open'))openApp();
 });
