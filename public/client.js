@@ -385,7 +385,7 @@ function draw(now){
     if(!snap||(mapDirty&&t-lastRender>GFX[gfx].rr)||(moving&&t-camT>140&&t-lastRender>GFX[gfx].rr*.7)||dirtyNat.size>40)renderMap();
   }
   ctx.setTransform(dpr,0,0,dpr,0,0);
-  const gr=ctx.createRadialGradient(cw/2,ch/2,0,cw/2,ch/2,Math.max(cw,ch)*.7);gr.addColorStop(0,light?'#cfe6f8':'#10304f');gr.addColorStop(1,light?'#a8cbe8':'#06101c');
+  const gr=ctx.createRadialGradient(cw/2,ch/2,0,cw/2,ch/2,Math.max(cw,ch)*.7);if(mapTheme==='atlas'){gr.addColorStop(0,'#c6d3cc');gr.addColorStop(1,'#a9bcb7')}else{gr.addColorStop(0,light?'#cfe6f8':'#10304f');gr.addColorStop(1,light?'#a8cbe8':'#06101c')}
   ctx.fillStyle=gr;ctx.fillRect(0,0,cw,ch);
   if(snap){const s=cam.k/snap.k;ctx.save();ctx.translate(cam.x,cam.y);ctx.scale(s,s);ctx.translate(-snap.x,-snap.y);ctx.drawImage(mapC,0,0,cw,ch);ctx.restore()}
   if(phase==='menu'||!landPath){requestAnimationFrame(draw);return}
