@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
 <title>WAR — conquista em tempo real (multiplayer)</title>
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="icon" href="/favicon.ico" sizes="any">
@@ -186,6 +186,48 @@ body.light .helpcard p,body.light .helpcard li{color:#2a4058}body.light .helpcar
 #hostinfo{background:#0f2a1f;border:1px solid #2f7a52;border-radius:10px;padding:10px 12px;font-size:13px;color:#b9e8cf;user-select:text}
 #hostinfo b{color:#fff}#hostinfo .big{font-size:17px;color:#7dffb0;font-weight:800;letter-spacing:.03em}#hostinfo small{color:#7fb59a}
 body.light #hostinfo{background:#e3f6ec;border-color:#5db187;color:#1d5a3a}body.light #hostinfo .big,body.light #hostinfo b{color:#0c5a31}
+
+/* ===== MOBILE: celular em pé (largura <= 760) e deitado (altura <= 520) ===== */
+:root{--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+html,body{position:fixed;inset:0;width:100%;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+@media (max-width:760px),(max-height:520px){
+  body:not(.playing) #tools,body:not(.playing) #mini{display:none!important}
+  #hud{left:calc(10px + var(--sl));top:calc(8px + var(--st));max-width:calc(100% - 20px - var(--sl) - var(--sr));gap:2px 10px;padding:6px 10px}
+  #side{width:min(300px,86vw);top:calc(8px + var(--st));bottom:calc(8px + var(--sb));right:calc(8px + var(--sr));transform:translateX(115%);transition:transform .2s;z-index:9}
+  body.sideopen #side{transform:none}
+  #sidebtn{display:inline-block}
+  #sendp{display:none}
+  body.playing.selown #sendp{display:flex;flex-direction:column;gap:4px;position:absolute;left:calc(10px + var(--sl));right:calc(10px + var(--sr));bottom:calc(64px + var(--sb));z-index:7;padding:6px 8px;margin:0}
+  #sendp h3{display:none}#sendp #pcts{flex-wrap:nowrap;gap:4px}#sendp #pcts button{min-width:0;flex:1;padding:8px 0;font-size:14px}
+  #sendp #sendn{margin-top:0!important}
+  #bbar{left:calc(10px + var(--sl))!important;right:calc(10px + var(--sr))!important;bottom:calc(8px + var(--sb))!important}
+  #tools{gap:4px}#tools button{padding:6px 8px;min-width:40px}
+  #props{left:calc(10px + var(--sl))}
+  #gearbox{max-height:calc(100% - 130px);overflow:auto}
+  #toasts{bottom:calc(120px + var(--sb))!important}
+}
+@media (max-width:760px) and (min-height:521px){
+  body.playing #tools{bottom:calc(64px + var(--sb))}
+  body.playing #mini{bottom:calc(110px + var(--sb))}
+  body.playing.selown #tools{bottom:calc(146px + var(--sb))}
+  body.playing.selown #mini{bottom:calc(192px + var(--sb))}
+  body.playing #chatbox,body.playing #gearbox{bottom:calc(110px + var(--sb))}
+  #props{top:calc(110px + var(--st))}
+}
+@media (max-height:520px){
+  #hud{font-size:12px}#hud .st{font-size:12px}
+  body.playing #tools{left:auto;right:calc(8px + var(--sr));top:calc(6px + var(--st));bottom:auto}
+  #tools button{min-height:34px;padding:4px 8px;font-size:14px}
+  body.playing #mini{left:auto;right:calc(8px + var(--sr));top:calc(46px + var(--st));bottom:auto;width:130px;height:51px}
+  #bbar{padding:4px 8px}#bbar button{min-height:34px;padding:3px 7px}
+  body.playing.selown #sendp{bottom:calc(52px + var(--sb));padding:4px 8px;flex-direction:row;align-items:center;gap:8px}#sendp #pcts{flex:1}#sendp #pcts button{padding:4px 0;min-height:34px}#sendp #sendn{width:104px;font-size:12px;text-align:left!important;line-height:1.25}
+  #props{top:calc(54px + var(--st));width:min(240px,42vw);max-height:calc(100% - 170px)}
+  body.playing #chatbox,body.playing #gearbox{left:calc(10px + var(--sl));bottom:calc(52px + var(--sb))}
+  #chlog{height:80px}#chquick{display:none}
+  #selbar{top:calc(6px + var(--st))}
+  #side{width:min(300px,48vw)}
+  #toasts{bottom:calc(100px + var(--sb))!important}
+}
 </style>
 </head>
 <body>
@@ -214,7 +256,7 @@ body.light #hostinfo{background:#e3f6ec;border-color:#5db187;color:#1d5a3a}body.
 
 <div id="side">
   <div class="panel" id="secinfo"><h3>SETOR</h3><div id="secbody" style="color:#8aa2bd;font-size:13px">Clique num setor para ver detalhes. Selecione um setor seu e clique num vizinho para enviar tropas.</div></div>
-  <div class="panel"><h3>ENVIAR</h3><div class="seg" id="pcts"><button class="alt" data-p="5">5%</button><button class="alt" data-p="15">15%</button><button class="alt" data-p="25">25%</button><button class="alt" data-p="45">45%</button><button class="alt on" data-p="50">50%</button><button class="alt" data-p="75">75%</button><button class="alt" data-p="100">100%</button></div><div id="sendn" style="margin-top:6px;font-size:12px;color:#9db4cd;text-align:center"></div></div>
+  <div class="panel" id="sendp"><h3>ENVIAR</h3><div class="seg" id="pcts"><button class="alt" data-p="5">5%</button><button class="alt" data-p="15">15%</button><button class="alt" data-p="25">25%</button><button class="alt" data-p="45">45%</button><button class="alt on" data-p="50">50%</button><button class="alt" data-p="75">75%</button><button class="alt" data-p="100">100%</button></div><div id="sendn" style="margin-top:6px;font-size:12px;color:#9db4cd;text-align:center"></div></div>
   <div class="panel" id="allies" style="display:none"><h3>ALIADOS</h3><div id="allybody"></div></div>
   <div class="panel" id="rank"><h3>NAÇÕES</h3><div id="rankbody"></div></div>
   <div class="panel"><div id="log"></div></div>
