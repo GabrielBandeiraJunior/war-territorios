@@ -39,6 +39,20 @@ button.on{background:#2b6aa3;border-color:#7fb8ee}
 #props .pb{display:flex;gap:6px}#props .pb button{flex:1;padding:5px 8px;font-size:12px}
 body.light #props .pi{background:rgba(255,255,255,.95);border-color:#9bb6d3;color:#102030}
 @media(max-width:760px){#props{width:min(230px,60vw);top:150px}}
+.n{display:none}@media(min-width:1650px){.n{display:inline}}
+#bbar button.poor{color:#ff9a8a;background-image:linear-gradient(90deg,rgba(255,110,90,.28) var(--p,0%),transparent var(--p,0%))}
+.goldpop{position:fixed;z-index:30;color:#ffd84a;font-weight:800;font-size:18px;text-shadow:0 1px 3px #000;pointer-events:none;animation:gpop 1.7s ease-out forwards}
+@keyframes gpop{0%{transform:translateY(0) scale(.8);opacity:0}15%{opacity:1;transform:translateY(-8px) scale(1.15)}100%{transform:translateY(-70px) scale(1);opacity:0}}
+#hgold.flash{animation:gflash .7s}@keyframes gflash{0%,100%{color:#fff}30%{color:#ffd84a;text-shadow:0 0 10px #ffd84a}}
+.rk.al{position:relative;flex-wrap:wrap}.rk.al small{color:#8aa2bd;margin-left:6px}.rk.al u{position:absolute;left:0;bottom:0;height:3px;background:#5adf8a;border-radius:2px;transition:width 1s linear}
+.rk.al.low u{background:#ff5a4a;animation:lowp 1s infinite}.rk.al.low small{color:#ff8a7a;font-weight:700}@keyframes lowp{50%{opacity:.35}}
+#radar{position:absolute;inset:0;pointer-events:none;display:none;z-index:1;opacity:.10;mix-blend-mode:screen;background:conic-gradient(from 0deg at 50% 50%,rgba(80,255,150,.9),rgba(80,255,150,0) 25%,transparent 100%);animation:rsweep 9s linear infinite;border-radius:50%;transform-origin:50% 50%;width:160vmax;height:160vmax;left:50%;top:50%;margin:-80vmax 0 0 -80vmax;inset:auto}
+body.tt-tatico.playing #radar{display:block}@keyframes rsweep{to{transform:rotate(360deg)}}
+body.tt-tatico .panel{border-color:#2f6b4f;box-shadow:0 0 0 1px rgba(80,255,150,.08) inset}body.tt-tatico #hud b,body.tt-tatico #bbar b{color:#b6ffd2}
+.endviz{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;width:100%}.endviz>div{display:flex;flex-direction:column;gap:4px;align-items:center;max-width:100%}.endviz small{color:#8aa2bd;font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+.endmap{width:min(640px,92vw);image-rendering:pixelated;border:1px solid #2b4a6c;border-radius:6px;background:#1a1208}.endchart{width:min(640px,92vw);border:1px solid #2b4a6c;border-radius:6px}
+.lgd{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:#c9d8ea;justify-content:center}.lgd i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px}
+#end,#lost{overflow-y:auto;justify-content:flex-start!important;padding:18px 10px}#end>:first-child,#lost>:first-child{margin-top:auto}#end>:last-child,#lost>:last-child{margin-bottom:auto}
 #bbar{position:absolute;left:10px;right:310px;bottom:10px;display:none;align-items:center;gap:8px;z-index:6;padding:7px 10px;overflow-x:auto;white-space:nowrap}
 #bbar .st{font-size:14px;color:#9db4cd;flex:none}#bbar b{color:#fff}#bbar button{padding:5px 7px;font-size:12.5px;flex:none}
 .bsep{width:1px;align-self:stretch;background:#2b4a6c;flex:none}
@@ -185,7 +199,9 @@ body.light #hostinfo{background:#e3f6ec;border-color:#5db187;color:#1d5a3a}body.
 <div id="gearbox" class="panel" style="display:none"><div class="big" style="font-size:15px;font-weight:800;color:#fff">⚙ Configurações</div>
   <div style="font-size:11px;color:#8aa2bd;margin:6px 0 3px">GRÁFICOS (só neste dispositivo)</div><div class="seg gfxseg"><button class="alt" data-g="baixo">Baixo</button><button class="alt" data-g="medio">Médio</button><button class="alt" data-g="alto">Alto</button></div>
   <div style="font-size:11px;color:#8aa2bd;margin:8px 0 3px">ÁUDIO</div><div style="display:flex;gap:6px"><button id="bsfx" class="alt" title="Efeitos sonoros">🔊 Efeitos</button><button id="bmus" class="alt" title="Música ambiente">🎵 Música</button></div>
-  <div style="font-size:11px;color:#8aa2bd;margin:8px 0 3px">MAPA</div><div style="display:flex;gap:6px"><button id="bmini" class="alt">🗺 Minimapa: ligado</button></div></div>
+  <div style="font-size:11px;color:#8aa2bd;margin:8px 0 3px">MAPA</div><div style="display:flex;gap:6px"><button id="bmini" class="alt">🗺 Minimapa: ligado</button></div>
+  <div style="font-size:11px;color:#8aa2bd;margin:8px 0 3px">TEMA DO MAPA</div><div class="seg" id="mtheme"><button class="alt" data-mt="classico">Clássico</button><button class="alt" data-mt="tatico">Mesa de comando</button></div></div>
+<div id="radar"></div>
 <div id="bbar" class="panel"><span class="st">💰 <b id="hgold">0</b> <small id="hinc"></small></span><span class="st">⚔ <b id="htroops">0</b></span><button id="bres" class="alt" title="Pesquisa e tecnologia">🎓 Pesquisa</button><span class="bsep"></span><div id="bbuild"></div></div>
 <div id="hud" class="panel">
   <span id="hnat"></span>
