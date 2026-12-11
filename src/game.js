@@ -63,18 +63,18 @@ export class Game{
   recGold(n){return RECRUIT.gold*(1-FAB.recruit*this.fabK(n))}
   missR(n){return TECH.m.R[this.tl(n,'m')]}
   radR(n){return TECH.r.R[this.tl(n,'r')]}
-  buyTech(nat,k){const n=this.nations[nat];if(!n||!n.alive||!TECH[k])return false;const l=this.tl(n,k);if(l>=3)return false;const c=TECH[k].cost[l];
+  buyTech(nat,k){const n=this.nations[nat];if(!n||!n.alive||!Object.hasOwn(TECH,k))return false;const l=this.tl(n,k);if(l>=3)return false;const c=TECH[k].cost[l];
     if((n.rp||0)<c){this.emit([nat],{t:'lg',x:'🎓 Pontos de pesquisa insuficientes ('+Math.floor(n.rp||0)+'/'+c+')'});return false}
     n.rp-=c;n.tech[k]=l+1;this.emit([nat],{t:'lg',x:'🎓 Pesquisa concluída: '+TECH[k].name+' nível '+(l+1)});return true}
   pactKey(a,b){return this.allyKey(a,b)}
   pactCount(a){let c=0;for(const[k,e]of this.pacts)if(e>this.gt&&(Math.floor(k/1000)===a||k%1000===a))c++;return c}
   hasPact(a,b){return(this.pacts.get(this.pactKey(a,b))||0)>this.gt}
-  pact(a,b){if(this.hasPact(a,b)||this.embargoed(a,b))return;const e=+(this.gt+PACT.t).toFixed(1);this.pacts.set(this.pactKey(a,b),e);
+  pact(a,b){if(this.hasPact(a,b)||this.embargoed(a,b)||this.pactCount(a)>=PACT.max||this.pactCount(b)>=PACT.max)return;const e=+(this.gt+PACT.t).toFixed(1);this.pacts.set(this.pactKey(a,b),e);
     this.emit(null,{t:'pc',a,b,v:1,e});this.emit([a,b],{t:'lg',x:'📜 Acordo comercial: '+this.nations[a].name+' + '+this.nations[b].name+' (+10% de ouro por 6 min)'})}
   breakPact(a,b){const k=this.pactKey(a,b);if(this.pacts.delete(k))this.emit(null,{t:'pc',a,b,v:0})}
   pactList(){const o=[];for(const[k,e]of this.pacts)if(e>this.gt)o.push([Math.floor(k/1000),k%1000,e]);return o}
   // refugiados: parte da população foge do setor atacado e vai para os setores vizinhos do mesmo país
-  setPop(r,p){r.pop=Math.max(.01,p);r.pf=pfOf(r.pop);if(Math.abs(r.pop-r.popS)>Math.max(.02,r.popS*.03))this.popD.add(r.id)}
+  setPop(r,p){r.pop=Math.max(Math.min(.01,(r.pop0||.01)*.1),p);r.pf=pfOf(r.pop);if(Math.abs(r.pop-r.popS)>Math.max(.02,r.popS*.03))this.popD.add(r.id)}
   refugees(r,frac){if(!r.pop0)return;const lost=Math.min(r.pop-r.pop0*REF.min,r.pop*frac);if(lost<=0)return;this.setPop(r,r.pop-lost);
     const R=this.regions,nb=r.adj.map(i=>R[i]).filter(o=>o.nat===r.nat&&o.pop<o.pop0*REF.max);if(!nb.length)return;
     const add=lost*REF.flee/nb.length;for(const o of nb)this.setPop(o,Math.min(o.pop0*REF.max,o.pop+add))}
@@ -137,7 +137,7 @@ export class Game{
   // antiaéreo de quem defende (ou aliado): devolve o bônus de chance de abate da melhor cobertura, ou -1 se não há cobertura
   shieldAt(to,def){let b=-1;for(const a of this.regions){if(!a.aa||(a.nat!==def&&!this.allied(a.nat,def)))continue;const N=this.nations[a.nat],lv=this.tl(N,'a');
     if(Math.hypot(wdx(a.cx,to.cx),a.cy-to.cy)<=TECH.a.R[lv])b=Math.max(b,TECH.a.chance[lv])}return b}
-  launchMissile(nat,toId){const R=this.regions,to=R[toId],n=this.nations[nat];
+  launchMissile(nat,toId){const R=this.regions,to=Number.isInteger(toId)?R[toId]:null,n=this.nations[nat];
     if(!to||!n||!n.alive||to.nat===nat||this.peace(to.nat,nat)||n.gold<this.wcost(n,MISS.cost))return false;
     n.mq=(n.mq||[]).filter(t=>t>this.gt-MISS.win);if(n.mq.length>=MISS.max){this.emit([nat],{t:'lg',x:'🚀 Limite de '+MISS.max+' mísseis por minuto atingido'});return false}
     let best=null,bd=1e9;for(const a of n.secs){if(!this.siloReady(a))continue;const d=Math.hypot(wdx(a.cx,to.cx),a.cy-to.cy);if(d<=this.missR(n)&&d<bd){bd=d;best=a}}
@@ -148,7 +148,7 @@ export class Game{
     this.missiles.push({to:toId,nat,def,t:0,dur,hit});
     this.emit(null,{t:'ms',f:best.id,to:toId,nat,dur:+dur.toFixed(2),hit});return true}
   /* ----- aviões: bombardeiro (mata parte das tropas) e espião (revela setores por um tempo); antiaéreo pode abater ----- */
-  launchAir(nat,toId,k){const R=this.regions,to=R[toId],n=this.nations[nat];k=k==='s'?'s':'b';
+  launchAir(nat,toId,k){const R=this.regions,to=Number.isInteger(toId)?R[toId]:null,n=this.nations[nat];k=k==='s'?'s':'b';
     if(!to||!n||!n.alive||to.nat===nat||(k==='b'&&this.peace(to.nat,nat))||n.gold<this.wcost(n,AIR.cost[k]))return false;
     if(k==='b'){n.bq=(n.bq||[]).filter(t=>t>this.gt-60);if(n.bq.length>=AIR.max){this.emit([nat],{t:'lg',x:'✈ Limite de '+AIR.max+' bombardeiros por minuto atingido'});return false}}
     let best=null,bd=1e9;for(const a of n.secs){if(!a.air||(a.acd||0)>this.gt)continue;const d=Math.hypot(wdx(a.cx,to.cx),a.cy-to.cy);if(d<=AIR.R&&d<bd){bd=d;best=a}}

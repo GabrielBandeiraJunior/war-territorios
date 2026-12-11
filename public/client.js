@@ -911,7 +911,7 @@ addEventListener('keydown',e=>{
   if(e.target.tagName==='INPUT'||e.ctrlKey||e.metaKey||e.altKey)return;
   const k=e.key.toLowerCase(),play=phase==='play';
   if(k==='enter'&&phase!=='menu'){chOpen(true);e.preventDefault();return}
-  if(k==='escape'){selReg=null;inspectReg=null;updSector();hideMenu();tdlg.style.display='none';$('#helpov').style.display='none'}
+  if(k==='escape'){selReg=null;inspectReg=null;updSector();hideMenu();tdlg.style.display='none';$('#helpov').style.display='none';$('#resov').style.display='none'}
   else if(k==='h'||k==='?'){toggleHelp()}
   else if(k==='t'){setTheme(!light)}
   else if(play&&'1234'.includes(k)){pct=[.25,.5,.75,1][+k-1];syncPct()}
@@ -1000,7 +1000,7 @@ fetch('/api/serverinfo').then(r=>r.ok?r.json():null).then(j=>{if(!j||!j.local)re
     (rad.length?'<div><small>Amigos no <b>Radmin VPN</b> conectam por (navegador: http://IP:PORTA):</small></div>'+rad.map(row).join(''):'<div style="color:#ffd84a">Radmin VPN não detectado. Abra o Radmin, entre na rede e reinicie o servidor.</div>')+
     (oth.length?'<div style="margin-top:6px"><small>Mesma rede local / outras redes:</small></div>'+oth.map(row).join(''):'');
   if(j.version&&j.version!=='dev')$('#hostinfo').insertAdjacentHTML('beforeend','<div><button class="alt" id="quitsrv" style="padding:3px 10px;font-size:11px">⏻ Encerrar servidor</button></div>');
-  $('#hostinfo').style.display='block';{const q=$('#quitsrv');if(q)q.onclick=()=>{if(confirm('Encerrar o servidor? As partidas em andamento acabam.'))fetch('/api/quit',{method:'POST'}).finally(()=>{document.body.innerHTML='<div style="color:#fff;font:20px system-ui;padding:40px;text-align:center">Servidor encerrado. Pode fechar esta janela.</div>'})}}$('#hostinfo').querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>copyText(b.dataset.cp))}).catch(()=>{});
+  $('#hostinfo').style.display='block';{const q=$('#quitsrv');if(q)q.onclick=()=>{if(confirm('Encerrar o servidor? As partidas em andamento acabam.'))fetch('/api/quit',{method:'POST',headers:{'x-war':'1'}}).finally(()=>{document.body.innerHTML='<div style="color:#fff;font:20px system-ui;padding:40px;text-align:center">Servidor encerrado. Pode fechar esta janela.</div>'})}}$('#hostinfo').querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>copyText(b.dataset.cp))}).catch(()=>{});
 // pesquisa: árvore de tecnologia (universidades geram pontos)
 function renderRes(){const lv=k=>myTk[k]|0,nU=humanNat?nations[humanNat].secs.filter(s=>s.uni).length:0;
   const eff={m:['alcance dos mísseis 60 → 72 → 86 → 100 e silos recarregam mais rápido','Míssil'],r:['alcance do radar 35 → 45 → 58 → 72','Radar'],a:['alcance do antiaéreo 30 → 38 → 46 → 55 e +5% de chance de abate por nível','Antiaéreo']};
@@ -1019,7 +1019,7 @@ $('#resclose').onclick=()=>{$('#resov').style.display='none'};
     const v=$('#vtag');if(v)v.textContent=j.cur&&j.cur!=='dev'?'v'+j.cur:''}).catch(()=>{});
   btn.onclick=async()=>{if(btn.dataset.page){window.open(btn.dataset.page,'_blank');return}
     busy=true;btn.style.display='none';$('#updov').style.display='flex';
-    try{const r=await fetch('/api/update/apply',{method:'POST'}),j=await r.json();if(!j.ok)throw new Error(j.error||'falha')}catch(e){busy=false;$('#updov').style.display='none';toast('Não foi possível atualizar: '+e.message);check();return}
+    try{const r=await fetch('/api/update/apply',{method:'POST',headers:{'x-war':'1'}}),j=await r.json();if(!j.ok)throw new Error(j.error||'falha')}catch(e){busy=false;$('#updov').style.display='none';toast('Não foi possível atualizar: '+e.message);check();return}
     $('#updsub').textContent='Reiniciando o servidor…';let down=false;const v0=(btn.dataset.cur||'');
     const poll=setInterval(()=>fetch('/api/serverinfo',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.version&&(down||j.version!==v0)){clearInterval(poll);location.reload()}}).catch(()=>{down=true}),700);
     setTimeout(()=>{clearInterval(poll);$('#updtxt').textContent='Demorou mais que o normal';$('#updsub').textContent='Feche e abra o WAR de novo.'},90000)};

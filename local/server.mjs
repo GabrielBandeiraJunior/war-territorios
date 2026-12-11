@@ -66,6 +66,7 @@ async function applyUpdate(){
     spawn(exe,[...args,'--no-open','--retry'],{detached:true,stdio:'ignore',cwd:path.dirname(exe)}).unref();
     setTimeout(()=>process.exit(0),500);return{ok:true}}
   catch(e){updating=false;try{fs.rmSync(nw,{force:true})}catch{}return{ok:false,error:String(e.message||e)}}}
+const csrfOk=req=>req.headers['x-war']==='1'&&(req.headers['sec-fetch-site']||'same-origin')!=='cross-site'; // anti-CSRF: um site qualquer aberto no navegador não pode mandar POST para o servidor local
 const isLoop=req=>{const a=req.socket.remoteAddress||'';return/^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(a)&&/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.host||'')};
 
 /* ---- arquivos estáticos ---- */
@@ -91,9 +92,9 @@ const server=http.createServer(async(req,res)=>{
     const u=new URL(req.url,'http://x');
     if(u.pathname==='/api/serverinfo'){res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});
       res.end(JSON.stringify({local:true,port:PORT,addrs:addrs(),version:VERSION}));return}
-    if(u.pathname==='/api/quit'&&req.method==='POST'){if(!isLoop(req)){res.writeHead(403);res.end('{}');return}res.writeHead(200,{'content-type':'application/json'});res.end('{"ok":true}');setTimeout(()=>process.exit(0),200);return}
+    if(u.pathname==='/api/quit'&&req.method==='POST'){if(!isLoop(req)||!csrfOk(req)){res.writeHead(403);res.end('{}');return}res.writeHead(200,{'content-type':'application/json'});res.end('{"ok":true}');setTimeout(()=>process.exit(0),200);return}
     if(u.pathname==='/api/update/check'){const d=await checkUpdate(u.searchParams.get('force')==='1'&&isLoop(req));res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify({...d,updating}));return}
-    if(u.pathname==='/api/update/apply'&&req.method==='POST'){const ok=isLoop(req)?await applyUpdate():{ok:false,error:'só o anfitrião pode atualizar'};res.writeHead(ok.ok?200:403,{'content-type':'application/json'});res.end(JSON.stringify(ok));return}
+    if(u.pathname==='/api/update/apply'&&req.method==='POST'){const ok=isLoop(req)&&csrfOk(req)?await applyUpdate():{ok:false,error:'só o anfitrião pode atualizar'};res.writeHead(ok.ok?200:403,{'content-type':'application/json'});res.end(JSON.stringify(ok));return}
     if(LIVE&&u.pathname==='/__live'){res.writeHead(200,{'content-type':'text/event-stream','cache-control':'no-store',connection:'keep-alive'});res.write('retry: 1000\n\n');liveClients.add(res);req.on('close',()=>liveClients.delete(res));return}
     if(req.method==='GET'&&serveStatic(req,res))return;
     const chunks=[];for await(const c of req)chunks.push(c);

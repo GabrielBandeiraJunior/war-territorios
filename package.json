@@ -8,7 +8,10 @@
     "deploy": "node scripts/stamp.mjs && wrangler deploy",
     "ship": "node scripts/ship.mjs",
     "test": "node scripts/test.mjs",
-    "live": "node local/live.mjs"
+    "live": "node local/live.mjs",
+    "fuzz": "node scripts/fuzz.mjs 6 25",
+    "logic": "node scripts/logic.mjs",
+    "mp": "node scripts/mp.mjs"
   },
   "devDependencies": {
     "wrangler": "^4"
