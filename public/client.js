@@ -567,8 +567,8 @@ let viewMode='normal',prevTheme=null;
 const VMS=['normal','terrain','build','troops'],VIC={normal:'🗺',terrain:'⛰',build:'🏗',troops:'📈'},VNM={normal:'Mapa normal',terrain:'Terrenos',build:'Construções',troops:'Crescimento das tropas'};
 const BLD=[['fab','🏭','Fábrica'],['uni','🎓','Universidade'],['fort','🛡','Fortaleza'],['port','⚓','Porto'],['rail','🚆','Ferrovia'],['silo','🚀','Silo'],['aa','📡','Antiaéreo'],['radar','📻','Radar'],['air','🛫','Base aérea']];
 function legendHtml(){if(viewMode==='terrain'||(viewMode==='normal'&&mapTheme==='terreno'))return TER.map((t,i)=>`<span><i style="background:rgb(${TERC[i].join(',')})"></i>${t.n}</span>`).join('');
-  if(viewMode==='build'){const mine=humanNat?nations[humanNat].secs:[];return BLD.map(([k,ic,nm])=>`<span>${ic} ${nm}${humanNat?` <b>${mine.filter(r=>r[k]).length}</b>`:''}</span>`).join('')+'<span style="color:#8aa2bd">· números = suas construções</span>'}
-  if(viewMode==='troops')return '<span>perdendo</span><span class="grad"></span><span>crescendo</span><span style="color:#8aa2bd">· tropas por segundo em cada setor</span>';return ''}
+  if(viewMode==='build'){const mine=humanNat?nations[humanNat].secs:[];return BLD.map(([k,ic,nm])=>`<span>${ic} ${nm}${humanNat?` <b>${mine.filter(r=>r[k]).length}</b>`:''}</span>`).join('')+'<span class="muted">· números = suas construções</span>'}
+  if(viewMode==='troops')return '<span>perdendo</span><span class="grad"></span><span>crescendo</span><span class="muted">· tropas por segundo em cada setor</span>';return ''}
 function updLegend(){const el=$('#terleg'),h=legendHtml();if(el.parentNode!==$('#secinfo'))$('#secinfo').appendChild(el);el.innerHTML=h;el.classList.toggle('on',!!h);document.body.classList.toggle('vleg',!!h);requestAnimationFrame(()=>document.documentElement.style.setProperty('--vlh',(h?el.offsetHeight+8:30)+'px'))}
 addEventListener('resize',()=>{if(viewMode!=='normal'||mapTheme==='terreno')updLegend()});
 function setView(m){if(!VMS.includes(m))m='normal';viewMode=m;
@@ -930,21 +930,21 @@ function updHud(){
 }
 const terTxt=r=>{const t=TER[r.ter],p=[];if(t.def>1)p.push('defesa +'+Math.round((t.def-1)*100)+'%');if(t.mv<1)p.push('marcha −'+Math.round((1-t.mv)*100)+'%');if(t.eco<1)p.push('ouro −'+Math.round((1-t.eco)*100)+'%');return t.ic+' '+t.n+(p.length?' · '+p.join(' · '):' · sem efeitos')};
 function updSector(){
-  const r=inspectReg,el=$('#secbody');if(!r){el.innerHTML='<div style="color:#7c93ad">Nenhum setor selecionado. Clique num setor para ver os detalhes.</div>';$('#bbuild').innerHTML='<span class="hint">Selecione um setor seu para construir ou recrutar</span>';return}
+  const r=inspectReg,el=$('#secbody');if(!r){el.innerHTML='<div class="muted">Nenhum setor selecionado. Clique num setor para ver os detalhes.</div>';$('#bbuild').innerHTML='<span class="hint">Selecione um setor seu para construir ou recrutar</span>';return}
   let bh='';
   const n=nations[r.nat],mine=r.nat===humanNat;
   let h=`<div class="t"><span class="dot" style="background:${n.color}"></span>${n.name} · ${rn(r)}${n.pl?` · 👤 ${n.pl}`:n.bot?' · 🤖':''}</div>
-  ${r.cap?`<div style="color:#ffd84a">★ Capital${r.capName?' · '+r.capName:''} <small style="color:#8aa2bd">(+ouro, +tropas; perdê-la custa 25% das tropas e metade do ouro)</small></div>`:''}
+  ${r.cap?`<div style="color:#ffd84a">★ Capital${r.capName?' · '+r.capName:''} <small class="muted">(+ouro, +tropas; perdê-la custa 25% das tropas e metade do ouro)</small></div>`:''}
   <div>👥 ~${r.pop>=1?r.pop.toFixed(r.pop<10?1:0):r.pop>=.01?Math.round(r.pop*1000)+' mil':'quase desabitado'}${r.pop>=1?' mi':''} · mobilização ${r.pf<.3?'muito lenta':r.pf<.7?'lenta':r.pf<1.3?'normal':'rápida'}${r.coastal?' · litoral':''}${r.fg?' · 🌫 fora de visão':''}</div>
-  <div style="font-size:12px;color:#8aa2bd">${r.rail?'🚆 Trilho ':''}${r.fort?'🛡 Fortaleza ':''}${r.port?'⚓ Porto ':''}${r.silo?'🚀 Silo ':''}${r.aa?'📡 Antiaéreo ':''}${r.radar?'📻 Radar ':''}${r.air?'🛫 Aeroporto ':''}${r.fab?'🏭 Fábrica estatal ':''}${r.uni?'🎓 Universidade':''}${!r.rail&&!r.fort&&!r.port&&!r.silo&&!r.aa&&!r.radar&&!r.air&&!r.fab&&!r.uni?'Sem construções':''}</div>
-  <div style="font-size:12px;color:#8aa2bd">${terTxt(r)}</div>
+  <div class="muted" style="font-size:12px">${r.rail?'🚆 Trilho ':''}${r.fort?'🛡 Fortaleza ':''}${r.port?'⚓ Porto ':''}${r.silo?'🚀 Silo ':''}${r.aa?'📡 Antiaéreo ':''}${r.radar?'📻 Radar ':''}${r.air?'🛫 Aeroporto ':''}${r.fab?'🏭 Fábrica estatal ':''}${r.uni?'🎓 Universidade':''}${!r.rail&&!r.fort&&!r.port&&!r.silo&&!r.aa&&!r.radar&&!r.air&&!r.fab&&!r.uni?'Sem construções':''}</div>
+  <div class="muted" style="font-size:12px">${terTxt(r)}</div>
   ${r.occ?'<div style="font-size:12px;color:#ffb86b">🏴 Setor ocupado: rende pouco até a ocupação acabar</div>':''}${r.dam?`<div style="font-size:12px;color:#ff8a7a">💥 Setor ${r.dam>1?'muito ':''}danificado: produção reduzida${mine?` · <button class="alt" data-recon style="padding:2px 8px;font-size:11px" ${myGold<Math.ceil(60*(r.dam>1?.7:.3)*Math.max(.6,Math.min(1.8,Math.sqrt(r.cells.length/SZ))))?'disabled':''}>🛠 Reconstruir</button>`:''}</div>`:''}`;
   if(!mine&&humanNat&&!spectOnly){const bs=nations[humanNat].secs.filter(s=>s.air);if(bs.length){const dm=Math.min(...bs.map(s=>Math.hypot(wdx(s.cx,r.cx),s.cy-r.cy))),ok=dm<=AIR.R,g2=Math.floor(myGold),ally=allied(r.nat,humanNat);
-    h+=`<div class="row"><button data-air="b" ${!ok||ally||g2<AIR.cost.b?'disabled':''} title="Mata até 40% das tropas (máx. 25). Antiaéreo pode abater.">✈ Bombardear ${AIR.cost.b}</button><button data-air="s" ${!ok||g2<AIR.cost.s?'disabled':''} title="Revela os setores ao redor por 25 s">🕵 Espionar ${AIR.cost.s}</button></div>${ok?'':`<div style="font-size:11px;color:#7c93ad">Fora do alcance do aeroporto (${Math.round(dm)} > ${AIR.R}).</div>`}`}}
+    h+=`<div class="row"><button data-air="b" ${!ok||ally||g2<AIR.cost.b?'disabled':''} title="Mata até 40% das tropas (máx. 25). Antiaéreo pode abater.">✈ Bombardear ${AIR.cost.b}</button><button data-air="s" ${!ok||g2<AIR.cost.s?'disabled':''} title="Revela os setores ao redor por 25 s">🕵 Espionar ${AIR.cost.s}</button></div>${ok?'':`<div class="muted" style="font-size:11px">Fora do alcance do aeroporto (${Math.round(dm)} > ${AIR.R}).</div>`}`}}
   if(!mine&&humanNat&&!spectOnly&&!allied(r.nat,humanNat)){const sil=nations[humanNat].secs.filter(s=>s.silo);if(sil.length){const dm=Math.min(...sil.map(s=>Math.hypot(wdx(s.cx,r.cx),s.cy-r.cy)));const ok=dm<=MISS.R,rd=sil.some(s=>(s.cd||0)<=gt&&Math.hypot(wdx(s.cx,r.cx),s.cy-r.cy)<=MISS.R);
-    h+=`<div class="row"><button data-ms ${!ok||!rd||Math.floor(myGold)<MISS.cost?'disabled':''} title="Destrói as construções do setor (antiaéreo inimigo pode abater). Alcance ${MISS.R}.">🚀 Lançar míssil ${MISS.cost}</button></div><div style="font-size:11px;color:#7c93ad">${ok?(rd?'Alvo dentro do alcance.':'Silo recarregando…'):'Fora do alcance do seu silo mais próximo ('+Math.round(dm)+' > '+MISS.R+').'}</div>`}}
+    h+=`<div class="row"><button data-ms ${!ok||!rd||Math.floor(myGold)<MISS.cost?'disabled':''} title="Destrói as construções do setor (antiaéreo inimigo pode abater). Alcance ${MISS.R}.">🚀 Lançar míssil ${MISS.cost}</button></div><div class="muted" style="font-size:11px">${ok?(rd?'Alvo dentro do alcance.':'Silo recarregando…'):'Fora do alcance do seu silo mais próximo ('+Math.round(dm)+' > '+MISS.R+').'}</div>`}}
   if(mine){const g=Math.floor(myGold);
-    bh=`<span class="st" style="font-size:12px;color:#7c93ad">📍 ${rn(r)}</span><div class="row"><button data-rc ${g<recG()?'disabled':''} title="Recrutar: compra tropas para este setor (${RECRUIT.gold} de ouro cada, sem limite por setor). Setores mais populosos recrutam mais por clique.">⚔<span class="n"> Recrutar</span> +${recN(r)} · ${Math.ceil(recN(r)*recG())}💰</button></div>`+
+    bh=`<span class="st" class="muted" style="font-size:12px">📍 ${rn(r)}</span><div class="row"><button data-rc ${g<recG()?'disabled':''} title="Recrutar: compra tropas para este setor (${RECRUIT.gold} de ouro cada, sem limite por setor). Setores mais populosos recrutam mais por clique.">⚔<span class="n"> Recrutar</span> +${recN(r)} · ${Math.ceil(recN(r)*recG())}💰</button></div>`+
     `<div class="row">`+
       `<button data-b="rail" ${r.rail||g<COST.rail?'disabled':''} title="Trilho ${COST.rail}: +50% de tropas e envio instantâneo entre setores ligados">🚆<span class="n"> Trilho</span> ${COST.rail}</button>`+
       `<button data-b="fort" ${r.fort||g<COST.fort?'disabled':''} title="Fortaleza ${COST.fort}: defesa +1 e mais tropas">🛡<span class="n"> Fortaleza</span> ${COST.fort}</button>`+
@@ -1034,7 +1034,7 @@ tdlg.addEventListener('pointerdown',e=>{if(e.target===tdlg)tdlg.style.display='n
 let roomTimer=null;
 async function refreshRooms(){
   try{const l=await (await fetch('/api/rooms')).json();
-    $('#rooms').innerHTML=l.length?l.map(r=>`<div class="room"><div><b>${r.name}</b> <small>${r.id}</small><br><small>${r.players}/${r.max} jogadores · ${r.phase==='play'?'em jogo':r.phase==='over'?'terminou':'aguardando'} · meta ${r.goal}% · ${r.bots?'com bots':'sem bots'}${r.fog?' · névoa de guerra':''}</small></div><div style="display:flex;gap:6px"><button data-j="${r.id}">Entrar</button><button class="alt" data-s="${r.id}" title="Assistir sem jogar">Espectar</button></div></div>`).join(''):'<div style="color:#7c93ad;font-size:13px">Nenhuma sala aberta. Crie a primeira!</div>';
+    $('#rooms').innerHTML=l.length?l.map(r=>`<div class="room"><div><b>${r.name}</b> <small>${r.id}</small><br><small>${r.players}/${r.max} jogadores · ${r.phase==='play'?'em jogo':r.phase==='over'?'terminou':'aguardando'} · meta ${r.goal}% · ${r.bots?'com bots':'sem bots'}${r.fog?' · névoa de guerra':''}</small></div><div style="display:flex;gap:6px"><button data-j="${r.id}">Entrar</button><button class="alt" data-s="${r.id}" title="Assistir sem jogar">Espectar</button></div></div>`).join(''):'<div class="muted" style="font-size:13px">Nenhuma sala aberta. Crie a primeira!</div>';
     $('#rooms').querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>join(b.dataset.j));
     $('#rooms').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>join(b.dataset.s,true))}catch{}
 }
@@ -1245,9 +1245,9 @@ function toggleHelp(){const el=$('#helpov');el.style.display=el.style.display===
 function toggleFull(){try{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen()}catch{}}
 async function showRanking(){showOverlay('rankov');$('#rankbox').textContent='Carregando…';
   try{const l=await (await fetch('/api/ranking')).json();
-    $('#rankbox').innerHTML=l.length?'<table class="stt"><tr><th>#</th><th>Jogador</th><th>Vitórias</th><th>Partidas</th><th>Setores conquistados</th></tr>'+l.map((r,i)=>`<tr><td>${i+1}</td><td>${r.n}</td><td>${r.w}</td><td>${r.g}</td><td>${r.c}</td></tr>`).join('')+'</table>':'<div style="color:#7c93ad">Ninguém no ranking ainda. Só contam partidas com 2 ou mais jogadores.</div>'}
+    $('#rankbox').innerHTML=l.length?'<table class="stt"><tr><th>#</th><th>Jogador</th><th>Vitórias</th><th>Partidas</th><th>Setores conquistados</th></tr>'+l.map((r,i)=>`<tr><td>${i+1}</td><td>${r.n}</td><td>${r.w}</td><td>${r.g}</td><td>${r.c}</td></tr>`).join('')+'</table>':'<div class="muted">Ninguém no ranking ainda. Só contam partidas com 2 ou mais jogadores.</div>'}
   catch{$('#rankbox').textContent='Não foi possível carregar o ranking.'}}
-function syncAudioBtns(){$('#bsfx').textContent=AU.sfx?'🔊 Efeitos':'🔇 Efeitos';$('#bmus').style.opacity=AU.mus?1:.45;$('#bmus').textContent=AU.mus?'🎵 Música':'🎵 Música (off)'}
+function syncAudioBtns(){$('#bsfx').textContent=AU.sfx?'🔊 Efeitos':'🔇 Efeitos';$('#bmus').style.opacity=1;$('#bmus').textContent=AU.mus?'🎵 Música':'🎵 Música (off)'}
 $('#selq').oninput=()=>updRoomBar();
 function gearShow(on){$('#gearbox').style.display=on?'block':'none';$('#gearbk').style.display=on?'block':'none';if(on)$('#chatbox').style.display='none'}
 $('#bgear').onclick=()=>gearShow($('#gearbox').style.display==='none');$('#gearx').onclick=$('#gearbk').onclick=()=>gearShow(false);
@@ -1295,7 +1295,7 @@ fetch('/api/serverinfo').then(r=>r.ok?r.json():null).then(j=>{if(!j||!j.local)re
   const rad=j.addrs.filter(a=>a.kind==='radmin'),oth=j.addrs.filter(a=>a.kind!=='radmin'),main=rad[0]||oth[0];
   if(main)hostBase='http://'+main.ip+':'+j.port;
   const row=a=>'<div><b>IP</b> <span class="big">'+a.ip+'</span> &nbsp; <b>Porta</b> <span class="big">'+j.port+'</span> <button class="alt" data-cp="http://'+a.ip+':'+j.port+'" style="padding:2px 8px;font-size:11px">Copiar link</button></div>';
-  $('#hostinfo').innerHTML='<div style="font-weight:700;color:#fff;margin-bottom:4px">🖥 Servidor hospedado neste PC</div>'+
+  $('#hostinfo').innerHTML='<div style="font-weight:700;margin-bottom:4px"><b>🖥 Servidor hospedado neste PC</b></div>'+
     (rad.length?'<div><small>Amigos no <b>Radmin VPN</b> conectam por (navegador: http://IP:PORTA):</small></div>'+rad.map(row).join(''):'<div style="color:#ffd84a">Radmin VPN não detectado. Abra o Radmin, entre na rede e reinicie o servidor.</div>')+
     (oth.length?'<div style="margin-top:6px"><small>Mesma rede local / outras redes:</small></div>'+oth.map(row).join(''):'');
   if(j.version&&j.version!=='dev')$('#hostinfo').insertAdjacentHTML('beforeend','<div><button class="alt" id="quitsrv" style="padding:3px 10px;font-size:11px">⏻ Encerrar servidor</button></div>');
@@ -1303,13 +1303,13 @@ fetch('/api/serverinfo').then(r=>r.ok?r.json():null).then(j=>{if(!j||!j.local)re
 // pesquisa: árvore de tecnologia (universidades geram pontos)
 function renderRes(){const lv=k=>myTk[k]|0,nU=humanNat?nations[humanNat].secs.filter(s=>s.uni).length:0;
   const eff={m:['alcance dos mísseis 60 → 72 → 86 → 100 e silos recarregam mais rápido','Míssil'],r:['alcance do radar 35 → 45 → 58 → 72','Radar'],a:['alcance do antiaéreo 30 → 38 → 46 → 55 e +5% de chance de abate por nível','Antiaéreo']};
-  $('#resbody').innerHTML=`<div style="text-align:center;color:#9db4cd">Pontos de pesquisa: <b style="color:#7dffb0;font-size:20px">${myRp}</b> <small>(${nU?nU+' universidade'+(nU>1?'s':'')+' · +'+(Math.min(4,nU)*.6).toFixed(1)+'/s':'construa 🎓 universidades para gerar pontos'})</small></div>`+
-  ['m','r','a'].map(k=>{const l=lv(k),max=l>=3,cost=max?0:TECH[k].cost[l];return `<div class="opt"><label>${TECH[k].ico} ${TECH[k].name.toUpperCase()} · nível ${l}/3</label><div style="font-size:12px;color:#8aa2bd">${eff[k][0]}</div><button data-tk="${k}" ${max||myRp<cost?'disabled':''}>${max?'Nível máximo':'Pesquisar nível '+(l+1)+' · '+cost+' pontos'}</button></div>`}).join('');
+  $('#resbody').innerHTML=`<div class="muted" style="text-align:center">Pontos de pesquisa: <b class="okc" style="font-size:20px">${myRp}</b> <small>(${nU?nU+' universidade'+(nU>1?'s':'')+' · +'+(Math.min(4,nU)*.6).toFixed(1)+'/s':'construa 🎓 universidades para gerar pontos'})</small></div>`+
+  ['m','r','a'].map(k=>{const l=lv(k),max=l>=3,cost=max?0:TECH[k].cost[l];return `<div class="opt"><label>${TECH[k].ico} ${TECH[k].name.toUpperCase()} · nível ${l}/3</label><div class="muted" style="font-size:12px">${eff[k][0]}</div><button data-tk="${k}" ${max||myRp<cost?'disabled':''}>${max?'Nível máximo':'Pesquisar nível '+(l+1)+' · '+cost+' pontos'}</button></div>`}).join('');
   $('#resbody').querySelectorAll('[data-tk]').forEach(b=>b.onclick=()=>{send({t:'tech',k:b.dataset.tk});sfx('tech')})}
 function renderPlayers(){if($('#plov').style.display!=='flex')return;
   const rows=players.slice().sort((a,b)=>(!!b.nat-!!a.nat)||((b.nat?nations[b.nat].cells:0)-(a.nat?nations[a.nat].cells:0))||a.name.localeCompare(b.name));
   $('#plbody').innerHTML=rows.length?rows.map(p=>{const n=p.nat?nations[p.nat]:null,pc=n&&totalLand?(n.cells/totalLand*100).toFixed(1)+'%':'';
-    return `<div class="pr ${p.id===me.id?'me':''} ${p.on===false?'off':''}" data-n="${p.nat||0}"><i style="background:${n?n.color:'#6b7f95'}"></i><div><b>${chEsc(p.name)}</b>${p.host?' ★':''}<small><span class="on ${p.on===false?'x':''}"></span>${p.on===false?'desconectado':'online'} · ${p.spec?'espectador':n?(n.alive&&n.secs.length?'comanda '+n.name:n.name+' (eliminado)'):'escolhendo país'}</small></div><span class="pct">${pc}</span></div>`}).join(''):'<div style="color:#8aa2bd">Sem jogadores.</div>';
+    return `<div class="pr ${p.id===me.id?'me':''} ${p.on===false?'off':''}" data-n="${p.nat||0}"><i style="background:${n?n.color:'#6b7f95'}"></i><div><b>${chEsc(p.name)}</b>${p.host?' ★':''}<small><span class="on ${p.on===false?'x':''}"></span>${p.on===false?'desconectado':'online'} · ${p.spec?'espectador':n?(n.alive&&n.secs.length?'comanda '+n.name:n.name+' (eliminado)'):'escolhendo país'}</small></div><span class="pct">${pc}</span></div>`}).join(''):'<div class="muted">Sem jogadores.</div>';
   $('#plbody').querySelectorAll('.pr').forEach(el=>el.onclick=()=>{const id=+el.dataset.n;if(id&&natBox[id]&&nations[id].secs.length){focusBox(natBox[id]);$('#plov').style.display='none'}})}
 const togglePlayers=()=>{const o=$('#plov');if(o.style.display==='flex'){o.style.display='none';return}o.style.display='flex';renderPlayers()};
 $('#bplay').onclick=togglePlayers;$('#plclose').onclick=()=>{$('#plov').style.display='none'};

@@ -58,14 +58,14 @@ body.tt-atlas .panel{background:rgba(40,30,23,.97);border-color:#8a7556}body.tt-
 #bbar{position:absolute;left:10px;right:310px;bottom:10px;display:none;align-items:center;gap:8px;z-index:6;padding:7px 10px;overflow-x:auto;white-space:nowrap}
 #bbar .st{font-size:14px;color:#9db4cd;flex:none}#bbar b{color:#fff}#bbar button{padding:5px 7px;font-size:12.5px;flex:none}
 .bsep{width:1px;align-self:stretch;background:#2b4a6c;flex:none}
-#bbuild{display:flex;gap:6px;align-items:center}#bbuild .row{display:contents}#bbuild div[style*="font-size:11px"]{display:none}#bbuild .hint{display:inline;color:#7c93ad;font-size:12px}
+#bbuild{display:flex;gap:6px;align-items:center}#bbuild .row{display:contents}#bbuild div[style*="font-size:11px"]{display:none}#bbuild .hint{display:inline;color:#98aec6;font-size:12px}
 body.playing #tools{bottom:66px}body.playing #mini{bottom:112px}body.playing #chatbox,body.playing #gearbox{bottom:112px}body.playing #toasts{bottom:70px}
 @media(max-width:760px){#bbar{right:10px;bottom:calc(10px + env(safe-area-inset-bottom))}body.playing #tools{bottom:calc(66px + env(safe-area-inset-bottom))}}
 #hud{position:absolute;left:10px;top:10px;display:none;gap:14px;align-items:center;flex-wrap:wrap;max-width:calc(100% - 320px)}
 #hud b{color:#fff}.dot{width:12px;height:12px;border-radius:50%;display:inline-block;border:2px solid #fff;vertical-align:-1px;margin-right:6px}
 #hud .st{font-size:13px;color:#9db4cd}
 #side{position:absolute;right:10px;top:10px;bottom:10px;width:290px;display:none;flex-direction:column;gap:10px;overflow:hidden}
-#side h3{font-size:12px;letter-spacing:.14em;color:#7c93ad;margin-bottom:6px;font-weight:700}
+#side h3{font-size:12px;letter-spacing:.14em;color:#98aec6;margin-bottom:6px;font-weight:700}
 #secinfo{min-height:150px}
 #secinfo .t{font-weight:700;color:#fff}
 .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
@@ -85,7 +85,7 @@ body.playing #tools{bottom:66px}body.playing #mini{bottom:112px}body.playing #ch
 #menuov{display:flex}
 .card{background:#0b1a2b;border:1px solid #1f3a58;border-radius:14px;padding:26px 30px;width:min(440px,92vw);display:flex;flex-direction:column;gap:14px}
 .card h1{font-size:34px;letter-spacing:.3em;color:#fff;text-align:center}
-.card .sub{text-align:center;color:#7c93ad;margin-top:-8px;font-size:13px}
+.card .sub{text-align:center;color:#98aec6;margin-top:-8px;font-size:13px}
 .mopts{display:contents}#updbtn{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:50;padding:11px 22px;font-size:15px;font-weight:800;letter-spacing:.03em;color:#05230f;background:linear-gradient(180deg,#7dffb0,#2fd66f);border:2px solid #d8ffe6;border-radius:999px;cursor:pointer;box-shadow:0 0 0 0 #7dffb0aa;animation:updpulse 1.6s infinite}
 #updbtn:hover{filter:brightness(1.1)}
 @keyframes updpulse{0%{box-shadow:0 0 0 0 #7dffb0aa}70%{box-shadow:0 0 0 16px #7dffb000}100%{box-shadow:0 0 0 0 #7dffb000}}
@@ -109,7 +109,7 @@ body.playing #tools{bottom:66px}body.playing #mini{bottom:112px}body.playing #ch
   .mgrid{gap:22px}.mcol{padding:18px 22px 20px;gap:13px}
   #menuwrap{padding:20px 40px 24px;max-height:97vh}#menuwrap h1{font-size:46px}
 }
-.opt{display:flex;flex-direction:column;gap:6px}.opt label{font-size:12px;letter-spacing:.1em;color:#7c93ad;font-weight:700}
+.opt{display:flex;flex-direction:column;gap:6px}.opt label{font-size:12px;letter-spacing:.1em;color:#98aec6;font-weight:700}
 .seg{display:flex;gap:6px}.seg button{flex:1}
 #pcts{flex-wrap:wrap}#pcts button{min-width:44px;padding:7px 4px}
 #selbar{position:absolute;left:50%;top:12px;transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:6px;text-align:center;z-index:4;min-width:340px}
@@ -119,7 +119,7 @@ body.playing #tools{bottom:66px}body.playing #mini{bottom:112px}body.playing #ch
 input[type=range]{width:100%}
 
 .room{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#0f2236;border:1px solid #1f3a58;border-radius:8px;padding:8px 10px}
-.room small{color:#7c93ad}
+.room small{color:#98aec6}
 #rooms{display:flex;flex-direction:column;gap:6px;max-height:60vh;overflow:auto}
 #roomsov{z-index:6}
 input.tx{background:#0f2236;border:1px solid #2c425c;color:#fff;padding:8px;border-radius:6px;font:inherit;width:100%}
@@ -128,27 +128,27 @@ input.tx{background:#0f2236;border:1px solid #2c425c;color:#fff;padding:8px;bord
 #ctxmenu{position:absolute;display:none;z-index:8;background:#0b1a2bf6;border:1px solid #2b6aa3;border-radius:8px;padding:6px;min-width:210px;flex-direction:column;gap:4px;box-shadow:0 6px 20px #000a}
 #ctxmenu button{display:block;width:100%;text-align:left;margin-top:4px}
 #ctxmenu .ct{font-weight:700;color:#fff;padding:2px 4px 4px;border-bottom:1px solid #1f3a58}
-#ctxmenu .ci{padding:6px 4px;color:#7c93ad;font-size:12px}
+#ctxmenu .ci{padding:6px 4px;color:#98aec6;font-size:12px}
 #tradeov{z-index:9}
 .tcard{width:min(680px,95vw);max-height:92vh}
 .tcard h2{color:#fff;font-size:18px}
 .tcols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.tcols h4{font-size:12px;letter-spacing:.12em;color:#7c93ad;margin-bottom:6px}
+.tcols h4{font-size:12px;letter-spacing:.12em;color:#98aec6;margin-bottom:6px}
 .tcols label{display:block;font-size:12.5px;color:#9db4cd}
 .tl{max-height:260px;overflow:auto;margin-top:8px;border:1px solid #1f3a58;border-radius:6px;padding:4px 6px}
 .tl label{padding:2px 0;cursor:pointer;color:#d7e2ef}
 #end,#lost{justify-content:flex-start;overflow:auto;padding:5vh 10px}#lost{z-index:7}
 .awards{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:720px;width:100%}
 .awards div{background:#0f2236;border:1px solid #1f3a58;border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;text-align:center}
-.awards small{color:#7c93ad;font-size:11px}.awards b{color:#fff}.awards span{color:#ffd84a;font-size:13px}
+.awards small{color:#98aec6;font-size:11px}.awards b{color:#fff}.awards span{color:#ffd84a;font-size:13px}
 .stt{border-collapse:collapse;font-size:12.5px;max-width:720px;width:100%}
 .stt th,.stt td{padding:4px 8px;text-align:right;border-bottom:1px solid #1b3350}.stt th:first-child,.stt td:first-child,.stt th:nth-child(2):last-child{text-align:left}
-.stt th{color:#7c93ad;font-weight:700;font-size:11px}.stt tr.me{background:#17304a}
+.stt th{color:#98aec6;font-weight:700;font-size:11px}.stt tr.me{background:#17304a}
 #chatbox{position:absolute;left:10px;bottom:56px;z-index:8;width:min(320px,92vw);display:flex;flex-direction:column;gap:6px}#chlog{height:190px;overflow:auto;font-size:12.5px;line-height:1.35;background:#06111d;border-radius:6px;padding:6px;user-select:text}
-#chlog .m{margin-bottom:3px;word-break:break-word}#chlog .m b{color:#ffd84a}#chlog .m.al b{color:#7dffb0}#chlog .m.pm b{color:#e69cff}#chlog .m.sys{color:#7c93ad}
+#chlog .m{margin-bottom:3px;word-break:break-word}#chlog .m b{color:#ffd84a}#chlog .m.al b{color:#7dffb0}#chlog .m.pm b{color:#e69cff}#chlog .m.sys{color:#98aec6}
 #chquick{display:flex;flex-wrap:wrap;gap:3px}#chquick button{padding:2px 7px;font-size:11px}
 #gearbox{position:absolute;left:10px;bottom:56px;z-index:8;width:230px}body.nomini #mini{display:none!important}#hnat{cursor:pointer}#hnat:hover{text-decoration:underline}
-#sellist div{padding:3px 6px;border-radius:5px;cursor:pointer;font-size:13px;color:#cfe0f3}#sellist div:hover{background:#1b3350}#sellist small{color:#7c93ad}
+#sellist div{padding:3px 6px;border-radius:5px;cursor:pointer;font-size:13px;color:#cfe0f3}#sellist div:hover{background:#1b3350}#sellist small{color:#98aec6}
 @media (pointer:coarse){button{min-height:38px}#tools button{min-width:42px}#sellist div{padding:9px 8px}}
 #c{touch-action:none}
 #tools{position:absolute;left:10px;bottom:10px;display:flex;gap:6px;z-index:7}
@@ -186,6 +186,22 @@ body.light .helpcard p,body.light .helpcard li{color:#2a4058}body.light .helpcar
 #hostinfo{background:#0f2a1f;border:1px solid #2f7a52;border-radius:10px;padding:10px 12px;font-size:13px;color:#b9e8cf;user-select:text}
 #hostinfo b{color:#fff}#hostinfo .big{font-size:17px;color:#7dffb0;font-weight:800;letter-spacing:.03em}#hostinfo small{color:#7fb59a}
 body.light #hostinfo{background:#e3f6ec;border-color:#5db187;color:#1d5a3a}body.light #hostinfo .big,body.light #hostinfo b{color:#0c5a31}
+.card h2{color:#fff}.muted{color:#98aec6}.okc{color:#7dffb0}
+/* contraste: modo claro do menu, textos secundarios e paineis sobre o mapa */
+body.light #menuov{background:radial-gradient(ellipse at 50% 20%,#f2f8fd 0%,#c4d9ed 75%)}
+body.light #menuwrap{background:#f4f8fcf2;box-shadow:0 24px 80px #3a587844}
+body.light .mcol{border-color:#a9c2db}
+body.light .muted,body.light #bbar .st,body.light #hud .st,body.light #sendn,body.light #hgoal,body.light #hinc,body.light #props .pt{color:#3f5a76}body.light .okc{color:#0a6b3a}body.light #bbar b,body.light #sendp b,body.light #rank .rk b{color:#0b1a2b}body.light #bbar button.poor{color:#a31d12}body.light .helpcard h4,body.light .awards span{color:#7a5200}body.light .chk{color:#3f5a76}
+body.light .mh,body.light .tcols h4{color:#7a5200;border-color:#a9c2db}
+body.light .ghead,body.light .card h3{color:#0b1a2b}
+body.light .card .sub,body.light .opt label,body.light .gl,body.light .room small,body.light .awards small,body.light .endviz small,body.light #mysaveslist .sv small,body.light .tcols label,body.light #side h3,body.light .rk.al small,body.light #hostinfo small{color:#3f5a76}
+body.light #mysaveslist .sv{background:#fff;border-color:#a9c2db;color:#14263a}
+body.light #hostinfo{color:#14532f}
+#rank h3,#rank .rk{background:rgba(8,20,34,.62);border-radius:5px}#rank h3{padding:2px 8px;display:inline-block}#rank .rk{padding-left:6px;padding-right:6px}
+body.light #rank h3,body.light #rank .rk{background:rgba(255,255,255,.72)}body.light #rank h3{color:#0b1a2b;text-shadow:none}
+body.tt-atlas #rank h3,body.tt-atlas #rank .rk{background:rgba(241,232,207,.82)}
+#props .ph{background:rgba(8,20,34,.72);padding:2px 8px;border-radius:6px;display:inline-block}
+body.tt-atlas #props .ph{background:rgba(241,232,207,.88)}
 #vmodes{position:absolute;left:500px;top:12px;display:none;gap:4px;padding:4px;z-index:4}body.playing #vmodes{display:flex}#vmodes button{padding:5px 9px;font-size:12px}#vmodes button.on{background:#2d6cdf;border-color:#6aa0ff;color:#fff}#terleg{display:none;margin-top:5px;padding-top:4px;border-top:1px solid #ffffff22;font-size:11.5px;gap:4px 10px;align-items:center;flex-wrap:wrap}body.playing #terleg.on{display:flex}body.vleg #props{margin-top:var(--vlh,30px)}body.vleg #secinfo{max-height:none!important;overflow:visible!important}#terleg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px;border:1px solid #0006}#terleg .grad{display:inline-block;width:150px;height:10px;border-radius:5px;vertical-align:-1px;background:linear-gradient(90deg,#ff463c,#555 50%,#3cdc6e)}@media (max-width:1100px),(max-height:520px){#vmodes{display:none!important}}#terleg .grad{width:90px}
 #plbody .pr{display:flex;align-items:center;gap:8px;padding:8px 10px;background:#0f2236;border:1px solid #1f3a58;border-radius:8px;cursor:pointer;text-align:left}#plbody .pr:hover{border-color:#2b6aa3}#plbody .pr i{flex:none;width:12px;height:12px;border-radius:50%;border:2px solid #fff}#plbody .pr b{color:#fff}#plbody .pr small{color:#8aa2bd;display:block}#plbody .pr .pct{margin-left:auto;font-weight:700;color:#7dffb0;white-space:nowrap}#plbody .pr.off{opacity:.55}#plbody .pr.me{border-color:#ffd84a}#plbody .on{display:inline-block;width:8px;height:8px;border-radius:50%;background:#4ade80;margin-right:4px}#plbody .on.x{background:#6b7f95}body.light #plbody .pr{background:#fff;border-color:#a9c2db}body.light #plbody .pr b{color:#14263a}
 @media (max-width:760px) and (min-height:521px){#tools button{min-width:36px;padding:6px 5px}}
@@ -271,7 +287,7 @@ body.light #rank .rk{text-shadow:0 0 3px #fff,0 0 2px #fff;color:#14263a}
 /* ===== tema "mapa histórico" nos painéis, botões e fontes ===== */
 body.tt-atlas,body.tt-atlas button,body.tt-atlas input,body.tt-atlas select,body.tt-atlas textarea{font-family:Georgia,'Palatino Linotype','Book Antiqua','Times New Roman',serif}
 body.tt-atlas{color:#eadfc3}
-body.tt-atlas [style*="#8aa2bd"],body.tt-atlas [style*="#7c93ad"],body.tt-atlas [style*="#9db4cd"],body.tt-atlas [style*="#8fb3d9"]{color:#b9a784!important}
+body.tt-atlas [style*="#8aa2bd"],body.tt-atlas [style*="#98aec6"],body.tt-atlas [style*="#9db4cd"],body.tt-atlas [style*="#8fb3d9"]{color:#b9a784!important}
 body.tt-atlas [style*="#ffd84a"]{color:#e2b955!important}
 body.tt-atlas button{background:#6b4f33;border-color:#a8895b;color:#fbf1d6}
 body.tt-atlas button:hover:not(:disabled){background:#82603d}
@@ -368,7 +384,7 @@ body.paused #hgoal{display:none}#chlog{height:clamp(80px,calc(100vh - 560px),190
 <div id="selbar" class="panel">
   <div class="big" id="selmsg"></div>
   <div id="selsub" style="color:#9db4cd;font-size:13px"></div>
-  <div id="selhint" style="color:#7c93ad;font-size:12px"></div>
+  <div id="selhint" style="color:#98aec6;font-size:12px"></div>
   <div id="selpickbox" style="width:100%;max-width:340px"><input id="selq" placeholder="🔎 Buscar país na lista…" style="width:100%"><div id="sellist" style="max-height:150px;overflow:auto;text-align:left;margin-top:4px"></div></div>
   <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center"><span id="link"></span><button id="copy" class="alt" style="padding:2px 8px;font-size:11px">Copiar link</button></div>
   <div style="display:flex;gap:6px"><button id="selgo">Iniciar partida</button><button id="selskip" class="alt">Começar agora</button><button id="leave" class="alt">Sair da sala</button></div>
@@ -403,11 +419,11 @@ body.paused #hgoal{display:none}#chlog{height:clamp(80px,calc(100vh - 560px),190
 <div id="updov" class="overlay" style="z-index:60"><div class="card" style="text-align:center;align-items:center"><div id="updtxt" style="font-size:20px;color:#fff;font-weight:800">Atualizando o WAR…</div><div class="sub" id="updsub" style="margin:0">Baixando a nova versão. O jogo reinicia sozinho em instantes.</div><div class="updbar"><i></i></div></div></div>
 <div id="plov" class="overlay" style="z-index:30"><div class="card" style="max-width:420px"><h2 style="color:#fff;font-size:18px">👥 Jogadores na partida</h2><div id="plbody" style="display:flex;flex-direction:column;gap:6px;max-height:60vh;overflow:auto"></div><button id="plclose" class="alt">Fechar</button></div></div>
 <div id="resov" class="overlay" style="z-index:30"><div class="card"><h2 style="color:#fff;font-size:18px">🎓 Pesquisa e tecnologia</h2><div id="resbody" style="display:flex;flex-direction:column;gap:14px"></div><button id="resclose" class="alt">Fechar</button></div></div>
-<div id="roomsov" class="overlay"><div class="card"><h2 style="color:#fff;font-size:18px">Salas abertas</h2><div id="rooms"></div><button id="closerooms" class="alt">Voltar</button></div></div>
-<div id="rankov" class="overlay"><div class="card" style="width:min(560px,94vw)"><h2 style="color:#fff;font-size:18px">🏆 Ranking de jogadores</h2><div id="rankbox" style="max-height:60vh;overflow:auto"></div><button id="closerank" class="alt">Voltar</button></div></div>
+<div id="roomsov" class="overlay"><div class="card"><h2 style="font-size:18px">Salas abertas</h2><div id="rooms"></div><button id="closerooms" class="alt">Voltar</button></div></div>
+<div id="rankov" class="overlay"><div class="card" style="width:min(560px,94vw)"><h2 style="font-size:18px">🏆 Ranking de jogadores</h2><div id="rankbox" style="max-height:60vh;overflow:auto"></div><button id="closerank" class="alt">Voltar</button></div></div>
 <div id="loading" class="overlay"><div id="loadtxt">GERANDO MUNDO…</div></div>
 <div id="lost" class="overlay"><div id="lostmsg" style="font-size:42px;font-weight:800;letter-spacing:.1em;color:#ff6b5a">VOCÊ PERDEU</div><div id="lostsub" style="color:#9db4cd;font-size:16px;text-align:center;max-width:520px">Todos os seus territórios foram dominados.</div><div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><button id="lostspec" style="padding:12px 20px;font-size:16px">👁 Espectar a partida</button><button id="lostrep" class="alt" style="padding:12px 20px;font-size:16px">📊 Ver relatório</button><button id="lostleave" class="alt" style="padding:12px 20px;font-size:16px">Sair da sala</button></div><div id="loststats" style="width:100%;display:none;flex-direction:column;align-items:center;gap:10px"></div></div>
-<div id="end" class="overlay"><div id="endmsg"></div><div id="endsub" style="color:#9db4cd;font-size:16px"></div><div id="podium"></div><div id="replaybox" style="display:none"><small>Replay da partida (desde que você entrou)</small><canvas id="rplcv"></canvas><div class="rplc"><button id="rplgo" class="alt">▶</button><input id="rplbar" type="range" min="0" max="1000" value="0"><span id="rpltm">0:00</span></div></div><div id="endstats" style="width:100%;display:flex;flex-direction:column;align-items:center;gap:10px"></div><button id="again" style="padding:12px 20px;font-size:16px">Nova partida (novo mapa)</button><div id="waithost" style="color:#7c93ad">Aguardando o anfitrião iniciar outra partida…</div><button id="leave2" class="alt" onclick="document.getElementById('leave').click()">Sair da sala</button></div>
+<div id="end" class="overlay"><div id="endmsg"></div><div id="endsub" style="color:#9db4cd;font-size:16px"></div><div id="podium"></div><div id="replaybox" style="display:none"><small>Replay da partida (desde que você entrou)</small><canvas id="rplcv"></canvas><div class="rplc"><button id="rplgo" class="alt">▶</button><input id="rplbar" type="range" min="0" max="1000" value="0"><span id="rpltm">0:00</span></div></div><div id="endstats" style="width:100%;display:flex;flex-direction:column;align-items:center;gap:10px"></div><button id="again" style="padding:12px 20px;font-size:16px">Nova partida (novo mapa)</button><div id="waithost" style="color:#98aec6">Aguardando o anfitrião iniciar outra partida…</div><button id="leave2" class="alt" onclick="document.getElementById('leave').click()">Sair da sala</button></div>
 <div id="helpov" class="overlay"><div class="card helpcard"><h2>Como jogar</h2>
 <p>Opcional: consulte quando quiser (tecla <kbd>H</kbd>). Conquiste território até você (e seus aliados) dominarem a meta de % do mundo.</p>
 <h4>BÁSICO</h4><ul><li>Clique num setor seu para selecioná-lo e clique num setor vizinho (ou, com porto, no outro lado do mar) para enviar tropas. Use 25/50/75/100% ou as teclas <kbd>1</kbd>–<kbd>4</kbd>.</li><li>Setores ganham tropas sozinhos; seu território gera ouro. Gaste ouro em <b>Trilho</b> (<kbd>R</kbd>), <b>Fortaleza</b> (<kbd>F</kbd>) e <b>Porto</b> (<kbd>P</kbd>) no painel do setor.</li><li>★ <b>Capital</b>: rende mais ouro e tropas. Perdê-la custa 25% das tropas e metade do ouro, que vai para quem a capturou.</li></ul>
