@@ -562,6 +562,28 @@ function stepFx2(dt){const now=performance.now();
   for(const s of scars){const age=(now-s.t0)/1000,sx=s.x*cam.k+cam.x,sy=s.y*cam.k+cam.y;if(age>30||sx<-40||sx>cw+40||sy<-40||sy>ch+40)continue;
     if(Math.random()<dt*(s.big?4:2))smoke(s.x,s.y,1);if(age<12&&Math.random()<dt*1.2)spark(s.x,s.y,'#ff8a2a',1,.9,.8)}
   for(const[id,t]of fightAt)if(now-t<2000&&Math.random()<dt*2){const r=regions[id];if(visible(r)){const c=r.cells[(Math.random()*r.cells.length)|0];ring(c%W+.5,((c/W)|0)+.5,'#fff3b0',1.6)}}}
+/* ---------- tipos de mapa (visões): normal, terrenos, construções, tropas ---------- */
+let viewMode='normal',prevTheme=null;
+const VMS=['normal','terrain','build','troops'],VIC={normal:'🗺',terrain:'⛰',build:'🏗',troops:'📈'},VNM={normal:'Mapa normal',terrain:'Terrenos',build:'Construções',troops:'Crescimento das tropas'};
+const BLD=[['fab','🏭','Fábrica'],['uni','🎓','Universidade'],['fort','🛡','Fortaleza'],['port','⚓','Porto'],['rail','🚆','Ferrovia'],['silo','🚀','Silo'],['aa','📡','Antiaéreo'],['radar','📻','Radar'],['air','🛫','Base aérea']];
+function legendHtml(){if(viewMode==='terrain'||(viewMode==='normal'&&mapTheme==='terreno'))return TER.map((t,i)=>`<span><i style="background:rgb(${TERC[i].join(',')})"></i>${t.n}</span>`).join('');
+  if(viewMode==='build'){const mine=humanNat?nations[humanNat].secs:[];return BLD.map(([k,ic,nm])=>`<span>${ic} ${nm}${humanNat?` <b>${mine.filter(r=>r[k]).length}</b>`:''}</span>`).join('')+'<span style="color:#8aa2bd">· números = suas construções</span>'}
+  if(viewMode==='troops')return '<span>perdendo</span><span class="grad"></span><span>crescendo</span><span style="color:#8aa2bd">· tropas por segundo em cada setor</span>';return ''}
+function updLegend(){const el=$('#terleg'),h=legendHtml();el.innerHTML=h;el.classList.toggle('on',!!h)}
+function setView(m){if(!VMS.includes(m))m='normal';viewMode=m;
+  if(m==='terrain'&&mapTheme!=='terreno'){prevTheme=mapTheme;setMapTheme('terreno')}else if(m!=='terrain'&&prevTheme){const p=prevTheme;prevTheme=null;setMapTheme(p)}
+  document.querySelectorAll('#vmodes button').forEach(b=>b.classList.toggle('on',b.dataset.vm===viewMode));$('#bvm').textContent=VIC[viewMode];$('#bvm').title='Tipo de mapa: '+VNM[viewMode]+' (M)';updLegend();mapDirty=true}
+function cycleView(){setView(VMS[(VMS.indexOf(viewMode)+1)%VMS.length]);toast('🗺 '+VNM[viewMode])}
+// variação de tropas por setor (tropas/s), amostrada a cada 2 s
+function troopSample(now){if(now-(troopSample.t||0)<2000)return;const dt=troopSample.t?(now-troopSample.t)/1000:0;troopSample.t=now;
+  for(const r of regions){const a=r.armies;if(a<0){r.pa=undefined;r.gr=0;continue}if(r.pa!==undefined&&dt>0)r.gr=(r.gr||0)*.5+((a-r.pa)/dt)*.5;r.pa=a}}
+function rateFill(g){const a=Math.min(.62,Math.abs(g)/.45*.62);if(a<.04)return null;return g>0?`rgba(60,220,110,${a})`:`rgba(255,70,60,${a})`}
+function drawBuildIcons(r,k,CF){const sz=Math.max(11,Math.min(24,k*Math.sqrt(r.cells.length)*.42)),x=r.cx*k+cam.x,y=r.cy*k+cam.y,L=BLD.filter(b=>r[b[0]]);
+  if(!L.length){if(k>=1.6&&r.nat===humanNat){ctx.beginPath();ctx.arc(x,y,2.5,0,7);ctx.fillStyle='rgba(255,255,255,.35)';ctx.fill()}return}
+  if(k<1.3){ctx.beginPath();ctx.arc(x,y,3.2,0,7);ctx.fillStyle='#ffd84a';ctx.fill();ctx.strokeStyle='#000a';ctx.lineWidth=1;ctx.stroke();return}
+  const per=Math.min(L.length,4),rows=Math.ceil(L.length/per),w=Math.min(L.length,per)*sz*1.05+6,h=rows*sz*1.1+4;ctx.fillStyle=CF;ctx.strokeStyle=r.nat===humanNat?'#ffd84a':nations[r.nat].color;ctx.lineWidth=2;
+  ctx.beginPath();ctx.roundRect(x-w/2,y-h/2,w,h,6);ctx.fill();ctx.stroke();ctx.font=`${sz*.9}px system-ui`;ctx.fillStyle='#000';
+  L.forEach((b,i)=>ctx.fillText(b[1],x-w/2+3+(i%per+.5)*sz*1.05,y-h/2+2+(Math.floor(i/per)+.5)*sz*1.1+1))}
 function drawWorld(now){const atl=mapTheme==='atlas'||mapTheme==='terreno',CF=atl?'rgba(242,232,206,.93)':'rgba(8,16,28,.82)',CF2=atl?'rgba(242,232,206,.95)':'rgba(8,16,28,.88)',CT=atl?'#3a2a1e':'#fff'; // desenha uma cópia do mundo (cam.x já deslocado para a cópia)
   ctx.setTransform(dpr*cam.k,0,0,dpr*cam.k,dpr*cam.x,dpr*cam.y);ctx.lineJoin=ctx.lineCap='round';
   const px=1/cam.k,pulse=gfx==='baixo'?.5:.5+.5*Math.sin(now/200);
@@ -585,6 +607,7 @@ function drawWorld(now){const atl=mapTheme==='atlas'||mapTheme==='terreno',CF=at
     }
   }
   drawWorld2(now,hl,px,cam.k);
+  if(viewMode==='troops'&&(phase==='play'||phase==='over')){troopSample(now);for(const r of regions){if(!visible(r)||r.armies<0)continue;const f=rateFill(r.gr||0);if(f)hl(r,f)}}
   // textos / marcadores em tela
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.textAlign='center';ctx.textBaseline='middle';
   const k=cam.k;
@@ -611,6 +634,8 @@ function drawWorld(now){const atl=mapTheme==='atlas'||mapTheme==='terreno',CF=at
     for(const r of regions){if(!visible(r))continue;
       if(r.cap&&k>=1.5){const sz=Math.max(10,Math.min(20,k*1.7)),x=r.cx*k+cam.x,y=r.cy*k+cam.y-Math.min(14,k*Math.sqrt(r.cells.length)*.32)-sz*.45;ctx.drawImage(starImg(),x-sz*.7,y-sz*.7,sz*1.4,sz*1.4)}
       if(r.armies<0)continue;
+      if(viewMode==='build'){drawBuildIcons(r,k,CF);continue}
+      if(viewMode==='terrain')continue; // visão de terrenos: sem números, para ver o mapa limpo
       const rr=Math.min(14,k*Math.sqrt(r.cells.length)*.32);if(rr<(gfx==='baixo'?8:6)||((gfx==='alto'||gfx==='ultra')&&k<fitK*1.3))continue; // no Alto, com a visão mais ampla (zoom mínimo) as quantidades de tropas somem e voltam com um pouco mais de zoom
       const x=r.cx*k+cam.x,y=r.cy*k+cam.y;
       {const s=r.siege;if(s&&!s.conq&&r.att>0&&s.idx>0&&s.idx<s.order.length){ // impasse: atacantes no lado dominado, defensores no lado que resiste
@@ -625,6 +650,7 @@ function drawWorld(now){const atl=mapTheme==='atlas'||mapTheme==='terreno',CF=at
         continue}}
       ctx.beginPath();ctx.arc(x,y,rr,0,7);ctx.fillStyle=CF;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=r.nat===humanNat?(atl?'#b8860b':'#ffd84a'):nations[r.nat].color;ctx.stroke();
       {const sp=numSprite(String(Math.floor(r.armies)),rr*1.05,CT);ctx.drawImage(sp.c,x-sp.w/2,y-sp.h/2,sp.w,sp.h)}ctx.fillStyle=CT;
+      if(viewMode==='troops'&&rr>=8&&Math.abs(r.gr||0)>=.05){const g=r.gr;ctx.font=`700 ${Math.max(9,rr*.7)}px system-ui`;ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.75)';const tx=(g>0?'▲':'▼')+Math.abs(g).toFixed(1);ctx.strokeText(tx,x,y-rr-6);ctx.fillStyle=g>0?'#6dff9a':'#ff7a6e';ctx.fillText(tx,x,y-rr-6);ctx.fillStyle=CT}
       if(rr>=9&&(r.rail||r.fort||r.port||r.silo||r.aa||r.radar||r.air||r.fab||r.uni||r.dam||r.occ)){ctx.font=`${rr*.9}px system-ui`;ctx.fillText((r.occ?'🏴':'')+(r.dam?'💥':'')+(r.fab?'🏭':'')+(r.uni?'🎓':'')+(r.fort?'🛡':'')+(r.port?'⚓':'')+(r.rail?'🚆':'')+(r.silo?'🚀':'')+(r.aa?'📡':'')+(r.radar?'📻':'')+(r.air?'🛫':''),x,y+rr+7)}}
   }
   drawAlerts(now,k);
@@ -1029,6 +1055,8 @@ function openSock(id,spec,first){
       try{const r=await fetch('/api/check/'+id+'?name='+encodeURIComponent(name)+'&tok='+encodeURIComponent(tok));if(r.status===404){toMenu('A sala não existe mais.');return}}catch{}
       if(ws===sock)openSock(id,spec,false)},Math.min(4000,600*rcN))};
 }
+document.querySelectorAll('#vmodes button').forEach(b=>b.onclick=()=>setView(b.dataset.vm));$('#bvm').onclick=cycleView;
+setInterval(()=>{if(viewMode==='build'&&phase==='play')updLegend()},1500);
 $('#specsel').onchange=e=>{spec.follow=+e.target.value;spec.t=0};$('#specauto').onchange=e=>{spec.auto=e.target.checked;spec.t=0};
 $('#rplgo').onclick=()=>{if(rpl.p>=rpl.tEnd-.5)rplSeek(0);rpl.play=!rpl.play;$('#rplgo').textContent=rpl.play?'⏸':'▶';if(rpl.play)rpl.raf=requestAnimationFrame(rplFrame)};
 $('#rplbar').oninput=e=>{rpl.play=false;$('#rplgo').textContent='▶';rplSeek(e.target.value/1000)};
@@ -1073,7 +1101,7 @@ function toMenu(msg){
   if(ws){const s=ws;ws=null;try{s.onclose=null;s.close()}catch{}}
   phase='menu';props.clear();renderProps();worldReady=false;queue=[];players=[];humanNat=0;snap=null;
   document.body.classList.remove('playing');for(const id of['#selbar','#hud','#side','#bbar'])$(id).style.display='none';
-  paused=false;$('#pausetag').style.display='none';showOverlay('menu');history.replaceState(null,'','/');$('#menumsg').textContent=msg||'';refreshRooms();renderSaves();
+  paused=false;$('#pausetag').style.display='none';if(viewMode!=='normal')setView('normal');showOverlay('menu');history.replaceState(null,'','/');$('#menumsg').textContent=msg||'';refreshRooms();renderSaves();
 }
 /* ---------- entrada ---------- */
 const hitCtx=document.createElement('canvas').getContext('2d');
@@ -1163,6 +1191,7 @@ addEventListener('keydown',e=>{
   else if(k==='t'){setTheme(!light)}
   else if(k==='l'&&phase!=='menu'){togglePlayers()}
   else if(k==='q'&&play&&humanNat){$('#bres').click()}
+  else if(k==='m'&&phase!=='menu'){cycleView()}
   else if(play&&'1234'.includes(k)){pct=[.25,.5,.75,1][+k-1];syncPct()}
   else if(play&&k==='5'){pct=.05;syncPct()}else if(play&&k==='6'){pct=.15;syncPct()}else if(play&&k==='7'){pct=.45;syncPct()}
   else if(k==='+'||k==='='){zoomAt(1.3,cw/2,ch/2)}
@@ -1206,9 +1235,9 @@ $('#specbtn').onclick=()=>{spectOnly=!spectOnly;send({t:'spec',v:spectOnly?1:0})
 document.querySelectorAll('.gfxseg button').forEach(b=>b.onclick=()=>applyGfx(b.dataset.g,true));$('#copy').onclick=()=>copyText($('#link').textContent);
 /* ---------- tema, tela cheia, ajuda, ranking ---------- */
 let mapTheme='classico';try{const v=localStorage.getItem('war_mtheme');mapTheme=v==='atlas'||v==='terreno'?v:'classico'}catch{}
-function setMapTheme(t){mapTheme=t==='atlas'||t==='terreno'?t:'classico';document.body.classList.toggle('tt-atlas',mapTheme==='atlas');document.body.classList.toggle('tt-terreno',mapTheme==='terreno');document.querySelectorAll('#mtheme button').forEach(b=>b.classList.toggle('on',b.dataset.mt===mapTheme));try{localStorage.setItem('war_mtheme',mapTheme)}catch{}
+function setMapTheme(t){mapTheme=t==='atlas'||t==='terreno'?t:'classico';document.body.classList.toggle('tt-atlas',mapTheme==='atlas');document.body.classList.toggle('tt-terreno',mapTheme==='terreno');document.querySelectorAll('#mtheme button').forEach(b=>b.classList.toggle('on',b.dataset.mt===mapTheme));try{localStorage.setItem('war_mtheme',mapTheme)}catch{}try{updLegend()}catch{}
   if(worldReady){buildOcean();if(natRGB&&natRGB.length){natRGB=nations.map(n=>n?packColor(n.color):0);if(fDisp){buildTerShade();pixRow=0}}}mapDirty=true}
-document.querySelectorAll('#mtheme button').forEach(b=>b.onclick=()=>setMapTheme(b.dataset.mt));
+document.querySelectorAll('#mtheme button').forEach(b=>b.onclick=()=>{if(viewMode==='terrain')setView('normal');setMapTheme(b.dataset.mt)});
 document.querySelectorAll('#terlay button').forEach(b=>{b.classList.toggle('on',(b.dataset.tl==='1')===terOn);b.onclick=()=>setTerOn(b.dataset.tl==='1')});document.body.classList.toggle('tt-atlas',mapTheme==='atlas');document.body.classList.toggle('tt-terreno',mapTheme==='terreno');document.querySelectorAll('#mtheme button').forEach(b=>b.classList.toggle('on',b.dataset.mt===mapTheme));
 function setTheme(l){light=!!l;document.body.classList.toggle('light',light);if(worldReady)buildOcean();try{localStorage.setItem('war_theme',light?'light':'dark')}catch{}$('#btheme').textContent=light?'🌙':'☀';mapDirty=true}
 function toggleHelp(){const el=$('#helpov');el.style.display=el.style.display==='flex'?'none':'flex'}
@@ -1303,4 +1332,4 @@ $('#resclose').onclick=()=>{$('#resov').style.display='none'};
 showOverlay('menu');refreshRooms();renderSaves();setInterval(()=>{if(phase==='menu'&&$('#roomsov').style.display==='flex')refreshRooms()},4000);
 applyGfx(gfx);
 if(qr){$('#menumsg').innerHTML=`Convite para a sala <b>${qr}</b>`;$('#code').value=qr}
-window.__dbg={setTerOn,handle,markFight,rec,podium,replayInit,showNatCard,alertScan,setPaused,get paused(){return paused},toMenu,boom,goldPop,showStats,setMapTheme,get hist(){return hist},get nations(){return nations},get regions(){return regions},get cam(){return cam},get phase(){return phase},get humanNat(){return humanNat},get marches(){return marches},get selReg(){return selReg},set selReg(v){selReg=v},get gold(){return myGold},get players(){return players}};
+window.__dbg={send,setTerOn,setView,get viewMode(){return viewMode},handle,markFight,rec,podium,replayInit,showNatCard,alertScan,setPaused,get paused(){return paused},toMenu,boom,goldPop,showStats,setMapTheme,get hist(){return hist},get nations(){return nations},get regions(){return regions},get cam(){return cam},get phase(){return phase},get humanNat(){return humanNat},get marches(){return marches},get selReg(){return selReg},set selReg(v){selReg=v},get gold(){return myGold},get players(){return players}};

@@ -51,3 +51,6 @@ Teste local: `npx wrangler dev`
 
 ### Extras visuais e de interface (branch `futuro`)
 Frentes de batalha pulsantes, trens/navios/rotas de pacto animados, cicatrizes e fumaça persistente de explosões, barras de força nos impasses, setas de alerta nas bordas, cartão de nação ao passar o mouse, bandeiras procedurais, relevo sombreado no tema Terrenos, cursor temático, pódio animado e replay no fim, modo espectador com "seguir nação" e câmera automática, sons novos (explosão, lançamento, pesquisa, tambores quando atacado), pausa pelo anfitrião (⏸) e lista "Minhas partidas" para retomar salas salvas no servidor.
+
+### Tipos de mapa (tecla M)
+Normal, Terrenos (com legenda), Construções (ícones das construções e contagem na legenda) e Tropas (calor verde/vermelho + ▲/▼ tropas por segundo em cada setor). Também há o botão 🗺 nas ferramentas e a barra no topo (telas largas).
