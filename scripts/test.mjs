@@ -96,5 +96,8 @@ const dist=(a,b)=>Math.hypot(wdx(a.cx,b.cx),a.cy-b.cy);
  {const g2=mk({bots:false});let x=null,y=null;for(const r of g2.regions){for(const j of r.adj){const o=g2.regions[j];if(o.nat===r.nat){x=r;y=o;break}}if(x)break}
   x.armies=50;y.ter=0;const m1=g2.marches.length;g2.railConnected=()=>false;g2.sendTroops(x,y,.5);const d1=g2.marches[g2.marches.length-1]?.dur;x.armies=50;y.ter=2;g2.sendTroops(x,y,.5);const d2=g2.marches[g2.marches.length-1]?.dur;
   t('terreno: marcha para montanha é mais lenta',d1!==undefined&&d2!==undefined&&d2>d1*1.4)}
+ // bots: aliança só no difícil
+ {const ok2=d=>{const g3=mk({bots:true,diff:d});const[a,b]=g3.nations.filter(n=>n&&n.alive).slice(0,2);let y=0;for(let i=0;i<60;i++){a.allies.clear();b.allies.clear();if(g3.botAccepts(b.id,a.id))y++}return y};
+  t('bots: não aceitam aliança no fácil/médio',ok2('easy')===0&&ok2('med')===0);t('bots: aceitam aliança no difícil',ok2('hard')>0)}
 }
 console.log(bad?`\n${bad} falha(s), ${ok} ok`:`✔ ${ok} testes passaram`);process.exit(bad?1:0);
