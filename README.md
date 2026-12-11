@@ -37,3 +37,9 @@ Teste local: `npx wrangler dev`
 ### Servidor local e novas versões
 - `cd local && npm install && npm run build` gera `local/dist/WAR-Servidor.exe`.
 - `cd local && npm run release` gera o exe, zipa e publica uma nova Release no GitHub (o botão acima passa a baixar essa versão; as anteriores continuam na página de Releases). Requer o `gh` logado.
+
+## Branches
+- `main` — o jogo **no ar**. Só entra aqui o que vale agora (correções e ajustes do dia). `npm run ship` na main faz deploy na Cloudflare, commit, push e (com `--release`) publica o .exe.
+- `futuro` — recursos que só valem mais tarde. `npm run ship` nessa branch só faz commit e push (sem deploy; `--release` é bloqueado).
+- Para levar algo do `futuro` ao ar: `git checkout main && git merge futuro`, depois `npm run ship`.
+- Correção urgente feita na `main` deve ser trazida para o futuro: `git checkout futuro && git merge main`.
