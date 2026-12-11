@@ -18,6 +18,9 @@ const dist=(a,b)=>Math.hypot(wdx(a.cx,b.cx),a.cy-b.cy);
  const f=g.regEntry(a)[3];t('flags silo/aa/radar',(f&8)&&(f&16)&&(f&32));
  const d=g.dump(),g2=mk();g2.load(d);t('persistência das construções',g2.regions[a.id].silo&&g2.regions[a.id].aa&&g2.regions[a.id].radar);
  const b=g.regions.find(r=>r.nat===a.nat&&r!==a);n.gold=100;const a0=b.armies;g.recruit(b);const rn=g.recruitN(b);t('recrutar proporcional à população',b.armies===a0+rn&&Math.round(n.gold)===100-rn*RECRUIT.gold)}
+// envio por quantidade exata
+{const g=mk(),[a,b]=pair(g);a.armies=20;const n0=g.battles.length;g.sendTroops(a,b,1,7);t('envio por quantidade tira exatamente N',Math.floor(a.armies)===13);
+ a.armies=5;const ok=g.sendTroops(a,b,1,50);t('quantidade acima do disponivel e limitada (deixa 1)',Math.floor(a.armies)===1);t('quantidade invalida nao envia',g.sendTroops(a,b,1,0)===false)}
 // mísseis
 {const g=mk({bots:false}),[a,b]=pair(g),A=g.nations[a.nat],B=g.nations[b.nat];A.gold=5000;a.silo=true;
  b.fort=b.port=b.rail=true;

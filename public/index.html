@@ -189,12 +189,30 @@ body.light #hostinfo{background:#e3f6ec;border-color:#5db187;color:#1d5a3a}body.
 #plbody .pr{display:flex;align-items:center;gap:8px;padding:8px 10px;background:#0f2236;border:1px solid #1f3a58;border-radius:8px;cursor:pointer;text-align:left}#plbody .pr:hover{border-color:#2b6aa3}#plbody .pr i{flex:none;width:12px;height:12px;border-radius:50%;border:2px solid #fff}#plbody .pr b{color:#fff}#plbody .pr small{color:#8aa2bd;display:block}#plbody .pr .pct{margin-left:auto;font-weight:700;color:#7dffb0;white-space:nowrap}#plbody .pr.off{opacity:.55}#plbody .pr.me{border-color:#ffd84a}#plbody .on{display:inline-block;width:8px;height:8px;border-radius:50%;background:#4ade80;margin-right:4px}#plbody .on.x{background:#6b7f95}body.light #plbody .pr{background:#fff;border-color:#a9c2db}body.light #plbody .pr b{color:#14263a}
 @media (max-width:760px) and (min-height:521px){#tools button{min-width:36px;padding:6px 5px}}
 
+/* ===== barra de topo (setor) e barra de envio (embaixo) ===== */
+#topstack{position:absolute;left:10px;top:10px;right:310px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;z-index:5;pointer-events:none}
+#topstack>*{pointer-events:auto}
+#topstack #hud{position:static;max-width:100%}
+#secinfo{display:none;width:100%;min-height:0;padding:6px 12px}
+body.playing #secinfo{display:block}
+#secinfo h3{display:none}
+#secbody{display:flex!important;flex-wrap:wrap;align-items:center;gap:3px 16px}
+#secbody .row{display:flex;gap:6px;flex-wrap:wrap;margin:0}
+#sendp{display:none;position:absolute;left:10px;right:310px;bottom:64px;z-index:7;padding:6px 10px;align-items:center;gap:12px;flex-direction:row}
+body.playing.selown #sendp{display:flex}
+#sendp #pcts{flex:1;flex-wrap:nowrap;gap:5px}#sendp #pcts button{flex:1;min-width:0;padding:7px 0}
+#sendn{white-space:nowrap;font-size:13px;color:#9db4cd;margin:0}
+#sendq{display:none;flex:1;align-items:center;gap:10px}body.sm-qty #sendq{display:flex}body.sm-qty #pcts{display:none}
+#sendq input[type=range]{flex:1;accent-color:#ffd84a;height:30px;min-width:60px}#sendq button{padding:6px 10px}
+.chk{display:flex;align-items:center;gap:6px;font-size:12px;color:#9db4cd;margin-top:6px;cursor:pointer}.chk input{width:auto}
+@media (min-width:761px) and (min-height:521px){body.playing.selown #tools{bottom:122px}body.playing.selown #mini{bottom:168px}body.playing.selown #chatbox,body.playing.selown #gearbox{bottom:168px}body.playing.selown #toasts{bottom:126px}
+#props{top:130px}}
 /* ===== MOBILE: celular em pé (largura <= 760) e deitado (altura <= 520) ===== */
 :root{--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
 html,body{position:fixed;inset:0;width:100%;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 @media (max-width:760px),(max-height:520px){
   body:not(.playing) #tools,body:not(.playing) #mini{display:none!important}
-  #hud{left:calc(10px + var(--sl));top:calc(8px + var(--st));max-width:calc(100% - 20px - var(--sl) - var(--sr));gap:2px 10px;padding:6px 10px}
+  #topstack{left:calc(10px + var(--sl));top:calc(8px + var(--st));right:calc(10px + var(--sr))}#hud{gap:2px 10px;padding:6px 10px}#secinfo{max-height:96px;overflow:auto}
   #side{width:min(300px,86vw);top:calc(8px + var(--st));bottom:calc(8px + var(--sb));right:calc(8px + var(--sr));transform:translateX(115%);transition:transform .2s;z-index:9}
   body.sideopen #side{transform:none}
   #sidebtn{display:inline-block}
@@ -214,16 +232,17 @@ html,body{position:fixed;inset:0;width:100%;overscroll-behavior:none;-webkit-tap
   body.playing.selown #tools{bottom:calc(146px + var(--sb))}
   body.playing.selown #mini{bottom:calc(192px + var(--sb))}
   body.playing #chatbox,body.playing #gearbox{bottom:calc(110px + var(--sb))}
-  #props{top:calc(110px + var(--st))}
+  #props{top:calc(176px + var(--st))}
 }
 @media (max-height:520px){
   #hud{font-size:12px}#hud .st{font-size:12px}
+  #topstack{right:calc(430px + var(--sr))}#secinfo{max-height:62px;font-size:12px;padding:4px 10px}#secbody .row{display:none}
   body.playing #tools{left:auto;right:calc(8px + var(--sr));top:calc(6px + var(--st));bottom:auto}
   #tools button{min-height:34px;padding:4px 8px;font-size:14px}
   body.playing #mini{left:auto;right:calc(8px + var(--sr));top:calc(46px + var(--st));bottom:auto;width:130px;height:51px}
   #bbar{padding:4px 8px}#bbar button{min-height:34px;padding:3px 7px}
   body.playing.selown #sendp{bottom:calc(52px + var(--sb));padding:4px 8px;flex-direction:row;align-items:center;gap:8px}#sendp #pcts{flex:1}#sendp #pcts button{padding:4px 0;min-height:34px}#sendp #sendn{width:104px;font-size:12px;text-align:left!important;line-height:1.25}
-  #props{top:calc(54px + var(--st));width:min(240px,42vw);max-height:calc(100% - 170px)}
+  #props{top:calc(150px + var(--st));width:min(240px,42vw);max-height:calc(100% - 270px)}
   body.playing #chatbox,body.playing #gearbox{left:calc(10px + var(--sl));bottom:calc(52px + var(--sb))}
   #chlog{height:80px}#chquick{display:none}
   #selbar{top:calc(6px + var(--st))}
@@ -243,25 +262,25 @@ html,body{position:fixed;inset:0;width:100%;overscroll-behavior:none;-webkit-tap
   <div id="chquick"></div>
   <div style="display:flex;gap:4px"><input id="chin" maxlength="240" placeholder="Mensagem…" style="flex:1;min-width:0"><button id="chsend">Enviar</button></div></div>
 <div id="gearbox" class="panel" style="display:none"><div class="big" style="font-size:15px;font-weight:800;color:#fff">⚙ Configurações</div>
-  <div style="font-size:11px;color:#8aa2bd;margin:6px 0 3px">GRÁFICOS (só neste dispositivo)</div><div class="seg gfxseg"><button class="alt" data-g="baixo">Baixo</button><button class="alt" data-g="medio">Médio</button><button class="alt" data-g="alto">Alto</button></div>
+  <div style="font-size:11px;color:#8aa2bd;margin:6px 0 3px">ENVIO DE TROPAS</div><div class="seg" id="smode"><button class="alt" data-sm="pct">Porcentagem</button><button class="alt" data-sm="qty">Quantidade</button></div>
+  <div style="font-size:11px;color:#8aa2bd;margin:6px 0 3px">GRÁFICOS (só neste dispositivo)</div><div class="seg gfxseg"><button class="alt" data-g="baixo">Baixo</button><button class="alt" data-g="medio">Médio</button><button class="alt" data-g="alto">Alto</button><button class="alt" data-g="ultra" title="Fronteiras com pixels menores e bem mais suaves (exige um computador potente)">Ultra</button></div><label class="chk"><input type="checkbox" class="wavesck"> Ondas do oceano</label>
   <div style="font-size:11px;color:#8aa2bd;margin:8px 0 3px">ÁUDIO</div><div style="display:flex;gap:6px"><button id="bsfx" class="alt" title="Efeitos sonoros">🔊 Efeitos</button><button id="bmus" class="alt" title="Música ambiente">🎵 Música</button></div>
   <div style="font-size:11px;color:#8aa2bd;margin:8px 0 3px">MAPA</div><div style="display:flex;gap:6px"><button id="bmini" class="alt">🗺 Minimapa: ligado</button></div>
   <div style="font-size:11px;color:#8aa2bd;margin:8px 0 3px">TEMA DO MAPA</div><div class="seg" id="mtheme"><button class="alt" data-mt="classico">Clássico</button><button class="alt" data-mt="atlas">Mapa histórico</button></div></div>
 <div id="atlasframe"></div>
+<div id="sendp" class="panel"><div class="seg" id="pcts"><button class="alt" data-p="5">5%</button><button class="alt" data-p="15">15%</button><button class="alt" data-p="25">25%</button><button class="alt" data-p="45">45%</button><button class="alt on" data-p="50">50%</button><button class="alt" data-p="75">75%</button><button class="alt" data-p="100">100%</button></div><div id="sendq"><button class="alt" id="qmin" title="Mínimo">1</button><input type="range" id="sendr" min="1" max="2" value="1"><button class="alt" id="qhalf" title="Metade">½</button><button class="alt" id="qmax" title="Máximo">Máx</button></div><div id="sendn"></div></div>
 <div id="bbar" class="panel"><span class="st">💰 <b id="hgold">0</b> <small id="hinc"></small></span><span class="st">⚔ <b id="htroops">0</b></span><button id="bres" class="alt" title="Pesquisa e tecnologia (Q)">🎓 Pesquisa</button><span class="bsep"></span><div id="bbuild"></div></div>
-<div id="hud" class="panel">
+<div id="topstack"><div id="hud" class="panel">
   <span id="hnat"></span>
   <span class="st">Mundo <b id="hshare">0%</b> <small id="hgoal"></small></span>
   <span class="st">Tempo <b id="htime">0:00</b></span>
   <span style="display:flex;gap:4px"><button id="specbtn" class="alt" style="display:none">Só assistir</button><button id="menu" class="alt">Sair</button></span>
 </div>
+<div class="panel" id="secinfo"><h3>SETOR</h3><div id="secbody" style="color:#8aa2bd;font-size:13px">Clique num setor para ver detalhes. Selecione um setor seu e clique num vizinho para enviar tropas.</div></div></div>
 
 <div id="side">
-  <div class="panel" id="secinfo"><h3>SETOR</h3><div id="secbody" style="color:#8aa2bd;font-size:13px">Clique num setor para ver detalhes. Selecione um setor seu e clique num vizinho para enviar tropas.</div></div>
-  <div class="panel" id="sendp"><h3>ENVIAR</h3><div class="seg" id="pcts"><button class="alt" data-p="5">5%</button><button class="alt" data-p="15">15%</button><button class="alt" data-p="25">25%</button><button class="alt" data-p="45">45%</button><button class="alt on" data-p="50">50%</button><button class="alt" data-p="75">75%</button><button class="alt" data-p="100">100%</button></div><div id="sendn" style="margin-top:6px;font-size:12px;color:#9db4cd;text-align:center"></div></div>
   <div class="panel" id="allies" style="display:none"><h3>ALIADOS</h3><div id="allybody"></div></div>
   <div class="panel" id="rank"><h3>NAÇÕES</h3><div id="rankbody"></div></div>
-  <div class="panel"><div id="log"></div></div>
 </div>
 
 <div id="selbar" class="panel">
@@ -282,7 +301,7 @@ html,body{position:fixed;inset:0;width:100%;overscroll-behavior:none;-webkit-tap
     <div class="opt"><label>SEU NOME</label><input id="pname" class="tx" maxlength="16" placeholder="Jogador"></div>
     <button id="showrooms" style="padding:11px">Entrar em sala já existente</button>
     <div class="seg"><button id="showrank" class="alt">🏆 Ranking</button><button id="showhelp" class="alt">❓ Como jogar</button></div>
-    <div class="opt"><label>SEUS GRÁFICOS <span style="font-weight:400;letter-spacing:0">(só neste dispositivo, cada jogador escolhe o seu)</span> <span id="gfxauto" style="font-weight:400;letter-spacing:0"></span></label><div class="seg gfxseg"><button class="alt" data-g="baixo">Baixo</button><button class="alt" data-g="medio">Médio</button><button class="alt" data-g="alto">Alto</button></div></div>
+    <div class="opt"><label>SEUS GRÁFICOS <span style="font-weight:400;letter-spacing:0">(só neste dispositivo, cada jogador escolhe o seu)</span> <span id="gfxauto" style="font-weight:400;letter-spacing:0"></span></label><div class="seg gfxseg"><button class="alt" data-g="baixo">Baixo</button><button class="alt" data-g="medio">Médio</button><button class="alt" data-g="alto">Alto</button><button class="alt" data-g="ultra" title="Fronteiras com pixels menores e bem mais suaves (exige um computador potente)">Ultra</button></div><label class="chk"><input type="checkbox" class="wavesck"> Ondas do oceano</label></div>
     <div class="opt"><label>ENTRAR POR CÓDIGO</label><div style="display:flex;gap:6px"><input id="code" class="tx" maxlength="12" placeholder="código da sala"><button id="joincode">Entrar</button></div></div>
   </div><div class="mcol" id="mcreate"><h3 class="mh">Criar sala</h3>
     <div class="opt"><label>NOME DA SALA</label><input id="roomName" class="tx" value="Sala de guerra" maxlength="24"></div>
