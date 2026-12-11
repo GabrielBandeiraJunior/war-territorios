@@ -966,6 +966,7 @@ function updHud(){
 }
 const terTxt=r=>{const t=TER[r.ter],p=[];if(t.def>1)p.push('defesa +'+Math.round((t.def-1)*100)+'%');if(t.mv<1)p.push('marcha −'+Math.round((1-t.mv)*100)+'%');if(t.eco<1)p.push('ouro −'+Math.round((1-t.eco)*100)+'%');return t.ic+' '+t.n+(p.length?' · '+p.join(' · '):' · sem efeitos')};
 function updSector(){
+  if(document.activeElement&&document.activeElement.id==='rcsel')return; // não recria a barra com a lista aberta
   const r=inspectReg,el=$('#secbody');if(!r){el.innerHTML='<div class="muted">Nenhum setor selecionado. Clique num setor para ver os detalhes.</div>';$('#bbuild').innerHTML='<span class="hint">Selecione um setor seu para construir ou recrutar</span>';return}
   let bh='';
   const n=nations[r.nat],mine=r.nat===humanNat;
@@ -992,7 +993,7 @@ function updSector(){
   const bb=$('#bbuild');bb.innerHTML=bh||'<span class="hint">Selecione um setor seu para construir ou recrutar</span>';
   if(mine){const gg=Math.floor(myGold);bb.querySelectorAll('[data-b],[data-rc]').forEach(b=>{const c=b.dataset.b?COST[b.dataset.b]:Math.ceil(recN(r)*recG());if(!b.disabled||gg>=c)return;const done=b.textContent.includes('✔');b.classList.add('poor');b.style.setProperty('--p',Math.max(0,Math.min(100,gg/c*100))+'%');b.title+=` — faltam ${c-gg} de ouro`})}
   bb.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>build(r,b.dataset.b));
-  bb.querySelectorAll('[data-rc]').forEach(b=>b.onclick=()=>recruit(r));const rs=bb.querySelector('#rcsel');if(rs)rs.onchange=()=>{recSel=+rs.value;try{localStorage.setItem('war_recn',recSel)}catch{}updSector()};
+  bb.querySelectorAll('[data-rc]').forEach(b=>b.onclick=()=>recruit(r));const rs=bb.querySelector('#rcsel');if(rs)rs.onchange=()=>{recSel=+rs.value;try{localStorage.setItem('war_recn',recSel)}catch{}rs.blur();updSector()};
   el.querySelectorAll('[data-recon]').forEach(b=>b.onclick=()=>send({t:'recon',r:r.id}));
   el.querySelectorAll('[data-ms]').forEach(b=>b.onclick=()=>send({t:'missile',r:r.id}));
   el.querySelectorAll('[data-air]').forEach(b=>b.onclick=()=>send({t:'air',r:r.id,k:b.dataset.air}));

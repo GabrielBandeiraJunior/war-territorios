@@ -17,7 +17,10 @@ const dist=(a,b)=>Math.hypot(wdx(a.cx,b.cx),a.cy-b.cy);
  t('não constrói 2x',!g.build(a,'silo'));
  const f=g.regEntry(a)[3];t('flags silo/aa/radar',(f&8)&&(f&16)&&(f&32));
  const d=g.dump(),g2=mk();g2.load(d);t('persistência das construções',g2.regions[a.id].silo&&g2.regions[a.id].aa&&g2.regions[a.id].radar);
- const b=g.regions.find(r=>r.nat===a.nat&&r!==a);n.gold=100;const a0=b.armies;g.recruit(b);const rn=g.recruitN(b);t('recrutar proporcional à população',b.armies===a0+rn&&Math.round(n.gold)===100-rn*RECRUIT.gold)}
+ const b=g.regions.find(r=>r.nat===a.nat&&r!==a);n.gold=100;const a0=b.armies;g.recruit(b);const rn=g.recruitN(b);t('recrutar proporcional à população',b.armies===a0+rn&&Math.round(n.gold)===100-rn*RECRUIT.gold)
+ {const b=g.regions.find(r=>r.nat===a.nat&&r!==a);n.gold=1e5;let a0=b.armies;g.recruit(b,500);t('recrutar em lote +500 compra 500 tropas',b.armies===a0+500&&Math.round(n.gold)===1e5-500*RECRUIT.gold);
+  n.gold=60;a0=b.armies;g.recruit(b,1000);t('lote limitado pelo ouro',b.armies===a0+20&&n.gold<1);
+  n.gold=1e5;a0=b.armies;g.recruit(b,7777);t('quantidade invalida cai no automatico',b.armies===a0+g.recruitN(b))}}
 // envio por quantidade exata
 {const g=mk(),[a,b]=pair(g);a.armies=20;const n0=g.battles.length;g.sendTroops(a,b,1,7);t('envio por quantidade tira exatamente N',Math.floor(a.armies)===13);
  a.armies=5;const ok=g.sendTroops(a,b,1,50);t('quantidade acima do disponivel e limitada (deixa 1)',Math.floor(a.armies)===1);t('quantidade invalida nao envia',g.sendTroops(a,b,1,0)===false)}
