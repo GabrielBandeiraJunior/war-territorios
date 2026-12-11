@@ -229,7 +229,8 @@ function buildStatic(){
    Bordas = pixels cujo vizinho pertence a outra província/nação/mar; o que se vê é exatamente o que se clica. */
 const C_LAND=0xff3c2816,C_WHITE=0xfffbf7f4,C_COAST=0xff180d05;
 function packColor(css){const m=/hsl\((\d+),(\d+)%,(\d+)%\)/.exec(css);if(!m)return C_LAND;
-  const h=+m[1]/360,s=+m[2]/100,l=+m[3]/100,q=l<.5?l*(1+s):l+s-l*s,p=2*l-q;
+  const atl=mapTheme==='atlas'; // mapa histórico: cores dessaturadas, como tinta antiga
+  const h=+m[1]/360,s=atl?+m[2]/100*.5:+m[2]/100,l=atl?.3+.36*(+m[3]/100):+m[3]/100,q=l<.5?l*(1+s):l+s-l*s,p=2*l-q;
   const f=t=>{t=((t%1)+1)%1;return t<1/6?p+(q-p)*6*t:t<.5?q:t<2/3?p+(q-p)*(2/3-t)*6:p};
   const R=Math.round(f(h+1/3)*255),G=Math.round(f(h)*255),B=Math.round(f(h-1/3)*255);
   return(0xff000000|(B<<16)|(G<<8)|R)>>>0}
@@ -258,12 +259,13 @@ function buildOcean(){
   const OW=W*2,OH=H*2,a=new Float32Array(W*H);for(let i=0;i<a.length;i++)a[i]=LAND[i]?1:0;
   const m=boxBlur(boxBlur(a,W,H,3),W,H,3);
   oceanC=document.createElement('canvas');oceanC.width=OW;oceanC.height=OH;const g=oceanC.getContext('2d'),img=g.createImageData(OW,OH),px=new Uint32Array(img.data.buffer);
-  const tat=mapTheme==='tatico',D=tat?(light?[205,198,168]:[5,20,14]):light?[150,194,228]:[7,24,42],S2=tat?(light?[226,220,192]:[16,58,40]):light?[190,224,242]:[20,76,104];
+  const tat=mapTheme==='atlas',D=tat?[176,194,190]:light?[150,194,228]:[7,24,42],S2=tat?[228,228,212]:light?[190,224,242]:[20,76,104];
   for(let oy=0;oy<OH;oy++)for(let ox=0;ox<OW;ox++){const x=ox/2,y=oy/2,t=Math.min(1,m[(y|0)*W+(x|0)]*2.4),n=fbm(x*.09,y*.12,31)-.5,w=Math.sin(x*.8+y*.5+n*14)*.5+.5,k=(n*26+w*7)*(light?.6:1);
     const r=D[0]+(S2[0]-D[0])*t+k,gg=D[1]+(S2[1]-D[1])*t+k,b=D[2]+(S2[2]-D[2])*t+k*1.2;
     px[oy*OW+ox]=(0xff000000|((b<0?0:b>255?255:b|0)<<16)|((gg<0?0:gg>255?255:gg|0)<<8)|(r<0?0:r>255?255:r|0))>>>0}
   g.putImageData(img,0,0);
-  if(tat){g.strokeStyle=light?'rgba(120,100,60,.22)':'rgba(90,255,160,.12)';g.lineWidth=1;g.beginPath();for(let x=0;x<=OW;x+=OW/36){g.moveTo(x,0);g.lineTo(x,OH)}for(let y=0;y<=OH;y+=OH/14.2){g.moveTo(0,y);g.lineTo(OW,y)}g.stroke();g.strokeStyle=light?'rgba(120,100,60,.4)':'rgba(90,255,160,.28)';g.beginPath();g.moveTo(0,OH*.5);g.lineTo(OW,OH*.5);g.moveTo(OW*.5,0);g.lineTo(OW*.5,OH);g.stroke()} // mesa de comando: grade e eixos
+  if(tat){g.strokeStyle='rgba(70,95,105,.2)';g.lineWidth=1;g.beginPath();for(let x=0;x<=OW;x+=OW/36){g.moveTo(x,0);g.lineTo(x,OH)}for(let y=0;y<=OH;y+=OH/14.2){g.moveTo(0,y);g.lineTo(OW,y)}g.stroke();
+    g.strokeStyle='rgba(70,95,105,.16)';let sd=7;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;g.beginPath();for(let i=0;i<34;i++){const x=rnd()*OW,y=rnd()*OH,a=rnd()*6.283,L=OW*(.15+rnd()*.3);g.moveTo(x,y);g.lineTo(x+Math.cos(a)*L,y+Math.sin(a)*L)}g.stroke()} // atlas: graticula e rotas marítimas finas
   oceanB=null;if(window.createImageBitmap)createImageBitmap(oceanC).then(b=>{oceanB=b;mapDirty=true}).catch(()=>{})}
 const darken=(c,k)=>(0xff000000|(((c>>>16&255)*k|0)<<16)|(((c>>>8&255)*k|0)<<8)|((c&255)*k|0))>>>0;
 const vIds=[0,0,0,0],vDs=[0,0,0,0],vWs=[0,0,0,0];let vr=-1,vd=0;
@@ -394,7 +396,7 @@ function draw(now){
 const relC={t:-1e9,al:[],en:[],dm:[]};
 function relUpdate(now){if(now-relC.t<500)return;relC.t=now;relC.al=[];relC.en=[];relC.dm=[];if(!humanNat)return;const seen=new Set();
   for(const r of regions){if(r.dam&&visible(r))relC.dm.push(r);if(r.nat===humanNat||!visible(r))continue;if(allied(r.nat,humanNat)){relC.al.push(r);continue}if(!peaceC(r.nat,humanNat)&&r.adj.some(i=>regions[i].nat===humanNat))relC.en.push(r)}}
-function drawWorld(now){ // desenha uma cópia do mundo (cam.x já deslocado para a cópia)
+function drawWorld(now){const atl=mapTheme==='atlas',CF=atl?'rgba(242,232,206,.93)':'rgba(8,16,28,.82)',CF2=atl?'rgba(242,232,206,.95)':'rgba(8,16,28,.88)',CT=atl?'#3a2a1e':'#fff'; // desenha uma cópia do mundo (cam.x já deslocado para a cópia)
   ctx.setTransform(dpr*cam.k,0,0,dpr*cam.k,dpr*cam.x,dpr*cam.y);ctx.lineJoin=ctx.lineCap='round';
   const px=1/cam.k,pulse=gfx==='baixo'?.5:.5+.5*Math.sin(now/200);
   const hl=(r,fa,stroke,w)=>{if(style==='pixels'&&!r.fill)regPaths(r);if(fa){ctx.fillStyle=fa;ctx.fill(r.fill,style==='lines'?'evenodd':'nonzero')}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=px*w;ctx.stroke(r.line)}};
@@ -448,11 +450,11 @@ function drawWorld(now){ // desenha uma cópia do mundo (cam.x já deslocado par
           s.cc={t:tn,ax:na?ax/na:r.cx,ay:na?ay/na:r.cy,dx:nd?dx/nd:r.cx,dy:nd?dy/nd:r.cy}}
         const r2=Math.max(7,rr*.85),pts=[[s.cc.ax,s.cc.ay,Math.floor(r.att),nations[s.own].color,'⚔'],[s.cc.dx,s.cc.dy,Math.floor(r.armies),nations[r.nat].color,'🛡']];
         {const pr=Math.min(1,s.idx/s.order.length),bw=Math.max(34,r2*3),bx0=x-bw/2,by0=y+Math.max(r2,rr)+6+r2*.3;ctx.fillStyle='rgba(8,16,28,.85)';ctx.fillRect(bx0-1,by0-1,bw+2,7);ctx.fillStyle=nations[s.own].color;ctx.fillRect(bx0,by0,bw*pr,5);const fl2=.5+.5*Math.sin(now/120);ctx.fillStyle=`rgba(255,255,255,${.35+.4*fl2})`;ctx.fillRect(bx0+bw*pr-2,by0-1,3,7)} // barra do cerco: quanto o atacante já avançou
-        for(const[px,py,n,col,ic]of pts){const X=px*k+cam.x,Y=py*k+cam.y;ctx.beginPath();ctx.arc(X,Y,r2,0,7);ctx.fillStyle='rgba(8,16,28,.88)';ctx.fill();ctx.lineWidth=3;ctx.strokeStyle=col;ctx.stroke();
-          ctx.fillStyle='#fff';ctx.font=`700 ${r2*1.05}px system-ui`;ctx.fillText(n,X,Y+.5);if(r2>=9){ctx.font=`${r2*.75}px system-ui`;ctx.fillText(ic,X,Y-r2-4)}}
+        for(const[px,py,n,col,ic]of pts){const X=px*k+cam.x,Y=py*k+cam.y;ctx.beginPath();ctx.arc(X,Y,r2,0,7);ctx.fillStyle=CF2;ctx.fill();ctx.lineWidth=3;ctx.strokeStyle=col;ctx.stroke();
+          ctx.fillStyle=CT;ctx.font=`700 ${r2*1.05}px system-ui`;ctx.fillText(n,X,Y+.5);if(r2>=9){ctx.font=`${r2*.75}px system-ui`;ctx.fillText(ic,X,Y-r2-4)}}
         continue}}
-      ctx.beginPath();ctx.arc(x,y,rr,0,7);ctx.fillStyle='rgba(8,16,28,.82)';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=r.nat===humanNat?'#ffd84a':nations[r.nat].color;ctx.stroke();
-      ctx.fillStyle='#fff';ctx.font=`700 ${rr*1.05}px system-ui`;ctx.fillText(Math.floor(r.armies),x,y+.5);
+      ctx.beginPath();ctx.arc(x,y,rr,0,7);ctx.fillStyle=CF;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=r.nat===humanNat?(atl?'#b8860b':'#ffd84a'):nations[r.nat].color;ctx.stroke();
+      ctx.fillStyle=CT;ctx.font=`700 ${rr*1.05}px system-ui`;ctx.fillText(Math.floor(r.armies),x,y+.5);
       if(rr>=9&&(r.rail||r.fort||r.port||r.silo||r.aa||r.radar||r.air||r.fab||r.uni||r.dam||r.occ)){ctx.font=`${rr*.9}px system-ui`;ctx.fillText((r.occ?'🏴':'')+(r.dam?'💥':'')+(r.fab?'🏭':'')+(r.uni?'🎓':'')+(r.fort?'🛡':'')+(r.port?'⚓':'')+(r.rail?'🚆':'')+(r.silo?'🚀':'')+(r.aa?'📡':'')+(r.radar?'📻':'')+(r.air?'🛫':''),x,y+rr+7)}}
   }
   if(ord){const k=cam.k,nc=wx=>{const s0=wx*k+cam.x;return s0+Math.round((ord.x-s0)/(W*k))*W*k},sx=nc(ord.src.cx),sy=ord.src.cy*k+cam.y,tr=regionAt({clientX:ord.x,clientY:ord.y}),ok=tr&&tr!==ord.src,ex=ok?nc(tr.cx):ord.x,ey=ok?tr.cy*k+cam.y:ord.y;
@@ -471,10 +473,10 @@ function drawWorld(now){ // desenha uma cópia do mundo (cam.x já deslocado par
       const x=n.cx*k+cam.x,y=n.cy*k+cam.y;if(x<-50||y<-30||x>cw+50||y>ch+30)continue;list.push([n,sz,x,y])}
     list.sort((p,q)=>q[0].cells-p[0].cells);
     for(const[n,sz,x,y]of list){
-      ctx.font=`700 ${sz}px system-ui`;const w=ctx.measureText(n.name).width/2+3,h=sz/2+2;
+      ctx.font=atl?`700 ${sz}px Georgia,'Times New Roman',serif`:`700 ${sz}px system-ui`;if(atl)ctx.letterSpacing=Math.max(1,sz*.12)+'px';const w=ctx.measureText(n.name).width/2+3,h=sz/2+2;
       if(placed.some(r=>Math.abs(r[0]-x)<r[2]+w&&Math.abs(r[1]-y)<r[3]+h))continue;placed.push([x,y,w,h]);
-      if(gfx!=='baixo'||light){ctx.lineWidth=3;ctx.strokeStyle='rgba(5,13,24,.85)';ctx.strokeText(n.name,x,y)}ctx.fillStyle='#fff';ctx.fillText(n.name,x,y);
-      if(n.pl&&sz>=10){ctx.font=`600 ${Math.max(9,sz*.55)}px system-ui`;ctx.fillStyle='#ffd84a';ctx.strokeText('👤 '+n.pl,x,y+sz*.8);ctx.fillText('👤 '+n.pl,x,y+sz*.8)}}
+      if(gfx!=='baixo'||light){ctx.lineWidth=3;ctx.strokeStyle=atl?'rgba(244,236,214,.9)':'rgba(5,13,24,.85)';ctx.strokeText(n.name,x,y)}ctx.fillStyle=atl?'#3a2a1e':'#fff';ctx.fillText(n.name,x,y);if(atl)ctx.letterSpacing='0px';
+      if(n.pl&&sz>=10){ctx.font=`600 ${Math.max(9,sz*.55)}px system-ui`;ctx.fillStyle=atl?'#7a1f1f':'#ffd84a';ctx.strokeText('👤 '+n.pl,x,y+sz*.8);ctx.fillText('👤 '+n.pl,x,y+sz*.8)}}
   }
 }
 function applyGfx(level,manual){
@@ -986,9 +988,10 @@ $('#showrooms').onclick=()=>{showOverlay('roomsov');refreshRooms()};$('#closeroo
 $('#specbtn').onclick=()=>{spectOnly=!spectOnly;send({t:'spec',v:spectOnly?1:0});updHud();updSector()};
 document.querySelectorAll('.gfxseg button').forEach(b=>b.onclick=()=>applyGfx(b.dataset.g,true));$('#copy').onclick=()=>copyText($('#link').textContent);
 /* ---------- tema, tela cheia, ajuda, ranking ---------- */
-let mapTheme='classico';try{mapTheme=localStorage.getItem('war_mtheme')==='tatico'?'tatico':'classico'}catch{}
-function setMapTheme(t){mapTheme=t==='tatico'?'tatico':'classico';document.body.classList.toggle('tt-tatico',mapTheme==='tatico');document.querySelectorAll('#mtheme button').forEach(b=>b.classList.toggle('on',b.dataset.mt===mapTheme));try{localStorage.setItem('war_mtheme',mapTheme)}catch{}if(worldReady)buildOcean();mapDirty=true}
-document.querySelectorAll('#mtheme button').forEach(b=>b.onclick=()=>setMapTheme(b.dataset.mt));document.body.classList.toggle('tt-tatico',mapTheme==='tatico');document.querySelectorAll('#mtheme button').forEach(b=>b.classList.toggle('on',b.dataset.mt===mapTheme));
+let mapTheme='classico';try{mapTheme=localStorage.getItem('war_mtheme')==='atlas'?'atlas':'classico'}catch{}
+function setMapTheme(t){mapTheme=t==='atlas'?'atlas':'classico';document.body.classList.toggle('tt-atlas',mapTheme==='atlas');document.querySelectorAll('#mtheme button').forEach(b=>b.classList.toggle('on',b.dataset.mt===mapTheme));try{localStorage.setItem('war_mtheme',mapTheme)}catch{}
+  if(worldReady){buildOcean();if(natRGB&&natRGB.length){natRGB=nations.map(n=>n?packColor(n.color):0);if(fDisp){pixRow=0}}}mapDirty=true}
+document.querySelectorAll('#mtheme button').forEach(b=>b.onclick=()=>setMapTheme(b.dataset.mt));document.body.classList.toggle('tt-atlas',mapTheme==='atlas');document.querySelectorAll('#mtheme button').forEach(b=>b.classList.toggle('on',b.dataset.mt===mapTheme));
 function setTheme(l){light=!!l;document.body.classList.toggle('light',light);if(worldReady)buildOcean();try{localStorage.setItem('war_theme',light?'light':'dark')}catch{}$('#btheme').textContent=light?'🌙':'☀';mapDirty=true}
 function toggleHelp(){const el=$('#helpov');el.style.display=el.style.display==='flex'?'none':'flex'}
 function toggleFull(){try{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen()}catch{}}
