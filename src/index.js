@@ -144,7 +144,7 @@ export class Room extends DurableObject{
       case 'again':if(p.host&&this.phase==='over'){this.newGame();this.all({t:'init',seed:this.seed,cs:this.game.cs,cfg:this.cfg,you:0});
         for(const q of this.players.values())this.send(q,{t:'init',seed:this.seed,cs:this.game.cs,cfg:this.cfg,you:q.id});this.broadcastPl();this.reportLobby();this.save()}break;
       case 'send':if(this.phase==='play'&&n&&!g.over){const a=R[m.from|0],b=R[m.to|0],pc=+m.p;
-        if(a&&b&&a.nat===p.nat&&[.05,.15,.25,.45,.5,.75,1].includes(pc))g.sendTroops(a,b,pc)}break;
+        if(a&&b&&a.nat===p.nat){if(Number.isInteger(m.n)&&m.n>=1&&m.n<=1e6)g.sendTroops(a,b,1,m.n);else if([.05,.15,.25,.45,.5,.75,1].includes(pc))g.sendTroops(a,b,pc)}}break;
       case 'retreat':if(this.phase==='play'&&n&&!g.over)g.retreat(p.nat,m.r|0,m.d===undefined?-1:m.d|0);break;
       case 'build':if(this.phase==='play'&&n&&!g.over){const r=R[m.r|0];if(r&&r.nat===p.nat)g.build(r,m.b)}break;
       case 'chat':{const x=clean(m.x,240);const now=Date.now();if(!x||now-(p.ct||0)<700)break;p.ct=now;

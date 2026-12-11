@@ -82,8 +82,8 @@ export class Game{
   reconCost(r){return Math.ceil(DAMG.cost*(r.dam||0)*sizeF(r))}
   reconstruct(r){const n=this.nations[r.nat];if(!n||!r.dam||r.dam<.03)return false;const c=this.reconCost(r);if(n.gold<c)return false;n.gold-=c;r.dam=0;return true}
   prodMul(r){const o=r.occ>0?OCC.mul+(1-OCC.mul)*(1-r.occ/OCC.t):1;return o*(1-DAMG.mul*(r.dam||0))} // ocupação e danos reduzem a produção
-  sendTroops(a,b,p){
-    const R=this.regions,n=Math.floor((a.armies-1)*p);if(!(n>=1)||!Number.isFinite(n))return false;
+  sendTroops(a,b,p,abs){ // abs: quantidade exata de tropas (modo 'quantidade'); senão porcentagem
+    const R=this.regions,n=abs!==undefined?Math.min(abs,Math.floor(a.armies-1)):Math.floor((a.armies-1)*p);if(!(n>=1)||!Number.isFinite(n))return false;
     if(b.nat===a.nat){
       if(this.railConnected(a,b)){a.armies-=n;b.armies+=n;return true}
       if(!linkOk(R,a,b))return false;

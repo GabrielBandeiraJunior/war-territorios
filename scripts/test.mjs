@@ -18,6 +18,9 @@ const dist=(a,b)=>Math.hypot(wdx(a.cx,b.cx),a.cy-b.cy);
  const f=g.regEntry(a)[3];t('flags silo/aa/radar',(f&8)&&(f&16)&&(f&32));
  const d=g.dump(),g2=mk();g2.load(d);t('persistência das construções',g2.regions[a.id].silo&&g2.regions[a.id].aa&&g2.regions[a.id].radar);
  const b=g.regions.find(r=>r.nat===a.nat&&r!==a);n.gold=100;const a0=b.armies;g.recruit(b);const rn=g.recruitN(b);t('recrutar proporcional à população',b.armies===a0+rn&&Math.round(n.gold)===100-rn*RECRUIT.gold)}
+// envio por quantidade exata
+{const g=mk(),[a,b]=pair(g);a.armies=20;const n0=g.battles.length;g.sendTroops(a,b,1,7);t('envio por quantidade tira exatamente N',Math.floor(a.armies)===13);
+ a.armies=5;const ok=g.sendTroops(a,b,1,50);t('quantidade acima do disponivel e limitada (deixa 1)',Math.floor(a.armies)===1);t('quantidade invalida nao envia',g.sendTroops(a,b,1,0)===false)}
 // mísseis
 {const g=mk({bots:false}),[a,b]=pair(g),A=g.nations[a.nat],B=g.nations[b.nat];A.gold=5000;a.silo=true;
  b.fort=b.port=b.rail=true;
@@ -75,7 +78,7 @@ const dist=(a,b)=>Math.hypot(wdx(a.cx,b.cx),a.cy-b.cy);
  const g7=mk({bots:false});g7.load(JSON.parse(JSON.stringify(g6.dump())));const m7=g7.nations[nn.id];t('persistência: pesquisa, dano, fábrica e acordos',m7.rp===77&&m7.tech.m===2&&g7.regions[3].dam===.4&&g7.regions[3].fab&&g7.pacts.size===1)}
  {const g8=mk({bots:false}),[x8,y8]=pair(g8);x8.armies=40;y8.armies=12;g8.sendTroops(x8,y8,1);g8.step(.7);t('ataque abre cerco no setor',!!y8.sg&&g8.frac(y8)>0||y8.nat===x8.nat);
   if(y8.nat!==x8.nat){g8.retreat(x8.nat,y8.id,x8.id);g8.step(.2);t('sem atacantes o cerco acaba (setor nao fica pela metade)',!y8.sg&&g8.frac(y8)===0)}
-  const g9=mk({bots:false}),[x9,y9]=pair(g9);x9.armies=12;y9.armies=30;g9.sendTroops(x9,y9,1);for(let i=0;i<200&&g9.battles.length;i++)g9.step(.6);t('batalha sempre termina com cerco limpo ou setor conquistado',!g9.battles.length&&(!y9.sg||y9.nat===x9.nat||g9.frac(y9)===0))}
+  const g9=mk({bots:false}),[x9,y9]=pair(g9);x9.armies=3000;y9.armies=3000;g9.sendTroops(x9,y9,1);for(let i=0;i<400&&g9.battles.length;i++)g9.step(.6);t('cerco gigante termina (nunca trava)',!g9.battles.length&&(!y9.sg||y9.nat===x9.nat))}
 // terrenos (relevo real)
 {const w=genWorld(5),c=[0,0,0,0,0];for(const r of w.regions)c[r.ter]++;
  t('terreno: todo setor tem terreno válido',w.regions.every(r=>Number.isInteger(r.ter)&&r.ter>=0&&r.ter<5));
