@@ -448,7 +448,7 @@ function drawWorld(now){const atl=mapTheme==='atlas',CF=atl?'rgba(242,232,206,.9
       if(rr>=6){ctx.fillStyle='#fff';ctx.font=`700 ${rr}px system-ui`;ctx.fillText(m.n,x,y+.5)}}}
     {const sr=inspectReg||selReg;if(sr&&sr.nat===humanNat&&(sr.silo||sr.aa||sr.radar||sr.air)){const R0=sr.silo?tkR(humanNat,'m'):sr.air?AIR.R:sr.aa?tkR(humanNat,'a'):tkR(humanNat,'r');ctx.beginPath();ctx.arc(sr.cx*k+cam.x,sr.cy*k+cam.y,R0*k,0,7);ctx.setLineDash([8,6]);ctx.lineWidth=2;ctx.strokeStyle=sr.silo?'rgba(255,90,70,.8)':'rgba(80,190,255,.8)';ctx.stroke();ctx.setLineDash([]);ctx.fillStyle=sr.silo?'rgba(255,90,70,.07)':'rgba(80,190,255,.07)';ctx.fill()}}
     const tnow=performance.now();for(let i=missiles.length-1;i>=0;i--){const q=missiles[i],a=regions[q.f],b=regions[q.to],f=(tnow-q.t0)/1000/q.dur;
-      if(f>=1){const bx=(b.cx)*k+cam.x,by=b.cy*k+cam.y;ring(b.cx,b.cy,(q.hit&&q.k!=='s')?'#ff7a3a':'#5ad2ff',q.hit?(q.k?7:12):7);ring(b.cx,b.cy,'#ffd84a',5);spark(b.cx,b.cy,(q.hit&&q.k!=='s')?'#ffb03a':'#5ad2ff',q.hit?(q.k?20:60):30,q.hit?(q.k?3:6):4,1.3);if(q.hit&&!q.k)spark(b.cx,b.cy,'#777',30,2.5,1.6);sfx(q.hit?'lost':'build');missiles.splice(i,1);continue}
+      if(f>=1){const bx=(b.cx)*k+cam.x,by=b.cy*k+cam.y;ring(b.cx,b.cy,(q.hit&&q.k!=='s')?'#ff7a3a':'#5ad2ff',q.hit?(q.k?7:12):7);ring(b.cx,b.cy,'#ffd84a',5);spark(b.cx,b.cy,(q.hit&&q.k!=='s')?'#ffb03a':'#5ad2ff',q.hit?(q.k?20:60):30,q.hit?(q.k?3:6):4,1.3);if(q.hit&&!q.k)spark(b.cx,b.cy,'#777',30,2.5,1.6);if(humanNat&&(b.nat===humanNat||q.nat===humanNat))sfx(q.hit?'lost':'build');missiles.splice(i,1);continue}
       const dxw=wdx(a.cx,b.cx),ax=a.cx*k+cam.x,ay=a.cy*k+cam.y,bx=ax+dxw*k,by=b.cy*k+cam.y,x=ax+(bx-ax)*f,y=ay+(by-ay)*f-Math.sin(Math.PI*f)*Math.hypot(bx-ax,by-ay)*(q.k?.04:.18);
       ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.strokeStyle='rgba(255,120,60,.35)';ctx.lineWidth=1.5;ctx.setLineDash([3,5]);ctx.stroke();ctx.setLineDash([]);
       if(gfx!=='baixo')for(let j=1;j<=7;j++){const fj=Math.max(0,f-.018*j),px=ax+(bx-ax)*fj,py=ay+(by-ay)*fj-Math.sin(Math.PI*fj)*Math.hypot(bx-ax,by-ay)*.18;ctx.beginPath();ctx.arc(px,py,3+j*1.4,0,7);ctx.fillStyle=`rgba(${j<3?'255,170,70':'190,190,190'},${.5-j*.06})`;ctx.fill()}
@@ -652,7 +652,7 @@ function handle(m){
     case 'chathist':chat.log=chat.log.filter(x=>x.c!=='all');for(const x of m.h)chat.log.unshift(x);chat.log.sort((a,b)=>a.ts-b.ts);if(chat.open)chRender();break;
     case 'ms':{if(regions[m.to]&&regions[m.to].nat===humanNat&&m.nat!==humanNat&&m.k!=='s'){sfx('alarm');toast(`${m.k==='b'?'✈ Bombardeiro':'🚀 Míssil'} a caminho de <b>${rn(regions[m.to])}</b>!`)}missiles.push({k:m.k||'m',f:m.f,to:m.to,nat:m.nat,dur:m.dur,hit:m.hit,t0:performance.now()});if(m.nat===humanNat&&!m.k)regions[m.f].cd=gt+25;if(m.nat===humanNat)sfx('conquer');break}
     case 'tr':{const f=nations[m.from];addProp('tr'+m.id,m.from,`${f.name} propõe uma troca`,40,[['Ver',()=>openTrade(m.from,m),true],['Recusar',()=>send({t:'trn',id:m.id})]]);break}
-    case 'lg':{const mg=/Saque em .*?\+(\d+) de ouro/.exec(m.x||'');if(mg)goldPop(+mg[1])}log(m.x);if(m.x.startsWith('★'))sfx('capital');break;
+    case 'lg':{const mg=/Saque em .*?\+(\d+) de ouro/.exec(m.x||'');if(mg)goldPop(+mg[1])}log(m.x);if(m.x.startsWith('★')&&humanNat&&m.x.includes(nations[humanNat].name))sfx('capital');break;
     case 'tc':{if(m.v){dropProp('truce'+m.a);dropProp('truce'+m.b)}if(m.v)truces.set(akey(m.a,m.b),m.e);else truces.delete(akey(m.a,m.b));updRank();break}
     case 'pc':{if(m.v)pacts.set(akey(m.a,m.b),m.e);else pacts.delete(akey(m.a,m.b));break}
     case 'eb':{if(m.v)embs.set(m.from+'>'+m.to,m.e);else embs.delete(m.from+'>'+m.to);break}
@@ -975,7 +975,7 @@ addEventListener('keydown',e=>{
   if(e.target.tagName==='INPUT'||e.ctrlKey||e.metaKey||e.altKey)return;
   const k=e.key.toLowerCase(),play=phase==='play';
   if(k==='enter'&&phase!=='menu'){chOpen(true);e.preventDefault();return}
-  if(k==='escape'){selReg=null;inspectReg=null;updSector();hideMenu();tdlg.style.display='none';$('#helpov').style.display='none';$('#resov').style.display='none';$('#plov').style.display='none'}
+  if(k==='escape'){selReg=null;inspectReg=null;updSector();hideMenu();tdlg.style.display='none';$('#helpov').style.display='none';$('#resov').style.display='none';$('#plov').style.display='none';gearShow(false)}
   else if(k==='h'||k==='?'){toggleHelp()}
   else if(k==='t'){setTheme(!light)}
   else if(k==='l'&&phase!=='menu'){togglePlayers()}
@@ -1035,7 +1035,8 @@ async function showRanking(){showOverlay('rankov');$('#rankbox').textContent='Ca
   catch{$('#rankbox').textContent='Não foi possível carregar o ranking.'}}
 function syncAudioBtns(){$('#bsfx').textContent=AU.sfx?'🔊 Efeitos':'🔇 Efeitos';$('#bmus').style.opacity=AU.mus?1:.45;$('#bmus').textContent=AU.mus?'🎵 Música':'🎵 Música (off)'}
 $('#selq').oninput=()=>updRoomBar();
-$('#bgear').onclick=()=>{const g=$('#gearbox');g.style.display=g.style.display==='none'?'block':'none';if(g.style.display==='block')$('#chatbox').style.display='none'};
+function gearShow(on){$('#gearbox').style.display=on?'block':'none';$('#gearbk').style.display=on?'block':'none';if(on)$('#chatbox').style.display='none'}
+$('#bgear').onclick=()=>gearShow($('#gearbox').style.display==='none');$('#gearx').onclick=$('#gearbk').onclick=()=>gearShow(false);
 /* ---------- chat ---------- */
 const chat={tab:'all',unread:0,log:[],open:false};
 const QUICK=['Aliança?','Ajuda!','Obrigado','Vou atacar ','Cuidado com ','GG'];
@@ -1047,7 +1048,7 @@ function chRender(){const el=$('#chlog');if(!el)return;const me0=me.id;
   el.scrollTop=el.scrollHeight}
 function chBadge(){const b=$('#chatbadge');b.style.display=chat.unread?'':'none';b.textContent=chat.unread>9?'9+':chat.unread}
 function chPlayers(){const s=$('#chto'),v=s.value;s.innerHTML=players.filter(p=>p.id!==me.id).map(p=>`<option value="${p.id}">${chEsc(p.name)}</option>`).join('');if(v)s.value=v}
-function chOpen(on){chat.open=on;$('#chatbox').style.display=on?'flex':'none';if(on){$('#gearbox').style.display='none';chat.unread=0;chBadge();chPlayers();chRender();setTimeout(()=>$('#chin').focus(),50)}}
+function chOpen(on){chat.open=on;$('#chatbox').style.display=on?'flex':'none';if(on){gearShow(false);chat.unread=0;chBadge();chPlayers();chRender();setTimeout(()=>$('#chin').focus(),50)}}
 function chSend(){const i=$('#chin'),x=i.value.trim();if(!x)return;const o={t:'chat',x,c:chat.tab};if(chat.tab==='pm'){o.to=+$('#chto').value;if(!o.to)return}send(o);i.value=''}
 function chAdd(m,hist){chat.log.push(m);if(chat.log.length>200)chat.log.shift();
   if(chat.open){if(m.c===chat.tab)chRender();else{chat.unread++;chBadge()}}else if(!hist&&m.from!==me.id){chat.unread++;chBadge();sfx('notify')}}
