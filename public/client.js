@@ -987,7 +987,7 @@ addEventListener('keydown',e=>{
 function syncPct(){document.querySelectorAll('#pcts button').forEach(b=>b.classList.toggle('on',+b.dataset.p/100===pct));updSendN()}
 function updSendN(){const e=$('#sendn');if(!e)return;const r=selReg&&humanNat&&selReg.nat===humanNat?selReg:null;
   let t;if(!r)t='Selecione um setor seu';else{const n=Math.floor((r.armies-1)*pct);t=n>=1?`Enviará <b style="color:#fff">${n}</b> de ${Math.floor(r.armies)} tropas`:`Tropas insuficientes para ${Math.round(pct*100)}%`}
-  if(e._t!==t){e._t=t;e.innerHTML=t}}
+  if(e._t!==t){e._t=t;e.innerHTML=t}document.body.classList.toggle('selown',!!r&&phase==='play')}
 setInterval(updSendN,250);
 document.querySelectorAll('#pcts button').forEach(b=>b.onclick=()=>{pct=+b.dataset.p/100;syncPct()});
 document.querySelectorAll('#fogSeg button').forEach(b=>b.onclick=()=>document.querySelectorAll('#fogSeg button').forEach(x=>x.classList.toggle('on',x===b)));
@@ -1047,6 +1047,8 @@ $('#bmus').onclick=()=>{AU.mus=!AU.mus;try{localStorage.setItem('war_mus',AU.mus
 $('#btheme').onclick=()=>setTheme(!light);$('#bfull').onclick=toggleFull;$('#bhelp').onclick=toggleHelp;$('#closehelp').onclick=toggleHelp;
 $('#bzin').onclick=()=>zoomAt(1.4,cw/2,ch/2);$('#bzout').onclick=()=>zoomAt(1/1.4,cw/2,ch/2);
 $('#sidebtn').onclick=()=>document.body.classList.toggle('sideopen');
+cv.addEventListener('pointerdown',()=>document.body.classList.remove('sideopen'));
+{const mq=matchMedia('(max-width:760px),(max-height:520px)'),sp=$('#sendp'),sec=$('#secinfo'),place=()=>{if(mq.matches)document.body.appendChild(sp);else sec.after(sp)};mq.addEventListener('change',place);place()} // celular: a barra ENVIAR sai do painel lateral e fica sempre à mão
 $('#showrank').onclick=showRanking;$('#closerank').onclick=()=>showOverlay('menu');$('#showhelp').onclick=toggleHelp;
 try{setTheme(localStorage.getItem('war_theme')==='light')}catch{}
 try{$('#pname').value=localStorage.getItem('war_name')||''}catch{}
