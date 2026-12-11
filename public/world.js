@@ -109,16 +109,36 @@ export function genWorld(seed){
   const nations=[null],natBox=[null];
   for(let id=1;id<=NN;id++)nations.push({id,name:MERGE.names.get(id)||NAMES[id-1],secs:[],cells:0,gold:0,allies:new Set(),alive:false,ai:false,aiT:0,path:null,pix:null,cx:0,cy:0,share:0,color:natColor(id),lastAlly:0,human:0,pl:null,bot:false});
   for(const g of regions){nations[g.nat].secs.push(g);nations[g.nat].cells+=g.cells.length}
-  { // cores: coloração de grafo — países vizinhos recebem cores bem distintas (matiz e brilho)
-    const PAL=[];for(let h=0;h<360;h+=30)for(const[s,l]of[[72,50],[62,31],[78,68]])PAL.push([(h+(l===31?15:l===68?8:0))%360,s,l]);
+  { // cores: coloração de grafo em espaço perceptual (Lab): países próximos recebem cores bem distintas, mesmo sem fazer fronteira
+    const lab=(h,sa,l)=>{sa/=100;l/=100;const k=n=>(n+h/30)%12,a=sa*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,9-k(n),1));
+      const lin=c=>c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4),r=lin(f(0)),g=lin(f(8)),bl=lin(f(4));
+      const X=(r*.4124+g*.3576+bl*.1805)/.95047,Y=r*.2126+g*.7152+bl*.0722,Z=(r*.0193+g*.1192+bl*.9505)/1.08883,t=v=>v>.008856?Math.cbrt(v):7.787*v+16/116;
+      return[116*t(Y)-16,500*(t(X)-t(Y)),200*(t(Y)-t(Z))]};
+    const PAL=[];for(let h=0;h<360;h+=15)for(const[sa,l]of[[85,46],[55,30],[88,62],[45,76],[70,38]])PAL.push({h,sa,l,lab:lab(h,sa,l)});
+    const dE=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2]);
     const nb=Array.from({length:NN+1},()=>new Set());for(const g of regions)for(const i of g.adj){const o=regions[i].nat;if(o!==g.nat){nb[g.nat].add(o);nb[o].add(g.nat)}}
-    const dist=(p,q)=>{const dh=Math.min(Math.abs(p[0]-q[0]),360-Math.abs(p[0]-q[0]))/180;return dh+Math.abs(p[2]-q[2])/45*.8};
-    const order=[];for(let id=1;id<=NN;id++)order.push(id);order.sort((x,y)=>nb[y].size-nb[x].size||x-y);
-    const col=new Array(NN+1).fill(null),use=new Array(PAL.length).fill(0);
-    for(const id of order){let best=0,bs=-1;
-      for(let k=0;k<PAL.length;k++){let m=9;for(const o of nb[id])if(col[o])m=Math.min(m,dist(PAL[k],PAL[col[o]-1]));
-        const sc=m-use[k]*.02;if(sc>bs){bs=sc;best=k}}
-      col[id]=best+1;use[best]++;const p=PAL[best];nations[id].color=`hsl(${p[0]},${p[1]}%,${p[2]}%)`}
+    const cen=Array.from({length:NN+1},()=>[0,0,0]);for(const g of regions){const c=cen[g.nat];c[0]+=g.cx;c[1]+=g.cy;c[2]++}
+    const prox=(x,y)=>{if(nb[x].has(y))return 1;for(const m of nb[x])if(nb[m].has(y))return .75;
+      const A=cen[x],B=cen[y];if(!A[2]||!B[2])return 0;const d=Math.hypot(wdx(A[0]/A[2],B[0]/B[2]),A[1]/A[2]-B[1]/B[2]);return Math.max(0,.55*(1-d/220))};
+    const order=[];for(let id=1;id<=NN;id++)if(cen[id][2])order.push(id);order.sort((x,y)=>nb[y].size-nb[x].size||cen[y][2]-cen[x][2]||x-y);
+    const col=new Array(NN+1).fill(-1),use=new Array(PAL.length).fill(0),done=[];
+    for(const id of order){let best=0,bs=-1e9;
+      for(let k=0;k<PAL.length;k++){let m=1e9;for(const o of done){const w=prox(id,o);if(w<=0)continue;const d=dE(PAL[k].lab,PAL[col[o]].lab)/w;if(d<m)m=d}
+        const sc=Math.min(m,400)-use[k]*3;if(sc>bs){bs=sc;best=k}}
+      col[id]=best;use[best]++;done.push(id);const p=PAL[best];nations[id].color=`hsl(${p.h},${p.sa}%,${p.l}%)`}
+  }
+  { // população estimada de cada setor (milhões): população real do país distribuída por densidade (clima, latitude, litoral, capital)
+    const dens=g=>{const lat=84-g.cy*.5,lon=g.cx*.5-180,al=Math.abs(lat);let d=1;
+      if(al>66)d*=.05;else if(al>58)d*=.25;else if(al>52)d*=.7;
+      const box=(a,b,c,e,f)=>{if(lat>=a&&lat<=b&&lon>=c&&lon<=e)d*=f};
+      box(15,30,-17,36,.07);box(18,31,38,56,.15);box(36,46,80,118,.18);box(28,36,80,100,.1);box(-33,-18,120,141,.07);box(-29,-17,12,26,.15);box(-28,-18,-72,-68,.1);box(37,45,55,66,.2);box(-11,5,-75,-52,.35);box(22,36,-117,-100,.4);
+      if(g.nat===3){if(lon>60)d*=.3;if(lon>105)d*=.45}
+      if(g.nat===5&&lat>52)d*=.3; if(g.nat===8&&lat>-30&&lat<-12&&lon>128&&lon<142)d*=.5;
+      if(g.coastal)d*=1.35;if(g.cap)d*=3;return d};
+    const P={1:335,2:5.2,3:144,4:68,5:39,6:29,7:1410,8:26,9:19.5,10:215,11:.057,12:5.5,13:1420,14:275,15:46,16:19.5,17:128,18:60,19:124,20:45,21:48,22:6,23:3.4,24:36,25:89,26:22,27:10.3,28:34,29:37,30:46,31:6.8,32:235,33:52,34:26,35:10.5,36:33,37:123,38:18,39:35,40:54,41:2.6,42:12,43:28,44:10,45:4.7,46:115,47:35,48:17,49:41,50:38,51:34,52:59,53:71,54:85,55:65,56:112,57:20,58:224,59:5.6,60:5.5,61:99,62:6.5,63:67,64:18,65:30,66:11,67:28,68:2.6,69:55,70:44,71:34,72:4.6,73:84,74:6.8,75:102,76:7.5,77:.7,78:10.4,79:38,80:.6,81:16,82:9.2,83:23,84:7,85:19,86:14,87:28,88:4.5,89:.8,90:2.4,91:11,92:.38,93:10,94:26,95:22,96:30,97:48,98:.29,99:12,100:34,101:18,102:52,103:172,104:3.4,105:20,106:6,107:17,108:6,109:16,110:5.9,111:18,112:13,113:11.7,114:9.6,115:21,116:6.5,117:19,118:1.9,119:5.3,120:5.1,121:.6,122:3.7,123:9.4,124:10.5,125:18,126:14,127:2.8,128:4.4,129:1.4,130:23.5,131:2.6,132:4,134:5.4,136:8.4,138:22,139:22,140:1.7,145:.78,146:2.1,148:2.3,150:1.3,154:25,157:4.3};
+    const tot=new Map(),dd=new Map();for(const g of regions){const w=g.cells.length*dens(g);dd.set(g,w);tot.set(g.nat,(tot.get(g.nat)||0)+w)}
+    for(const g of regions){g.pop=(P[g.nat]??g.cells.length*.1)*dd.get(g)/tot.get(g.nat);
+      g.pf=Math.max(.05,Math.min(2.4,Math.pow(g.pop/2.5,.7)))} // fator de mobilização: 1 = setor típico (~2,5 milhões)
   }
   for(let id=1;id<=NN;id++){const n=nations[id];n.alive=n.secs.length>0;let b=[W,H,0,0];
     for(const g of n.secs){b=[Math.min(b[0],g.box[0]),Math.min(b[1],g.box[1]),Math.max(b[2],g.box[2]),Math.max(b[3],g.box[3])]}natBox.push(b)}

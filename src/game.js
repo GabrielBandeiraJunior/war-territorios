@@ -80,10 +80,12 @@ export class Game{
     b.n-=la;r.armies-=ld;{const sa=this.st[b.nat],sd=this.st[r.nat];sa.dead+=la;sd.dead+=ld;sa.kills+=ld;sd.kills+=la}
     if(r.armies<1){this.conquer(b,r);b.n=0}
   }
-  capOf(r){return 26+(r.fort?30:0)+(r.rail?6:0)+(r.cap?10:0)}
+  // população real: setores populosos mobilizam rápido e comportam mais tropas; os quase desabitados (Sibéria, Saara...) são lentíssimos
+  capOf(r){return Math.round(10+16*Math.min(1.5,Math.max(.15,r.pf))+(r.fort?30:0)+(r.rail?6:0)+(r.cap?10:0))}
+  recruitN(r){return Math.max(2,Math.round(RECRUIT.n*Math.min(1.5,Math.max(.2,r.pf))))}
   recruit(r){const n=this.nations[r.nat];if(!n||!n.alive)return false;
     if(this.settings.botsOnly&&this.champ&&r.nat!==this.champ)return false; // modo só bots: com um campeão, os outros não recrutam
-    const amt=Math.min(RECRUIT.n,Math.floor(n.gold/RECRUIT.gold)); // sem limite de tropas por setor ao recrutar
+    const amt=Math.min(this.recruitN(r),Math.floor(n.gold/RECRUIT.gold)); // sem limite de tropas por setor ao recrutar
     if(amt<1)return false;n.gold-=amt*RECRUIT.gold;r.armies+=amt;return true}
   /* ----- mísseis: silo lança (alcance MISS.R), antiaéreo do alvo/aliados (alcance MISS.AAR) abate ----- */
   siloReady(a){return a.silo&&(a.cd||0)<=this.gt}
@@ -269,7 +271,7 @@ export class Game{
       if(best&&this.launchMissile(n.id,best.id))return true}return false}
   // modo só bots: sem alcance marítimo curto, para que ilhas distantes também sejam conquistadas (100% do mundo)
   // recruta tropas nas fronteiras (uma compra por decisão) para que alguém consiga romper o impasse e dominar tudo
-  aiRecruit(n){const R=this.regions;if(n.gold<RECRUIT.n*RECRUIT.gold)return false;const fr=n.secs.filter(s=>s.port||s.adj.some(i=>R[i].nat!==n.id&&!this.peace(R[i].nat,n.id))).sort((x,y)=>y.armies-x.armies)[0];return !!(fr&&this.recruit(fr))}
+  aiRecruit(n){const R=this.regions;if(n.gold<RECRUIT.n*RECRUIT.gold*1.5)return false;const fr=n.secs.filter(s=>s.port||s.adj.some(i=>R[i].nat!==n.id&&!this.peace(R[i].nat,n.id))).sort((x,y)=>y.armies-x.armies)[0];return !!(fr&&this.recruit(fr))}
   aiAmphibious(n){const R=this.regions;
     const srcs=n.secs.filter(a=>a.port&&a.coastal&&a.armies>=14).sort((x,y)=>y.armies-x.armies).slice(0,3);if(!srcs.length)return false;
     for(const a of srcs){let best=null,bd=1e9;
@@ -277,8 +279,8 @@ export class Game{
       if(best&&bd>20&&this.sendTroops(a,best,.75))return true}return false}
   /* ----- passo ----- */
   stepEcon(dt){const mul=this.incMul();
-    for(const r of this.regions){const f=sizeF(r),cap=this.capOf(r),bm=this.settings.botsOnly?(this.champ?(r.nat===this.champ?3:.15):.5+4*this.nations[r.nat].share):1; // modo só bots: quem tem mais terra produz mais (força o desfecho)
-      if(r.armies<cap){r.acc+=dt*f/6*(r.rail?1.5:1)*(r.cap?1.5:1)*bm*(this.nations[r.nat].ai?this.D.prod:1);if(r.acc>=1){r.acc-=1;r.armies+=1}}
+    for(const r of this.regions){const f=sizeF(r),cap=this.capOf(r),bm=this.settings.botsOnly?1.6*(this.champ?(r.nat===this.champ?3:.15):.5+4*this.nations[r.nat].share):1; // modo só bots: quem tem mais terra produz mais (força o desfecho)
+      if(r.armies<cap){r.acc+=dt*r.pf/6*(r.rail?1.5:1)*(r.cap?1.5:1)*bm*(this.nations[r.nat].ai?this.D.prod:1);if(r.acc>=1){r.acc-=1;r.armies+=1}}
       const g=dt*(.28*f+(r.port?.9:0)+(r.cap?CAP_GOLD:0))*mul[r.nat]*bm*(this.nations[r.nat].ai?this.D.prod:1);this.nations[r.nat].gold+=g;this.st[r.nat].gold+=g}
   }
   income(n){const m=this.incMul()[n.id];let s=0;for(const r of n.secs)s+=.28*sizeF(r)+(r.port?.9:0)+(r.cap?CAP_GOLD:0);return s*m}
@@ -295,7 +297,7 @@ export class Game{
     this.gt+=dt;
     if(this.settings.botsOnly&&(this.leadT=(this.leadT||0)-dt)<=0){this.leadT=5;let best=0,bs=0;for(const n of this.nations)if(n&&n.alive&&n.share>bs){bs=n.share;best=n.id}this.leadId=best;this.leadBonus=bs>=.15?1+(this.gt>2400?1:0)+(this.gt>4800?1:0):0;
       // campeão: quem passa de 45% fica como campeão até cair abaixo de 25%; os demais passam a render pouco (garante o desfecho)
-      if(this.champ&&this.nations[this.champ].share<.15)this.champ=0;if(!this.champ&&bs>=.28){this.champ=best;for(const n of this.nations)if(n&&n.id!==best)n.gold=0}}
+      if(this.champ&&this.nations[this.champ].share<.15)this.champ=0;if(!this.champ&&bs>=(this.gt>3600?.08:.28)){this.champ=best;for(const n of this.nations)if(n&&n.id!==best)n.gold=0}}
     for(const m of this.marches)m.t+=dt;
     if(this.missiles.length){for(const q of this.missiles)q.t+=dt;const done=this.missiles.filter(q=>q.t>=q.dur);if(done.length){this.missiles=this.missiles.filter(q=>q.t<q.dur);for(const q of done)this.missileLand(q)}}
     const arr=this.marches.filter(m=>m.t>=m.dur);

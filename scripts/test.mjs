@@ -16,7 +16,7 @@ const dist=(a,b)=>Math.hypot(wdx(a.cx,b.cx),a.cy-b.cy);
  t('não constrói 2x',!g.build(a,'silo'));
  const f=g.regEntry(a)[3];t('flags silo/aa/radar',(f&8)&&(f&16)&&(f&32));
  const d=g.dump(),g2=mk();g2.load(d);t('persistência das construções',g2.regions[a.id].silo&&g2.regions[a.id].aa&&g2.regions[a.id].radar);
- const b=g.regions.find(r=>r.nat===a.nat&&r!==a);n.gold=100;const a0=b.armies;g.recruit(b);t('recrutar +10 por 30 de ouro',b.armies===a0+RECRUIT.n&&Math.round(n.gold)===100-RECRUIT.n*RECRUIT.gold)}
+ const b=g.regions.find(r=>r.nat===a.nat&&r!==a);n.gold=100;const a0=b.armies;g.recruit(b);const rn=g.recruitN(b);t('recrutar proporcional à população',b.armies===a0+rn&&Math.round(n.gold)===100-rn*RECRUIT.gold)}
 // mísseis
 {const g=mk({bots:false}),[a,b]=pair(g),A=g.nations[a.nat],B=g.nations[b.nat];A.gold=5000;a.silo=true;
  b.fort=b.port=b.rail=true;
@@ -49,4 +49,6 @@ const dist=(a,b)=>Math.hypot(wdx(a.cx,b.cx),a.cy-b.cy);
  t('fácil: bots não lançam mísseis/aviões',e.ms===0);
  t('difícil: bots lançam mísseis/aviões',h.ms>0)}
 
+// população: setores quase desabitados mobilizam bem mais devagar que os populosos
+{const g=mk({bots:false});const R=g.regions,lo=R.reduce((a,r)=>r.pf<a.pf?r:a),hi=R.reduce((a,r)=>r.pf>a.pf?r:a);t('população: pf mínimo << máximo',lo.pf<hi.pf/10&&g.capOf(lo)<g.capOf(hi)&&g.recruitN(lo)<g.recruitN(hi))}
 console.log(bad?`\n${bad} falha(s), ${ok} ok`:`✔ ${ok} testes passaram`);process.exit(bad?1:0);

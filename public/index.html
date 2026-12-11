@@ -64,6 +64,24 @@ body.light #props .pi{background:rgba(255,255,255,.95);border-color:#9bb6d3;colo
 .card{background:#0b1a2b;border:1px solid #1f3a58;border-radius:14px;padding:26px 30px;width:min(440px,92vw);display:flex;flex-direction:column;gap:14px}
 .card h1{font-size:34px;letter-spacing:.3em;color:#fff;text-align:center}
 .card .sub{text-align:center;color:#7c93ad;margin-top:-8px;font-size:13px}
+.mopts{display:contents}.mgrid{display:flex;flex-direction:column;gap:14px}.mcol{display:flex;flex-direction:column;gap:14px}.mh{display:none}
+@media (min-width:900px){
+  #menuov{background:radial-gradient(ellipse at 50% 20%,#12304f 0%,#061220 70%)}
+  #menuwrap{width:min(1040px,94vw);max-height:94vh;overflow:auto;padding:36px 44px 40px;gap:8px;background:#0b1a2bf2;box-shadow:0 24px 80px #000a}
+  #menuwrap h1{font-size:64px;letter-spacing:.45em;margin:0 0 0 .45em}
+  #menuwrap .sub{font-size:15px;margin:0 0 14px}
+  .mgrid{display:grid;grid-template-columns:1fr 1fr;gap:32px;margin-top:10px}
+  .mcol{background:#0f2236;border:1px solid #1f3a58;border-radius:12px;padding:22px 24px 24px;gap:18px}
+  .mh{display:block;margin:0;font-size:15px;letter-spacing:.2em;text-transform:uppercase;color:#ffd84a;border-bottom:1px solid #1f3a58;padding-bottom:10px}
+  .mcol input.tx{background:#0b1a2b}
+  .mopts{display:grid;grid-template-columns:1fr 1fr;gap:13px 16px}.mopts .seg button{font-size:12px;padding:8px 6px}#mopts-wide{grid-column:1/-1}
+  #mcreate #create{margin-top:auto;padding:15px;font-size:17px}
+  #mplay #showrooms{padding:14px;font-size:16px}
+  #hostinfo{display:flex!important;flex-wrap:wrap;align-items:center;gap:2px 26px;padding:8px 16px;margin:0 0 4px}
+  #hostinfo>div{margin:0!important}#hostinfo .big{font-size:15px}
+  .mgrid{gap:22px}.mcol{padding:18px 22px 20px;gap:13px}
+  #menuwrap{padding:20px 40px 24px;max-height:97vh}#menuwrap h1{font-size:46px}
+}
 .opt{display:flex;flex-direction:column;gap:6px}.opt label{font-size:12px;letter-spacing:.1em;color:#7c93ad;font-weight:700}
 .seg{display:flex;gap:6px}.seg button{flex:1}
 #selbar{position:absolute;left:50%;top:12px;transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:6px;text-align:center;z-index:4;min-width:340px}
@@ -116,6 +134,7 @@ body.light #mini{border-color:#a9c2db}
 .helpcard p,.helpcard li{font-size:13px;color:#b8cbe0}.helpcard ul{padding-left:18px}.helpcard kbd{background:#17304a;border:1px solid #2b4a6c;border-radius:4px;padding:0 5px;font-size:12px;color:#fff}
 body.light{background:#dbe9f5;color:#14263a}
 body.light .panel,body.light .toast,body.light #tip,body.light #ctxmenu{background:#f4f8fcf2;border-color:#a9c2db;color:#14263a}
+body.light .mcol{background:#e6eff8}
 body.light .card{background:#f4f8fc;border-color:#a9c2db}
 body.light .overlay{background:#dbe9f5e6}
 body.light #hud b,body.light #secinfo .t,body.light .rk b,body.light .card h1,body.light .card h2,body.light #endmsg,body.light #loading,body.light #selbar .big,body.light #ctxmenu .ct,body.light .helpcard h2,body.light .awards b,body.light .stt td{color:#0b1a2b}
@@ -185,19 +204,23 @@ body.light #hostinfo{background:#e3f6ec;border-color:#5db187;color:#1d5a3a}body.
     <h1>WAR</h1><div class="sub">conquista de territórios em tempo real · multiplayer</div>
     <div id="menumsg" style="text-align:center;color:#ffd84a;font-size:13px"></div>
     <div id="hostinfo" style="display:none"></div>
+  <div class="mgrid"><div class="mcol" id="mplay"><h3 class="mh">Jogar</h3>
     <div class="opt"><label>SEU NOME</label><input id="pname" class="tx" maxlength="16" placeholder="Jogador"></div>
     <button id="showrooms" style="padding:11px">Entrar em sala já existente</button>
     <div class="seg"><button id="showrank" class="alt">🏆 Ranking</button><button id="showhelp" class="alt">❓ Como jogar</button></div>
     <div class="opt"><label>SEUS GRÁFICOS <span style="font-weight:400;letter-spacing:0">(só neste dispositivo, cada jogador escolhe o seu)</span> <span id="gfxauto" style="font-weight:400;letter-spacing:0"></span></label><div class="seg gfxseg"><button class="alt" data-g="baixo">Baixo</button><button class="alt" data-g="medio">Médio</button><button class="alt" data-g="alto">Alto</button></div></div>
     <div class="opt"><label>ENTRAR POR CÓDIGO</label><div style="display:flex;gap:6px"><input id="code" class="tx" maxlength="12" placeholder="código da sala"><button id="joincode">Entrar</button></div></div>
-    <hr style="border:0;border-top:1px solid #1f3a58;width:100%">
-    <div class="opt"><label>CRIAR SALA</label><input id="roomName" class="tx" value="Sala de guerra" maxlength="24"></div>
+  </div><div class="mcol" id="mcreate"><h3 class="mh">Criar sala</h3>
+    <div class="opt"><label>NOME DA SALA</label><input id="roomName" class="tx" value="Sala de guerra" maxlength="24"></div>
+    <div class="mopts">
     <div class="opt"><label>NÉVOA DE GUERRA</label><div class="seg" id="fogSeg"><button class="alt on" data-f="0">Desligada</button><button class="alt" data-f="1">Ligada (tropas inimigas ocultas)</button></div></div>
     <div class="opt"><label>BOTS</label><div class="seg" id="botSeg"><button class="alt on" data-b="1">Completar nações</button><button class="alt" data-b="0">Nações neutras</button></div></div>
     <div class="opt"><label>DIFICULDADE DOS BOTS</label><div class="seg" id="diffSeg"><button class="alt" data-d="easy">Fácil</button><button class="alt on" data-d="med">Médio</button><button class="alt" data-d="hard">Difícil</button></div></div>
     <div class="opt"><label>MODO DE JOGO</label><div class="seg" id="modeSeg"><button class="alt on" data-m="0">Normal</button><button class="alt" data-m="1">Só bots (assistir até 100%)</button></div></div>
+    </div>
     <div class="opt"><label>META DE VITÓRIA: <span id="goalv">40</span>% DO MUNDO</label><input type="range" id="goal" min="25" max="80" value="40"></div>
     <button id="create" style="padding:12px;font-size:16px">Criar sala</button>
+  </div></div>
   </div>
 </div>
 <div id="roomsov" class="overlay"><div class="card"><h2 style="color:#fff;font-size:18px">Salas abertas</h2><div id="rooms"></div><button id="closerooms" class="alt">Voltar</button></div></div>

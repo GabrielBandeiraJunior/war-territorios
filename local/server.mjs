@@ -39,10 +39,15 @@ const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=
 function asset(name){
   try{if(sea)return Buffer.from(sea.getRawAsset?sea.getRawAsset(name):sea.getAsset(name))}catch{}
   try{return fs.readFileSync(path.join(PUB,name))}catch{return null}}
+/* ---- modo ao vivo (--live): recarrega o navegador sozinho quando algo em public/ muda ---- */
+const LIVE=process.argv.includes('--live');const liveClients=new Set();
+if(LIVE){let t;try{fs.watch(PUB,{recursive:true},()=>{clearTimeout(t);t=setTimeout(()=>{for(const r of liveClients)r.write('data: reload\n\n')},150)})}catch(e){console.error('fs.watch falhou',e)}
+  setInterval(()=>{for(const r of liveClients)r.write(': ping\n\n')},20000)}
+const LIVE_JS='<script>new EventSource("/__live").onmessage=()=>location.reload()</script>';
 function serveStatic(req,res){
   let p=new URL(req.url,'http://x').pathname;if(p==='/')p='/index.html';
   const name=p.slice(1);if(!/^[\w.-]+\.(html|js|png|ico|webmanifest)$/.test(name))return false;
-  const b=asset(name);if(!b)return false;
+  let b=asset(name);if(!b)return false;if(LIVE&&name==='index.html')b=Buffer.from(b.toString().replace('</body>',LIVE_JS+'</body>'));
   res.writeHead(200,{'content-type':TYPES[path.extname(name)]||'application/octet-stream','cache-control':'no-cache'});res.end(b);return true}
 
 async function toNode(r,res){res.writeHead(r.status,Object.fromEntries(r.headers));res.end(Buffer.from(await r.arrayBuffer()))}
@@ -52,6 +57,7 @@ const server=http.createServer(async(req,res)=>{
     const u=new URL(req.url,'http://x');
     if(u.pathname==='/api/serverinfo'){res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});
       res.end(JSON.stringify({local:true,port:PORT,addrs:addrs()}));return}
+    if(LIVE&&u.pathname==='/__live'){res.writeHead(200,{'content-type':'text/event-stream','cache-control':'no-store',connection:'keep-alive'});res.write('retry: 1000\n\n');liveClients.add(res);req.on('close',()=>liveClients.delete(res));return}
     if(req.method==='GET'&&serveStatic(req,res))return;
     const chunks=[];for await(const c of req)chunks.push(c);
     const body=chunks.length?Buffer.concat(chunks):undefined;

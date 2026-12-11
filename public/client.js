@@ -37,7 +37,7 @@ setInterval(()=>{if(!AU.mus||!AU.ctx||document.hidden)return;const t=AU.ctx.curr
 addEventListener('pointerdown',()=>{if(AU.sfx||AU.mus)auCtx()},{once:true});
 let S=4,FW=W*S,FH=H*S,NF=FW*FH;
 const $=q=>document.querySelector(q),sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const COST={rail:40,fort:90,port:70,silo:120,aa:100,radar:80,air:110},AIR={R:55,cost:{b:60,s:25},max:6},MISS={cost:40,R:60,AAR:30,radarR:35,max:4},missiles=[],RECRUIT={n:10,gold:3},SZ=30;
+const COST={rail:40,fort:90,port:70,silo:120,aa:100,radar:80,air:110},AIR={R:55,cost:{b:60,s:25},max:6},MISS={cost:40,R:60,AAR:30,radarR:35,max:4},missiles=[],RECRUIT={n:10,gold:3},SZ=30,recN=r=>Math.max(2,Math.round(RECRUIT.n*Math.min(1.5,Math.max(.2,r.pf))));
 let NN=0,regions=[],nations=[],natBox=[],totalLand=0,style='pixels',spectOnly=false;
 const LAND=new Uint16Array(W*H),reg=new Int16Array(W*H),disp=new Uint16Array(W*H);
 let warpX=null,warpY=null;
@@ -689,14 +689,14 @@ function updSector(){
   const n=nations[r.nat],mine=r.nat===humanNat;
   let h=`<div class="t"><span class="dot" style="background:${n.color}"></span>${n.name} · ${rn(r)}${n.pl?` · 👤 ${n.pl}`:n.bot?' · 🤖':''}</div>
   ${r.cap?`<div style="color:#ffd84a">★ Capital${r.capName?' · '+r.capName:''} <small style="color:#8aa2bd">(+ouro, +tropas; perdê-la custa 25% das tropas e metade do ouro)</small></div>`:''}
-  ${r.coastal||r.fg?`<div>${[r.coastal?'litoral':'',r.fg?'🌫 fora de visão':''].filter(Boolean).join(' · ')}</div>`:''}
+  <div>👥 ~${r.pop>=1?r.pop.toFixed(r.pop<10?1:0):r.pop>=.01?Math.round(r.pop*1000)+' mil':'quase desabitado'}${r.pop>=1?' mi':''} · mobilização ${r.pf<.3?'muito lenta':r.pf<.7?'lenta':r.pf<1.3?'normal':'rápida'}${r.coastal?' · litoral':''}${r.fg?' · 🌫 fora de visão':''}</div>
   <div style="font-size:12px;color:#8aa2bd">${r.rail?'🚆 Trilho ':''}${r.fort?'🛡 Fortaleza ':''}${r.port?'⚓ Porto ':''}${r.silo?'🚀 Silo ':''}${r.aa?'📡 Antiaéreo ':''}${r.radar?'📻 Radar ':''}${r.air?'🛫 Aeroporto':''}${!r.rail&&!r.fort&&!r.port&&!r.silo&&!r.aa&&!r.radar&&!r.air?'Sem construções':''}</div>`;
   if(!mine&&humanNat&&!spectOnly){const bs=nations[humanNat].secs.filter(s=>s.air);if(bs.length){const dm=Math.min(...bs.map(s=>Math.hypot(wdx(s.cx,r.cx),s.cy-r.cy))),ok=dm<=AIR.R,g2=Math.floor(myGold),ally=allied(r.nat,humanNat);
     h+=`<div class="row"><button data-air="b" ${!ok||ally||g2<AIR.cost.b?'disabled':''} title="Mata até 40% das tropas (máx. 25). Antiaéreo pode abater.">✈ Bombardear ${AIR.cost.b}</button><button data-air="s" ${!ok||g2<AIR.cost.s?'disabled':''} title="Revela os setores ao redor por 25 s">🕵 Espionar ${AIR.cost.s}</button></div>${ok?'':`<div style="font-size:11px;color:#7c93ad">Fora do alcance do aeroporto (${Math.round(dm)} > ${AIR.R}).</div>`}`}}
   if(!mine&&humanNat&&!spectOnly&&!allied(r.nat,humanNat)){const sil=nations[humanNat].secs.filter(s=>s.silo);if(sil.length){const dm=Math.min(...sil.map(s=>Math.hypot(wdx(s.cx,r.cx),s.cy-r.cy)));const ok=dm<=MISS.R,rd=sil.some(s=>(s.cd||0)<=gt&&Math.hypot(wdx(s.cx,r.cx),s.cy-r.cy)<=MISS.R);
     h+=`<div class="row"><button data-ms ${!ok||!rd||Math.floor(myGold)<MISS.cost?'disabled':''} title="Destrói as construções do setor (antiaéreo inimigo pode abater). Alcance ${MISS.R}.">🚀 Lançar míssil ${MISS.cost}</button></div><div style="font-size:11px;color:#7c93ad">${ok?(rd?'Alvo dentro do alcance.':'Silo recarregando…'):'Fora do alcance do seu silo mais próximo ('+Math.round(dm)+' > '+MISS.R+').'}</div>`}}
   if(mine){const g=Math.floor(myGold);
-    h+=`<div class="row"><button data-rc ${g<RECRUIT.gold?'disabled':''} title="Compra até ${RECRUIT.n} tropas para este setor (${RECRUIT.gold} de ouro cada, sem limite por setor)">⚔ Recrutar +${RECRUIT.n} tropas · ${RECRUIT.n*RECRUIT.gold} ouro</button></div>`+
+    h+=`<div class="row"><button data-rc ${g<RECRUIT.gold?'disabled':''} title="Compra tropas para este setor (${RECRUIT.gold} de ouro cada, sem limite por setor). Setores mais populosos recrutam mais por clique.">⚔ Recrutar +${recN(r)} tropas · ${recN(r)*RECRUIT.gold} ouro</button></div>`+
     `<div class="row">`+
       `<button data-b="rail" ${r.rail||g<COST.rail?'disabled':''}>Trilho ${COST.rail}</button>`+
       `<button data-b="fort" ${r.fort||g<COST.fort?'disabled':''}>Fortaleza ${COST.fort}</button>`+

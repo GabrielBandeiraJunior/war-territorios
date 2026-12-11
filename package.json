@@ -1,1 +1,16 @@
-{"name":"war-multiplayer","private":true,"version":"1.0.0","type":"module","scripts":{"dev":"wrangler dev","deploy":"node scripts/stamp.mjs && wrangler deploy","ship":"node scripts/ship.mjs","test":"node scripts/test.mjs"},"devDependencies":{"wrangler":"^4"}}
+{
+  "name": "war-multiplayer",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "node scripts/stamp.mjs && wrangler deploy",
+    "ship": "node scripts/ship.mjs",
+    "test": "node scripts/test.mjs",
+    "live": "node local/live.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}
