@@ -94,6 +94,12 @@ export class Game{
     const m={id:this.mid++,from:a.id,to:b.id,n,nat:a.nat,t:0,dur:Math.max(.5,dd/(!a.adj.includes(b.id)?9:14))};
     this.marches.push(m);this.mk.push([m.id,m.from,m.to,m.n,m.nat,+m.dur.toFixed(2)]);return true;
   }
+  retreat(nat,toId){ // recuar: as tropas que atacam esse setor voltam para o setor de origem (ou um vizinho seu)
+    const R=this.regions,to=R[toId];if(!to)return false;let back=0;
+    for(let i=this.battles.length-1;i>=0;i--){const b=this.battles[i];if(b.to!==toId||b.nat!==nat||b.n<1)continue;
+      let o=R[b.from];if(!o||o.nat!==nat)o=to.adj.map(j=>R[j]).filter(x=>x.nat===nat).sort((x,y)=>y.armies-x.armies)[0]||this.nations[nat].secs[0];
+      if(!o)continue;o.armies+=b.n;back+=b.n;this.battles.splice(i,1)}
+    if(back>0)this.emit([nat],{t:'lg',x:`Tropas recuaram de ${rn(to)} (${back})`});return back>0}
   arrive(m){
     const R=this.regions,a=R[m.from],r=R[m.to];this.ar.push(m.id);
     if(r.nat===m.nat){r.armies+=m.n;return}

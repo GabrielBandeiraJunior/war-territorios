@@ -32,4 +32,6 @@ const pair=g=>{for(const a of g.regions)for(const i of a.adj)if(g.regions[i].nat
 {const g=mk(),[a]=pair(g),n=g.nations[a.nat];n.rp=1e5;for(let i=0;i<6;i++)g.buyTech(n.id,'m');t('tech trava no nível 3',g.tl(n,'m')===3);const r=n.rp;g.buyTech(n.id,'m');t('sem cobrar além do máx',n.rp===r)}
 // 12 míssil/avião contra aliado/paz
 {const g=mk(),[a,b]=pair(g),n=g.nations[a.nat];n.gold=1e4;a.silo=true;g.ally(a.nat,b.nat);t('míssil em aliado recusado',!g.launchMissile(a.nat,b.id))}
+// 13 recuar
+{const g=mk(),[a,b]=pair(g);a.armies=200;g.sendTroops(a,b,.5);const n0=g.battles.find(x=>x.to===b.id).n;const before=a.armies;t('recuar volta tropas',g.retreat(a.nat,b.id)&&a.armies===before+n0&&!g.battles.some(x=>x.to===b.id&&x.nat===a.nat));t('recuar sem batalha falha',!g.retreat(a.nat,b.id));g.step(2)}
 console.log(bad?`✘ ${bad}`:'✔ lógica ok');
