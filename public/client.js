@@ -1334,6 +1334,10 @@ $('#specbtn').onclick=()=>{spectOnly=!spectOnly;send({t:'spec',v:spectOnly?1:0})
 document.querySelectorAll('.gfxseg button').forEach(b=>b.onclick=()=>applyGfx(b.dataset.g,true));$('#copy').onclick=()=>copyText($('#link').textContent);
 /* ---------- tema, tela cheia, ajuda, ranking ---------- */
 let mapTheme='classico';try{const v=localStorage.getItem('war_mtheme');mapTheme=v==='atlas'||v==='terreno'?v:'classico'}catch{}
+let layout='padrao',uiTheme='azul';try{layout=localStorage.getItem('war_layout')||'padrao';uiTheme=localStorage.getItem('war_ui')||'azul'}catch{}
+function setLayout(v){if(!['padrao','compacto','esp','foco'].includes(v))v='padrao';layout=v;for(const k of['compacto','esp','foco'])document.body.classList.toggle('lay-'+k,v===k);document.querySelectorAll('.laysel button').forEach(b=>b.classList.toggle('on',b.dataset.lay===v));try{localStorage.setItem('war_layout',v)}catch{}try{resize()}catch{}}
+function setUiTheme(v){if(!['azul','mil','car'].includes(v))v='azul';uiTheme=v;for(const k of['mil','car'])document.body.classList.toggle('ui-'+k,v===k);document.querySelectorAll('.uisel button').forEach(b=>b.classList.toggle('on',b.dataset.ui===v));try{localStorage.setItem('war_ui',v)}catch{}}
+document.querySelectorAll('.laysel button').forEach(b=>b.onclick=()=>setLayout(b.dataset.lay));document.querySelectorAll('.uisel button').forEach(b=>b.onclick=()=>setUiTheme(b.dataset.ui));setLayout(layout);setUiTheme(uiTheme);
 function setMapTheme(t){mapTheme=t==='atlas'||t==='terreno'?t:'classico';document.body.classList.toggle('tt-atlas',mapTheme==='atlas');document.body.classList.toggle('tt-terreno',mapTheme==='terreno');document.querySelectorAll('#mtheme button,.mtsel button').forEach(b=>b.classList.toggle('on',b.dataset.mt===mapTheme));try{localStorage.setItem('war_mtheme',mapTheme)}catch{}try{updLegend()}catch{}
   if(worldReady){buildOcean();if(natRGB&&natRGB.length){natRGB=nations.map(n=>n?packColor(n.color):0);if(fDisp){buildTerShade();pixRow=0}}}mapDirty=true}
 document.querySelectorAll('#mtheme button,.mtsel button').forEach(b=>b.onclick=()=>{if(viewMode==='terrain')setView('normal');setMapTheme(b.dataset.mt)});
