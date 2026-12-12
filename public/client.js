@@ -335,11 +335,11 @@ function votePix(u,v){
     if(sr>bw){bw=sr;br=vIds[a]}if(sd>bdw){bdw=sd;bdn=vDs[a]}}
   vr=br;vd=bdn}
 // tema "Terrenos": a cor do chão vem do terreno do setor, com um tom leve da nação por cima
-const TERC=[[196,200,140],[74,128,70],[148,120,96],[226,196,120],[222,234,240]];
+const TERC=[[190,214,104],[34,116,58],[150,112,84],[234,190,96],[214,232,248]]; // uma cor bem distinta por terreno: planície, floresta, montanha, deserto, tundra
 const terMix=(t,c)=>{const k=.3,cr=c&255,cg=c>>>8&255,cb=c>>>16&255;return(0xff000000|((t[2]*(1-k)+cb*k|0)<<16)|((t[1]*(1-k)+cg*k|0)<<8)|(t[0]*(1-k)+cr*k|0))>>>0};
 function pixColor(u,v){
   const p=v*FW+u;if(!fLand[p])return 0;
-  const d=fDisp[p],r=fReg[p];let base=d?natRGB[d]:C_LAND;if(mapTheme==='terreno'&&d&&r>=0)base=terMix(TERC[regions[r].ter],base);if(shadeF){const sv=shadeF[p];if(sv)base=lit(base,sv)}if(fogOn&&r>=0&&regions[r].fg)base=darken(base,.5);
+  const d=fDisp[p],r=fReg[p];let base=d?natRGB[d]:C_LAND;if(mapTheme==='terreno'&&d&&r>=0){const t=TERC[regions[r].ter];base=(0xff000000|(t[2]<<16)|(t[1]<<8)|t[0])>>>0} // mapa de terreno: cor pura do terreno (sem misturar com a cor do país nem escurecer)if(shadeF&&mapTheme!=='terreno'){const sv=shadeF[p];if(sv)base=lit(base,sv)}if(fogOn&&r>=0&&regions[r].fg)base=darken(base,.5);
   let nat=false,prov=false;
   for(let k=0;k<4;k++){let q;
     if(k===0){if(u===0)continue;q=p-1}else if(k===1){if(u===FW-1)continue;q=p+1}else if(k===2){if(v===0)continue;q=p-FW}else{if(v===FH-1)continue;q=p+FW}
@@ -613,7 +613,8 @@ function stepFx2(dt){const now=performance.now();
 let viewMode='normal',prevTheme=null;
 const VMS=['normal','terrain','build','troops'],VIC={normal:'🗺',terrain:'⛰',build:'🏗',troops:'📈'},VNM={normal:'Mapa normal',terrain:'Terrenos',build:'Construções',troops:'Crescimento das tropas'};
 const BLD=[['fab','🏭','Fábrica'],['uni','🎓','Universidade'],['fort','🛡','Fortaleza'],['port','⚓','Porto'],['rail','🚆','Ferrovia'],['silo','🚀','Silo'],['aa','📡','Antiaéreo'],['radar','📻','Radar'],['air','🛫','Base aérea']];
-function legendHtml(){if(viewMode==='terrain'||(viewMode==='normal'&&mapTheme==='terreno'))return TER.map((t,i)=>`<span><i style="background:rgb(${TERC[i].join(',')})"></i>${t.n}</span>`).join('');
+const pctS=v=>{const p=Math.round((v-1)*100);return p===0?'normal':(p>0?'+':'−')+Math.abs(p)+'%'};
+function legendHtml(){if(viewMode==='terrain'||(viewMode==='normal'&&mapTheme==='terreno'))return '<span class="tlh"><b>Cada cor é um tipo de terreno.</b> <b>Defesa</b> = vantagem de quem defende · <b>Marcha</b> = velocidade das tropas · <b>Ouro</b> = produção do setor.</span>'+TER.map((t,i)=>{const ef=[t.def!==1?'defesa '+pctS(t.def):'',t.mv!==1?'marcha '+pctS(t.mv):'',t.eco!==1?'ouro '+pctS(t.eco):''].filter(Boolean).join(' · ')||'sem bônus nem penalidade';return `<span class="tli"><i style="background:rgb(${TERC[i].join(',')})"></i><b>${t.n}</b> ${ef}</span>`}).join('');
   if(viewMode==='build'){const mine=humanNat?nations[humanNat].secs:[];return BLD.map(([k,ic,nm])=>`<span>${iconImg(k,16)} ${nm}${humanNat?` <b>${mine.filter(r=>r[k]).length}</b>`:''}</span>`).join('')+'<span class="muted">· números = suas construções</span>'}
   if(viewMode==='troops')return '<span>perdendo</span><span class="grad"></span><span>crescendo</span><span class="muted">· tropas por segundo em cada setor</span>';return ''}
 function updLegend(){const el=$('#terleg'),h=legendHtml();if(el.parentNode!==$('#secinfo'))$('#secinfo').appendChild(el);el.innerHTML=h;el.classList.toggle('on',!!h);document.body.classList.toggle('vleg',!!h);requestAnimationFrame(()=>document.documentElement.style.setProperty('--vlh',(h?el.offsetHeight+8:30)+'px'))}
