@@ -11,6 +11,7 @@ export const TECH={ // árvore de tecnologia (3 níveis por ramo): custo em pont
   a:{name:'Antiaéreo',cost:[60,140,260],R:[30,38,46,55],chance:[0,.05,.1,.15]}};
 export const DAMG={bomb:.35,missile:.55,recover:.1,mul:.7,cost:60}; // dano por bombardeio: produção cai até -70%; recupera 10%/min sozinho; reconstruir custa ouro
 export const REF={round:.012,bomb:.03,missile:.08,conq:.1,keep:.6,flee:.7,min:.15,max:1.5}; // refugiados: fração da população que foge, mínimo/máximo em relação à população original
+export const REV={rate:[1/25,1/75,0],assim:1800,indep:300,warn:.5,alert:.8,garr:.45,garrHalf:.75,fort:.65,ally:.3,cap:[18,.6,35,.8],calm:90,pacCost:50,pacCut:.4,rebArmy:8}; // revoltas (branch futuro): descontentamento/s por afinidade [longe, vizinho, natal]; assimilação em 30 min; independência após 5 min de revolta
 export const PACT={t:360,bonus:.1,max:3}; // acordo comercial: +10% de ouro para cada lado (até 3 acordos), dura 6 min
 export const AIR={R:55,spd:40,cd:12,cost:{b:60,s:25},chance:.7,spyDur:25,spyR:14,kill:.4,maxKill:25,max:6}; // aeroporto lança bombardeiros (b) e aviões espiões (s)
 export const MISS={cost:40,R:60,AAR:30,cd:25,spd:25,chance:.8,max:4,win:60,radarR:35}; // míssil: custo, alcance máx. (células), alcance do antiaéreo, recarga do silo (s), velocidade, chance de abate
@@ -25,8 +26,10 @@ export class Game{
     const w=genWorld(seed);this.w=w;this.regions=w.regions;this.nations=w.nations;this.NN=w.NN;this.totalLand=w.totalLand;this.cs=w.cs;
     this.gt=0;this.marches=[];this.missiles=[];this.battles=[];this.mid=1;this.mk=[];this.ar=[];this.pend=new Map();this.allyExp=new Map();this.trades=new Map();this.tid=1;
     this.truces=new Map();this.emb=new Map();this.aidCd=new Map();this.pacts=new Map();this.popD=new Set();this.initStats();this.econAcc=0;this.winAcc=0;this.started=false;this.over=false;
-    this.last=new Int32Array(this.regions.length*7).fill(-9);
+    this.last=new Int32Array(this.regions.length*7).fill(-9);this.revInit();
   }
+  revInit(){this.gone=new Set();this.rvs={rev:0,indep:0,join:0,retake:0,noslot:0};for(const n of this.nations)if(n)n.born=false;
+    for(const r of this.regions){r.home=r.nat;r.aff=2;r.rev=0;r.cAge=0;r.rebel=false;r.rebT=0;r.calm=0;r.prev=0;r.temper=1;r.warned=0}}
   emit(nats,m){this.hooks.emit(nats,m)}
   initStats(){this.st=this.nations.map(n=>n?{conq:0,lost:0,kills:0,dead:0,gold:0,peak:0}:null)}
   peace(a,b){return a===b||this.nations[a].allies.has(b)||(this.truces.get(this.allyKey(a,b))||0)>this.gt}
@@ -34,7 +37,7 @@ export class Game{
   start(){
     this.started=true;this.gt=0;
     this.allyExp.clear();this.trades.clear();this.truces.clear();this.emb.clear();this.aidCd.clear();this.initStats();
-    this.pacts.clear();
+    this.pacts.clear();this.revInit();
     for(const n of this.nations){if(!n)continue;n.gold=0;n.rp=0;n.tech={m:0,r:0,a:0};n.allies.clear();n.aiT=2+Math.random()*4;n.lastProp=-99}
     for(const r of this.regions){r.armies=6;r.acc=Math.random();r.sg=null;r.dam=0;r.occ=0;r.fab=false;r.uni=false;r.pop=r.pop0;r.pf=pfOf(r.pop);r.popS=r.pop}
     this.refreshAI();this.shares();
@@ -45,9 +48,9 @@ export class Game{
     return Math.max(0,Math.min(.97,Math.max(1-r.armies/s.D0,att>0?att/(att+r.armies):0)))}
   /* ----- ações ----- */
   setOwner(r,nid){
-    const old=this.nations[r.nat];old.secs.splice(old.secs.indexOf(r),1);old.cells-=r.cells.length;
+    const old=this.nations[r.nat];old.secs.splice(old.secs.indexOf(r),1);old.cells-=r.cells.length;r.rebel=false;
     r.nat=nid;const n=this.nations[nid];n.secs.push(r);n.cells+=r.cells.length;
-    if(!old.secs.length&&old.alive){old.alive=false;
+    if(!old.secs.length&&old.alive){old.alive=false;this.gone.add(old.id);
       for(const a of[...old.allies])this.breakAlly(old.id,a,true);
       this.emit(null,{t:'lg',x:`${old.name} foi eliminada`});
       if(old.human){const h=old.human;old.human=0;this.hooks.elim(old.id,h)}
@@ -81,14 +84,17 @@ export class Game{
   damage(r,d){r.dam=Math.min(.9,(r.dam||0)+d)}
   reconCost(r){return Math.ceil(DAMG.cost*(r.dam||0)*sizeF(r))}
   reconstruct(r){const n=this.nations[r.nat];if(!n||!r.dam||r.dam<.03)return false;const c=this.reconCost(r);if(n.gold<c)return false;n.gold-=c;r.dam=0;return true}
-  prodMul(r){const o=r.occ>0?OCC.mul+(1-OCC.mul)*(1-r.occ/OCC.t):1;return o*(1-DAMG.mul*(r.dam||0))} // ocupação e danos reduzem a produção
+  prodMul(r){if(r.rebel)return 0;const o=r.occ>0?OCC.mul+(1-OCC.mul)*(1-r.occ/OCC.t):1;return o*(1-DAMG.mul*(r.dam||0))} // ocupação e danos reduzem a produção
   sendTroops(a,b,p,abs){ // abs: quantidade exata de tropas (modo 'quantidade'); senão porcentagem
     const R=this.regions,n=abs!==undefined?Math.min(abs,Math.floor(a.armies-1)):Math.floor((a.armies-1)*p);if(!(n>=1)||!Number.isFinite(n))return false;
-    if(b.nat===a.nat){
+    if(a.rebel)return false; // setor em revolta não envia tropas
+    const reb=!!(b.rebel&&b.nat===a.nat); // retomar um setor seu em revolta é uma batalha
+    if(b.nat===a.nat&&!reb){
       if(this.railConnected(a,b)){a.armies-=n;b.armies+=n;return true}
       if(!linkOk(R,a,b))return false;
-    }else{if(!linkOk(R,a,b)||this.peace(a.nat,b.nat))return false;this.breakPact(a.nat,b.nat)}
-    if(b.nat!==a.nat&&a.adj.includes(b.id)){ // ataque a setor inimigo vizinho: a luta começa NA HORA, na fronteira (sem marchar até o centro)
+    }else if(reb){if(!linkOk(R,a,b))return false}
+    else{if(!linkOk(R,a,b)||this.peace(a.nat,b.nat))return false;this.breakPact(a.nat,b.nat)}
+    if((b.nat!==a.nat||reb)&&a.adj.includes(b.id)){ // ataque a setor inimigo vizinho: a luta começa NA HORA, na fronteira (sem marchar até o centro)
       a.armies-=n;const ex=this.battles.find(x=>x.to===b.id&&x.nat===a.nat);if(ex)ex.n+=n;else this.battles.push({from:a.id,to:b.id,n,nat:a.nat,timer:ROUND});return true}
     a.armies-=n;const dd=Math.hypot(wdx(a.cx,b.cx),a.cy-b.cy);
     const m={id:this.mid++,from:a.id,to:b.id,n,nat:a.nat,t:0,dur:Math.max(.5,dd/((!a.adj.includes(b.id)?9:14)*TER[b.ter].mv))};
@@ -102,16 +108,17 @@ export class Game{
     if(back>0)this.emit([nat],{t:'lg',x:`Tropas recuaram de ${rn(to)} (${back})`});return back>0}
   arrive(m){
     const R=this.regions,a=R[m.from],r=R[m.to];this.ar.push(m.id);
-    if(r.nat===m.nat){r.armies+=m.n;return}
+    if(r.nat===m.nat&&!r.rebel){r.armies+=m.n;return}
     if(m.aid&&this.allied(r.nat,m.nat)){r.armies+=m.n;return}
-    if(this.peace(r.nat,m.nat)){if(a.nat===m.nat)a.armies+=m.n;return}
+    if(r.nat!==m.nat&&this.peace(r.nat,m.nat)){if(a.nat===m.nat)a.armies+=m.n;return}
     const ex=this.battles.find(b=>b.to===r.id&&b.nat===m.nat);
     if(ex)ex.n+=m.n;else this.battles.push({from:m.from,to:r.id,n:m.n,nat:m.nat,timer:0});
   }
   conquer(b,r){
-    const att=b.nat,prev=r.nat;this.st[att].conq++;this.st[prev].lost++;
+    if(r.rebel&&r.nat===b.nat){this.retake(b,r);return}
+    const att=b.nat,prev=r.nat,aff=this.affOf(r,att);this.st[att].conq++;this.st[prev].lost++;
     const loot=Math.round(OCC.loot*Math.min(1.6,.4+r.pf*.6)*sizeF(r)),P0=this.nations[prev],take=Math.min(150,Math.floor(P0.gold*OCC.takeGold));P0.gold-=take;
-    this.setOwner(r,att);r.armies=Math.max(1,b.n);r.acc=0;r.rail=false;r.silo=false;r.aa=false;r.radar=false;r.air=false;r.fab=false;r.uni=false;r.sg=null;r.occ=OCC.t;r.dam=Math.min(r.dam||0,.3);this.refugees(r,REF.conq);
+    this.setOwner(r,att);r.aff=aff;r.rev=0;r.cAge=0;r.calm=0;r.warned=0;r.prev=prev;r.temper=.6+Math.random();r.armies=Math.max(1,b.n);r.acc=0;r.rail=false;r.silo=false;r.aa=false;r.radar=false;r.air=false;r.fab=false;r.uni=false;r.sg=null;r.occ=OCC.t;r.dam=Math.min(r.dam||0,.3);this.refugees(r,REF.conq);
     this.nations[att].gold+=loot+take;this.emit([att],{t:'lg',x:'💰 Saque em '+rn(r)+': +'+(loot+take)+' de ouro (ocupado: rende pouco por 4 min)'});
     this.emit([att],{t:'lg',x:`Você conquistou ${rn(r)} (${this.nations[prev].name})`});
     this.emit([prev],{t:'lg',x:`${this.nations[att].name} tomou ${rn(r)} (${this.nations[prev].name})`});
@@ -127,8 +134,8 @@ export class Game{
     this.battles=this.battles.filter(x=>x.n>0);if(r.sg&&r.sg.own!==r.nat||!this.battles.some(x=>x.to===r.id))r.sg=null}
   resolveRound(b){
     const r=this.regions[b.to];
-    if(r.nat===b.nat){r.armies+=b.n;b.n=0;return}
-    if(this.peace(r.nat,b.nat)){b.n=0;return}
+    if(r.nat===b.nat&&!r.rebel){r.armies+=b.n;b.n=0;return}
+    if(r.nat!==b.nat&&this.peace(r.nat,b.nat)){b.n=0;return}
     if(!r.sg||(r.sg.own!==b.nat&&this.frac(r)===0))r.sg={own:b.nat,D0:Math.max(1,r.armies),t0:this.gt};
     const na=Math.min(3,b.n),nd=Math.min(3,Math.floor(r.armies)),bonus=(r.fort?1:0)-(this.settings.botsOnly&&b.nat===this.leadId?this.leadBonus:0); // modo só bots: o líder ganha vantagem crescente para fechar a partida
     const ra=Array.from({length:na},()=>1+(Math.random()*6|0)).sort((x,y)=>y-x),rd=Array.from({length:nd},()=>1+(Math.random()*6|0)).sort((x,y)=>y-x);
@@ -140,7 +147,7 @@ export class Game{
   // população real: setores populosos mobilizam rápido e comportam mais tropas; os quase desabitados (Sibéria, Saara...) são lentíssimos
   capOf(r){return Math.round(10+16*Math.min(1.5,Math.max(.15,r.pf))+(r.fort?30:0)+(r.rail?6:0)+(r.cap?10:0))}
   recruitN(r){return Math.max(2,Math.round(RECRUIT.n*Math.min(1.5,Math.max(.2,r.pf))))}
-  recruit(r,want){const n=this.nations[r.nat];if(!n||!n.alive)return false;
+  recruit(r,want){const n=this.nations[r.nat];if(!n||!n.alive||r.rebel)return false;
     if(this.settings.botsOnly&&this.champ&&r.nat!==this.champ)return false; // modo só bots: com um campeão, os outros não recrutam
     const u=this.recGold(n),amt=Math.min(RECRUIT.opts.includes(want)?want:this.recruitN(r),Math.floor(n.gold/u+1e-9)); // sem limite de tropas por setor ao recrutar
     if(amt<1)return false;n.gold-=amt*u;r.armies+=amt;return true}
@@ -183,7 +190,7 @@ export class Game{
     const had=r.rail||r.fort||r.port||r.silo||r.aa||r.radar||r.air||r.fab||r.uni;r.rail=r.fort=r.port=r.silo=r.aa=r.radar=r.air=r.fab=r.uni=false;this.damage(r,DAMG.missile);this.refugees(r,REF.missile);
     if(had)this.emit([ms.nat,ms.def],{t:'lg',x:'💥 Míssil de '+this.nations[ms.nat].name+' destruiu as construções de '+this.nations[ms.def].name})}
   build(r,type){const n=this.nations[r.nat];
-    if(!COST[type]||r[type]||(type==='radar'&&!this.tl(n,'r'))||(type==='aa'&&!this.tl(n,'a'))||(type==='aa'&&r.aa)||n.gold<COST[type]||(type==='port'&&!r.coastal))return false;n.gold-=COST[type];r[type]=true;return true}
+    if(r.rebel||!COST[type]||r[type]||(type==='radar'&&!this.tl(n,'r'))||(type==='aa'&&!this.tl(n,'a'))||(type==='aa'&&r.aa)||n.gold<COST[type]||(type==='port'&&!r.coastal))return false;n.gold-=COST[type];r[type]=true;return true}
   allyKey(a,b){return a<b?a*1000+b:b*1000+a}
   ally(a,b){this.nations[a].allies.add(b);this.nations[b].allies.add(a);const e=+(this.gt+ALLY_TIME).toFixed(1);this.allyExp.set(this.allyKey(a,b),e);this.truces.delete(this.allyKey(a,b));
     this.battles=this.battles.filter(x=>!((x.nat===a&&this.regions[x.to].nat===b)||(x.nat===b&&this.regions[x.to].nat===a)));
@@ -293,11 +300,54 @@ export class Game{
     const desc=(s)=>[s.r.length?s.r.length+' setor(es)':'',s.g?s.g+' de ouro':''].filter(Boolean).join(' + ')||'nada';
     this.emit([o.from,o.to],{t:'lg',x:'Troca concluída: '+F.name+' deu '+desc(o.give)+' e recebeu '+desc(o.get)+' de '+T.name});
     this.shares()}
+  /* ----- revoltas (branch futuro) ----- */
+  // afinidade: 2 = terra natal do conquistador; 1 = fazia fronteira com a terra natal dele; 0 = longe / desembarque (maior risco)
+  affOf(r,att){if(r.home===att)return 2;for(const i of r.adj)if(this.regions[i].home===att)return 1;return 0}
+  garrison(r){return Math.max(8,Math.round(this.capOf(r)*.5))}
+  revStep(r,dt){
+    if(this.settings.revolts===false||this.settings.botsOnly)return; // modo só bots (teste de desfecho) não tem revoltas
+    if(r.rebel){r.rebT+=dt;if(r.armies<30){r.acc+=dt*r.pf/9;if(r.acc>=1){r.acc-=1;r.armies+=1}}if(r.rebT>=REV.indep)this.independence(r);return}
+    if(r.calm>0)r.calm=Math.max(0,r.calm-dt);r.cAge+=dt;
+    const n=this.nations[r.nat];if(r.aff>=2||!n||!n.alive)return;
+    if(r.cAge>=REV.assim){if(r.rev>0)r.rev=Math.max(0,r.rev-dt/600);return} // com o tempo o setor se assimila e a agitação cai
+    let rate=REV.rate[r.aff]*r.temper*Math.max(0,1-r.cAge/REV.assim);
+    rate*=r.armies>=this.garrison(r)?REV.garr:r.armies>=this.garrison(r)/2?REV.garrHalf:1; // guarnição
+    if(r.fort)rate*=REV.fort;
+    if(r.prev&&r.prev!==r.nat&&this.nations[r.prev]&&(this.allied(r.nat,r.prev)||this.peace(r.nat,r.prev)))rate*=REV.ally; // aliança/trégua com a nação de origem
+    {let dm=1e9;for(const c of n.secs)if(c.cap)dm=Math.min(dm,Math.hypot(wdx(r.cx,c.cx),r.cy-c.cy));rate*=dm<=REV.cap[0]?REV.cap[1]:dm<=REV.cap[2]?REV.cap[3]:1} // perto da capital
+    if(r.calm>0)rate=0;
+    r.rev=Math.min(1.2,r.rev+rate*dt);
+    if(r.rev>=REV.warn&&!r.warned){r.warned=1;this.emit([r.nat],{t:'lg',x:`⚠ Agitação em ${rn(r)}: o povo não aceita o domínio de ${n.name}. Reforce a guarnição, construa fortaleza ou pacifique (ouro).`})}
+    else if(r.rev<REV.warn-.15)r.warned=0;
+    if(r.rev>=1)this.startRevolt(r)}
+  startRevolt(r){const n=this.nations[r.nat];r.rebel=true;r.rebT=0;r.rev=1;r.armies=Math.max(REV.rebArmy,Math.ceil(r.armies*.8));r.acc=0;r.sg=null;
+    r.rail=r.silo=r.aa=r.radar=r.air=r.fab=r.uni=r.port=false;this.battles=this.battles.filter(x=>!(x.to===r.id&&x.nat===r.nat));this.rvs.rev++;
+    this.emit([r.nat],{t:'lg',x:`🔥 REVOLTA em ${rn(r)}! O setor se rebelou contra ${n.name}: sem ouro, sem recrutar e sem construir. Retome com tropas vizinhas antes que se torne independente.`});this.emit([r.nat],{t:'rv',r:r.id});
+    if(r.prev&&r.prev!==r.nat&&this.nations[r.prev]&&this.nations[r.prev].alive)this.emit([r.prev],{t:'lg',x:`🔥 Revolta contra ${n.name} em ${rn(r)}`})}
+  retake(b,r){r.rebel=false;r.rev=.4;r.cAge=0;r.calm=60;r.warned=0;r.armies=Math.max(1,b.n);r.acc=0;r.sg=null;r.occ=OCC.t;this.rvs.retake++;
+    this.emit([r.nat],{t:'lg',x:`✔ Revolta sufocada em ${rn(r)}`})}
+  pickSlot(r){const nb=new Set();for(const i of r.adj)nb.add(this.nations[this.regions[i].nat].color);
+    const cand=this.nations.filter(n=>n&&!n.alive&&!n.secs.length&&!n.human),g=cand.filter(n=>this.gone.has(n.id)),pool=g.length?g:cand,ok=pool.filter(n=>!nb.has(n.color));
+    const arr=ok.length?ok:pool;return arr.length?arr[(Math.random()*arr.length)|0]:null}
+  independence(r){const old=this.nations[r.nat],R=this.regions;let into=null;
+    for(const i of r.adj){const o=this.nations[R[i].nat];if(o&&o.born&&o.alive&&o.id!==r.nat){into=o;break}}
+    const nn=into||this.pickSlot(r);if(!nn){r.rebT=REV.indep-30;this.rvs.noslot++;return} // sem vaga para nação nova: a revolta continua
+    const prev=r.nat;
+    if(!into){nn.alive=true;nn.born=true;nn.gold=40;nn.rp=0;nn.tech={m:0,r:0,a:0};nn.allies.clear();nn.lastProp=-99;nn.aiT=2+Math.random()*4;nn.human=0}
+    this.setOwner(r,nn.id);r.home=nn.id;r.aff=2;r.rev=0;r.cAge=0;r.rebT=0;r.rebel=false;r.calm=0;r.armies=Math.max(10,r.armies);r.sg=null;
+    this.refreshAI();if(into)this.rvs.join++;else this.rvs.indep++;
+    this.emit(null,{t:'lg',x:into?`🏴 ${rn(r)} juntou-se a ${nn.name}, que se separou de ${old.name}`:`🏴 ${nn.name} declarou independência de ${old.name} (${rn(r)})!`});
+    if(!into&&this.nations[prev].alive&&!this.peace(nn.id,prev))this.truce(nn.id,prev)}
+  pacify(nid,rid){const r=this.regions[rid],n=this.nations[nid];if(!r||!n||r.nat!==nid||r.rebel||r.rev<.15)return false;
+    const c=Math.ceil(REV.pacCost*sizeF(r));if(n.gold<c)return false;n.gold-=c;r.rev=Math.max(0,r.rev-REV.pacCut);r.calm=REV.calm;r.warned=0;return true}
   /* ----- IA ----- */
   get D(){return DIFF[this.settings.diff]||DIFF.med} // dificuldade dos bots (fácil/médio/difícil; médio = comportamento original)
   // Como um jogador: a cada "decisão" o bot faz UMA única ação (um ataque, uma movimentação, uma construção, um míssil...), nunca várias ao mesmo tempo.
   aiAct(n){
     const D=this.D,R=this.regions,secs=n.secs;if(!secs.length)return;
+    if(secs.some(x=>x.rebel||x.rev>=.4)&&Math.random()<.6){ // reage a revoltas: retoma rebeldes, pacifica e reforça a guarnição
+      for(const x of secs)if(x.rebel){const a=x.adj.map(i=>R[i]).filter(y=>y.nat===n.id&&!y.rebel&&y.armies>=x.armies*1.3+4).sort((p,q)=>q.armies-p.armies)[0];if(a&&this.sendTroops(a,x,.8))return}
+      const w=secs.filter(x=>!x.rebel&&x.rev>=.4).sort((p,q)=>q.rev-p.rev)[0];if(w){if(this.pacify(n.id,w.id))return;if(w.armies<this.garrison(w)&&this.recruit(w))return}}
     const attack=()=>{const c=[];
       for(const a of secs){if(a.armies<5)continue;
         for(const id of reach(R,a)){const d=R[id];if(this.peace(d.nat,n.id))continue;
@@ -353,7 +403,7 @@ export class Game{
   /* ----- passo ----- */
   stepEcon(dt){const mul=this.incMul();
     for(const r of this.regions){const f=sizeF(r),cap=this.capOf(r),bm=this.settings.botsOnly?1.6*(this.champ?(r.nat===this.champ?3:.15):.5+4*this.nations[r.nat].share):1; // modo só bots: quem tem mais terra produz mais (força o desfecho)
-      const pm=this.prodMul(r);if(r.occ>0)r.occ=Math.max(0,r.occ-dt);if(r.dam>0)r.dam=Math.max(0,r.dam-dt*DAMG.recover/60);
+      this.revStep(r,dt);const pm=this.prodMul(r);if(r.occ>0)r.occ=Math.max(0,r.occ-dt);if(r.dam>0)r.dam=Math.max(0,r.dam-dt*DAMG.recover/60);
       if(r.pop<r.pop0*.999)this.setPop(r,Math.min(r.pop0,r.pop+r.pop0*dt*.0002));else if(r.pop>r.pop0*1.001)this.setPop(r,Math.max(r.pop0,r.pop-r.pop0*dt*.0003)); // a população volta ao normal devagar
       if(r.armies<cap){r.acc+=dt*r.pf/6*(r.rail?1.5:1)*(r.cap?1.5:1)*bm*pm*(this.nations[r.nat].ai?this.D.prod:1);if(r.acc>=1){r.acc-=1;r.armies+=1}}
       const g=dt*(.28*f+(r.port?.9:0)+(r.cap?CAP_GOLD:0))*mul[r.nat]*bm*pm*(this.nations[r.nat].ai?this.D.prod:1);this.nations[r.nat].gold+=g;this.st[r.nat].gold+=g}
@@ -398,7 +448,7 @@ export class Game{
     return null;
   }
   /* ----- estado para enviar ----- */
-  flags(r){return (r.rail?1:0)|(r.fort?2:0)|(r.port?4:0)|(r.silo?8:0)|(r.aa?16:0)|(r.radar?32:0)|(r.air?64:0)|(r.fab?128:0)|(r.uni?256:0)|(r.dam>.05?512:0)|(r.dam>.5?1024:0)|(r.occ>0?2048:0)}
+  flags(r){return (r.rail?1:0)|(r.fort?2:0)|(r.port?4:0)|(r.silo?8:0)|(r.aa?16:0)|(r.radar?32:0)|(r.air?64:0)|(r.fab?128:0)|(r.uni?256:0)|(r.dam>.05?512:0)|(r.dam>.5?1024:0)|(r.occ>0?2048:0)|(r.rev>=REV.warn?4096:0)|(r.rev>=REV.alert?8192:0)|(r.rebel?16384:0)}
   regEntry(r){const fr=Math.round(this.frac(r)*100);
     return[r.id,r.nat,Math.floor(r.armies),this.flags(r),r.sg?r.sg.own:0,r.sg?fr:0,r.sg?this.battles.reduce((s,b)=>b.to===r.id&&b.nat===r.sg.own?s+b.n:s,0):0]} // [..., dono do cerco, % cercado, tropas atacantes]
   visFor(nid){const R=this.regions,v=new Uint8Array(R.length);
@@ -415,16 +465,17 @@ export class Game{
   allyPairs(){const out=[];for(const n of this.nations){if(!n)continue;for(const a of n.allies)if(a>n.id)out.push([n.id,a,this.allyExp.get(this.allyKey(n.id,a))||0])}return out}
   /* ----- persistência: serializa / restaura a partida ----- */
   dump(){return{gt:this.gt,mid:this.mid,tid:this.tid,econAcc:this.econAcc,winAcc:this.winAcc,started:this.started,over:this.over,
-    reg:this.regions.map(r=>[r.nat,+r.armies.toFixed(2),+r.acc.toFixed(2),this.flags(r)&127|(r.fab?128:0)|(r.uni?256:0),+(r.dam||0).toFixed(2),Math.round(r.occ||0),+r.pop.toFixed(3)]),pacts:[...this.pacts],popBase:0,
-    nat:this.nations.map(n=>n?[n.alive?1:0,Math.round(n.gold*10)/10,[...n.allies],n.human||0,n.lastProp||0,Math.round((n.rp||0)*10)/10,n.tech||{m:0,r:0,a:0}]:0),
+    reg:this.regions.map(r=>[r.nat,+r.armies.toFixed(2),+r.acc.toFixed(2),this.flags(r)&127|(r.fab?128:0)|(r.uni?256:0),+(r.dam||0).toFixed(2),Math.round(r.occ||0),+r.pop.toFixed(3),r.home,r.aff,+r.rev.toFixed(3),Math.round(r.cAge),r.rebel?1:0,Math.round(r.rebT),r.prev||0,+r.temper.toFixed(2),Math.round(r.calm)]),gone:[...this.gone],pacts:[...this.pacts],popBase:0,
+    nat:this.nations.map(n=>n?[n.alive?1:0,Math.round(n.gold*10)/10,[...n.allies],n.human||0,n.lastProp||0,Math.round((n.rp||0)*10)/10,n.tech||{m:0,r:0,a:0},n.born?1:0]:0),
     allyExp:[...this.allyExp],truces:[...this.truces],emb:[...this.emb],aidCd:[...this.aidCd],
     marches:this.marches.map(m=>({...m})),battles:this.battles.map(b=>({...b})),st:this.st}}
   load(d){
     this.gt=d.gt;this.mid=d.mid;this.tid=d.tid;this.econAcc=d.econAcc||0;this.winAcc=d.winAcc||0;this.started=d.started;this.over=d.over;
     for(const n of this.nations)if(n){n.secs=[];n.cells=0}
-    this.regions.forEach((r,i)=>{const[nat,ar,acc,fl,dam,occ,pop]=d.reg[i];r.dam=dam||0;r.occ=occ||0;r.fab=!!(fl&128);r.uni=!!(fl&256);r.pop=pop||r.pop0;r.pf=pfOf(r.pop);r.popS=r.pop;r.nat=nat;r.armies=ar;r.acc=acc;r.rail=!!(fl&1);r.fort=!!(fl&2);r.port=!!(fl&4);r.silo=!!(fl&8);r.aa=!!(fl&16);r.radar=!!(fl&32);r.air=!!(fl&64);r.sg=null;r.siege=null;
+    this.regions.forEach((r,i)=>{const e=d.reg[i],[nat,ar,acc,fl,dam,occ,pop]=e;r.home=e[7]!==undefined?e[7]:nat;r.aff=e[8]!==undefined?e[8]:2;r.rev=e[9]||0;r.cAge=e[10]||0;r.rebel=!!e[11];r.rebT=e[12]||0;r.prev=e[13]||0;r.temper=e[14]||1;r.calm=e[15]||0;r.warned=0;r.dam=dam||0;r.occ=occ||0;r.fab=!!(fl&128);r.uni=!!(fl&256);r.pop=pop||r.pop0;r.pf=pfOf(r.pop);r.popS=r.pop;r.nat=nat;r.armies=ar;r.acc=acc;r.rail=!!(fl&1);r.fort=!!(fl&2);r.port=!!(fl&4);r.silo=!!(fl&8);r.aa=!!(fl&16);r.radar=!!(fl&32);r.air=!!(fl&64);r.sg=null;r.siege=null;
       const n=this.nations[nat];n.secs.push(r);n.cells+=r.cells.length});
-    this.nations.forEach((n,i)=>{if(!n)return;const s=d.nat[i];n.alive=!!s[0];n.gold=s[1];n.allies=new Set(s[2]);n.human=s[3];n.lastProp=s[4];n.rp=s[5]||0;n.tech=s[6]||{m:0,r:0,a:0};n.aiT=2+Math.random()*4});
+    this.nations.forEach((n,i)=>{if(!n)return;const s=d.nat[i];n.alive=!!s[0];n.gold=s[1];n.allies=new Set(s[2]);n.human=s[3];n.lastProp=s[4];n.rp=s[5]||0;n.tech=s[6]||{m:0,r:0,a:0};n.born=!!s[7];n.aiT=2+Math.random()*4});
+    this.gone=new Set(d.gone||[]);
     this.pacts=new Map(d.pacts||[]);this.popD=new Set();
     this.allyExp=new Map(d.allyExp);this.truces=new Map(d.truces);this.emb=new Map(d.emb);this.aidCd=new Map(d.aidCd);
     this.marches=d.marches;this.battles=d.battles;this.st=d.st;this.pend.clear();this.trades.clear();this.mk=[];this.ar=[];

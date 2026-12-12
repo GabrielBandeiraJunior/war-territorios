@@ -156,6 +156,7 @@ export class Room extends DurableObject{
         break}
       case 'air':if(this.phase==='play'&&n&&!g.over)g.launchAir(p.nat,m.r|0,m.k);break;
       case 'tech':if(this.phase==='play'&&n&&!g.over)g.buyTech(p.nat,m.k);break;
+      case 'pacify':if(this.phase==='play'&&n&&!g.over)g.pacify(p.nat,m.r|0);break;
       case 'recon':if(this.phase==='play'&&n&&!g.over){const r=R[m.r|0];if(r&&r.nat===p.nat)g.reconstruct(r)}break;
       case 'missile':if(this.phase==='play'&&n&&!g.over)g.launchMissile(p.nat,m.r|0);break;
       case 'recruit':if(this.phase==='play'&&n&&!g.over){const r=R[m.r|0];if(r&&r.nat===p.nat)g.recruit(r,m.n|0)}break;
