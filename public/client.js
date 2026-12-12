@@ -382,7 +382,7 @@ function buildNat(nid){
   const box=natBox[nid];
   if(style==='lines')n.path=labelPath(box,i=>disp[i]===nid);
   let sx=0,sy=0,c=0;for(const g of n.secs){sx+=g.cx*g.cells.length;sy+=g.cy*g.cells.length;c+=g.cells.length}
-  if(c){n.cx=sx/c;n.cy=sy/c}
+  if(c){n.cx=sx/c;n.cy=sy/c;let bd=1e9,bg=null;for(const g of n.secs){const d=Math.hypot(wdx(n.cx,g.cx),g.cy-n.cy);if(d<bd){bd=d;bg=g}}n.px=bg.cx;n.py=bg.cy} // (px,py) = ponto de um setor real perto do centro (o centro de nações espalhadas cai no oceano)
 }
 function flip(c,nid){const old=disp[c];if(old===nid)return;recFlip(c,nid);disp[c]=nid;markNat(old);markNat(nid);if(fDisp)pixDirty.add(c);
   const b=natBox[nid],x=c%W,y=(c/W)|0;if(x<b[0])b[0]=x;if(y<b[1])b[1]=y;if(x>b[2])b[2]=x;if(y>b[3])b[3]=y;mapDirty=true}
@@ -567,7 +567,7 @@ function drawWorld2(now,hl,px,k){
   for(const r of regions){if(!r.port||!visible(r)||nSh++>40)continue;const a=now/2400+r.id;ctx.fillText('⛵',r.cx+Math.cos(a)*1.6,r.cy+1.2+Math.sin(a)*.8)}
   // pactos comerciais: linha dourada com moedas entre as nações
   if(pacts.size){let nP=0;for(const[key]of pacts){if(nP++>14)break;const[a,b]=key.split(',').map(Number),A=nations[a],B=nations[b];if(!A||!B||!A.secs.length||!B.secs.length)continue;
-      const dxw=wdx(A.cx,B.cx),ax=A.cx,ay=A.cy,bx=A.cx+dxw,by=B.cy,mx=(ax+bx)/2,my=(ay+by)/2-Math.hypot(bx-ax,by-ay)*.12;
+      const dxw=wdx(A.px??A.cx,B.px??B.cx),ax=A.px??A.cx,ay=A.py??A.cy,bx=ax+dxw,by=B.py??B.cy,mx=(ax+bx)/2,my=(ay+by)/2-Math.hypot(bx-ax,by-ay)*.12;
       ctx.beginPath();ctx.moveTo(ax,ay);ctx.quadraticCurveTo(mx,my,bx,by);ctx.strokeStyle='rgba(255,205,70,.65)';ctx.lineWidth=px*2;ctx.setLineDash([px*7,px*5]);ctx.lineDashOffset=-now/60*px;ctx.stroke();ctx.setLineDash([]);
       const f=(now/3000+a*.13)%1,u=1-f,x=u*u*ax+2*u*f*mx+f*f*bx,y=u*u*ay+2*u*f*my+f*f*by;ctx.beginPath();ctx.arc(x,y,px*4,0,7);ctx.fillStyle='#ffd84a';ctx.fill();ctx.strokeStyle='#8a6a10';ctx.lineWidth=px*1.2;ctx.stroke()}}
 }
