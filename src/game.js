@@ -2,6 +2,7 @@
 import {genWorld,W,H,SZ,linkOk,seaLink,reach,wdx,pfOf,TER} from '../public/world.js';
 export const DIFF={easy:{ally:false,dom:.5,iv:2,max:1,minDiff:5,ratio:.6,mis:0,prod:.85,build:.4},med:{ally:false,dom:1,iv:1,max:3,minDiff:2,ratio:.75,mis:1,prod:1,build:1},hard:{ally:true,dom:1.6,iv:.6,max:5,minDiff:1,ratio:.85,mis:1.6,prod:1.15,build:1}};
 export const COST={rail:40,fort:90,port:70,silo:120,aa:100,radar:80,air:110,fab:130,uni:150};
+export const ENC={mul:.6,max:2}; // enclaves: setor conquistado fora do bloco da capital rende 60%; bots limitam-se a 2 enclaves
 export const OCC={t:240,mul:.35,loot:40,takeGold:.1}; // ocupação: saque ao conquistar; setor ocupado rende só 35% e volta ao normal em 4 min
 export const FAB={max:3,recruit:.15,weapon:.12}; // fábricas estatais (até 3 contam): -15% no custo de recrutar e -12% no de mísseis/aviões cada
 export const UNI={rp:.6,max:4}; // universidades: pontos de pesquisa por segundo (até 4 contam)
@@ -22,7 +23,7 @@ const sizeF=r=>Math.max(.6,Math.min(1.8,Math.sqrt(r.cells.length/SZ)));
 export class Game{
   constructor(seed,settings,hooks){
     this.settings=settings;this.hooks=hooks;this.seed=seed;
-    const w=genWorld(seed);this.w=w;this.regions=w.regions;this.nations=w.nations;this.NN=w.NN;this.totalLand=w.totalLand;this.cs=w.cs;
+    const w=genWorld(seed);this.w=w;this.regions=w.regions;for(const r of this.regions)r.home=r.nat;this.encDirty=true;this.encT=0;this.nations=w.nations;this.NN=w.NN;this.totalLand=w.totalLand;this.cs=w.cs;
     this.gt=0;this.marches=[];this.missiles=[];this.battles=[];this.mid=1;this.mk=[];this.ar=[];this.pend=new Map();this.allyExp=new Map();this.trades=new Map();this.tid=1;
     this.truces=new Map();this.emb=new Map();this.aidCd=new Map();this.pacts=new Map();this.popD=new Set();this.initStats();this.econAcc=0;this.winAcc=0;this.started=false;this.over=false;
     this.last=new Int32Array(this.regions.length*7).fill(-9);
@@ -48,7 +49,7 @@ export class Game{
   frac(r){const s=r.sg;if(!s)return 0;s.D0=Math.max(s.D0,r.armies);const att=this.battles.reduce((x,b)=>b.to===r.id&&b.nat===s.own?x+b.n:x,0);
     return Math.max(0,Math.min(.97,Math.max(1-r.armies/s.D0,att>0?att/(att+r.armies):0)))}
   /* ----- ações ----- */
-  setOwner(r,nid){
+  setOwner(r,nid){this.encDirty=true;
     const old=this.nations[r.nat];old.secs.splice(old.secs.indexOf(r),1);old.cells-=r.wc;
     r.nat=nid;const n=this.nations[nid];n.secs.push(r);n.cells+=r.wc;
     if(!old.secs.length&&old.alive){old.alive=false;
@@ -85,7 +86,16 @@ export class Game{
   damage(r,d){r.dam=Math.min(.9,(r.dam||0)+d)}
   reconCost(r){return Math.ceil(DAMG.cost*(r.dam||0)*sizeF(r))}
   reconstruct(r){const n=this.nations[r.nat];if(!n||!r.dam||r.dam<.03)return false;const c=this.reconCost(r);if(n.gold<c)return false;n.gold-=c;r.dam=0;return true}
-  prodMul(r){const o=r.occ>0?OCC.mul+(1-OCC.mul)*(1-r.occ/OCC.t):1;return o*(1-DAMG.mul*(r.dam||0))} // ocupação e danos reduzem a produção
+  // enclaves: blocos de setores sem ligação por terra com o bloco da capital (ou o maior bloco, sem capital). Território de origem nunca é enclave.
+  calcEnc(){const R=this.regions;this.encDirty=false;
+    for(const n of this.nations){if(!n)continue;n.encN=0;if(!n.secs.length)continue;
+      const comp=new Map(),sizes=[];let main=-1;
+      for(const s of n.secs){if(comp.has(s.id))continue;const ci=sizes.length;let sz=0;const q=[s];comp.set(s.id,ci);
+        for(let k=0;k<q.length;k++){sz++;const a=q[k];if(a.cap&&a.home===n.id&&main<0)main=ci;for(const i of a.adj){const t=R[i];if(t.nat===n.id&&!comp.has(t.id)){comp.set(t.id,ci);q.push(t)}}}
+        sizes.push(sz)}
+      if(main<0){let b=0;for(let i=1;i<sizes.length;i++)if(sizes[i]>sizes[b])b=i;main=b}
+      const blocks=new Set();for(const s of n.secs){const e=comp.get(s.id)!==main&&s.home!==n.id;s.enc=e;if(e)blocks.add(comp.get(s.id))}n.encN=blocks.size}}
+  prodMul(r){const o=r.occ>0?OCC.mul+(1-OCC.mul)*(1-r.occ/OCC.t):1;return o*(r.enc?ENC.mul:1)*(1-DAMG.mul*(r.dam||0))} // ocupação e danos reduzem a produção
   sendTroops(a,b,p,abs){ // abs: quantidade exata de tropas (modo 'quantidade'); senão porcentagem
     const R=this.regions,n=abs!==undefined?Math.min(abs,Math.floor(a.armies-1)):Math.floor((a.armies-1)*p);if(!(n>=1)||!Number.isFinite(n))return false;
     if(b.nat===a.nat){
@@ -308,8 +318,10 @@ export class Game{
         for(const id of reach(R,a)){const d=R[id];if(this.peace(d.nat,n.id))continue;
           const sendN=Math.floor((a.armies-1)*D.ratio),diff=sendN-d.armies*(d.fort?1.5:1)*TER[d.ter].def;
           if(diff>=D.minDiff/P.agg||(d.armies<=2&&sendN>=3)||(lead&&sendN>=Math.ceil(d.armies*.35)+4)){const T=this.nations[d.nat],fin=T&&T.secs.length<=3?6:0,prey=T&&T.cells>0?Math.max(0,Math.min(3,n.cells/T.cells-1))*1.5:0; // incentivo: acabar com nações fracas e dominar vizinhas menores
-            c.push([diff+Math.random()*5+(d.cap?3:0)+(fin+prey)*D.dom*P.exp,a,d])}}}
-      c.sort((x,y)=>y[0]-x[0]);for(const[,a,d]of c)if(this.sendTroops(a,d,D.ratio))return true;return false};
+            const land=a.adj.includes(d.id),own=d.adj.reduce((k,i)=>k+(R[i].nat===n.id?1:0),0); // bots compactos: preferem alvos encostados em vários setores seus e evitam o mar quando há alvo por terra
+            c.push([diff+Math.random()*5+(d.cap?3:0)+(fin+prey)*D.dom*P.exp+Math.min(3,own)*2-(land?0:4),a,d,land])}}}
+      const hasLand=c.some(x=>x[3]),cc=hasLand&&Math.random()>.08?c.filter(x=>x[3]):c;
+      cc.sort((x,y)=>y[0]-x[0]);for(const[,a,d]of cc)if(this.sendTroops(a,d,D.ratio))return true;return false};
     const reinforce=()=>{const dist=new Map(),q=[];for(const a of secs)if(a.adj.some(i=>!this.peace(R[i].nat,n.id))){dist.set(a.id,0);q.push(a)}
       for(let k=0;k<q.length;k++)for(const i of q[k].adj){const t=R[i];if(t.nat===n.id&&!dist.has(t.id)){dist.set(t.id,dist.get(q[k].id)+1);q.push(t)}}
       for(const a of secs){const d0=dist.get(a.id);if(!d0||a.armies<8)continue;
@@ -353,14 +365,14 @@ export class Game{
   // recruta tropas nas fronteiras (uma compra por decisão) para que alguém consiga romper o impasse e dominar tudo
   aiRecruit(n){const R=this.regions;if(n.gold<RECRUIT.n*RECRUIT.gold*1.5)return false;const pool=n.secs.filter(s=>s.port||s.adj.some(i=>R[i].nat!==n.id&&!this.peace(R[i].nat,n.id))),fr=(pool.length?pool:n.secs).slice().sort((x,y)=>y.armies-x.armies)[0];if(!fr)return false;
     return this.recruit(fr)}
-  aiAmphibious(n){const R=this.regions;
+  aiAmphibious(n){const R=this.regions;if(n.encN>=ENC.max&&Math.random()>.1)return false;
     const srcs=n.secs.filter(a=>a.port&&a.coastal&&a.armies>=14).sort((x,y)=>y.armies-x.armies).slice(0,3);if(!srcs.length)return false;
     for(const a of srcs){const cand=[];
       for(const d of R){if(!d.coastal||d.nat===n.id||this.peace(d.nat,n.id))continue;const dist=Math.hypot(wdx(a.cx,d.cx),a.cy-d.cy);if(dist>20&&(a.armies-1)*.75>d.armies*(d.fort?1.5:1)*TER[d.ter].def+2)cand.push([dist,d])}
       cand.sort((x,y)=>x[0]-y[0]);const best=cand.length?cand[(Math.random()*Math.min(3,cand.length))|0][1]:null;
       if(best&&this.sendTroops(a,best,.75))return true}return false}
   /* ----- passo ----- */
-  stepEcon(dt){const mul=this.incMul();
+  stepEcon(dt){if(this.encDirty&&this.gt>=this.encT){this.calcEnc();this.encT=this.gt+1}const mul=this.incMul();
     for(const r of this.regions){const f=sizeF(r),cap=this.capOf(r),bm=this.settings.botsOnly?1.6*(this.champ?(r.nat===this.champ?3:.15):.5+4*this.nations[r.nat].share):1; // modo só bots: quem tem mais terra produz mais (força o desfecho)
       const pm=this.prodMul(r);if(r.occ>0)r.occ=Math.max(0,r.occ-dt);if(r.dam>0)r.dam=Math.max(0,r.dam-dt*DAMG.recover/60);
       if(r.pop<r.pop0*.999)this.setPop(r,Math.min(r.pop0,r.pop+r.pop0*dt*.0002));else if(r.pop>r.pop0*1.001)this.setPop(r,Math.max(r.pop0,r.pop-r.pop0*dt*.0003)); // a população volta ao normal devagar
@@ -441,6 +453,6 @@ export class Game{
     this.pacts=new Map(d.pacts||[]);this.popD=new Set();
     this.allyExp=new Map(d.allyExp);this.truces=new Map(d.truces);this.emb=new Map(d.emb);this.aidCd=new Map(d.aidCd);
     this.marches=d.marches;this.battles=d.battles;this.st=d.st;this.pend.clear();this.trades.clear();this.mk=[];this.ar=[];
-    this.last.fill(-9);this.refreshAI();this.shares()}
+    this.last.fill(-9);this.encDirty=true;this.refreshAI();this.shares()}
   botList(){const o=[];for(const n of this.nations)if(n&&n.alive&&!n.human)o.push(n.id);return o}
 }
