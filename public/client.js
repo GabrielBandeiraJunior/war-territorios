@@ -370,6 +370,60 @@ function pixUpdate(){
     paintPix(u0-1,v0-1,u1+1,v1+1);if(performance.now()-t0>10)return}
   while(pixRow<FH&&performance.now()-t0<12){const e=Math.min(FH-1,pixRow+79);paintPix(0,pixRow,FW-1,e);pixRow=e+1}
 }
+/* ---------- zoom próximo: reamostra o mapa em resolução de tela ----------
+   Com muito zoom cada pixel fino do raster vira um bloco grande (serrilhado). Aqui o mapa visível é refeito por pixel de tela:
+   costa = limiar de 50% da cobertura de terra interpolada; província/nação = voto ponderado dos 4 pixels finos vizinhos (bordas viram diagonais suaves).
+   É refeito em faixas, só com a câmera parada, e as trocas de dono atualizam só o retângulo afetado. */
+let hiC=null,hiI=null,hi32=null,hiRow=-1,hiOk=false,hiBuilt=null,hiLast={x:0,y:0,k:0},hiAt=0,hiSig='',hiNat=null,hiReg=null;const hiDirty=new Set();
+let hL=new Uint8Array(0),hR=new Int16Array(0),hD=new Int16Array(0),hUT=new Int32Array(0),hWX=new Float32Array(0);const hVT=new Int32Array(6),hWY=new Float32Array(6),kR=new Int16Array(40),kD=new Int16Array(40),kRW=new Float32Array(40),kDW=new Float32Array(40);
+const hiWant=()=>gfx!=='baixo'&&style==='pixels'&&!!fReg&&phase!=='menu'&&cam.k/S>=1.6;
+function hiPaint(x0,y0,x1,y1){
+  x0=Math.max(0,x0);y0=Math.max(0,y0);x1=Math.min(cw-1,x1);y1=Math.min(ch-1,y1);if(x1<x0||y1<y0)return;
+  const bw=x1-x0+3,bh=y1-y0+3,n=bw*bh;if(hL.length<n){hL=new Uint8Array(n);hR=new Int16Array(n);hD=new Int16Array(n)}
+  const inv=S/cam.k,ox=cam.x,oy=cam.y,TR=3; // núcleo triangular de raio 3 pixels finos (6x6 amostras): alisa degraus de vários pixels
+  if(hUT.length<bw*6){hUT=new Int32Array(bw*6);hWX=new Float32Array(bw*6)}
+  for(let i=0;i<bw;i++){const fx=(x0-1+i+.5-ox)*inv-.5,u0=Math.floor(fx);for(let t=0;t<6;t++){const uu=u0-2+t;hUT[i*6+t]=((uu%FW)+FW)%FW;hWX[i*6+t]=Math.max(0,1-Math.abs(uu-fx)/TR)}}
+  for(let j=0;j<bh;j++){const fy=(y0-1+j+.5-oy)*inv-.5,v0=Math.floor(fy);for(let t=0;t<6;t++){const vv=v0-2+t;hVT[t]=((vv%FH)+FH)%FH*FW;hWY[t]=Math.max(0,1-Math.abs(vv-fy)/TR)}
+    const wy1=fy-v0,wyb0=1-wy1;
+    for(let i=0;i<bw;i++){const id=j*bw+i,ib=i*6;let land=0,tot=0,nr=0,nd=0;
+      for(let ty=0;ty<6;ty++){const wy=hWY[ty],row=hVT[ty];if(wy===0)continue;
+        for(let tx=0;tx<6;tx++){const w=wy*hWX[ib+tx];if(w===0)continue;tot+=w;const p=row+hUT[ib+tx];if(!fLand[p])continue;land+=w;
+          const r=fReg[p],d=fDisp[p];let q=0;while(q<nr&&kR[q]!==r)q++;if(q===nr){kR[q]=r;kRW[q]=0;nr++}kRW[q]+=w;
+          q=0;while(q<nd&&kD[q]!==d)q++;if(q===nd){kD[q]=d;kDW[q]=0;nd++}kDW[q]+=w}}
+      let isl=false;
+      if(land/tot<.5){ // ilhotas menores que o núcleo: mantém se a interpolação simples (4 amostras) diz que é terra
+        if(land/tot>=.02){const fx=(x0-1+i+.5-ox)*inv-.5,u0=Math.floor(fx),wx=fx-u0,ua=((u0%FW)+FW)%FW,ub=ua+1===FW?0:ua+1,r0=hVT[2],r1=hVT[3];
+          const bil=(fLand[r0+ua]?(1-wx)*wyb0:0)+(fLand[r0+ub]?wx*wyb0:0)+(fLand[r1+ua]?(1-wx)*wy1:0)+(fLand[r1+ub]?wx*wy1:0);isl=bil>=.5}
+        if(!isl){hL[id]=0;hR[id]=-1;hD[id]=0;continue}}
+      let br=-1,bwr=-1,bd=0,bwd=-1;for(let q=0;q<nr;q++)if(kRW[q]>bwr){bwr=kRW[q];br=kR[q]}for(let q=0;q<nd;q++)if(kDW[q]>bwd){bwd=kDW[q];bd=kD[q]}
+      hL[id]=1;hR[id]=br;hD[id]=bd}}
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+    const id=(y-y0+1)*bw+(x-x0+1),o=y*cw+x;if(!hL[id]){hi32[o]=0;continue}
+    const d=hD[id],r=hR[id];let base=d?natRGB[d]:C_LAND;if(mapTheme==='terreno'&&d&&r>=0){const t=TERC[regions[r].ter];base=(0xff000000|(t[2]<<16)|(t[1]<<8)|t[0])>>>0}
+    let col=base,nat=false,prov=false,coast=false;
+    for(let q=0;q<4;q++){const nb=id+(q===0?-1:q===1?1:q===2?-bw:bw);
+      if(!hL[nb]){coast=true;break}const dq=hD[nb];if(dq!==d)nat=true;else if(pixProv&&hR[nb]!==r&&r>hR[nb])prov=true}
+    if(coast)col=C_COAST;else if(nat)col=C_WHITE;else if(prov)col=darken(base,pixProv===1?.8:.6);
+    else if(r>=0&&regions[r].stripe&&((x+y)&7)<4)col=darken(base,.68);
+    hi32[o]=col}
+  hiC.getContext('2d').putImageData(hiI,0,0,x0,y0,x1-x0+1,y1-y0+1)}
+function hiStep(now){
+  if(!hiWant()){hiOk=false;hiRow=-1;return}
+  if(hiLast.x!==cam.x||hiLast.y!==cam.y||hiLast.k!==cam.k){hiLast={x:cam.x,y:cam.y,k:cam.k};hiAt=now;hiOk=false;hiRow=-1;return}
+  if(now-hiAt<250)return;
+  const sig=[mapTheme,pixProv,cw,ch,S,gfx].join();
+  if(hiRow<0||sig!==hiSig||hiNat!==natRGB||hiReg!==fReg){
+    hiSig=sig;hiNat=natRGB;hiReg=fReg;hiRow=0;hiOk=false;hiDirty.clear();
+    if(!hiC||hiC.width!==cw||hiC.height!==ch){hiC=document.createElement('canvas');hiC.width=cw;hiC.height=ch;hiI=new ImageData(cw,ch);hi32=new Uint32Array(hiI.data.buffer)}}
+  const t0=performance.now();
+  while(hiRow<ch&&performance.now()-t0<6){const e=Math.min(ch-1,hiRow+15);hiPaint(0,hiRow,cw-1,e);hiRow=e+1}
+  if(hiRow>=ch){
+    if(!hiOk){hiOk=true;hiBuilt={x:cam.x,y:cam.y,k:cam.k};mapDirty=true}
+    else if(hiDirty.size){const P=W*cam.k,Q=H*cam.k,k=cam.k;let n=0;
+      for(const c of hiDirty){if(pixDirty.has(c))continue;hiDirty.delete(c);const cx=c%W,cy=(c/W)|0;
+        for(let ci=-2;ci<=2;ci++)for(let cj=-2;cj<=2;cj++){const sx=cam.x+ci*P+cx*k,sy=cam.y+cj*Q+cy*k;if(sx>cw+4||sx+k<-4||sy>ch+4||sy+k<-4)continue;hiPaint(Math.floor(sx)-4,Math.floor(sy)-4,Math.ceil(sx+k)+4,Math.ceil(sy+k)+4)}
+        mapDirty=true;if(++n>=6||performance.now()-t0>8)break}}}
+}
 function regPaths(r){
   const f=new Path2D(),l=new Path2D(),q=1/S,u0=Math.max(0,(r.box[0]-1)*S),u1=Math.min(FW-1,(r.box[2]+2)*S),v0=Math.max(0,(r.box[1]-1)*S),v1=Math.min(FH-1,(r.box[3]+2)*S),id=r.id;
   const inR=(u,v)=>u>=0&&v>=0&&u<FW&&v<FH&&fReg[v*FW+u]===id;
@@ -388,7 +442,7 @@ function buildNat(nid){
   let sx=0,sy=0,c=0;for(const g of n.secs){sx+=g.cx*g.cells.length;sy+=g.cy*g.cells.length;c+=g.cells.length}
   if(c){n.cx=sx/c;n.cy=sy/c;let bd=1e9,bg=null;for(const g of n.secs){const d=Math.hypot(wdx(n.cx,g.cx),g.cy-n.cy);if(d<bd){bd=d;bg=g}}n.px=bg.cx;n.py=bg.cy} // (px,py) = ponto de um setor real perto do centro (o centro de nações espalhadas cai no oceano)
 }
-function flip(c,nid){const old=disp[c];if(old===nid)return;recFlip(c,nid);disp[c]=nid;markNat(old);markNat(nid);if(fDisp)pixDirty.add(c);
+function flip(c,nid){const old=disp[c];if(old===nid)return;recFlip(c,nid);disp[c]=nid;markNat(old);markNat(nid);if(fDisp){pixDirty.add(c);if(hiOk)hiDirty.add(c)}
   const b=natBox[nid],x=c%W,y=(c/W)|0;if(x<b[0])b[0]=x;if(y<b[1])b[1]=y;if(x>b[2])b[2]=x;if(y>b[3])b[3]=y;mapDirty=true}
 
 /* ---------- câmera / canvas ---------- */
@@ -431,7 +485,9 @@ function renderMap(){
     for(let id=1;id<=NN;id++){const n=nations[id];if(n.path){g.strokeStyle='rgba(0,0,0,.55)';g.lineWidth=px*4.2;g.stroke(n.path);g.strokeStyle='#f4f7fb';g.lineWidth=px*1.6;g.stroke(n.path)}}
     g.strokeStyle='#050d18';g.lineWidth=px*2.2;g.stroke(landPath);
   }else{
-    pixUpdate();g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';for(const ci of cps)for(const cj of cpy){shiftT(ci,cj);g.drawImage(fineC,0,0,W,H)}
+    pixUpdate();g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+    if(hiOk&&hiC&&hiBuilt&&hiBuilt.x===cam.x&&hiBuilt.y===cam.y&&hiBuilt.k===cam.k){g.setTransform(dpr,0,0,dpr,0,0);g.drawImage(hiC,0,0,cw,ch)}
+    else for(const ci of cps)for(const cj of cpy){shiftT(ci,cj);g.drawImage(fineC,0,0,W,H)}
   }
   snap={x:cam.x,y:cam.y,k:cam.k};mapDirty=dirtyNat.size>0||pixDirty.size>0||pixRow<FH;lastRender=performance.now();
 }
@@ -441,7 +497,7 @@ const multiSet=(r,on)=>{if(!r||r.nat!==humanNat)return;if(on){if(!multi.size&&se
 let hoverReg=-1,selReg=null,inspectReg=null,pct=.5,selNat=0,humanNat=0;
 let lastDrawT=0;
 function draw(now){
-  const lim=GFX[gfx].fps;if(lim&&now-lastDrawT<1000/lim-3){requestAnimationFrame(draw);return}lastDrawT=now;drawMini(now);
+  const lim=GFX[gfx].fps;if(lim&&now-lastDrawT<1000/lim-3){requestAnimationFrame(draw);return}lastDrawT=now;drawMini(now);hiStep(now);
   const t=now;
   if(phase!=='menu'&&landPath){
     const moving=snap&&(snap.x!==cam.x||snap.y!==cam.y||snap.k!==cam.k);
@@ -459,7 +515,7 @@ function draw(now){
 const relC={t:-1e9,al:[],en:[],dm:[]};
 function stripeUpdate(now){if(now-(stripeUpdate.t||0)<350||!fImg)return;stripeUpdate.t=now;
   for(const r of regions){const want=!!(GOV.stripes&&r.siege&&!r.siege.conq&&r.att>0&&r.siege.idx>0&&r.siege.idx<r.siege.order.length);
-    if(want!==!!r.stripe){r.stripe=want;paintPix((r.box[0]-1)*S,(r.box[1]-1)*S,(r.box[2]+2)*S,(r.box[3]+2)*S);mapDirty=true}}}
+    if(want!==!!r.stripe){r.stripe=want;if(hiOk)for(const c of r.cells)hiDirty.add(c);paintPix((r.box[0]-1)*S,(r.box[1]-1)*S,(r.box[2]+2)*S,(r.box[3]+2)*S);mapDirty=true}}}
 function relUpdate(now){if(now-relC.t<500)return;relC.t=now;relC.al=[];relC.en=[];relC.dm=[];if(!humanNat)return;const seen=new Set();
   for(const r of regions){if(r.dam&&visible(r))relC.dm.push(r);if(r.nat===humanNat||!visible(r))continue;if(allied(r.nat,humanNat)){relC.al.push(r);continue}if(!peaceC(r.nat,humanNat)&&r.adj.some(i=>regions[i].nat===humanNat))relC.en.push(r)}}
 let terOn=false;try{terOn=localStorage.getItem('war_ter')==='1'}catch{}
@@ -1356,7 +1412,10 @@ async function showRanking(){showOverlay('rankov');$('#rankbox').textContent='Ca
   catch{$('#rankbox').textContent='Não foi possível carregar o ranking.'}}
 function syncAudioBtns(){$('#bsfx').textContent=AU.sfx?'🔊 Efeitos':'🔇 Efeitos';$('#bmus').style.opacity=1;$('#bmus').textContent=AU.mus?'🎵 Música':'🎵 Música (off)'}
 $('#selq').oninput=()=>updRoomBar();
-function gearShow(on){$('#gearbox').style.display=on?'block':'none';$('#gearbk').style.display=on?'block':'none';if(on)$('#chatbox').style.display='none'}
+const GTABS=[['gfx','monitor','Gráficos'],['aud','volume','Áudio'],['play','gamepad','Jogabilidade'],['ui','layout','Interface']];let gtab='gfx';
+function gearTab(t){gtab=t;document.querySelectorAll('#gtabs .gtb').forEach(b=>{const on=b.dataset.t===t;b.classList.toggle('on',on);b.setAttribute('aria-selected',on)});document.querySelectorAll('#gearbox .gtab').forEach(p=>p.classList.toggle('on',p.dataset.tab===t));const gb=document.querySelector('#gearbox .gbody');if(gb)gb.scrollTop=0}
+$('#gtabs').innerHTML=GTABS.map(([k,ic,n])=>`<button class="gtb alt" role="tab" data-t="${k}">${li(ic,20)}<span>${n}</span></button>`).join('');$('#gtabs').querySelectorAll('.gtb').forEach(b=>b.onclick=()=>gearTab(b.dataset.t));gearTab('gfx');
+function gearShow(on){$('#gearbox').style.display=on?'flex':'none';$('#gearbk').style.display=on?'block':'none';if(on)$('#chatbox').style.display='none'}
 $('#bgear').onclick=()=>gearShow($('#gearbox').style.display==='none');$('#gearx').onclick=$('#gearbk').onclick=()=>gearShow(false);
 /* ---------- chat ---------- */
 const chat={tab:'all',unread:0,log:[],open:false};
