@@ -1433,14 +1433,16 @@ $('#resclose').onclick=()=>{$('#resov').style.display='none'};
     if(j.newer&&j.canApply){btn.textContent='⬇ Nova versão v'+j.latest+' disponível — Atualizar agora';btn.dataset.page='';btn.style.display='block'}
     else if(j.newer){btn.textContent='⬇ Nova versão v'+j.latest+' — baixar';btn.dataset.page=j.page;btn.style.display='block'}
     else btn.style.display='none';
-    const v=$('#vtag');if(v)v.textContent=j.cur&&j.cur!=='dev'?'v'+j.cur:''}).catch(()=>{});
+    const v=$('#vtag');if(v)v.textContent=j.cur&&j.cur!=='dev'?'v'+j.cur:'';window.__updInfo=j}).catch(()=>{});
   btn.onclick=async()=>{if(btn.dataset.page){window.open(btn.dataset.page,'_blank');return}
     busy=true;btn.style.display='none';$('#updov').style.display='flex';
     try{const r=await fetch('/api/update/apply',{method:'POST',headers:{'x-war':'1'}}),j=await r.json();if(!j.ok)throw new Error(j.error||'falha')}catch(e){busy=false;$('#updov').style.display='none';toast('Não foi possível atualizar: '+e.message);check();return}
     $('#updsub').textContent='Reiniciando o servidor…';let down=false;const v0=(btn.dataset.cur||'');
     const poll=setInterval(()=>fetch('/api/serverinfo',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.version&&(down||j.version!==v0)){clearInterval(poll);location.reload()}}).catch(()=>{down=true}),700);
     setTimeout(()=>{clearInterval(poll);$('#updtxt').textContent='Demorou mais que o normal';$('#updsub').textContent='Feche e abra o WAR de novo.'},90000)};
-  fetch('/api/serverinfo').then(r=>r.ok?r.json():null).then(j=>{if(j&&j.local){check();setInterval(check,300000)}}).catch(()=>{})}
+  fetch('/api/serverinfo').then(r=>r.ok?r.json():null).then(j=>{if(j&&j.local){check();setInterval(check,300000);
+    const v=$('#vtag');if(v){v.style.cssText='opacity:.8;cursor:pointer;text-decoration:underline dotted';v.title='Clique para verificar atualizações';v.onclick=async()=>{v.textContent='verificando…';try{const r=await fetch('/api/update/check?force=1'),u=await r.json();window.__updInfo=u;check();
+      toast(u.err?'⚠ Não consegui consultar o GitHub ('+u.err+'). Baixe a versão nova em: '+u.page:u.newer?'⬇ Versão v'+u.latest+' disponível — use o botão verde no topo':'✔ Você está na versão mais recente (v'+u.cur+')')}catch(e){toast('⚠ Falha ao verificar: '+e.message)}setTimeout(()=>{v.textContent='v'+((window.__updInfo&&window.__updInfo.cur)||'')},300)}}}}).catch(()=>{})}
 showOverlay('menu');refreshRooms();renderSaves();setInterval(()=>{if(phase==='menu'&&$('#roomsov').style.display==='flex')refreshRooms()},4000);
 applyGfx(gfx);
 if(qr){$('#menumsg').innerHTML=`Convite para a sala <b>${qr}</b>`;$('#code').value=qr}
