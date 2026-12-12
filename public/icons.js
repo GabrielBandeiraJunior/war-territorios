@@ -79,3 +79,13 @@ export function drawIcon(ctx,name,x,y,px,ang=0,shadow=true){
 // <img> pronto para usar dentro de textos HTML (legendas, painéis)
 const urls=new Map();
 export function iconImg(name,px=16){let u=urls.get(name);if(!u){u=iconSprite(name,64).toDataURL();urls.set(name,u)}return `<img class="bi" src="${u}" width="${px}" height="${px}" alt="" style="vertical-align:-3px">`}
+// ícones de interface (traço, estilo único) — usados nos botões
+const LP={sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+ moon:'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',map:'<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/>',
+ mountain:'<path d="m3 20 6-11 4 7 3-4 5 8z"/>',build:'<path d="M3 21V10l6 3V10l6 3V5h3v16zM7 17h2M12 17h2M16 17h1"/>',chart:'<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',
+ users:'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 5a3 3 0 0 1 0 6M18 14c2 .6 3 2.6 3 6"/>',
+ scroll:'<path d="M6 3h10a2 2 0 0 1 2 2v14a2 2 0 0 0 2 2H8a2 2 0 0 1-2-2zM6 3a2 2 0 0 0-2 2v2h2M10 8h5M10 12h5M10 16h3"/>',
+ chat:'<path d="M4 5h16v11H9l-5 4z"/>',sliders:'<path d="M4 6h8M18 6h2M4 12h2M12 12h8M4 18h10M20 18h0"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
+ full:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>',minus:'<path d="M5 12h14"/>'};
+export const li=(n,px=18)=>`<svg class="li" viewBox="0 0 24 24" width="${px}" height="${px}" aria-hidden="true">${LP[n]||''}</svg>`;

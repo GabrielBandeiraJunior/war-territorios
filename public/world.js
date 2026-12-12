@@ -137,6 +137,7 @@ export function genWorld(seed){
       for(let k=0;k<PAL.length;k++){let m=1e9;for(const o of done){const w=prox(id,o);if(w<=0)continue;const d=dE(PAL[k].lab,PAL[col[o]].lab)/w;if(d<m)m=d}
         const sc=Math.min(m,400)-use[k]*3;if(sc>bs){bs=sc;best=k}}
       col[id]=best;use[best]++;done.push(id);const p=PAL[best];nations[id].color=`hsl(${p.h},${p.sa}%,${p.l}%)`}
+    {} // Antártica: gelo neutro (não compete em cor com o resto do mapa)
   }
   { // população estimada de cada setor (milhões): população real do país distribuída por densidade (clima, latitude, litoral, capital)
     const dens=g=>{const lat=84-g.cy*.5,lon=g.cx*.5-180,al=Math.abs(lat);let d=1;

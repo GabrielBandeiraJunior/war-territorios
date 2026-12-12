@@ -1,6 +1,10 @@
 import {BUILD} from './build.js';
 import {terrainGrid} from './terrain.js';
-import {drawIcon,iconImg} from './icons.js';
+import {drawIcon,iconImg,li} from './icons.js';
+// botões de ferramentas e abas do mapa: ícones de traço no mesmo estilo (em vez de emojis coloridos)
+{const ic=(el,n)=>{if(!el)return;for(const x of[...el.childNodes])if(x.nodeType===3&&x.textContent.trim()!=='?'||x.nodeType===3)x.remove();el.insertAdjacentHTML('afterbegin',li(n,18))};
+ for(const[id,n]of Object.entries({btheme:'sun',bvm:'map',bplay:'users',bdip:'scroll',bchat:'chat',bgear:'sliders',bfull:'full',bhelp:'help',bzin:'plus',bzout:'minus'}))ic(document.getElementById(id),n);
+ for(const[v,n]of Object.entries({normal:'map',terrain:'mountain',build:'build',troops:'chart'})){const b=document.querySelector('#vmodes [data-vm='+v+']');if(b){const t=b.textContent.replace(/^[^\wÀ-ú]+/,'').trim();b.innerHTML=li(n,15)+' '+t}}}
 import {W,H,genWorld,fbm,fineNations,linkOk as _linkOk,seaLink,reach as _reach,wdx,pfOf,TER} from './world.js';
 /* ---------- áudio (sintetizado, sem arquivos) ---------- */
 const AU={ctx:null,master:null,sfx:true,mus:false,t:{},ch:0};
@@ -310,7 +314,7 @@ function buildOcean(){
   const m=boxBlur(boxBlur(a,W,H,3),W,H,3);
   oceanC=document.createElement('canvas');oceanC.width=OW;oceanC.height=OH;const g=oceanC.getContext('2d'),img=g.createImageData(OW,OH),px=new Uint32Array(img.data.buffer);
   const tat=mapTheme==='atlas',tm=mapTheme==='terreno',D=tat?[176,194,190]:tm?[150,184,206]:light?[150,194,228]:[7,24,42],S2=tat?[228,228,212]:tm?[205,226,238]:light?[190,224,242]:[20,76,104];
-  for(let oy=0;oy<OH;oy++)for(let ox=0;ox<OW;ox++){const x=ox/2,y=oy/2,t=Math.min(1,m[(y|0)*W+(x|0)]*2.4),n=waves?fbm(x*.09,y*.12,31)-.5:0,w=waves?Math.sin(x*.8+y*.5+n*14)*.5+.5:0,k=waves?(n*26+w*7)*(light?.6:1):0;
+  for(let oy=0;oy<OH;oy++)for(let ox=0;ox<OW;ox++){const x=ox/2,y=oy/2,t=Math.min(1,m[(y|0)*W+(x|0)]*2.4),n=waves?fbm(x*.09,y*.12,31)-.5:0,w=waves?Math.sin(x*.8+y*.5+n*14)*.5+.5:0,k=waves?(n*12+w*2.2)*(light?.6:1):0;
     const r=D[0]+(S2[0]-D[0])*t+k,gg=D[1]+(S2[1]-D[1])*t+k,b=D[2]+(S2[2]-D[2])*t+k*1.2;
     px[oy*OW+ox]=(0xff000000|((b<0?0:b>255?255:b|0)<<16)|((gg<0?0:gg>255?255:gg|0)<<8)|(r<0?0:r>255?255:r|0))>>>0}
   g.putImageData(img,0,0);
@@ -427,7 +431,7 @@ function renderMap(){
     for(let id=1;id<=NN;id++){const n=nations[id];if(n.path){g.strokeStyle='rgba(0,0,0,.55)';g.lineWidth=px*4.2;g.stroke(n.path);g.strokeStyle='#f4f7fb';g.lineWidth=px*1.6;g.stroke(n.path)}}
     g.strokeStyle='#050d18';g.lineWidth=px*2.2;g.stroke(landPath);
   }else{
-    pixUpdate();g.imageSmoothingEnabled=cam.k<S;g.imageSmoothingQuality='high';for(const ci of cps)for(const cj of cpy){shiftT(ci,cj);g.drawImage(fineC,0,0,W,H)}
+    pixUpdate();g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';for(const ci of cps)for(const cj of cpy){shiftT(ci,cj);g.drawImage(fineC,0,0,W,H)}
   }
   snap={x:cam.x,y:cam.y,k:cam.k};mapDirty=dirtyNat.size>0||pixDirty.size>0||pixRow<FH;lastRender=performance.now();
 }
@@ -616,7 +620,7 @@ function updLegend(){const el=$('#terleg'),h=legendHtml();if(el.parentNode!==$('
 addEventListener('resize',()=>{if(viewMode!=='normal'||mapTheme==='terreno')updLegend()});
 function setView(m){if(!VMS.includes(m))m='normal';viewMode=m;
   if(m==='terrain'&&mapTheme!=='terreno'){prevTheme=mapTheme;setMapTheme('terreno')}else if(m!=='terrain'&&prevTheme){const p=prevTheme;prevTheme=null;setMapTheme(p)}
-  document.querySelectorAll('#vmodes button').forEach(b=>b.classList.toggle('on',b.dataset.vm===viewMode));$('#bvm').textContent=VIC[viewMode];$('#bvm').title='Tipo de mapa: '+VNM[viewMode]+' (M)';updLegend();mapDirty=true}
+  document.querySelectorAll('#vmodes button').forEach(b=>b.classList.toggle('on',b.dataset.vm===viewMode));$('#bvm').innerHTML=li({normal:'map',terrain:'mountain',build:'build',troops:'chart'}[viewMode],18);$('#bvm').title='Tipo de mapa: '+VNM[viewMode]+' (M)';updLegend();mapDirty=true}
 function cycleView(){setView(VMS[(VMS.indexOf(viewMode)+1)%VMS.length]);toast('🗺 '+VNM[viewMode])}
 // variação de tropas por setor (tropas/s), amostrada a cada 2 s
 function troopSample(now){if(now-(troopSample.t||0)<2000)return;const dt=troopSample.t?(now-troopSample.t)/1000:0;troopSample.t=now;
@@ -692,8 +696,9 @@ function drawWorld(now){const atl=mapTheme==='atlas'||mapTheme==='terreno',CF=at
         for(const[px,py,n,col,ic]of pts){const X=px*k+cam.x,Y=py*k+cam.y;ctx.beginPath();ctx.arc(X,Y,r2,0,7);ctx.fillStyle=CF2;ctx.fill();ctx.lineWidth=3;ctx.strokeStyle=col;ctx.stroke();
           ctx.fillStyle=CT;ctx.font=`700 ${r2*1.05}px system-ui`;ctx.fillText(n,X,Y+.5);if(r2>=9){ctx.font=`${r2*.75}px system-ui`;ctx.fillText(ic,X,Y-r2-4)}}
         continue}}
-      ctx.beginPath();ctx.arc(x,y,rr,0,7);ctx.fillStyle=CF;ctx.fill();ctx.lineWidth=2;ctx.strokeStyle=r.nat===humanNat?(atl?'#b8860b':'#ffd84a'):nations[r.nat].color;ctx.stroke();
-      {const sp=numSprite(String(Math.floor(r.armies)),rr*1.05,CT);ctx.drawImage(sp.c,x-sp.w/2,y-sp.h/2,sp.w,sp.h)}ctx.fillStyle=CT;
+      const hot=r.nat===humanNat||r===selReg||multi.has(r.id)||fightAt.has(r.id),rb=hot?rr:rr*.8;ctx.globalAlpha=hot?1:.8;
+      ctx.beginPath();ctx.arc(x,y,rb,0,7);ctx.fillStyle=CF;ctx.fill();ctx.lineWidth=hot?2:1.4;ctx.strokeStyle=r.nat===humanNat?(atl?'#b8860b':'#ffd84a'):nations[r.nat].color;ctx.stroke();
+      {const sp=numSprite(String(Math.floor(r.armies)),rb*1.05,CT);ctx.drawImage(sp.c,x-sp.w/2,y-sp.h/2,sp.w,sp.h)}ctx.fillStyle=CT;ctx.globalAlpha=1;
       if(viewMode==='troops'&&rr>=8&&Math.abs(r.gr||0)>=.05){const g=r.gr;ctx.font=`700 ${Math.max(9,rr*.7)}px system-ui`;ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.75)';const tx=(g>0?'▲':'▼')+Math.abs(g).toFixed(1);ctx.strokeText(tx,x,y-rr-6);ctx.fillStyle=g>0?'#6dff9a':'#ff7a6e';ctx.fillText(tx,x,y-rr-6);ctx.fillStyle=CT}
       if(GOV.bicons&&rr>=9&&(r.rail||r.fort||r.port||r.silo||r.aa||r.radar||r.air||r.fab||r.uni||r.dam||r.occ)){const ks=BLD.filter(b=>r[b[0]]),isz=rr*.95,fl=(r.occ?'🏴':'')+(r.dam?'💥':'');ctx.font=`${rr*.9}px system-ui`;let tw=ks.length*isz,x0=x-(tw+(fl?isz:0))/2;if(fl){ctx.fillText(fl,x0+isz/2,y+rr+7);x0+=isz}ks.forEach((b,i)=>drawIcon(ctx,b[0],x0+(i+.5)*isz,y+rr+7,isz,0,false))}}
   }
@@ -847,6 +852,7 @@ async function loadWorld(seed,cs){
   setScale(gfxS());
   const w=genWorld(seed);
   LAND.set(w.LAND);reg.set(w.reg);disp.set(w.disp);regions=w.regions;nations=w.nations;natBox=w.natBox;totalLand=w.totalLand;NN=w.NN;
+  {const an=nations.findIndex(n=>n&&n.name==='Antártica');if(an>0)nations[an].color='hsl(205,30%,80%)'} // Antártica: gelo neutro (só visual)
   if(w.cs!==cs)console.warn('mundo diferente do servidor',w.cs,cs);
   await sleep(10);buildStatic();buildOcean();await sleep(10);
   for(let id=1;id<=NN;id++)buildNat(id);dirtyNat.clear();
@@ -978,7 +984,7 @@ function updRoomBar(){
   if(phase!=='room'&&phase!=='select'){$('#selbar').style.display='none';return}
   $('#selbar').style.display='flex';
   const n=humanNat?nations[humanNat]:null;
-  $('#selmsg').textContent=phase==='select'?`Escolha sua nação · ${Math.max(0,Math.ceil(selT))}s`:cfg.botsOnly?`Sala ${cfg.name||''} · modo só bots`:`Sala ${cfg.name||''} · aguardando`;
+  $('#selmsg').textContent=phase==='select'?`Escolha sua nação · ${Math.max(0,Math.ceil(selT))}s`:cfg.botsOnly?`${/^sala\b/i.test(cfg.name||'')?'':'Sala '}${cfg.name||''} · modo só bots`:`${/^sala\b/i.test(cfg.name||'')?'':'Sala '}${cfg.name||''} · aguardando`;
   const list=players.map(p=>`<span style="color:${p.nat?'#ffd84a':'#9db4cd'}">${p.name}${p.nat?' → '+nations[p.nat].name:''}${p.host?' ★':''}</span>`).join(' · ');
   $('#selsub').innerHTML=(cfg.botsOnly?'<b style="color:#ffd84a">Modo só bots:</b> os bots jogam sozinhos até um dominar 100% do mundo. Você assiste. ':n?`Sua nação: <b style="color:#fff">${n.name}</b> (${n.secs.length} setores). `:'Clique num país para escolher. ')+`<div style="margin-top:4px">${list}</div>`;
   $('#selgo').style.display=isHost&&phase==='room'?'':'none';
@@ -1332,7 +1338,7 @@ function setMapTheme(t){mapTheme=t==='atlas'||t==='terreno'?t:'classico';documen
   if(worldReady){buildOcean();if(natRGB&&natRGB.length){natRGB=nations.map(n=>n?packColor(n.color):0);if(fDisp){buildTerShade();pixRow=0}}}mapDirty=true}
 document.querySelectorAll('#mtheme button').forEach(b=>b.onclick=()=>{if(viewMode==='terrain')setView('normal');setMapTheme(b.dataset.mt)});
 document.querySelectorAll('#terlay button').forEach(b=>{b.classList.toggle('on',(b.dataset.tl==='1')===terOn);b.onclick=()=>setTerOn(b.dataset.tl==='1')});document.body.classList.toggle('tt-atlas',mapTheme==='atlas');document.body.classList.toggle('tt-terreno',mapTheme==='terreno');document.querySelectorAll('#mtheme button').forEach(b=>b.classList.toggle('on',b.dataset.mt===mapTheme));
-function setTheme(l){light=!!l;document.body.classList.toggle('light',light);if(worldReady)buildOcean();try{localStorage.setItem('war_theme',light?'light':'dark')}catch{}$('#btheme').textContent=light?'🌙':'☀';mapDirty=true}
+function setTheme(l){light=!!l;document.body.classList.toggle('light',light);if(worldReady)buildOcean();try{localStorage.setItem('war_theme',light?'light':'dark')}catch{}$('#btheme').innerHTML=li(light?'moon':'sun',18);mapDirty=true}
 function toggleHelp(){const el=$('#helpov');el.style.display=el.style.display==='flex'?'none':'flex'}
 function toggleFull(){try{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen()}catch{}}
 async function showRanking(){showOverlay('rankov');$('#rankbox').textContent='Carregando…';
@@ -1387,9 +1393,9 @@ fetch('/api/serverinfo').then(r=>r.ok?r.json():null).then(j=>{if(!j||!j.local)re
   const rad=j.addrs.filter(a=>a.kind==='radmin'),oth=j.addrs.filter(a=>a.kind!=='radmin'),main=rad[0]||oth[0];
   if(main)hostBase='http://'+main.ip+':'+j.port;
   const row=a=>'<div><b>IP</b> <span class="big">'+a.ip+'</span> &nbsp; <b>Porta</b> <span class="big">'+j.port+'</span> <button class="alt" data-cp="http://'+a.ip+':'+j.port+'" style="padding:2px 8px;font-size:11px">Copiar link</button></div>';
-  $('#hostinfo').innerHTML='<div style="font-weight:700;margin-bottom:4px"><b>🖥 Servidor hospedado neste PC</b></div>'+
+  $('#hostinfo').innerHTML='<details><summary style="cursor:pointer;font-weight:700"><b>🖥 Servidor hospedado neste PC</b> <span style="font-weight:400;opacity:.7">· endereços para convidar amigos (clique)</span></summary><div style="margin-top:6px"></div>'+
     (rad.length?'<div><small>Amigos no <b>Radmin VPN</b> conectam por (navegador: http://IP:PORTA):</small></div>'+rad.map(row).join(''):'<div style="color:#ffd84a">Radmin VPN não detectado. Abra o Radmin, entre na rede e reinicie o servidor.</div>')+
-    (oth.length?'<div style="margin-top:6px"><small>Mesma rede local / outras redes:</small></div>'+oth.map(row).join(''):'');
+    (oth.length?'<div style="margin-top:6px"><small>Mesma rede local / outras redes:</small></div>'+oth.map(row).join(''):'')+'</details>';
   if(j.version&&j.version!=='dev')$('#hostinfo').insertAdjacentHTML('beforeend','<div><button class="alt" id="quitsrv" style="padding:3px 10px;font-size:11px">⏻ Encerrar servidor</button></div>');
   $('#hostinfo').style.display='block';{const q=$('#quitsrv');if(q)q.onclick=()=>{if(confirm('Encerrar o servidor? As partidas em andamento acabam.'))fetch('/api/quit',{method:'POST',headers:{'x-war':'1'}}).finally(()=>{document.body.innerHTML='<div style="color:#fff;font:20px system-ui;padding:40px;text-align:center">Servidor encerrado. Pode fechar esta janela.</div>'})}}$('#hostinfo').querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>copyText(b.dataset.cp))}).catch(()=>{});
 // pesquisa: árvore de tecnologia (universidades geram pontos)

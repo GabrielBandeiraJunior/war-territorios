@@ -299,11 +299,11 @@ export class Game{
   // Como um jogador: a cada "decisão" o bot faz UMA única ação (um ataque, uma movimentação, uma construção, um míssil...), nunca várias ao mesmo tempo.
   aiAct(n){
     const D=this.D,R=this.regions,secs=n.secs;if(!secs.length)return;
-    const attack=()=>{const c=[];
+    const attack=()=>{const c=[],lead=this.settings.botsOnly&&n.id===this.leadId&&n.share>.6;
       for(const a of secs){if(a.armies<5)continue;
         for(const id of reach(R,a)){const d=R[id];if(this.peace(d.nat,n.id))continue;
           const sendN=Math.floor((a.armies-1)*D.ratio),diff=sendN-d.armies*(d.fort?1.5:1)*TER[d.ter].def;
-          if(diff>=D.minDiff||(d.armies<=2&&sendN>=3)){const T=this.nations[d.nat],fin=T&&T.secs.length<=3?6:0,prey=T&&T.cells>0?Math.max(0,Math.min(3,n.cells/T.cells-1))*1.5:0; // incentivo: acabar com nações fracas e dominar vizinhas menores
+          if(diff>=D.minDiff||(d.armies<=2&&sendN>=3)||(lead&&sendN>=Math.ceil(d.armies*.35)+4)){const T=this.nations[d.nat],fin=T&&T.secs.length<=3?6:0,prey=T&&T.cells>0?Math.max(0,Math.min(3,n.cells/T.cells-1))*1.5:0; // incentivo: acabar com nações fracas e dominar vizinhas menores
             c.push([diff+Math.random()*2+(d.cap?3:0)+(fin+prey)*D.dom,a,d])}}}
       c.sort((x,y)=>y[0]-x[0]);for(const[,a,d]of c)if(this.sendTroops(a,d,D.ratio))return true;return false};
     const reinforce=()=>{const dist=new Map(),q=[];for(const a of secs)if(a.adj.some(i=>!this.peace(R[i].nat,n.id))){dist.set(a.id,0);q.push(a)}
