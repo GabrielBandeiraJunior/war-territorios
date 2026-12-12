@@ -35,10 +35,14 @@ export class Game{
     this.started=true;this.gt=0;
     this.allyExp.clear();this.trades.clear();this.truces.clear();this.emb.clear();this.aidCd.clear();this.initStats();
     this.pacts.clear();
-    for(const n of this.nations){if(!n)continue;n.gold=0;n.rp=0;n.tech={m:0,r:0,a:0};n.allies.clear();n.aiT=2+Math.random()*4;n.lastProp=-99}
+    for(const n of this.nations){if(!n)continue;n.gold=0;n.rp=0;n.tech={m:0,r:0,a:0};n.allies.clear();n.aiT=2+Math.random()*4;n.lastProp=-99;n.pers=this.rollPers()}
+    this.champTh=.2+Math.random()*.16;this.champTh2=.05+Math.random()*.07; // limiares do campeão (modo só bots) sorteados por partida
     for(const r of this.regions){r.armies=6;r.acc=Math.random();r.sg=null;r.dam=0;r.occ=0;r.fab=false;r.uni=false;r.pop=r.pop0;r.pf=pfOf(r.pop);r.popS=r.pop}
     this.refreshAI();this.shares();
   }
+  // personalidade do bot (sorteada por partida): agressividade, foco em presas fracas, ritmo, economia e gosto por desembarques
+  rollPers(){const r=(a,b)=>a+Math.random()*(b-a);return{agg:r(.7,1.6),exp:r(.5,1.8),tempo:r(.8,1.3),eco:r(.92,1.12),amph:r(.4,1.6)}}
+  pz(n){return n.pers||(n.pers={agg:1,exp:1,tempo:1,eco:1,amph:1})}
   refreshAI(){for(const n of this.nations){if(!n)continue;n.ai=!!(n.alive&&!n.human&&this.settings.bots);n.bot=n.ai}}
   // profundidade da invasão: quanto mais tropas atacando (em relação à defesa), mais fundo a frente avança dentro do setor
   frac(r){const s=r.sg;if(!s)return 0;s.D0=Math.max(s.D0,r.armies);const att=this.battles.reduce((x,b)=>b.to===r.id&&b.nat===s.own?x+b.n:x,0);
@@ -298,13 +302,13 @@ export class Game{
   get D(){return DIFF[this.settings.diff]||DIFF.med} // dificuldade dos bots (fácil/médio/difícil; médio = comportamento original)
   // Como um jogador: a cada "decisão" o bot faz UMA única ação (um ataque, uma movimentação, uma construção, um míssil...), nunca várias ao mesmo tempo.
   aiAct(n){
-    const D=this.D,R=this.regions,secs=n.secs;if(!secs.length)return;
+    const D=this.D,R=this.regions,secs=n.secs,P=this.pz(n);if(!secs.length)return;
     const attack=()=>{const c=[],lead=this.settings.botsOnly&&n.id===this.leadId&&n.share>.6;
       for(const a of secs){if(a.armies<5)continue;
         for(const id of reach(R,a)){const d=R[id];if(this.peace(d.nat,n.id))continue;
           const sendN=Math.floor((a.armies-1)*D.ratio),diff=sendN-d.armies*(d.fort?1.5:1)*TER[d.ter].def;
-          if(diff>=D.minDiff||(d.armies<=2&&sendN>=3)||(lead&&sendN>=Math.ceil(d.armies*.35)+4)){const T=this.nations[d.nat],fin=T&&T.secs.length<=3?6:0,prey=T&&T.cells>0?Math.max(0,Math.min(3,n.cells/T.cells-1))*1.5:0; // incentivo: acabar com nações fracas e dominar vizinhas menores
-            c.push([diff+Math.random()*2+(d.cap?3:0)+(fin+prey)*D.dom,a,d])}}}
+          if(diff>=D.minDiff/P.agg||(d.armies<=2&&sendN>=3)||(lead&&sendN>=Math.ceil(d.armies*.35)+4)){const T=this.nations[d.nat],fin=T&&T.secs.length<=3?6:0,prey=T&&T.cells>0?Math.max(0,Math.min(3,n.cells/T.cells-1))*1.5:0; // incentivo: acabar com nações fracas e dominar vizinhas menores
+            c.push([diff+Math.random()*5+(d.cap?3:0)+(fin+prey)*D.dom*P.exp,a,d])}}}
       c.sort((x,y)=>y[0]-x[0]);for(const[,a,d]of c)if(this.sendTroops(a,d,D.ratio))return true;return false};
     const reinforce=()=>{const dist=new Map(),q=[];for(const a of secs)if(a.adj.some(i=>!this.peace(R[i].nat,n.id))){dist.set(a.id,0);q.push(a)}
       for(let k=0;k<q.length;k++)for(const i of q[k].adj){const t=R[i];if(t.nat===n.id&&!dist.has(t.id)){dist.set(t.id,dist.get(q[k].id)+1);q.push(t)}}
@@ -328,7 +332,8 @@ export class Game{
     const diplo=()=>{if(!D.ally||this.settings.botsOnly||Math.random()>.1||n.allies.size>=2)return false;const nbr=new Set();for(const a of secs)for(const i of a.adj){const t=R[i].nat;if(t!==n.id&&!this.allied(t,n.id)&&this.nations[t].alive)nbr.add(t)}
       const arr=[...nbr].filter(t=>this.nations[t].cells>=n.cells*.6);if(!arr.length)return false;this.propose(n.id,arr[(Math.random()*arr.length)|0]);return true};
     const acts=[attack,reinforce,builds,diplo,econ,()=>Math.random()<(this.settings.botsOnly?.5:.6*D.build)&&this.aiRecruit(n)];if(D.mis>0)acts.push(()=>this.aiMissile(n),()=>this.aiAir(n));
-    if(this.settings.botsOnly){acts.push(()=>Math.random()<(n.share>.5?1:.5)&&this.aiAmphibious(n),()=>{if(n.gold<COST.port||secs.some(x=>x.port))return false;const c=secs.find(x=>x.coastal);return !!(c&&this.build(c,'port'))})} // modo só bots: faz tudo que um jogador faz (construir, pesquisar, recrutar, mísseis, aviões, desembarque)
+    if(!this.settings.botsOnly&&D.build>=1)acts.push(()=>Math.random()<.12*P.amph&&this.aiAmphibious(n)); // jogo normal: bots médio/difícil também tentam desembarques (menos que no modo só bots)
+    if(this.settings.botsOnly){acts.push(()=>Math.random()<Math.min(1,(n.share>.5?1:.5)*P.amph)&&this.aiAmphibious(n),()=>{if(n.gold<COST.port||secs.some(x=>x.port))return false;const c=secs.find(x=>x.coastal);return !!(c&&this.build(c,'port'))})} // modo só bots: faz tudo que um jogador faz (construir, pesquisar, recrutar, mísseis, aviões, desembarque)
     // ataque tem prioridade na maioria das vezes; o resto vem em ordem aleatória. Para na primeira ação que der certo.
     const rest=acts.slice(1).sort(()=>Math.random()-.5),order=Math.random()<(this.settings.botsOnly?1:.6)?[attack,...rest]:[...rest.slice(0,2),attack,...rest.slice(2)];
     for(const f of order)if(f())return;
@@ -350,16 +355,17 @@ export class Game{
     return this.recruit(fr)}
   aiAmphibious(n){const R=this.regions;
     const srcs=n.secs.filter(a=>a.port&&a.coastal&&a.armies>=14).sort((x,y)=>y.armies-x.armies).slice(0,3);if(!srcs.length)return false;
-    for(const a of srcs){let best=null,bd=1e9;
-      for(const d of R){if(!d.coastal||d.nat===n.id||this.peace(d.nat,n.id))continue;const dist=Math.hypot(wdx(a.cx,d.cx),a.cy-d.cy);if(dist<bd&&(a.armies-1)*.75>d.armies*(d.fort?1.5:1)*TER[d.ter].def+2){bd=dist;best=d}}
-      if(best&&bd>20&&this.sendTroops(a,best,.75))return true}return false}
+    for(const a of srcs){const cand=[];
+      for(const d of R){if(!d.coastal||d.nat===n.id||this.peace(d.nat,n.id))continue;const dist=Math.hypot(wdx(a.cx,d.cx),a.cy-d.cy);if(dist>20&&(a.armies-1)*.75>d.armies*(d.fort?1.5:1)*TER[d.ter].def+2)cand.push([dist,d])}
+      cand.sort((x,y)=>x[0]-y[0]);const best=cand.length?cand[(Math.random()*Math.min(3,cand.length))|0][1]:null;
+      if(best&&this.sendTroops(a,best,.75))return true}return false}
   /* ----- passo ----- */
   stepEcon(dt){const mul=this.incMul();
     for(const r of this.regions){const f=sizeF(r),cap=this.capOf(r),bm=this.settings.botsOnly?1.6*(this.champ?(r.nat===this.champ?3:.15):.5+4*this.nations[r.nat].share):1; // modo só bots: quem tem mais terra produz mais (força o desfecho)
       const pm=this.prodMul(r);if(r.occ>0)r.occ=Math.max(0,r.occ-dt);if(r.dam>0)r.dam=Math.max(0,r.dam-dt*DAMG.recover/60);
       if(r.pop<r.pop0*.999)this.setPop(r,Math.min(r.pop0,r.pop+r.pop0*dt*.0002));else if(r.pop>r.pop0*1.001)this.setPop(r,Math.max(r.pop0,r.pop-r.pop0*dt*.0003)); // a população volta ao normal devagar
-      if(r.armies<cap){r.acc+=dt*r.pf/6*(r.rail?1.5:1)*(r.cap?1.5:1)*bm*pm*(this.nations[r.nat].ai?this.D.prod:1);if(r.acc>=1){r.acc-=1;r.armies+=1}}
-      const g=dt*(.28*f+(r.port?.9:0)+(r.cap?CAP_GOLD:0))*mul[r.nat]*bm*pm*(this.nations[r.nat].ai?this.D.prod:1);this.nations[r.nat].gold+=g;this.st[r.nat].gold+=g}
+      if(r.armies<cap){r.acc+=dt*r.pf/6*(r.rail?1.5:1)*(r.cap?1.5:1)*bm*pm*(this.nations[r.nat].ai?this.D.prod*this.pz(this.nations[r.nat]).eco:1);if(r.acc>=1){r.acc-=1;r.armies+=1}}
+      const g=dt*(.28*f+(r.port?.9:0)+(r.cap?CAP_GOLD:0))*mul[r.nat]*bm*pm*(this.nations[r.nat].ai?this.D.prod*this.pz(this.nations[r.nat]).eco:1);this.nations[r.nat].gold+=g;this.st[r.nat].gold+=g}
   }
   researchTick(dt){for(const n of this.nations){if(!n||!n.alive)continue;const k=this.uniK(n);if(k)n.rp=(n.rp||0)+dt*UNI.rp*k}}
   income(n){const m=this.incMul()[n.id];let s=0;for(const r of n.secs)s+=(.28*sizeF(r)+(r.port?.9:0)+(r.cap?CAP_GOLD:0))*this.prodMul(r)*TER[r.ter].eco;return s*m}
@@ -368,7 +374,7 @@ export class Game{
     if(this.gt<10)return null;const goal=this.settings.goal/100;
     for(let id=1;id<=this.NN;id++){const n=this.nations[id];if(!n.alive)continue;
       let s=n.share;for(const a of n.allies)s+=this.nations[a].share;
-      if(s>=goal)return{win:[id,...n.allies],lead:id,pct:s}}
+      if(s>=goal-1e-6)return{win:[id,...n.allies],lead:id,pct:s}}
     return null;
   }
   step(dt){
@@ -376,7 +382,7 @@ export class Game{
     this.gt+=dt;
     if(this.settings.botsOnly&&(this.leadT=(this.leadT||0)-dt)<=0){this.leadT=5;let best=0,bs=0;for(const n of this.nations)if(n&&n.alive&&n.share>bs){bs=n.share;best=n.id}this.leadId=best;this.leadBonus=bs>=.15?1+(this.gt>2400?1:0)+(this.gt>4800?1:0):0;
       // campeão: quem passa de 45% fica como campeão até cair abaixo de 25%; os demais passam a render pouco (garante o desfecho)
-      if(this.champ&&this.nations[this.champ].share<.15)this.champ=0;if(!this.champ&&bs>=(this.gt>3600?.08:.28)){this.champ=best;for(const n of this.nations)if(n&&n.id!==best)n.gold=0}}
+      if(this.champ&&this.nations[this.champ].share<.15)this.champ=0;if(!this.champ&&bs>=(this.gt>3600?(this.champTh2||.08):(this.champTh||.28))){this.champ=best;for(const n of this.nations)if(n&&n.id!==best)n.gold=0}}
     for(const m of this.marches)m.t+=dt;
     if(this.missiles.length){for(const q of this.missiles)q.t+=dt;const done=this.missiles.filter(q=>q.t>=q.dur);if(done.length){this.missiles=this.missiles.filter(q=>q.t<q.dur);for(const q of done)this.missileLand(q)}}
     const arr=this.marches.filter(m=>m.t>=m.dur);
@@ -394,7 +400,7 @@ export class Game{
     for(const[k,e]of this.emb)if(e<=this.gt){this.emb.delete(k);this.emit(null,{t:'eb',from:Math.floor(k/1000),to:k%1000,v:0})}
     this.econAcc+=dt;if(this.econAcc>=.5){this.stepEcon(this.econAcc);this.researchTick(this.econAcc);this.econAcc=0}
     for(const[k,e]of this.pacts)if(e<=this.gt){this.pacts.delete(k);this.emit(null,{t:'pc',a:Math.floor(k/1000),b:k%1000,v:0})}
-    for(const n of this.nations){if(!n||!n.ai||!n.alive)continue;n.aiT-=dt;if(n.aiT<=0){n.aiT=(1+Math.random()*1.4)*this.D.iv*(this.settings.botsOnly?.12:1);this.aiAct(n)}}
+    for(const n of this.nations){if(!n||!n.ai||!n.alive)continue;n.aiT-=dt;if(n.aiT<=0){n.aiT=(1+Math.random()*1.4)*this.D.iv*this.pz(n).tempo*(this.settings.botsOnly?.12:1);this.aiAct(n)}}
     this.shares();
     this.winAcc+=dt;
     if(this.winAcc>1){this.winAcc=0;const w=this.checkWin();if(w){this.over=true;return w}}

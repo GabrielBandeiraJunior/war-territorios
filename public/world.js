@@ -97,7 +97,7 @@ export function genWorld(seed){
     if(x<g.box[0])g.box[0]=x;if(y<g.box[1])g.box[1]=y;if(x>g.box[2])g.box[2]=x;if(y>g.box[3])g.box[3]=y;}
   { // peso de terra: a Antártica (enorme em células por causa da projeção) conta como ~9,5% da terra do mundo, como na vida real
     const ai=NAMES.indexOf('Antártica')+1;let other=0,ant=0;for(const g of regions){if(g.nat===ai)ant+=g.cells.length;else other+=g.cells.length}
-    const f=ai&&ant?(.095*other/.905)/ant:1;for(const g of regions)g.wc=g.nat===ai?g.cells.length*f:g.cells.length;totalLand=other+ant*f}
+    const f=ai&&ant?(.06*other/.94)/ant:1;for(const g of regions)g.wc=g.nat===ai?g.cells.length*f:g.cells.length;totalLand=other+ant*f}
   const adj=regions.map(()=>new Set());
   const g_coast=i=>{const x=i%W;return(x>0&&reg[i-1]<0)||(x<W-1&&reg[i+1]<0)||(i>=W&&reg[i-W]<0)||(i<W*H-W&&reg[i+W]<0)};
   for(let i=0;i<W*H;i++){const r=reg[i];if(r<0)continue;const x=i%W;
