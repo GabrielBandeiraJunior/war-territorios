@@ -1336,12 +1336,12 @@ $('#showrooms').onclick=()=>{showOverlay('roomsov');refreshRooms()};$('#closeroo
 $('#specbtn').onclick=()=>{spectOnly=!spectOnly;send({t:'spec',v:spectOnly?1:0});updHud();updSector()};
 document.querySelectorAll('.gfxseg button').forEach(b=>b.onclick=()=>applyGfx(b.dataset.g,true));$('#copy').onclick=()=>copyText($('#link').textContent);
 /* ---------- tema, tela cheia, ajuda, ranking ---------- */
-let mapTheme='classico';try{const v=localStorage.getItem('war_mtheme');mapTheme=v==='atlas'||v==='terreno'?v:'classico'}catch{}
+let mapTheme='classico';try{const v=localStorage.getItem('war_mtheme');mapTheme=v==='atlas'?v:'classico'}catch{}
 let layout='padrao',uiTheme='azul';try{layout=localStorage.getItem('war_layout')||'padrao';uiTheme=localStorage.getItem('war_ui')||'azul'}catch{}
 function setLayout(v){if(!['padrao','compacto','esp','foco'].includes(v))v='padrao';layout=v;for(const k of['compacto','esp','foco'])document.body.classList.toggle('lay-'+k,v===k);document.querySelectorAll('.laysel button').forEach(b=>b.classList.toggle('on',b.dataset.lay===v));try{localStorage.setItem('war_layout',v)}catch{}try{resize()}catch{}}
 function setUiTheme(v){if(!['azul','mil','car'].includes(v))v='azul';uiTheme=v;for(const k of['mil','car'])document.body.classList.toggle('ui-'+k,v===k);document.querySelectorAll('.uisel button').forEach(b=>b.classList.toggle('on',b.dataset.ui===v));try{localStorage.setItem('war_ui',v)}catch{}}
 document.querySelectorAll('.laysel button').forEach(b=>b.onclick=()=>setLayout(b.dataset.lay));document.querySelectorAll('.uisel button').forEach(b=>b.onclick=()=>setUiTheme(b.dataset.ui));setLayout(layout);setUiTheme(uiTheme);
-function setMapTheme(t){mapTheme=t==='atlas'||t==='terreno'?t:'classico';document.body.classList.toggle('tt-atlas',mapTheme==='atlas');document.body.classList.toggle('tt-terreno',mapTheme==='terreno');document.querySelectorAll('#mtheme button,.mtsel button').forEach(b=>b.classList.toggle('on',b.dataset.mt===mapTheme));try{localStorage.setItem('war_mtheme',mapTheme)}catch{}try{updLegend()}catch{}
+function setMapTheme(t){mapTheme=t==='atlas'||t==='terreno'?t:'classico';document.body.classList.toggle('tt-atlas',mapTheme==='atlas');document.body.classList.toggle('tt-terreno',mapTheme==='terreno');document.querySelectorAll('#mtheme button,.mtsel button').forEach(b=>b.classList.toggle('on',b.dataset.mt===mapTheme));try{if(mapTheme!=='terreno')localStorage.setItem('war_mtheme',mapTheme)}catch{}try{updLegend()}catch{}
   if(worldReady){buildOcean();if(natRGB&&natRGB.length){natRGB=nations.map(n=>n?packColor(n.color):0);if(fDisp){buildTerShade();pixRow=0}}}mapDirty=true}
 document.querySelectorAll('#mtheme button,.mtsel button').forEach(b=>b.onclick=()=>{if(viewMode==='terrain')setView('normal');setMapTheme(b.dataset.mt)});
 document.querySelectorAll('#terlay button').forEach(b=>{b.classList.toggle('on',(b.dataset.tl==='1')===terOn);b.onclick=()=>setTerOn(b.dataset.tl==='1')});document.body.classList.toggle('tt-atlas',mapTheme==='atlas');document.body.classList.toggle('tt-terreno',mapTheme==='terreno');document.querySelectorAll('#mtheme button,.mtsel button').forEach(b=>b.classList.toggle('on',b.dataset.mt===mapTheme));
@@ -1381,7 +1381,7 @@ $('#bmini').onclick=()=>{try{localStorage.setItem('war_mini',localStorage.getIte
 $('#hnat').onclick=()=>{if(humanNat&&nations[humanNat]&&nations[humanNat].secs.length)focusBox(natBox[humanNat])};
 $('#bsfx').onclick=()=>{AU.sfx=!AU.sfx;try{localStorage.setItem('war_sfx',AU.sfx?'1':'0')}catch{}if(AU.sfx)sfx('notify');syncAudioBtns()};
 $('#bmus').onclick=()=>{AU.mus=!AU.mus;try{localStorage.setItem('war_mus',AU.mus?'1':'0')}catch{}if(AU.mus)auCtx();syncAudioBtns()};syncAudioBtns();
-$('#btheme').onclick=()=>setTheme(!light);$('#bmt').onclick=()=>{const L=['classico','atlas','terreno'],N={classico:'Clássico',atlas:'Histórico',terreno:'Terreno'},nx=L[(L.indexOf(mapTheme)+1)%3];if(viewMode==='terrain')setView('normal');setMapTheme(nx);toast('🎨 Mapa '+N[nx])};$('#bfull').onclick=toggleFull;$('#bhelp').onclick=toggleHelp;$('#closehelp').onclick=toggleHelp;
+$('#btheme').onclick=()=>setTheme(!light);$('#bmt').onclick=()=>{const L=['classico','atlas'],N={classico:'Clássico',atlas:'Histórico'},nx=L[(L.indexOf(mapTheme)+1)%2];if(viewMode==='terrain')setView('normal');setMapTheme(nx);toast('🎨 Mapa '+N[nx])};$('#bfull').onclick=toggleFull;$('#bhelp').onclick=toggleHelp;$('#closehelp').onclick=toggleHelp;
 $('#bzin').onclick=()=>zoomAt(1.4,cw/2,ch/2);$('#bzout').onclick=()=>zoomAt(1/1.4,cw/2,ch/2);
 $('#sidebtn').onclick=()=>document.body.classList.toggle('sideopen');
 cv.addEventListener('pointerdown',()=>document.body.classList.remove('sideopen'));
