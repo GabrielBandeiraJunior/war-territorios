@@ -1160,7 +1160,9 @@ function renderSaves(){const l=savesGet(),box=$('#mysaves');if(!l.length){box.st
   const ago=t=>{const m=Math.max(1,Math.round((Date.now()-t)/60000));return m<60?m+' min':m<1440?Math.round(m/60)+' h':Math.round(m/1440)+' d'};
   $('#mysaveslist').innerHTML=l.map(x=>`<div class="sv"><div><b>${chEsc(x.name||'Sala')}</b> <small>${x.id}</small><br><small>${chEsc(x.nat)} · há ${ago(x.at)}</small></div><div style="display:flex;gap:4px"><button data-c="${x.id}">Continuar</button><button class="alt" data-x="${x.id}" title="Esquecer">✕</button></div></div>`).join('');
   $('#mysaveslist').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>join(b.dataset.c));
-  $('#mysaveslist').querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{saveDrop(b.dataset.x);renderSaves()})}
+  $('#mysaveslist').querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{saveDrop(b.dataset.x);renderSaves()});
+  // remove da lista as salas que o servidor já não tem (ex.: servidor local reiniciado)
+  Promise.all(l.map(x=>fetch('/api/check/'+x.id).then(r=>r.status===404?x.id:null).catch(()=>null))).then(g=>{const gone=g.filter(Boolean);if(gone.length){savesPut(savesGet().filter(x=>!gone.includes(x.id)));renderSaves()}})}
 setInterval(()=>{if(phase==='play')saveMark()},30000);
 async function join(id,spec){
   id=String(id||'').trim().toLowerCase();if(!/^[a-z0-9]{3,12}$/.test(id))return;
@@ -1180,7 +1182,7 @@ async function join(id,spec){
 async function createRoom(){
   const body={name:$('#roomName').value,style:'pixels',bots:document.querySelector('#botSeg .on').dataset.b==='1',goal:+$('#goal').value,fog:document.querySelector('#fogSeg .on').dataset.f==='1',botsOnly:document.querySelector('#modeSeg .on').dataset.m==='1',diff:document.querySelector('#diffSeg .on').dataset.d};
   $('#create').disabled=true;
-  try{const r=await (await fetch('/api/rooms',{method:'POST',body:JSON.stringify(body)})).json();join(r.id)}catch{toMenu('Falha ao criar sala.')}
+  try{const rs=await fetch('/api/rooms',{method:'POST',body:JSON.stringify(body)});const r=await rs.json();if(!rs.ok||!r.id){toMenu(r.err||'Falha ao criar sala.');return}join(r.id)}catch{toMenu('Falha ao criar sala.')}
   $('#create').disabled=false;
 }
 function toMenu(msg){

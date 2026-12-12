@@ -28,7 +28,8 @@ const env={};
 const memStorage=()=>{const m=new Map();return{async get(k){return m.get(k)},async put(k,v){m.set(k,v)},async delete(k){m.delete(k)}}};
 function ns(Cls,disk){const inst=new Map();
   const get=name=>{let o=inst.get(name);if(!o){o=new Cls({storage:disk?storage:memStorage(),waitUntil:p=>{Promise.resolve(p).catch(()=>{})},blockConcurrencyWhile:fn=>Promise.resolve().then(fn)},env);inst.set(name,o)}return o};
-  return{idFromName:n=>n,get:id=>({fetch:(u,init)=>get(id).fetch(u instanceof Request?u:new Request(u,init))})}}
+  if(!disk)setInterval(()=>{const now=Date.now();for(const[k,o]of inst){const idle=o.idleSince=o.connected&&o.connected()===0?(o.idleSince||now):0;if(idle&&now-idle>(o.players&&o.players.size?30*60000:2*60000)){try{o.stopTimer&&o.stopTimer();o.reportLobby&&o.reportLobby(true)}catch{}inst.delete(k)}}},30000).unref();
+  return{idFromName:n=>n,count:()=>inst.size,get:id=>({fetch:(u,init)=>get(id).fetch(u instanceof Request?u:new Request(u,init))})}}
 env.ROOM=ns(Room);env.LOBBY=ns(Lobby,true);
 
 /* ---- endereços para os amigos ---- */
@@ -83,7 +84,7 @@ function serveStatic(req,res){
   let p=new URL(req.url,'http://x').pathname;if(p==='/')p='/index.html';
   const name=p.slice(1);if(!/^[\w.-]+\.(html|js|png|ico|webmanifest|woff2)$/.test(name))return false;
   let b=asset(name);if(!b)return false;if(LIVE&&name==='index.html')b=Buffer.from(b.toString().replace('</body>',LIVE_JS+'</body>'));
-  res.writeHead(200,{'content-type':TYPES[path.extname(name)]||'application/octet-stream','cache-control':'no-cache'});res.end(b);return true}
+  res.writeHead(200,{'content-type':TYPES[path.extname(name)]||'application/octet-stream','cache-control':'no-cache','x-content-type-options':'nosniff'});res.end(b);return true}
 
 async function toNode(r,res){res.writeHead(r.status,Object.fromEntries(r.headers));res.end(Buffer.from(await r.arrayBuffer()))}
 
@@ -97,7 +98,7 @@ const server=http.createServer(async(req,res)=>{
     if(u.pathname==='/api/update/apply'&&req.method==='POST'){const ok=isLoop(req)&&csrfOk(req)?await applyUpdate():{ok:false,error:'só o anfitrião pode atualizar'};res.writeHead(ok.ok?200:403,{'content-type':'application/json'});res.end(JSON.stringify(ok));return}
     if(LIVE&&u.pathname==='/__live'){res.writeHead(200,{'content-type':'text/event-stream','cache-control':'no-store',connection:'keep-alive'});res.write('retry: 1000\n\n');liveClients.add(res);req.on('close',()=>liveClients.delete(res));return}
     if(req.method==='GET'&&serveStatic(req,res))return;
-    const chunks=[];for await(const c of req)chunks.push(c);
+    const chunks=[];let sz=0;for await(const c of req){sz+=c.length;if(sz>65536){res.writeHead(413);res.end('{}');return}chunks.push(c)}
     const body=chunks.length?Buffer.concat(chunks):undefined;
     const r=new Request('http://localhost'+req.url,{method:req.method,headers:req.headers,body:req.method==='GET'||req.method==='HEAD'?undefined:body});
     await toNode(await worker.fetch(r,env),res);

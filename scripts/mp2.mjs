@@ -16,7 +16,7 @@ await w(6000);const leaks=A.msgs.filter(m=>m.t==='d'&&m.r).flatMap(m=>m.r).filte
 let a,b;for(const r of R){const e=regsA.get(r.id);if(e[1]!==7)continue;for(const i of r.adj)if(regsA.get(i)[1]!==7){a=r;b=R[i];break}if(a)break}
 await w(20000);
 const armiesOf=id=>{for(const m of [...A.msgs].reverse()){if(m.t==='d'&&m.r){const e=m.r.find(e=>e[0]===id);if(e)return e[2]}if(m.t==='snap'){return m.regs.find(e=>e[0]===id)[2]}}};
-for(const p of[.05,.15,.45]){const b0=armiesOf(a.id);A.send({t:'send',from:a.id,to:a.adj.map(i=>R[i]).find(x=>regsA.get(x.id)[1]===7)?.id??b.id,p});await w(700);const b1=armiesOf(a.id);t(`envio ${p*100}% aceito`,b1<b0||b0<3,`${b0}->${b1}`)}
+for(const p of[.05,.15,.45]){const b0=armiesOf(a.id);A.send({t:'send',from:a.id,to:a.adj.map(i=>R[i]).find(x=>regsA.get(x.id)[1]===7)?.id??b.id,p});await w(700);const b1=armiesOf(a.id);t(`envio ${p*100}% aceito`,b1<b0||b0<3||Math.floor((b0-1)*p)<1,`${b0}->${b1}`)}
 A.send({t:'send',from:a.id,to:b.id,p:.33});await w(300);
 // host sai: outro vira host
 A.ws.close();await w(1500);t('host transferido',B.pl.players.some(p=>p.host&&p.name==='Conv'),JSON.stringify(B.pl.players.map(p=>[p.name,p.host,p.on])));
