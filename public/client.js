@@ -83,7 +83,7 @@ const GOL=[
  ['bicons','Ícones das construções nos setores','Mapa',[1,1,1,1]],['labels','Nomes das nações','Mapa',[1,1,1,1]],['lblo','Contorno nos nomes (mais legível)','Mapa',[0,1,1,1]],
  ['hover','Realce ao passar o mouse','Realces',[1,1,1,1]],['pulse','Realces pulsantes (seleção e alvos)','Realces',[0,1,1,1]],['relb','Bordas de aliados e inimigos','Realces',[0,1,1,1]],['siegering','Anel pulsante nos impasses','Realces',[0,1,1,1]],
  ['trails','Rastros e setas das marchas e mísseis','Efeitos',[0,1,1,1]],['fx','Faíscas, fumaça e ondas de choque','Efeitos',[0,1,1,1]],['siegefx','Clarões nos combates','Efeitos',[0,1,1,1]],
- ['scars','Marcas e fumaça persistente das explosões','Efeitos',[0,1,1,1]],['fronts','Frentes de batalha pulsantes','Efeitos',[0,1,1,1]],['anim','Trens, navios e rotas de comércio animados','Efeitos',[0,1,1,1]],
+ ['scars','Marcas e fumaça persistente das explosões','Efeitos',[0,1,1,1]],['fronts','Frentes de batalha pulsantes','Efeitos',[0,1,1,1]],
  ['flags','Bandeiras das nações','Interface',[1,1,1,1]],['alerts','Setas de alerta nas bordas da tela','Interface',[1,1,1,1]],['card','Cartão da nação ao passar o mouse','Interface',[1,1,1,1]],
  ['cursor','Cursor temático','Interface',[1,1,1,1]],['uianim','Animações da interface','Interface',[1,1,1,1]],['hires','Resolução total da tela (mais nítido, mais pesado)','Interface',[0,1,1,1]]];
 const GOV={};let GOO={};
@@ -616,20 +616,7 @@ function drawWorld2(now,hl,px,k){
     const a=Math.max(0,1-age/45)*.5,rad=s.big?3.4:2.2,gr=ctx.createRadialGradient(s.x,s.y,0,s.x,s.y,rad);gr.addColorStop(0,`rgba(20,10,5,${a})`);gr.addColorStop(.6,`rgba(40,20,10,${a*.6})`);gr.addColorStop(1,'rgba(40,20,10,0)');
     ctx.fillStyle=gr;ctx.beginPath();ctx.arc(s.x,s.y,rad,0,7);ctx.fill()}
   if(!GOV.anim||k<1.6)return;
-  // trilhos: trens indo e voltando entre setores vizinhos com ferrovia do mesmo país
-  let nTr=0;ctx.lineWidth=px*1.4;
-  for(const r of regions){if(!r.rail||!visible(r))continue;
-    for(const j of r.adj){const t=regions[j];if(t.id<r.id||!t.rail||t.nat!==r.nat)continue;
-      const dxw=wdx(r.cx,t.cx);ctx.beginPath();ctx.moveTo(r.cx,r.cy);ctx.lineTo(r.cx+dxw,t.cy);ctx.strokeStyle='rgba(60,45,35,.55)';ctx.setLineDash([px*5,px*4]);ctx.stroke();ctx.setLineDash([]);
-      if(nTr++<60){const f=(Math.sin(now/1700+r.id*.7)+1)/2,x=r.cx+dxw*f,y=r.cy+(t.cy-r.cy)*f;ctx.fillStyle=nations[r.nat].color;ctx.strokeStyle='#fff';ctx.lineWidth=px*1.2;ctx.beginPath();ctx.rect(x-px*4,y-px*2.5,px*8,px*5);ctx.fill();ctx.stroke()}}}
-  // navios nos portos
-  let nSh=0;ctx.font=`${px*13}px system-ui`;ctx.textAlign='center';ctx.textBaseline='middle';
-  for(const r of regions){if(!r.port||!visible(r)||nSh++>40)continue;const a=now/2400+r.id;ctx.fillText('⛵',r.cx+Math.cos(a)*1.6,r.cy+1.2+Math.sin(a)*.8)}
-  // pactos comerciais: linha dourada com moedas entre as nações
-  if(pacts.size){let nP=0;for(const[key]of pacts){if(nP++>14)break;const[a,b]=key.split(',').map(Number),A=nations[a],B=nations[b];if(!A||!B||!A.secs.length||!B.secs.length)continue;
-      const dxw=wdx(A.px??A.cx,B.px??B.cx),ax=A.px??A.cx,ay=A.py??A.cy,bx=ax+dxw,by=B.py??B.cy,mx=(ax+bx)/2,my=(ay+by)/2-Math.hypot(bx-ax,by-ay)*.12;
-      ctx.beginPath();ctx.moveTo(ax,ay);ctx.quadraticCurveTo(mx,my,bx,by);ctx.strokeStyle='rgba(255,205,70,.65)';ctx.lineWidth=px*2;ctx.setLineDash([px*7,px*5]);ctx.lineDashOffset=-now/60*px;ctx.stroke();ctx.setLineDash([]);
-      const f=(now/3000+a*.13)%1,u=1-f,x=u*u*ax+2*u*f*mx+f*f*bx,y=u*u*ay+2*u*f*my+f*f*by;ctx.beginPath();ctx.arc(x,y,px*4,0,7);ctx.fillStyle='#ffd84a';ctx.fill();ctx.strokeStyle='#8a6a10';ctx.lineWidth=px*1.2;ctx.stroke()}}
+  // (removido: trens, navios e linhas de pacto comercial animados — a economia continua igual, só não é mais desenhada no mapa)
 }
 // espectador: seguir uma nação / câmera automática
 const spec={follow:0,auto:false,t:0};
