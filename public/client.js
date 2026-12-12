@@ -847,7 +847,7 @@ const sendTroops=(a,b,p)=>{
   if(Math.floor((a.armies-1)*p)<1){toast('Poucas tropas em '+rn(a)+' para enviar '+Math.round(p*100)+'% — escolha uma porcentagem maior');return}sfx('send');return send({t:'send',from:a.id,to:b.id,p})};
 const build=(r,type)=>{const L=selAll();if(L.length>1){let n=0;for(const x of L){send({t:'build',r:x.id,b:type});n++}toast('Construindo em '+n+' setores selecionados')}else send({t:'build',r:r.id,b:type})};
 const recruit=r=>{const L=selAll();for(const x of(L.length>1?L:[r]))send({t:'recruit',r:x.id,n:recSel});sfx('notify')};
-function showOverlay(id){document.body.classList.toggle('inmenu',id==='menu');for(const o of['menuov','roomsov','rankov','loading','end','lost'])$('#'+o).style.display=(o===id||(id==='menu'&&o==='menuov'))?'flex':'none'}
+function showOverlay(id){document.body.classList.toggle('inmenu',id==='menu');if(id==='menu')setTimeout(staleReload,0);for(const o of['menuov','roomsov','rankov','loading','end','lost'])$('#'+o).style.display=(o===id||(id==='menu'&&o==='menuov'))?'flex':'none'}
 async function loadWorld(seed,cs){
   worldReady=false;$('#loadtxt').textContent='GERANDO MUNDO…';showOverlay('loading');await sleep(40);
   setScale(gfxS());
@@ -861,7 +861,9 @@ async function loadWorld(seed,cs){
   showOverlay(null);worldReady=true;
 }
 let curSeed=null;
-function verCheck(v){if(!v||v===BUILD||document.getElementById('newver'))return;const d=document.createElement('div');d.id='newver';d.className='toast';d.style.cssText='position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:20';d.innerHTML='<span>Há uma versão nova do jogo.</span>';const b=document.createElement('button');b.textContent='Recarregar';b.onclick=()=>location.reload();d.appendChild(b);document.body.appendChild(d)}
+// versão nova no servidor: sem aviso nem botão (quem joga pelo site só precisa recarregar); recarrega sozinho ao voltar ao menu, uma vez por versão
+function verCheck(v){if(v&&v!==BUILD)window.__stale=v}
+function staleReload(){const v=window.__stale;if(!v)return;try{if(sessionStorage.getItem('war_rl')===v)return;sessionStorage.setItem('war_rl',v)}catch{return}location.reload()}
 async function onInit(m){
   verCheck(m.ver);
   cfg=m.cfg;recReset();paused=false;style='pixels';fogOn=!!cfg.fog;truces.clear();embs.clear();me.id=m.you;if(m.tok){me.tok=m.tok;try{localStorage.setItem('war_tok_'+cfg.id,m.tok)}catch{}}
