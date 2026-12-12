@@ -368,7 +368,7 @@ function pixUpdate(){
   for(const c of pixDirty){pixDirty.delete(c);const x=c%W,y=(c/W)|0,u0=x*S-2,v0=y*S-2,u1=x*S+S+1,v1=y*S+S+1;
     for(let v=Math.max(0,v0);v<=Math.min(FH-1,v1);v++)for(let u=Math.max(0,u0);u<=Math.min(FW-1,u1);u++){const p=v*FW+u;if(fLand[p]){votePix(u,v);fDisp[p]=vd}}
     paintPix(u0-1,v0-1,u1+1,v1+1);if(performance.now()-t0>10)return}
-  while(pixRow<FH&&performance.now()-t0<12){const e=Math.min(FH-1,pixRow+79);paintPix(0,pixRow,FW-1,e);pixRow=e+1}
+  while(!hiOk&&pixRow<FH&&performance.now()-t0<12){const e=Math.min(FH-1,pixRow+79);paintPix(0,pixRow,FW-1,e);pixRow=e+1}
 }
 /* ---------- zoom próximo: reamostra o mapa em resolução de tela ----------
    Com muito zoom cada pixel fino do raster vira um bloco grande (serrilhado). Aqui o mapa visível é refeito por pixel de tela:
@@ -410,15 +410,15 @@ function hiPaint(x0,y0,x1,y1){
 function hiStep(now){
   if(!hiWant()){hiOk=false;hiRow=-1;return}
   if(hiLast.x!==cam.x||hiLast.y!==cam.y||hiLast.k!==cam.k){hiLast={x:cam.x,y:cam.y,k:cam.k};hiAt=now;hiOk=false;hiRow=-1;return}
-  if(now-hiAt<250)return;
+  if(now-hiAt<90)return;
   const sig=[mapTheme,pixProv,cw,ch,S,gfx].join();
   if(hiRow<0||sig!==hiSig||hiNat!==natRGB||hiReg!==fReg){
-    hiSig=sig;hiNat=natRGB;hiReg=fReg;hiRow=0;hiOk=false;hiDirty.clear();
+    hiSig=sig;hiNat=natRGB;hiReg=fReg;hiRow=0;hiOk=false;hiDirty.clear();hiBuilt={x:cam.x,y:cam.y,k:cam.k};
     if(!hiC||hiC.width!==cw||hiC.height!==ch){hiC=document.createElement('canvas');hiC.width=cw;hiC.height=ch;hiI=new ImageData(cw,ch);hi32=new Uint32Array(hiI.data.buffer)}}
   const t0=performance.now();
-  while(hiRow<ch&&performance.now()-t0<6){const e=Math.min(ch-1,hiRow+15);hiPaint(0,hiRow,cw-1,e);hiRow=e+1}
+  let adv=false;while(hiRow<ch&&performance.now()-t0<10){const e=Math.min(ch-1,hiRow+15);hiPaint(0,hiRow,cw-1,e);hiRow=e+1;adv=true}if(adv&&hiRow<ch)mapDirty=true;
   if(hiRow>=ch){
-    if(!hiOk){hiOk=true;hiBuilt={x:cam.x,y:cam.y,k:cam.k};mapDirty=true}
+    if(!hiOk){hiOk=true;mapDirty=true}
     else if(hiDirty.size){const P=W*cam.k,Q=H*cam.k,k=cam.k;let n=0;
       for(const c of hiDirty){if(pixDirty.has(c))continue;hiDirty.delete(c);const cx=c%W,cy=(c/W)|0;
         for(let ci=-2;ci<=2;ci++)for(let cj=-2;cj<=2;cj++){const sx=cam.x+ci*P+cx*k,sy=cam.y+cj*Q+cy*k;if(sx>cw+4||sx+k<-4||sy>ch+4||sy+k<-4)continue;hiPaint(Math.floor(sx)-4,Math.floor(sy)-4,Math.ceil(sx+k)+4,Math.ceil(sy+k)+4)}
@@ -487,7 +487,11 @@ function renderMap(){
   }else{
     pixUpdate();g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
     if(hiOk&&hiC&&hiBuilt&&hiBuilt.x===cam.x&&hiBuilt.y===cam.y&&hiBuilt.k===cam.k){g.setTransform(dpr,0,0,dpr,0,0);g.drawImage(hiC,0,0,cw,ch)}
-    else for(const ci of cps)for(const cj of cpy){shiftT(ci,cj);g.drawImage(fineC,0,0,W,H)}
+    else{for(const ci of cps)for(const cj of cpy){shiftT(ci,cj);g.drawImage(fineC,0,0,W,H)}
+      if(hiC&&hiRow>8&&hiBuilt&&hiBuilt.x===cam.x&&hiBuilt.y===cam.y&&hiBuilt.k===cam.k){ // faixa de cima já refeita em alta qualidade: troca só ela
+        const hr=Math.min(ch,hiRow),hd=Math.ceil(hr*dpr);g.save();g.setTransform(1,0,0,1,0,0);g.beginPath();g.rect(0,0,mapC.width,hd);g.clip();g.clearRect(0,0,mapC.width,hd);
+        if(oceanB){for(const ci of cps)for(const cj of cpy){shiftT(ci,cj);g.drawImage(oceanB,0,0,W,H)}}
+        g.setTransform(dpr,0,0,dpr,0,0);g.drawImage(hiC,0,0,cw,ch);g.restore()}}
   }
   snap={x:cam.x,y:cam.y,k:cam.k};mapDirty=dirtyNat.size>0||pixDirty.size>0||pixRow<FH;lastRender=performance.now();
 }
