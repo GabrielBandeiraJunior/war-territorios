@@ -8,8 +8,10 @@ import path from 'node:path';
 const here=import.meta.dirname,dist=process.env.WAR_DIST?path.resolve(process.env.WAR_DIST):path.join(here,'dist'),sh=(c,o={})=>execSync(c,{stdio:'inherit',cwd:here,...o});
 const out=c=>execSync(c,{cwd:here,encoding:'utf8'}).trim();
 const tags=out('gh release list --limit 100 --json tagName -q ".[].tagName"').split(/\s+/).filter(Boolean);
+// versão semântica MAJOR.MINOR.PATCH (veja VERSIONING.md). argv[2]: 'major' | 'minor' | 'patch' (ou vazio = patch) | versão explícita, ex. 2.0.0
 let v=process.argv[2];
-if(!v){const last=tags.map(t=>t.replace(/^v/,'').split('.').map(Number)).filter(a=>a.length===3).sort((a,b)=>a[0]-b[0]||a[1]-b[1]||a[2]-b[2]).pop();v=last?`${last[0]}.${last[1]}.${last[2]+1}`:'1.0.0'}
+if(!v||/^(major|minor|patch)$/.test(v)){const bump=v||'patch',last=tags.map(t=>t.replace(/^v/,'').split('.').map(Number)).filter(a=>a.length===3).sort((a,b)=>a[0]-b[0]||a[1]-b[1]||a[2]-b[2]).pop()||[1,0,-1];
+  v=bump==='major'?`${last[0]+1}.0.0`:bump==='minor'?`${last[0]}.${last[1]+1}.0`:`${last[0]}.${last[1]}.${last[2]+1}`}
 v=v.replace(/^v/,'');const tag='v'+v;
 if(tags.includes(tag)){console.error('A versão '+tag+' já existe.');process.exit(1)}
 const notes=process.argv[3]||'Nova versão do servidor local do WAR. Dê dois cliques em WAR-Servidor.exe e leia o LEIA-ME.txt.';
