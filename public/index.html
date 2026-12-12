@@ -406,13 +406,26 @@ body.light #menuov{background:radial-gradient(ellipse at 50% -10%,#bcd8f2 0%,tra
 #loadtxt::before{content:"WAR";position:absolute;top:0;left:50%;transform:translateX(-50%);font:700 34px var(--ox);letter-spacing:.4em;margin-left:.2em;color:#fff}
 #loadtxt::after{content:"";display:block;width:160px;height:3px;margin:16px auto 0;border-radius:2px;background:linear-gradient(90deg,transparent,#ffd84a,transparent);background-size:200% 100%;animation:ldsh 1.2s linear infinite}
 @keyframes ldsh{from{background-position:200% 0}to{background-position:-200% 0}}
+
+/* tema histórico em todas as telas */
+body.tt-atlas .card h1,body.tt-atlas .card h2,body.tt-atlas .mh,body.tt-atlas #selbar .big,body.tt-atlas #rank h3,body.tt-atlas #loading,body.tt-atlas .ghead{font-family:Georgia,'Times New Roman',serif}
+body.tt-atlas #menuwrap h1{background:none;-webkit-text-fill-color:#f6ebcb;color:#f6ebcb;filter:drop-shadow(0 2px 8px rgba(0,0,0,.6));font-weight:700}
+body.tt-atlas #menuwrap h1::after{background:linear-gradient(90deg,transparent,#c9a45c,transparent)}
+body.tt-atlas #menuwrap{background:#2b2218f2;border-color:#8a7556}
+body.tt-atlas #menuov::before{background-image:linear-gradient(#d9cfb614 1px,transparent 1px),linear-gradient(90deg,#d9cfb614 1px,transparent 1px)}
+body.tt-atlas #loading{background:radial-gradient(ellipse at 50% 40%,#4a3a28,#17100b)}body.tt-atlas #loadtxt::before{color:#f6ebcb;font-family:Georgia,serif}
+body.tt-atlas #selbar{background:rgba(40,30,23,.98)}body.tt-atlas #rank h3{color:#f1e3bd}
+body.tt-atlas #hostinfo{background:#352a1e;border-color:#6f5a40;color:#eadfc3}
+body.tt-atlas button.alt,body.tt-atlas #tools button{background:#3a2e21;border-color:#6f5a40;color:#eadfc3}body.tt-atlas button.on{background:#7a5c2e;border-color:#c9a45c}
+body.tt-atlas #rank .rk:hover,body.tt-atlas #rank .me{background:rgba(122,92,46,.6)!important}body.tt-atlas #rank .me *{color:#f6ebcb}
+.mtsel{display:flex;gap:6px}.mtsel button{flex:1}
 </style>
 </head>
 <body>
 <div id="stage"><canvas id="c"></canvas></div>
 <div id="tip"></div>
 <canvas id="mini" width="360" height="174" title="Minimapa (clique ou arraste para mover)"></canvas>
-<div id="tools"><button id="btheme" class="alt" title="Tema claro/escuro (T)">☀</button><button id="bvm" class="alt" title="Tipo de mapa (M)">🗺</button><button id="bplay" class="alt" title="Jogadores na partida (L)">👥</button><button id="bdip" class="alt" title="Acordos e relações com outros países (G)">🤝</button><button id="bchat" class="alt" title="Chat (Enter)" style="position:relative">💬<span id="chatbadge" style="display:none;position:absolute;top:-5px;right:-5px;background:#e04646;color:#fff;border-radius:9px;font-size:10px;padding:1px 5px"></span></button><button id="bgear" class="alt" title="Configurações (gráficos, áudio, minimapa)">⚙</button><button id="bfull" class="alt" title="Tela cheia">⛶</button><button id="bhelp" class="alt" title="Como jogar (H)">?</button><button id="bzin" class="alt" title="Aproximar (+)">+</button><button id="bzout" class="alt" title="Afastar (−)">−</button><button id="sidebtn" class="alt" title="Painel">☰</button></div>
+<div id="tools"><button id="btheme" class="alt" title="Tema claro/escuro (T)">☀</button><button id="bvm" class="alt" title="Tipo de mapa (M)">🗺</button><button id="bmt" class="alt" title="Estilo do mapa: Clássico / Histórico / Terreno (clique para alternar)">🎨</button><button id="bplay" class="alt" title="Jogadores na partida (L)">👥</button><button id="bdip" class="alt" title="Acordos e relações com outros países (G)">🤝</button><button id="bchat" class="alt" title="Chat (Enter)" style="position:relative">💬<span id="chatbadge" style="display:none;position:absolute;top:-5px;right:-5px;background:#e04646;color:#fff;border-radius:9px;font-size:10px;padding:1px 5px"></span></button><button id="bgear" class="alt" title="Configurações (gráficos, áudio, minimapa)">⚙</button><button id="bfull" class="alt" title="Tela cheia">⛶</button><button id="bhelp" class="alt" title="Como jogar (H)">?</button><button id="bzin" class="alt" title="Aproximar (+)">+</button><button id="bzout" class="alt" title="Afastar (−)">−</button><button id="sidebtn" class="alt" title="Painel">☰</button></div>
 
 <div id="chatbox" class="panel" style="display:none"><div style="display:flex;gap:4px;align-items:center"><div class="seg" id="chtabs"><button class="alt on" data-c="all">Sala</button><button class="alt" data-c="ally">Aliados</button><button class="alt" data-c="pm">Privado</button></div><select id="chto" style="display:none;max-width:110px"></select><button id="chx" class="alt" style="margin-left:auto;padding:2px 8px">✕</button></div>
   <div id="chlog"></div>
@@ -458,6 +471,7 @@ body.light #menuov{background:radial-gradient(ellipse at 50% -10%,#bcd8f2 0%,tra
     <button id="showrooms" style="padding:11px">Entrar em sala já existente</button>
     <div id="mysaves" class="opt" style="display:none"><label>MINHAS PARTIDAS (salvas no servidor)</label><div id="mysaveslist"></div></div>
     <div class="seg"><button id="showrank" class="alt">🏆 Ranking</button><button id="showhelp" class="alt">❓ Como jogar</button></div>
+    <div class="opt"><label>ESTILO DO MAPA</label><div class="seg mtsel"><button class="alt" data-mt="classico">Clássico</button><button class="alt" data-mt="atlas">📜 Histórico</button><button class="alt" data-mt="terreno">Terreno</button></div></div>
     <div class="opt"><label>SEUS GRÁFICOS <span style="font-weight:400;letter-spacing:0">(só neste dispositivo, cada jogador escolhe o seu)</span> <span id="gfxauto" style="font-weight:400;letter-spacing:0"></span></label><div class="seg gfxseg"><button class="alt" data-g="baixo">Baixo</button><button class="alt" data-g="medio">Médio</button><button class="alt" data-g="alto">Alto</button><button class="alt" data-g="ultra" title="Fronteiras com pixels menores e bem mais suaves (exige um computador potente)">Ultra</button></div><label class="chk"><input type="checkbox" class="wavesck"> Ondas do oceano</label></div>
     <div class="opt"><label>ENTRAR POR CÓDIGO</label><div style="display:flex;gap:6px"><input id="code" class="tx" maxlength="12" placeholder="código da sala"><button id="joincode">Entrar</button></div></div>
   </div><div class="mcol" id="mcreate"><h3 class="mh">Criar sala</h3>
