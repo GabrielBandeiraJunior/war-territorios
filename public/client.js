@@ -847,7 +847,7 @@ const sendTroops=(a,b,p)=>{
   if(Math.floor((a.armies-1)*p)<1){toast('Poucas tropas em '+rn(a)+' para enviar '+Math.round(p*100)+'% — escolha uma porcentagem maior');return}sfx('send');return send({t:'send',from:a.id,to:b.id,p})};
 const build=(r,type)=>{const L=selAll();if(L.length>1){let n=0;for(const x of L){send({t:'build',r:x.id,b:type});n++}toast('Construindo em '+n+' setores selecionados')}else send({t:'build',r:r.id,b:type})};
 const recruit=r=>{const L=selAll();for(const x of(L.length>1?L:[r]))send({t:'recruit',r:x.id,n:recSel});sfx('notify')};
-function showOverlay(id){for(const o of['menuov','roomsov','rankov','loading','end','lost'])$('#'+o).style.display=(o===id||(id==='menu'&&o==='menuov'))?'flex':'none'}
+function showOverlay(id){document.body.classList.toggle('inmenu',id==='menu');for(const o of['menuov','roomsov','rankov','loading','end','lost'])$('#'+o).style.display=(o===id||(id==='menu'&&o==='menuov'))?'flex':'none'}
 async function loadWorld(seed,cs){
   worldReady=false;$('#loadtxt').textContent='GERANDO MUNDO…';showOverlay('loading');await sleep(40);
   setScale(gfxS());

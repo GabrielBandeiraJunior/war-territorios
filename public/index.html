@@ -454,6 +454,9 @@ body.ui-mil #rank .me,body.ui-mil #rank .rk:hover{background:rgba(95,138,58,.45)
 #terleg.on{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:4px 16px;font-size:12px;align-items:center}
 #terleg .tlh{grid-column:1/-1;color:#c9d8ea}#terleg .tli{display:flex;align-items:center;gap:6px}#terleg .tli i{flex:none;width:16px;height:16px;border-radius:4px;margin:0;border:1px solid rgba(255,255,255,.35)}
 body.light #terleg .tlh,body.tt-atlas #terleg .tlh{color:inherit}
+
+/* no menu inicial só aparecem opções que fazem sentido fora da partida */
+body.inmenu #bvm,body.inmenu #bmt,body.inmenu #bplay,body.inmenu #bdip,body.inmenu #bchat,body.inmenu #bzin,body.inmenu #bzout{display:none!important}
 </style>
 </head>
 <body>
@@ -506,10 +509,6 @@ body.light #terleg .tlh,body.tt-atlas #terleg .tlh{color:inherit}
     <button id="showrooms" style="padding:11px">Entrar em sala já existente</button>
     <div id="mysaves" class="opt" style="display:none"><label>MINHAS PARTIDAS (salvas no servidor)</label><div id="mysaveslist"></div></div>
     <div class="seg"><button id="showrank" class="alt">🏆 Ranking</button><button id="showhelp" class="alt">❓ Como jogar</button></div>
-    <div class="opt"><label>LAYOUT DA TELA (posição dos painéis)</label><div class="seg laysel"><button class="alt" data-lay="padrao">Padrão</button><button class="alt" data-lay="compacto">Compacto</button><button class="alt" data-lay="esp">Espelhado</button><button class="alt" data-lay="foco">Foco no mapa</button></div></div>
-    <div class="opt"><label>TEMA DA INTERFACE</label><div class="seg uisel"><button class="alt" data-ui="azul">Azul</button><button class="alt" data-ui="mil">Militar</button><button class="alt" data-ui="car">Carmesim</button></div></div>
-    <div class="opt"><label>ESTILO DO MAPA</label><div class="seg mtsel"><button class="alt" data-mt="classico">Clássico</button><button class="alt" data-mt="atlas">📜 Histórico</button><button class="alt" data-mt="terreno">Terreno</button></div></div>
-    <div class="opt"><label>SEUS GRÁFICOS <span style="font-weight:400;letter-spacing:0">(só neste dispositivo, cada jogador escolhe o seu)</span> <span id="gfxauto" style="font-weight:400;letter-spacing:0"></span></label><div class="seg gfxseg"><button class="alt" data-g="baixo">Baixo</button><button class="alt" data-g="medio">Médio</button><button class="alt" data-g="alto">Alto</button><button class="alt" data-g="ultra" title="Fronteiras com pixels menores e bem mais suaves (exige um computador potente)">Ultra</button></div><label class="chk"><input type="checkbox" class="wavesck"> Ondas do oceano</label></div>
     <div class="opt"><label>ENTRAR POR CÓDIGO</label><div style="display:flex;gap:6px"><input id="code" class="tx" maxlength="12" placeholder="código da sala"><button id="joincode">Entrar</button></div></div>
   </div><div class="mcol" id="mcreate"><h3 class="mh">Criar sala</h3>
     <div class="opt"><label>NOME DA SALA</label><input id="roomName" class="tx" value="Sala de guerra" maxlength="24"></div>
