@@ -209,6 +209,7 @@ export function seaPath(regions,a,b){ // {p:[x0,y0,x1,y1,...] (x "desenrolado", 
       res={p:fp,c,len}}}
   pc.set(key,res);return res}
 export function seaPos(sp,f){ // posição (x,y) e ângulo a uma fração f do trajeto
+  if(sp.p.length<4)return[sp.p[0],sp.p[1],0]; // rota de 1 ponto (baía/estreito de 1 célula)
   const d=Math.max(0,Math.min(1,f))*sp.len,c=sp.c;let k=1;while(k<c.length-1&&c[k]<d)k++;
   const x0=sp.p[2*k-2],y0=sp.p[2*k-1],x1=sp.p[2*k],y1=sp.p[2*k+1],t=c[k]>c[k-1]?(d-c[k-1])/(c[k]-c[k-1]):0;
   return[x0+(x1-x0)*t,y0+(y1-y0)*t,Math.atan2(y1-y0,x1-x0)]}

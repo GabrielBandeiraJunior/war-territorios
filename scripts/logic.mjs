@@ -1,5 +1,5 @@
 import {Game,COST,TECH,OCC,PACT,PARA} from '../src/game.js';
-import {seaPath,seaAccess,wdx,W,H} from '../public/world.js';
+import {seaPath,seaAccess,seaPos,wdx,W,H} from '../public/world.js';
 let bad=0;const t=(n,c,x='')=>{if(!c){bad++;console.log('✘',n,x)}};
 const mk=(s=3)=>{const g=new Game(s,{bots:false,goal:60},{emit(){},elim(){}});g.start();return g};
 const pair=g=>{for(const a of g.regions)for(const i of a.adj)if(g.regions[i].nat!==a.nat)return[a,g.regions[i]]};
@@ -48,4 +48,5 @@ const pair=g=>{for(const a of g.regions)for(const i of a.adj)if(g.regions[i].nat
  const far=g.regions.find(r=>!r.coastal&&r.nat!==P.nat&&Math.hypot(wdx(P.cx,r.cx),P.cy-r.cy)>PARA.R);t('paraquedistas: fora do alcance nao envia',g.sendTroops(P,far,.5)===false);
  const co=g.regions.find(r=>r.coastal&&r.nat!==P.nat&&!P.adj.includes(r.id));t('paraquedistas nao atacam setor litoraneo',g.sendTroops(P,co,.5)===false);
  const m=g.marches.at(-1),n0=m.n;const aa=g.regions.find(r=>r.nat===T.nat);aa.aa=true;aa.cx=T.cx;aa.cy=T.cy;m.t=999;g.step(.05);const got=g.battles.filter(x=>x.to===T.id).reduce((q,x)=>q+x.n,0)+(T.nat===P.nat?1:0);t('antiaereo abate parte dos paraquedistas',got<n0&&got>0,got+'/'+n0)}
+{const g=mk(),R=g.regions,co=R.filter(r=>r.coastal);let nan=0,n=0;for(let i=0;i<co.length&&n<400;i+=3)for(let j=i+1;j<co.length&&j<i+40;j+=5){const a=co[i],b=co[j];if(a.adj.includes(b.id)||!seaAccess(R,a,b))continue;const sp=seaPath(R,a,b);if(!sp)continue;n++;const q=seaPos(sp,.5);if(!isFinite(q[0]+q[1]+q[2]))nan++}t('seaPos sempre finito (inclui rota de 1 ponto)',n>50&&nan===0,nan+'/'+n)}
 console.log(bad?`✘ ${bad}`:'✔ lógica ok');
