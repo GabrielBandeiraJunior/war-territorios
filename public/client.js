@@ -1057,6 +1057,14 @@ function drawShip(x,y,px,ang){const im=SHIPIMG[{nap:'sail',ww1:'steamer',ww2:'fr
   if(!im||!im.complete||!im.naturalWidth){drawIcon(ctx,'ship',x,y,px,ang);return}
   const w=px*1.25,h=w*im.naturalHeight/im.naturalWidth;ctx.save();ctx.translate(x,y);ctx.rotate(ang);ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=6;ctx.drawImage(im,-w/2,-h/2,w,h);ctx.restore()}
 const techBan=k=>BAN.has('tech')||BAN.has('tech:'+k);
+// nomes e dicas de construção de acordo com a época (sem mísseis em 1799, sem 'aeroporto' em 1914 etc.)
+const ERA_BLD={nap:{fab:['Manufatura','Manufatura 130: -15% no custo de recrutar (até 3). Alvo prioritário do inimigo!']},
+  ww1:{air:['Campo de aviação','Campo de aviação 110. Lança bombardeiros e aviões de reconhecimento (alcance 55)'],fab:['Fábrica','Fábrica estatal 130: -15% no custo de recrutar e -12% nos aviões (até 3 fábricas). Alvo prioritário de bombas!']},
+  ww2:{air:['Aeródromo','Aeródromo 110. Lança bombardeiros e aviões de reconhecimento; permite paraquedistas (alcance 55)'],fab:['Fábrica','Fábrica estatal 130: -15% no custo de recrutar e -12% nos aviões (até 3 fábricas). Alvo prioritário de bombas!']}};
+function eraText(root){const E=ERA_BLD[curSc]||{};
+  for(const[k,[n,t]]of Object.entries(E)){const b=root.querySelector('[data-b="'+k+'"]');if(!b)continue;const sp=b.querySelector('.n');if(sp)sp.textContent=' '+n;b.title=t.replace(/(\d+)/,'$1')}
+  const h=[...root.querySelectorAll('div')].find(d=>d.textContent.startsWith('Trilho:')&&!d.children.length);
+  if(h){const x=[];if(!BAN.has('rail'))x.push('Trilho: +50% tropas e envio instantâneo entre setores ligados.');x.push('Fortaleza: defesa +1 e mais tropas.','Porto: ouro e alcance marítimo.');h.textContent=x.join(' ')}}
 function scApplyUI(){const b=document.getElementById('bres');if(b)b.style.display=BAN.has('tech')?'none':''}
 async function loadWorld(seed,cs,wl,sc){curWl=wl;curSc=sc||'';
   worldReady=false;$('#loadtxt').textContent='GERANDO MUNDO…';showOverlay('loading');await sleep(40);
@@ -1267,7 +1275,7 @@ function updSector(){
     <div style="font-size:11px;color:#7c93ad;margin-top:6px">Trilho: +50% tropas e envio instantâneo entre setores ligados. Fortaleza: defesa +1 e mais tropas. Porto: ouro e alcance marítimo.</div>`}
   el.innerHTML=h;
   const bb=$('#bbuild');bb.innerHTML=bh?(selAll().length>1?`<span class="hint" style="color:#9fd0ff">⛶ ${selAll().length} setores · </span>`+bh:bh):'<span class="hint">Selecione um setor seu para construir ou recrutar</span>';
-  if(BAN.size){bb.querySelectorAll('[data-b]').forEach(b=>{if(BAN.has(b.dataset.b))b.remove()});bb.querySelectorAll('.row').forEach(x=>{if(!x.children.length)x.remove()})}
+  if(BAN.size){bb.querySelectorAll('[data-b]').forEach(b=>{if(BAN.has(b.dataset.b))b.remove()});bb.querySelectorAll('.row').forEach(x=>{if(!x.children.length)x.remove()});eraText(bb)}
   if(mine){const gg=Math.floor(myGold);bb.querySelectorAll('[data-b],[data-rc]').forEach(b=>{const c=b.dataset.b?COST[b.dataset.b]:Math.ceil(recN(r)*recG());if(!b.disabled||gg>=c)return;const done=b.textContent.includes('✔');b.classList.add('poor');b.style.setProperty('--p',Math.max(0,Math.min(100,gg/c*100))+'%');b.title+=` — faltam ${c-gg} de ouro`})}
   bb.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>build(r,b.dataset.b));
   bb.querySelectorAll('[data-rc]').forEach(b=>b.onclick=()=>recruit(r));const rs=bb.querySelector('#rcsel');if(rs)rs.onchange=()=>{recSel=+rs.value;try{localStorage.setItem('war_recn',recSel)}catch{}rs.blur();updSector()};
@@ -1599,7 +1607,7 @@ function setMapTheme(t){mapTheme=t==='atlas'||t==='terreno'?t:'classico';documen
 document.querySelectorAll('#mtheme button,.mtsel button').forEach(b=>b.onclick=()=>{if(viewMode==='terrain')setView('normal');setMapTheme(b.dataset.mt)});
 document.querySelectorAll('#terlay button').forEach(b=>{b.classList.toggle('on',(b.dataset.tl==='1')===terOn);b.onclick=()=>setTerOn(b.dataset.tl==='1')});document.body.classList.toggle('tt-atlas',mapTheme==='atlas');document.body.classList.toggle('tt-terreno',mapTheme==='terreno');document.querySelectorAll('#mtheme button,.mtsel button').forEach(b=>b.classList.toggle('on',b.dataset.mt===mapTheme));uiLock();
 function setTheme(l){light=!!l;document.body.classList.toggle('light',light);if(worldReady)buildOcean();try{localStorage.setItem('war_theme',light?'light':'dark')}catch{}$('#btheme').innerHTML=li(light?'moon':'sun',18);mapDirty=true}
-function toggleHelp(){const el=$('#helpov');el.style.display=el.style.display==='flex'?'none':'flex'}
+function toggleHelp(){const el=$('#helpov');{const e=$('#helpera'),s=SCN[cfg&&cfg.sc];if(e){e.style.display=s?'block':'none';if(s){const no=[BAN.has('rail')&&'ferrovias',BAN.has('silo')&&'silos e mísseis',BAN.has('air')&&'aviões e aeroportos',BAN.has('para')&&'paraquedistas',BAN.has('aa')&&'antiaéreo',BAN.has('radar')&&'radar',BAN.has('tech')&&'pesquisa e universidades',!BAN.has('tech')&&BAN.has('tech:m')&&'mísseis'].filter(Boolean);e.innerHTML='📜 <b>'+s.name+'</b> · '+s.date+'.<br>Nesta época <b>não existem</b>: '+(no.join(', ')||'nada proibido')+'. Os trechos abaixo sobre isso não valem neste cenário.'}}}el.style.display=el.style.display==='flex'?'none':'flex'}
 function toggleFull(){try{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen()}catch{}}
 async function showRanking(){showOverlay('rankov');$('#rankbox').textContent='Carregando…';
   try{const l=await (await fetch('/api/ranking')).json();
