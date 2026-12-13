@@ -1052,8 +1052,8 @@ const build=(r,type)=>{const L=selAll();if(L.length>1){let n=0;for(const x of L)
 const recruit=r=>{const L=selAll();for(const x of(L.length>1?L:[r]))send({t:'recruit',r:x.id,n:recSel});sfx('notify')};
 function showOverlay(id){document.body.classList.toggle('inmenu',id==='menu');if(id==='menu')setTimeout(staleReload,0);for(const o of['menuov','roomsov','rankov','loading','end','lost'])$('#'+o).style.display=(o===id||(id==='menu'&&o==='menuov'))?'flex':'none'}
 let curWl=0,curSc='',BAN=new Set();
-const SHIPIMG={};for(const k of['sail','steam']){const i=new Image();i.src='ship-'+k+'.png';SHIPIMG[k]=i} // navios (Kenney, CC0): veleiro nas Napoleônicas, a vapor/motor depois
-function drawShip(x,y,px,ang){const im=SHIPIMG[curSc==='nap'?'sail':'steam'];
+const SHIPIMG={};for(const k of['sail','steam','steamer','freighter']){const i=new Image();i.src='ship-'+k+'.png';SHIPIMG[k]=i} // navios (Kenney, CC0): veleiro (1799), vapor (1914), cargueiro de guerra (1939), moderno no resto
+function drawShip(x,y,px,ang){const im=SHIPIMG[{nap:'sail',ww1:'steamer',ww2:'freighter'}[curSc]||'steam'];
   if(!im||!im.complete||!im.naturalWidth){drawIcon(ctx,'ship',x,y,px,ang);return}
   const w=px*1.25,h=w*im.naturalHeight/im.naturalWidth;ctx.save();ctx.translate(x,y);ctx.rotate(ang);ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=6;ctx.drawImage(im,-w/2,-h/2,w,h);ctx.restore()}
 const techBan=k=>BAN.has('tech')||BAN.has('tech:'+k);
