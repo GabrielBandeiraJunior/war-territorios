@@ -1604,8 +1604,9 @@ let hostBase='';
 function copyText(t){let ok=false;try{if(navigator.clipboard){navigator.clipboard.writeText(t);ok=true}}catch{}
   if(!ok){const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();try{ok=document.execCommand('copy')}catch{}a.remove()}
   toast(ok?'Copiado: '+t:'Copie manualmente: '+t)}
-if(VER){const sv=document.createElement('div');sv.id='sitever';sv.textContent='v'+VER;document.body.appendChild(sv);fetch('/api/serverinfo').then(r=>r.ok?r.json():null).then(j=>{if(j&&j.local)sv.remove()}).catch(()=>{})} // versão no canto (só no site; no .exe ela vai na barra de título)
-fetch('/api/serverinfo').then(r=>r.ok?r.json():null).then(j=>{if(!j||!j.local)return;
+const SINFO=fetch('/api/serverinfo').then(r=>r.ok?r.json():null).catch(()=>null); // uma única consulta (404 no site online)
+if(VER){const sv=document.createElement('div');sv.id='sitever';sv.textContent='v'+VER;document.body.appendChild(sv);SINFO.then(j=>{if(j&&j.local)sv.remove()}).catch(()=>{})} // versão no canto (só no site; no .exe ela vai na barra de título)
+SINFO.then(j=>{if(!j||!j.local)return;
   const rad=j.addrs.filter(a=>a.kind==='radmin'),oth=j.addrs.filter(a=>a.kind!=='radmin'),main=rad[0]||oth[0];
   if(main)hostBase='http://'+main.ip+':'+j.port;
   const row=a=>'<div><b>IP</b> <span class="big">'+a.ip+'</span> &nbsp; <b>Porta</b> <span class="big">'+j.port+'</span> <button class="alt" data-cp="http://'+a.ip+':'+j.port+'" style="padding:2px 8px;font-size:11px">Copiar link</button></div>';
@@ -1695,7 +1696,7 @@ $('#resclose').onclick=()=>{$('#resov').style.display='none'};
       else if(u.newer){if(u.canApply){btn.dataset.page='';btn.click()}else{toast('⬇ Versão v'+u.latest+' disponível, mas esta cópia não se atualiza sozinha: abrindo a página de download.');window.open(u.page,'_blank')}}
       else toast('✔ Você está na versão mais recente (v'+u.cur+')')}
     catch(e){delete ck.dataset.busy;ck.textContent=old;toast('⚠ Falha ao verificar: '+e.message)}}}
-  fetch('/api/serverinfo').then(r=>r.ok?r.json():null).then(j=>{if(j&&j.local){check();setInterval(check,60000);addEventListener('focus',check);document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
+  SINFO.then(j=>{if(j&&j.local){check();setInterval(check,60000);addEventListener('focus',check);document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
     const v=$('#vtag');if(v){v.style.cssText='opacity:.8;cursor:pointer;text-decoration:underline dotted';v.title='Clique para verificar atualizações';v.onclick=async()=>{v.textContent='verificando…';try{const r=await fetch('/api/update/check?force=1'),u=await r.json();window.__updInfo=u;check();
       toast(u.err?'⚠ Não consegui consultar o GitHub ('+u.err+'). Baixe a versão nova em: '+u.page:u.newer?'⬇ Versão v'+u.latest+' disponível — use o botão verde no topo':'✔ Você está na versão mais recente (v'+u.cur+')')}catch(e){toast('⚠ Falha ao verificar: '+e.message)}setTimeout(()=>{v.textContent='v'+((window.__updInfo&&window.__updInfo.cur)||'')},300)}}}}).catch(()=>{})}
 showOverlay('menu');refreshRooms();renderSaves();setInterval(()=>{if(phase==='menu'&&$('#roomsov').style.display==='flex')refreshRooms()},4000);
