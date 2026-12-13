@@ -1324,11 +1324,13 @@ async function refreshRooms(){
   try{const l=await (await fetch('/api/rooms')).json();
     const here=l.filter(r=>!r.url).length,lan=l.length-here;
     $('#roomsnote').textContent=lan?`· ${here} neste servidor, ${lan} na sua rede`:'';
+    const canClose=!!(SRV&&SRV.local)&&/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
     const row=r=>{const ph=r.phase==='play'?'em jogo':r.phase==='over'?'terminou':'aguardando',bots=r.botsOnly?'só bots':r.bots?'sim':'não',df=r.bots||r.botsOnly?(DIFFN[r.diff]||'Médio'):'—';
       const host=r.url?chEsc(r.host||'rede local'):r.host?chEsc(r.host)+' (este PC)':'Servidor online';
-      return `<div class="room"><div class="tt"><b>${chEsc(r.name)}</b><small>${chEsc(r.id)} · ${ph} · meta ${r.goal|0}%</small></div><div data-l="Jogadores">${r.players}/${r.max}</div><div data-l="Dificuldade">${df}</div><div data-l="Bots">${bots}</div><div data-l="Névoa">${r.fog?'ligada':'desligada'}</div><div data-l="Dispositivo" class="${r.url?'lan':''}" title="${host}">${r.url?'🖥 ':'☁ '}${host}</div><div class="rb"><button data-j="${chEsc(r.id)}"${r.url?` data-u="${chEsc(r.url)}"`:''}>Entrar</button><button class="alt" data-s="${chEsc(r.id)}"${r.url?` data-u="${chEsc(r.url)}"`:''} title="Assistir sem jogar">Espectar</button></div></div>`};
+      return `<div class="room"><div class="tt"><b>${chEsc(r.name)}</b><small>${chEsc(r.id)} · ${ph} · meta ${r.goal|0}%</small></div><div data-l="Jogadores">${r.players}/${r.max}</div><div data-l="Dificuldade">${df}</div><div data-l="Bots">${bots}</div><div data-l="Névoa">${r.fog?'ligada':'desligada'}</div><div data-l="Dispositivo" class="${r.url?'lan':''}" title="${host}">${r.url?'🖥 ':'☁ '}${host}</div><div class="rb">${canClose&&!r.url?`<button class="alt" data-x="${chEsc(r.id)}" title="Fechar esta sala (desconecta todos)">Fechar</button>`:''}<button data-j="${chEsc(r.id)}"${r.url?` data-u="${chEsc(r.url)}"`:''}>Entrar</button><button class="alt" data-s="${chEsc(r.id)}"${r.url?` data-u="${chEsc(r.url)}"`:''} title="Assistir sem jogar">Espectar</button></div></div>`};
     $('#rooms').innerHTML=l.length?'<div class="rhead"><div>Sala</div><div>Jogadores</div><div>Bots: nível</div><div>Bots</div><div>Névoa</div><div>Dispositivo</div><div></div></div>'+l.map(row).join(''):'<div class="muted" style="font-size:13px">Nenhuma sala aberta. Crie a primeira!</div>';
     const go=(id,u,spec)=>{if(u&&/^http:\/\/\d{1,3}(\.\d{1,3}){3}:\d{2,5}$/.test(u)){let nm='';try{nm=($('#pname').value||'').trim().slice(0,16)}catch{}location.href=u+'/?r='+encodeURIComponent(id)+'&go=1'+(spec?'&spec=1':'')+(nm?'&nm='+encodeURIComponent(nm):'')}else join(id,spec)};
+    $('#rooms').querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{if(!confirm('Fechar esta sala? Todos os jogadores serão desconectados e a partida se perde.'))return;try{await fetch('/api/room/close?id='+encodeURIComponent(b.dataset.x),{method:'POST',headers:{'x-war':'1'}})}catch{}saveDrop(b.dataset.x);renderSaves();refreshRooms()});
     $('#rooms').querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>go(b.dataset.j,b.dataset.u,false));
     $('#rooms').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>go(b.dataset.s,b.dataset.u,true))}catch{}
 }
@@ -1343,6 +1345,7 @@ function openSock(id,spec,first){
   sock.onmessage=onMsg;
   sock.onclose=ev=>{if(ws!==sock)return;
     if(ev.code===4000){toMenu('Esta sala foi aberta em outra aba.');return}
+    if(ev.code===4001){saveDrop(id);toMenu('A sala foi fechada pelo anfitrião do servidor.');return}
     if(first&&!opened){toMenu('Não foi possível entrar (sala cheia, inexistente ou nome em uso).');return}
     if(rcN>=30){toMenu('Conexão perdida.');return}
     rcN++;showReconn(rcN);
@@ -1611,7 +1614,7 @@ let hostBase='';
 function copyText(t){let ok=false;try{if(navigator.clipboard){navigator.clipboard.writeText(t);ok=true}}catch{}
   if(!ok){const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();try{ok=document.execCommand('copy')}catch{}a.remove()}
   toast(ok?'Copiado: '+t:'Copie manualmente: '+t)}
-const SINFO=fetch('/api/serverinfo').then(r=>r.ok?r.json():null).catch(()=>null); // uma única consulta (404 no site online)
+let SRV=null;const SINFO=fetch('/api/serverinfo').then(r=>r.ok?r.json():null).catch(()=>null);SINFO.then(j=>{SRV=j}); // uma única consulta (404 no site online)
 if(VER){const sv=document.createElement('div');sv.id='sitever';sv.textContent='v'+VER;document.body.appendChild(sv);SINFO.then(j=>{if(j&&j.local)sv.remove()}).catch(()=>{})} // versão no canto (só no site; no .exe ela vai na barra de título)
 SINFO.then(j=>{if(!j||!j.local)return;
   const rad=j.addrs.filter(a=>a.kind==='radmin'),oth=j.addrs.filter(a=>a.kind!=='radmin'),main=rad[0]||oth[0];

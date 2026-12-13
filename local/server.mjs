@@ -31,7 +31,7 @@ const memStorage=()=>{const m=new Map();return{async get(k){return m.get(k)},asy
 function ns(Cls,disk){const inst=new Map();
   const get=name=>{let o=inst.get(name);if(!o){o=new Cls({storage:disk?storage:memStorage(),waitUntil:p=>{Promise.resolve(p).catch(()=>{})},blockConcurrencyWhile:fn=>Promise.resolve().then(fn)},env);inst.set(name,o)}return o};
   if(!disk)setInterval(()=>{const now=Date.now();for(const[k,o]of inst){const idle=o.idleSince=o.connected&&o.connected()===0?(o.idleSince||now):0;if(idle&&now-idle>(o.players&&o.players.size?30*60000:2*60000)){try{o.stopTimer&&o.stopTimer();o.reportLobby&&o.reportLobby(true)}catch{}inst.delete(k)}}},30000).unref();
-  return{idFromName:n=>n,count:()=>inst.size,has:id=>inst.has(id),ids:()=>[...inst.keys()],get:id=>({fetch:(u,init)=>get(id).fetch(u instanceof Request?u:new Request(u,init))})}}
+  return{del:id=>{const o=inst.get(id);if(!o||!o.cfg)return false;try{o.shutdown&&o.shutdown()}catch{}inst.delete(id);return true},idFromName:n=>n,count:()=>inst.size,has:id=>inst.has(id),ids:()=>[...inst.keys()],get:id=>({fetch:(u,init)=>get(id).fetch(u instanceof Request?u:new Request(u,init))})}}
 env.ROOM=ns(Room);env.LOBBY=ns(Lobby,true);env.DEVICE=String(os.hostname()||'PC').replace(/[^\w .-]/g,'').slice(0,24)||'PC'; // nome do dispositivo que hospeda (aparece na lista de salas)
 
 /* ---- endereços para os amigos ---- */
@@ -152,6 +152,7 @@ const handler=async(req,res)=>{
       res.end(JSON.stringify({local:true,port:PORT,addrs:addrs(),version:VERSION,pid:process.pid,old:retired}));return}
     if(u.pathname==='/__war/rooms'&&req.headers['x-war-internal']==='1'&&isLoop(req)){res.writeHead(200,{'content-type':'application/json'});res.end(JSON.stringify(myRooms()));return}
     if(process.env.WAR_TEST==='1'&&u.pathname==='/__war/handoff'&&isLoop(req)){const h=await handoff();res.writeHead(200,{'content-type':'application/json'});res.end(JSON.stringify(h));return}
+    if(u.pathname==='/api/room/close'&&req.method==='POST'){const id=u.searchParams.get('id')||'';const ok=isLoop(req)&&csrfOk(req)&&/^[a-z0-9]{3,12}$/.test(id)&&env.ROOM.del(id);res.writeHead(ok?200:403,{'content-type':'application/json'});res.end(JSON.stringify({ok:!!ok}));return} // só o anfitrião (navegador neste PC) fecha salas
     if(u.pathname==='/api/quit'&&req.method==='POST'){if(!isLoop(req)||!csrfOk(req)){res.writeHead(403);res.end('{}');return}res.writeHead(200,{'content-type':'application/json'});res.end('{"ok":true}');setTimeout(()=>process.exit(0),200);return}
     if(u.pathname==='/api/update/check'){const d=await checkUpdate(u.searchParams.get('force')==='1'&&isLoop(req));res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify({...d,updating}));return}
     if(u.pathname==='/api/update/apply'&&req.method==='POST'){const ok=isLoop(req)&&csrfOk(req)?await applyUpdate():{ok:false,error:'só o anfitrião pode atualizar'};res.writeHead(ok.ok?200:403,{'content-type':'application/json'});res.end(JSON.stringify(ok));return}

@@ -121,7 +121,7 @@ export class Room extends DurableObject{
     return{t:'snap',gt:g.gt,regs:g.fullRegs(v,L),al:g.allyPairs(),tc:g.truceList(),eb:g.embList(),mk,
     g:p.nat?Math.floor(g.nations[p.nat].gold):0,inc:p.nat?+g.income(g.nations[p.nat]).toFixed(2):0,tr:g.pactList(),pp:g.regions.map(r=>Math.round(r.pop*100)),rp:p.nat?Math.floor(g.nations[p.nat].rp||0):0,tk:p.nat?g.nations[p.nat].tech:null,techs:g.nations.map(n=>n&&n.tech?[n.tech.m,n.tech.r,n.tech.a]:0)}}
   reportLobby(del){
-    if(!this.cfg)return;
+    if(!this.cfg||(this.dead&&!del))return;
     const stub=this.env.LOBBY.get(this.env.LOBBY.idFromName('main'));
     const body=del?{id:this.cfg.id,del:1}:{id:this.cfg.id,name:this.cfg.name,players:this.connected(),max:MAXP,phase:this.phase,bots:this.cfg.bots,goal:this.cfg.goal,fog:!!this.cfg.fog,diff:this.cfg.diff,botsOnly:!!this.cfg.botsOnly,host:String(this.env.DEVICE||'').slice(0,24)};
     this.ctx.waitUntil(stub.fetch('https://lobby/update',{method:'POST',body:JSON.stringify(body)}).catch(()=>{}));
@@ -181,6 +181,8 @@ export class Room extends DurableObject{
   /* ----- laço ----- */
   startTimer(){if(this.timer)return;this.lastT=Date.now();this.idleAt=0;this.timer=setInterval(()=>this.tick(),100)}
   stopTimer(){if(this.timer){clearInterval(this.timer);this.timer=null}}
+  // fechar a sala (anfitrião do servidor local): desconecta todos, tira da lista e apaga o estado
+  shutdown(){this.stopTimer();for(const p of this.players.values()){try{p.ws?.close(4001,'sala fechada')}catch{}}this.players.clear();this.reportLobby(true);this.dead=1;try{this.ctx.storage.delete('room')}catch{}}
   tick(){
     const now=Date.now(),dt=Math.min(.25,(now-this.lastT)/1000);this.lastT=now;const g=this.game;
     if(this.connected()===0){if(!this.idleAt)this.idleAt=now;if(now-this.idleAt>60000){this.save();this.stopTimer();this.reportLobby(true)}return}
