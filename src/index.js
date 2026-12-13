@@ -129,7 +129,7 @@ export class Room extends DurableObject{
   /* ----- mensagens do cliente ----- */
   onMsg(p,ws,raw){
     const now=Date.now();if(now-p.t>1000){p.t=now;p.n=0}if(++p.n>40||typeof raw!=='string'||raw.length>1500)return;
-    let m;try{m=JSON.parse(raw)}catch{return}
+    let m;try{m=JSON.parse(raw)}catch{return}if(!m||typeof m!=='object'||Array.isArray(m))return;
     const g=this.game,N=g.nations,R=g.regions,n=p.nat?N[p.nat]:null;
     switch(m.t){
       case 'pause':{if(!p.host||this.phase!=='play')return;this.paused=!!m.v;this.all({t:'pz',v:this.paused});this.save();break}
@@ -235,7 +235,9 @@ export default{
     if(u.pathname==='/api/ranking')return env.LOBBY.get(env.LOBBY.idFromName('main')).fetch('https://lobby/rank');
     if(u.pathname==='/api/rooms'&&req.method==='GET')return env.LOBBY.get(env.LOBBY.idFromName('main')).fetch('https://lobby/list');
     if(u.pathname==='/api/rooms'&&req.method==='POST'){
-      let c={};try{c=await req.json()}catch{}
+      if(env.ROOM.count&&env.ROOM.count()>=150)return json({err:'limite de salas atingido'},429);
+      const txt=await req.text();if(txt.length>4096)return json({err:'corpo grande demais'},413);
+      let c;try{c=txt?JSON.parse(txt):{}}catch{return json({err:'json inválido'},400)}if(!c||typeof c!=='object'||Array.isArray(c))return json({err:'json inválido'},400);
       const A='abcdefghjkmnpqrstuvwxyz23456789';let id='';const b=crypto.getRandomValues(new Uint8Array(5));for(const x of b)id+=A[x%A.length];
       const stub=env.ROOM.get(env.ROOM.idFromName(id));
       await stub.fetch('https://room/init',{method:'POST',body:JSON.stringify({...c,id})});

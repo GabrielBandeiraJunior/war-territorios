@@ -38,6 +38,9 @@ const dist=(a,b)=>Math.hypot(wdx(a.cx,b.cx),a.cy-b.cy);
  // limite por minuto
  const g3=mk({bots:false}),[a3,b3]=pair(g3);g3.nations[a3.nat].gold=1e6;a3.silo=true;let sent=0;for(let i=0;i<8;i++){g3.gt+=1;a3.cd=0;if(g3.launchMissile(a3.nat,b3.id))sent++}
  t('limite de '+MISS.max+' mísseis/min (enviados '+sent+')',sent===MISS.max)}
+// névoa de guerra: combate revela os dois lados
+{const g=mk({bots:false}),[a,b]=pair(g);const far=g.regions.find(r=>r.nat!==a.nat&&!g.visFor(a.nat)[r.id]&&!g.visFor(r.nat)[a.id]);
+ if(far){const src=a,B=far;g.marches.push({id:9999,from:src.id,to:B.id,n:5,nat:src.nat,t:0,dur:20});t('névoa: atacante vê o setor atacado',g.visFor(src.nat)[B.id]===1);t('névoa: atacado vê de onde vem o ataque',g.visFor(B.nat)[src.id]===1);g.marches.pop();t('névoa: sem ataque continua oculto',!g.visFor(src.nat)[B.id])}}
 // aviões
 {const g=mk({bots:false}),[a,b]=pair(g),A=g.nations[a.nat];A.gold=5000;t('construir aeroporto',g.build(a,'air')&&(g.regEntry(a)[3]&64)===64);
  b.armies=40;t('bombardeiro lançado',dist(a,b)<=AIR.R&&g.launchAir(a.nat,b.id,'b'));g.step(2.5);t('bombardeio mata tropas',b.armies<40&&b.armies>=24);
@@ -96,5 +99,8 @@ const dist=(a,b)=>Math.hypot(wdx(a.cx,b.cx),a.cy-b.cy);
  {const g2=mk({bots:false});let x=null,y=null;for(const r of g2.regions){for(const j of r.adj){const o=g2.regions[j];if(o.nat===r.nat){x=r;y=o;break}}if(x)break}
   x.armies=50;y.ter=0;const m1=g2.marches.length;g2.railConnected=()=>false;g2.sendTroops(x,y,.5);const d1=g2.marches[g2.marches.length-1]?.dur;x.armies=50;y.ter=2;g2.sendTroops(x,y,.5);const d2=g2.marches[g2.marches.length-1]?.dur;
   t('terreno: marcha para montanha é mais lenta',d1!==undefined&&d2!==undefined&&d2>d1*1.4)}
+ // bots: aliança só no difícil
+ {const ok2=d=>{const g3=mk({bots:true,diff:d});const[a,b]=g3.nations.filter(n=>n&&n.alive).slice(0,2);let y=0;for(let i=0;i<60;i++){a.allies.clear();b.allies.clear();if(g3.botAccepts(b.id,a.id))y++}return y};
+  t('bots: não aceitam aliança no fácil/médio',ok2('easy')===0&&ok2('med')===0);t('bots: aceitam aliança no difícil',ok2('hard')>0)}
 }
 console.log(bad?`\n${bad} falha(s), ${ok} ok`:`✔ ${ok} testes passaram`);process.exit(bad?1:0);

@@ -1,11 +1,14 @@
 // Publica tudo de uma vez: confere a sintaxe, faz o deploy na Cloudflare, commita e envia ao GitHub.
 // Branches: 'main' = jogo no ar (deploy + release). Qualquer outra branch (ex.: 'futuro') só faz commit e push, sem deploy.
 // Uso:  npm run ship -- "mensagem do commit"
-//       npm run ship -- "mensagem" --release     (também publica uma nova versão do .exe no GitHub)
+//       npm run ship -- "mensagem" --release     (também publica uma nova versão do .exe no GitHub; por padrão sobe o PATCH)
+//       npm run ship -- "mensagem" --release --minor   (recurso novo: 1.2.3 -> 1.3.0)
+//       npm run ship -- "mensagem" --release --major   (mudança grande/incompatível: 1.2.3 -> 2.0.0)
+//       Regras de quando usar cada uma: VERSIONING.md
 import {execSync} from 'node:child_process';
 import path from 'node:path';
 const root=path.resolve(import.meta.dirname,'..');
-const args=process.argv.slice(2),release=args.includes('--release'),msg=args.filter(a=>a!=='--release').join(' ').trim();
+const args=process.argv.slice(2),release=args.includes('--release'),bump=args.includes('--major')?'major':args.includes('--minor')?'minor':'patch',msg=args.filter(a=>!['--release','--major','--minor','--patch'].includes(a)).join(' ').trim();
 if(!msg){console.error('Informe a mensagem do commit:  npm run ship -- "o que mudou"');process.exit(1)}
 const branch=execSync('git rev-parse --abbrev-ref HEAD',{cwd:root,encoding:'utf8'}).trim(),live=branch==='main';
 if(!live&&release){console.error('--release só é permitido na branch main (você está em '+branch+').');process.exit(1)}
@@ -24,5 +27,5 @@ else{
   console.log(out('git log --oneline -1'))}
 step('Push');
 sh('git push -u origin '+branch);
-if(release){step('Nova versão no GitHub (.exe, instalador e .zip)');sh(`npm run release -- "" "${msg.replace(/"/g,'\\"')}"`,{cwd:path.join(root,'local')})}
+if(release){step('Nova versão no GitHub (.exe, instalador e .zip)');sh(`npm run release -- "${bump}" "${msg.replace(/"/g,'\\"')}"`,{cwd:path.join(root,'local')})}
 console.log(live?'\n\x1b[32m✔ Pronto: https://war-territorios.gbrlbjor.workers.dev\x1b[0m':'\n\x1b[32m✔ Enviado para a branch '+branch+' (não foi ao ar)\x1b[0m');

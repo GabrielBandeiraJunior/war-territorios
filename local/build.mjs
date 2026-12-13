@@ -9,7 +9,7 @@ await build({entryPoints:[path.join(here,'server.mjs')],bundle:true,platform:'no
   alias:{'cloudflare:workers':path.join(here,'shim.mjs')},external:['bufferutil','utf-8-validate'],
   define:{__WAR_VERSION__:JSON.stringify(process.env.WAR_VERSION||'dev'),'import.meta.dirname':JSON.stringify(path.join(here)),'import.meta.url':'__importMetaUrl'},banner:{js:'const __importMetaUrl=require("url").pathToFileURL(__filename).href;'},logLevel:'warning'});
 const pub=path.join(here,'..','public'),assets={};
-for(const f of fs.readdirSync(pub))if(/^[\w.-]+\.(html|js|png|ico|webmanifest)$/.test(f))assets[f]=path.join(pub,f); // tudo de public/ (exceto _headers)
+for(const f of fs.readdirSync(pub))if(/^[\w.-]+\.(html|js|png|ico|webmanifest|woff2)$/.test(f))assets[f]=path.join(pub,f); // tudo de public/ (exceto _headers)
 fs.writeFileSync(path.join(dist,'sea-config.json'),JSON.stringify({main:path.join(dist,'server.cjs'),output:path.join(dist,'sea.blob'),disableExperimentalSEAWarning:true,assets}));
 execSync(`node --experimental-sea-config "${path.join(dist,'sea-config.json')}"`,{stdio:'inherit'});
 const exe=path.join(dist,'WAR-Servidor.exe');fs.copyFileSync(process.execPath,exe);
