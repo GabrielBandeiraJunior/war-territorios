@@ -54,3 +54,9 @@ Frentes de batalha pulsantes, trens/navios/rotas de pacto animados, cicatrizes e
 
 ### Tipos de mapa (tecla M)
 Normal, Terrenos (com legenda), Construções (ícones das construções e contagem na legenda) e Tropas (calor verde/vermelho + ▲/▼ tropas por segundo em cada setor). Também há o botão 🗺 nas ferramentas e a barra no topo (telas largas).
+
+## Revoltas em setores (somente branch `futuro`)
+Setor conquistado tem afinidade com o conquistador: **natal** (nunca revolta), **vizinho** (risco médio) ou **distante/desembarque** (risco alto). O descontentamento sobe com o tempo (⚠ aos 50%, ❗ aos 80%, 🔥 revolta aos 100%) e é reduzido por: guarnição (≥ metade/cheia da capacidade), fortaleza, aliança/trégua com a nação de origem, capital próxima, botão ☮ Pacificar (ouro, calma por 90 s) e assimilação com o tempo (30 min). Setor rebelde: sem ouro, sem recrutar/construir, defendido por rebeldes; retome atacando com tropas vizinhas. Após 5 min vira nação independente (usa vaga de nação eliminada, com cor/bandeira/bot próprios) ou se une a uma nação nascida vizinha. Desligar: `settings.revolts=false`; não ocorre no modo "só bots".
+
+## Mar e paraquedistas (somente branch `futuro`)
+Tropas só atravessam o mar saindo de um **porto**, até um setor litorâneo, e seguem a **rota real pela água** (A* sobre o mar, sem cortar terra; sem água ligando os dois litorais não há rota). Setores do **interior** (sem mar) que não são vizinhos só podem ser atacados por **paraquedistas**: de um setor com **aeroporto**, alcance de `AIR.R`; o antiaéreo do alvo abate `PARA.aa` + nível (máx. 90%) das tropas na descida. Bots com aeroporto também saltam (`aiPara`).

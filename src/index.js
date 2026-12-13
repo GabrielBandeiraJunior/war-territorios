@@ -117,7 +117,7 @@ export class Room extends DurableObject{
   fogOn(){return !!this.cfg.fog&&this.phase==='play'}
   snapMsg(p){const g=this.game,fog=this.fogOn(),v=fog&&p.nat?g.visFor(p.nat):null;let L=null;
     if(fog){p.last=new Int32Array(g.regions.length*7).fill(-9);L=p.last}
-    let mk=g.marches.map(m=>[m.id,m.from,m.to,m.n,m.nat,+(m.dur-m.t).toFixed(2)]);if(v)mk=mk.filter(e=>v[e[1]]||v[e[2]]);
+    let mk=g.marches.map(m=>[m.id,m.from,m.to,m.n,m.nat,+(m.dur-m.t).toFixed(2),m.k==='p'?'p':m.aid?'a':0]);if(v)mk=mk.filter(e=>v[e[1]]||v[e[2]]);
     return{t:'snap',gt:g.gt,regs:g.fullRegs(v,L),al:g.allyPairs(),tc:g.truceList(),eb:g.embList(),mk,
     g:p.nat?Math.floor(g.nations[p.nat].gold):0,inc:p.nat?+g.income(g.nations[p.nat]).toFixed(2):0,tr:g.pactList(),pp:g.regions.map(r=>Math.round(r.pop*100)),rp:p.nat?Math.floor(g.nations[p.nat].rp||0):0,tk:p.nat?g.nations[p.nat].tech:null,techs:g.nations.map(n=>n&&n.tech?[n.tech.m,n.tech.r,n.tech.a]:0)}}
   reportLobby(del){
@@ -156,6 +156,7 @@ export class Room extends DurableObject{
         break}
       case 'air':if(this.phase==='play'&&n&&!g.over)g.launchAir(p.nat,m.r|0,m.k);break;
       case 'tech':if(this.phase==='play'&&n&&!g.over)g.buyTech(p.nat,m.k);break;
+      case 'pacify':if(this.phase==='play'&&n&&!g.over)g.pacify(p.nat,m.r|0);break;
       case 'recon':if(this.phase==='play'&&n&&!g.over){const r=R[m.r|0];if(r&&r.nat===p.nat)g.reconstruct(r)}break;
       case 'missile':if(this.phase==='play'&&n&&!g.over)g.launchMissile(p.nat,m.r|0);break;
       case 'recruit':if(this.phase==='play'&&n&&!g.over){const r=R[m.r|0];if(r&&r.nat===p.nat)g.recruit(r,m.n|0)}break;
