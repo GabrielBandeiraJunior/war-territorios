@@ -21,7 +21,7 @@ export class Lobby extends DurableObject{
     if(u.pathname==='/score'){const rows=await req.json();await this.score(rows);return json({ok:1})}
     if(u.pathname==='/rank'){const lb=(await this.ctx.storage.get('lb'))||{};return json(Object.values(lb).sort((a,b)=>b.w-a.w||b.c-a.c||a.g-b.g).slice(0,30))}
     if(u.pathname==='/update'){const r=await req.json();if(r.del)this.rooms.delete(r.id);else this.rooms.set(r.id,{...r,t:now});return json({ok:1})}
-    for(const[k,v]of this.rooms)if(now-v.t>30000)this.rooms.delete(k);
+    for(const[k,v]of this.rooms)if(now-v.t>(v.idle?1800000:90000))this.rooms.delete(k); // sala vazia (sem ninguém conectado) continua listada por 30 min
     return json([...this.rooms.values()].sort((a,b)=>b.players-a.players||b.t-a.t).slice(0,50));
   }
 }
@@ -120,10 +120,10 @@ export class Room extends DurableObject{
     let mk=g.marches.map(m=>[m.id,m.from,m.to,m.n,m.nat,+(m.dur-m.t).toFixed(2),m.k==='p'?'p':m.aid?'a':0]);if(v)mk=mk.filter(e=>v[e[1]]||v[e[2]]);
     return{t:'snap',gt:g.gt,regs:g.fullRegs(v,L),al:g.allyPairs(),tc:g.truceList(),eb:g.embList(),mk,
     g:p.nat?Math.floor(g.nations[p.nat].gold):0,inc:p.nat?+g.income(g.nations[p.nat]).toFixed(2):0,tr:g.pactList(),pp:g.regions.map(r=>Math.round(r.pop*100)),rp:p.nat?Math.floor(g.nations[p.nat].rp||0):0,tk:p.nat?g.nations[p.nat].tech:null,techs:g.nations.map(n=>n&&n.tech?[n.tech.m,n.tech.r,n.tech.a]:0)}}
-  reportLobby(del){
+  reportLobby(del,idle){
     if(!this.cfg||(this.dead&&!del))return;
     const stub=this.env.LOBBY.get(this.env.LOBBY.idFromName('main'));
-    const body=del?{id:this.cfg.id,del:1}:{id:this.cfg.id,name:this.cfg.name,players:this.connected(),max:MAXP,phase:this.phase,bots:this.cfg.bots,goal:this.cfg.goal,fog:!!this.cfg.fog,diff:this.cfg.diff,botsOnly:!!this.cfg.botsOnly,host:String(this.env.DEVICE||'').slice(0,24)};
+    const body=del?{id:this.cfg.id,del:1}:{id:this.cfg.id,name:this.cfg.name,players:this.connected(),max:MAXP,phase:this.phase,bots:this.cfg.bots,goal:this.cfg.goal,fog:!!this.cfg.fog,diff:this.cfg.diff,idle:idle?1:0,botsOnly:!!this.cfg.botsOnly,host:String(this.env.DEVICE||'').slice(0,24)};
     this.ctx.waitUntil(stub.fetch('https://lobby/update',{method:'POST',body:JSON.stringify(body)}).catch(()=>{}));
   }
   /* ----- mensagens do cliente ----- */
@@ -185,7 +185,7 @@ export class Room extends DurableObject{
   shutdown(){this.stopTimer();for(const p of this.players.values()){try{p.ws?.close(4001,'sala fechada')}catch{}}this.players.clear();this.reportLobby(true);this.dead=1;try{this.ctx.storage.delete('room')}catch{}}
   tick(){
     const now=Date.now(),dt=Math.min(.25,(now-this.lastT)/1000);this.lastT=now;const g=this.game;
-    if(this.connected()===0){if(!this.idleAt)this.idleAt=now;if(now-this.idleAt>60000){this.save();this.stopTimer();this.reportLobby(true)}return}
+    if(this.connected()===0){if(!this.idleAt)this.idleAt=now;if(now-this.idleAt>60000){this.save();this.stopTimer();this.reportLobby(false,1)}return}
     this.idleAt=0;
     if(this.phase==='select'){
       if(this.pc++%100===0)this.save();

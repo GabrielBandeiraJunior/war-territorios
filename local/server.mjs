@@ -162,9 +162,9 @@ const handler=async(req,res)=>{
     const body=chunks.length?Buffer.concat(chunks):undefined;
     const ck=u.pathname.match(/^\/api\/check\/([a-z0-9]{3,12})$/);if(ck&&legacyOwns(ck[1])){await proxyHttp(req,res);return}
     if(u.pathname==='/api/rooms'&&req.method==='GET'){const mine=await worker.fetch(new Request('http://localhost/api/rooms'),env).then(r=>r.json());let old=[];
-      if(legacy)try{old=await(await lget(legacy.port,'/api/rooms')).json()}catch{}
+      if(legacy&&u.searchParams.get('own')!=='1')try{old=await(await lget(legacy.port,'/api/rooms')).json()}catch{}
       const lan=u.searchParams.get('own')==='1'?[]:await peerRooms().catch(()=>[]); // ?own=1: só as salas deste PC (evita um servidor repassar o do outro)
-      res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify([...mine,...old,...lan].sort((a,b)=>b.players-a.players||b.t-a.t).slice(0,50)));return}
+      res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});const seen=new Set();res.end(JSON.stringify([...mine,...old,...lan].filter(r=>!seen.has(r.id)&&seen.add(r.id)).sort((a,b)=>b.players-a.players||b.t-a.t).slice(0,50)));return}
     const r=new Request('http://localhost'+req.url,{method:req.method,headers:req.headers,body:req.method==='GET'||req.method==='HEAD'?undefined:body});
     await toNode(await worker.fetch(r,env),res);
   }catch(e){console.error(e);try{res.writeHead(500);res.end('erro')}catch{}}
