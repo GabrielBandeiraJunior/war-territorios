@@ -17,7 +17,10 @@ const out=c=>execSync(c,{cwd:root,encoding:'utf8'}).trim();
 const step=t=>console.log('\n\x1b[36m▶ '+t+'\x1b[0m');
 step('Conferindo a sintaxe');
 for(const f of['public/client.js','public/world.js','public/data.js','src/index.js','src/game.js'])sh(`node --check ${f}`);
-if(live){step('Deploy na Cloudflare');sh('npm run deploy')}else console.log('\nBranch '+branch+': sem deploy (só main vai ao ar).');
+// versão que o site mostra no canto da tela: a próxima (com --release) ou a última publicada
+let verTxt='';if(live){try{const tags=out('gh release list --limit 100 --json tagName -q ".[].tagName"').split(/\s+/).filter(Boolean),last=tags.map(t=>t.replace(/^v/,'').split('.').map(Number)).filter(a=>a.length===3).sort((a,b)=>a[0]-b[0]||a[1]-b[1]||a[2]-b[2]).pop()||[1,0,-1];
+  verTxt=release?(bump==='major'?`${last[0]+1}.0.0`:bump==='minor'?`${last[0]}.${last[1]+1}.0`:`${last[0]}.${last[1]}.${last[2]+1}`):last.join('.')}catch{}}
+if(live){step('Deploy na Cloudflare');sh('npm run deploy',{env:{...process.env,WAR_SITE_VERSION:verTxt}})}else console.log('\nBranch '+branch+': sem deploy (só main vai ao ar).');
 step('Commit');
 sh('git add -A');
 if(!out('git status --porcelain')){console.log('Nada para commitar.')}
@@ -27,5 +30,5 @@ else{
   console.log(out('git log --oneline -1'))}
 step('Push');
 sh('git push -u origin '+branch);
-if(release){step('Nova versão no GitHub (.exe, instalador e .zip)');sh(`npm run release -- "${bump}" "${msg.replace(/"/g,'\\"')}"`,{cwd:path.join(root,'local')})}
+if(release){step('Nova versão no GitHub (.exe, instalador e .zip)');sh(`npm run release -- "${verTxt||bump}" "${msg.replace(/"/g,'\\"')}"`,{cwd:path.join(root,'local')})}
 console.log(live?'\n\x1b[32m✔ Pronto: https://war-territorios.gbrlbjor.workers.dev\x1b[0m':'\n\x1b[32m✔ Enviado para a branch '+branch+' (não foi ao ar)\x1b[0m');

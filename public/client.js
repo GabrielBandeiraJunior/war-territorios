@@ -1,4 +1,4 @@
-import {BUILD} from './build.js';
+import {BUILD,VER} from './build.js';
 import {terrainGrid} from './terrain.js';
 import {drawIcon,iconImg,li} from './icons.js';
 // botões de ferramentas e abas do mapa: ícones de traço no mesmo estilo (em vez de emojis coloridos)
@@ -62,7 +62,7 @@ const bL=new Float32Array(W*H),BLW=new Float32Array(W*H),BI=new Float32Array(W*H
 const bL1=new Float32Array(W*H);
 /* ---------- qualidade gráfica ---------- */
 // S = pixels por célula do mapa (4 = pixels finíssimos); dpr = resolução máxima da tela; fps = limite (0 = livre); rr = intervalo mínimo de redesenho do mapa
-const GFX={alto:{S:4,dpr:2,fps:0,rr:90,minZ:.9,rel:true,fx:260},ultra:{S:6,dpr:2,fps:0,rr:110,minZ:.9,rel:true,fx:260},medio:{S:2,dpr:1.5,fps:45,rr:140,minZ:1.1,rel:true,fx:100},baixo:{S:1,dpr:1,fps:30,rr:300,minZ:2.2,rel:false,fx:0}}; // minZ: zoom mínimo (x o ajuste ao mundo); no Baixo o mundo todo não cabe na tela
+const GFX={alto:{S:6,dpr:2,fps:0,rr:90,minZ:.9,rel:true,fx:260},ultra:{S:6,dpr:2,fps:0,rr:110,minZ:.9,rel:true,fx:260},medio:{S:2,dpr:1.5,fps:45,rr:140,minZ:1.1,rel:true,fx:100},baixo:{S:1,dpr:1,fps:30,rr:300,minZ:2.2,rel:false,fx:0}}; // minZ: zoom mínimo (x o ajuste ao mundo); no Baixo o mundo todo não cabe na tela
 function detectGfx(){
   const cores=navigator.hardwareConcurrency||2,mem=navigator.deviceMemory||0,mobile=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
   let gpu='';try{const cc=document.createElement('canvas'),gl=cc.getContext('webgl')||cc.getContext('experimental-webgl');const e=gl&&gl.getExtension('WEBGL_debug_renderer_info');gpu=e?String(gl.getParameter(e.UNMASKED_RENDERER_WEBGL)):''}catch{}
@@ -374,8 +374,8 @@ function pixUpdate(){
   const bw=cam.k<S?2:1,pv=provLvl();if(bw!==pixBW||pv!==pixProv){if(performance.now()-camT>350){pixBW=bw;pixProv=pv;pixRow=0}else mapDirty=true} // só repinta tudo quando o zoom assenta (evita travadas ao dar zoom)
   for(const c of pixDirty){pixDirty.delete(c);const x=c%W,y=(c/W)|0,u0=x*S-2,v0=y*S-2,u1=x*S+S+1,v1=y*S+S+1;
     for(let v=Math.max(0,v0);v<=Math.min(FH-1,v1);v++)for(let u=Math.max(0,u0);u<=Math.min(FW-1,u1);u++){const p=v*FW+u;if(fLand[p]){votePix(u,v);fDisp[p]=vd}}
-    paintPix(u0-1,v0-1,u1+1,v1+1);if(performance.now()-t0>10)break}
-  let nr=0;while(!hiOk&&pixRow<FH&&(nr===0||performance.now()-t0<12)){nr++;const e=Math.min(FH-1,pixRow+79);paintPix(0,pixRow,FW-1,e);pixRow=e+1}
+    glCell(u0,v0,u1,v1);paintPix(u0-1,v0-1,u1+1,v1+1);if(performance.now()-t0>10)break}
+  let nr=0;while(!hiOk&&!glOn&&pixRow<FH&&(nr===0||performance.now()-t0<12)){nr++;const e=Math.min(FH-1,pixRow+79);paintPix(0,pixRow,FW-1,e);pixRow=e+1}
 }
 /* ---------- zoom próximo: reamostra o mapa em resolução de tela ----------
    Com muito zoom cada pixel fino do raster vira um bloco grande (serrilhado). Aqui o mapa visível é refeito por pixel de tela:
@@ -383,7 +383,122 @@ function pixUpdate(){
    É refeito em faixas, só com a câmera parada, e as trocas de dono atualizam só o retângulo afetado. */
 let hiC=null,hiI=null,hi32=null,hiRow=-1,hiOk=false,hiBuilt=null,hiLast={x:0,y:0,k:0},hiAt=0,hiSig='',hiNat=null,hiReg=null;const hiDirty=new Set();
 let hL=new Uint8Array(0),hR=new Int16Array(0),hD=new Int16Array(0),hUT=new Int32Array(0),hWX=new Float32Array(0);const hVT=new Int32Array(6),hWY=new Float32Array(6),kR=new Int16Array(40),kD=new Int16Array(40),kRW=new Float32Array(40),kDW=new Float32Array(40);
-const hiWant=()=>gfx!=='baixo'&&style==='pixels'&&!!fReg&&phase!=='menu'&&cam.k/S>=1.6;
+const hiWant=()=>gfx==='ultra'&&glOK!==true&&style==='pixels'&&!!fReg&&phase!=='menu'&&cam.k/S>=1.6;
+/* ---------- Ultra: mapa desenhado na GPU (WebGL2) ----------
+   O servidor de pixels finos (fReg/fDisp) vira textura; a cada quadro, para cada pixel da tela, a GPU faz o mesmo voto ponderado do reamostrador
+   (costa, setor, nação) e pinta cores, fronteiras, listras, foco, névoa e os realces (hover/seleção) a partir do MESMO campo de pixels.
+   Resultado: zoom e arrasto sem "recarregar" a qualidade, e contornos exatamente sobre os mesmos pixels do preenchimento. */
+let glOK=null,glOn=false,glC=null,glG=null,glP1=null,glP2=null,glTex={},glFbo=null,glSrc=null,glSig='',glVer=0,glSz='',glTW=1024,glHl=new Map(),glHlCur=new Map(),hlRec=false;
+const GL_VS='#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0.,1.);}';
+const GL_F1=`#version 300 es
+precision highp float;precision highp int;precision highp usampler2D;
+uniform usampler2D uF;uniform vec2 uRes,uCam;uniform float uK,uS,uDpr;uniform ivec2 uFS;out uvec4 o;
+int wrapI(int a,int m){return a-m*int(floor(float(a)/float(m)));}
+ivec4 ft(int u,int v){return ivec4(texelFetch(uF,ivec2(wrapI(u,uFS.x),wrapI(v,uFS.y)),0));}
+void main(){
+  float xc=gl_FragCoord.x/uDpr,yc=(uRes.y-gl_FragCoord.y)/uDpr,inv=uS/uK,fx=(xc-uCam.x)*inv-.5,fy=(yc-uCam.y)*inv-.5;
+  int u0=int(floor(fx)),v0=int(floor(fy));
+  int rid[36];int did[36];float wt[36];int n=0;float tot=0.,land=0.;
+  for(int ty=0;ty<6;ty++){int vv=v0-2+ty;float wy=max(0.,1.-abs(float(vv)-fy)/3.);if(wy==0.)continue;
+    for(int tx=0;tx<6;tx++){int uu=u0-2+tx;float w=wy*max(0.,1.-abs(float(uu)-fx)/3.);if(w==0.)continue;tot+=w;
+      ivec4 p=ft(uu,vv);int rg=p.r+p.g*256;if(rg==0)continue;land+=w;rid[n]=rg;did[n]=p.b;wt[n]=w;n++;}}
+  float fr=land/max(tot,1e-6);
+  if(fr<.5){bool isl=false;
+    if(fr>=.02){float wx=fx-float(u0),wy1=fy-float(v0);
+      float bil=(ft(u0,v0).r+ft(u0,v0).g>0?(1.-wx)*(1.-wy1):0.)+(ft(u0+1,v0).r+ft(u0+1,v0).g>0?wx*(1.-wy1):0.)+(ft(u0,v0+1).r+ft(u0,v0+1).g>0?(1.-wx)*wy1:0.)+(ft(u0+1,v0+1).r+ft(u0+1,v0+1).g>0?wx*wy1:0.);
+      isl=bil>=.5;}
+    if(!isl){o=uvec4(0u);return;}}
+  int br=0,bd=0;float bwr=-1.,bwd=-1.;
+  for(int i=0;i<n;i++){float sr=0.,sd=0.;for(int j=0;j<n;j++){if(rid[j]==rid[i])sr+=wt[j];if(did[j]==did[i])sd+=wt[j];}
+    if(sr>bwr){bwr=sr;br=rid[i];}if(sd>bwd){bwd=sd;bd=did[i];}}
+  o=uvec4(uint(br&255),uint(br>>8),uint(bd),1u);
+}`;
+const GL_F2=`#version 300 es
+precision highp float;precision highp int;precision highp usampler2D;
+uniform usampler2D uC;uniform sampler2D uPal,uTA,uTF,uTS;uniform vec3 uTer[8];uniform vec2 uRes;uniform float uDpr;uniform int uFocus,uProv,uTW;uniform bool uTerM;out vec4 o;
+ivec4 cf(ivec2 p){p=clamp(p,ivec2(0),ivec2(uRes)-1);return ivec4(texelFetch(uC,p,0));}
+vec4 tab(sampler2D t,int r){return texelFetch(t,ivec2(r%uTW,r/uTW),0);}
+vec3 gray(vec3 c){float y=(c.r*.3+c.g*.59+c.b*.11)*.62+.2039;return vec3(y*.98,y,y*1.02);}
+vec3 fogLit(vec3 c){float m=(c.r+c.g+c.b)/3.;return clamp((vec3(m)+(c-vec3(m))*1.18)*.9,0.,1.);}
+void main(){
+  ivec2 fc=ivec2(gl_FragCoord.xy);ivec4 c=cf(fc);if(c.a==0){o=vec4(0.);return;}
+  int r=c.r+c.g*256-1,d=c.b;vec4 ta=tab(uTA,r);
+  vec3 base=texelFetch(uPal,ivec2(d,0),0).rgb;
+  bool grayed=uFocus>0&&d>0&&d!=uFocus;
+  if(uTerM&&d>0){base=uTer[int(ta.b*255.+.5)];if(grayed)base=gray(base);}
+  if(!grayed&&ta.g>.5)base=fogLit(base);
+  int off=max(1,int(uDpr+.5));
+  ivec2 dirs[4]=ivec2[4](ivec2(-1,0),ivec2(1,0),ivec2(0,-1),ivec2(0,1));
+  bool coast=false,nat=false,prov=false,fe=false;
+  for(int q=0;q<4;q++){ivec4 n=cf(fc+dirs[q]*off);if(n.a==0){coast=true;break;}
+    int dq=n.b,rq=n.r+n.g*256-1;
+    if(dq!=d){nat=true;if(uFocus>0&&(d==uFocus||dq==uFocus))fe=true;}else if(uProv>0&&rq!=r&&r>rq)prov=true;}
+  vec3 col=base;
+  int xi=int(floor(gl_FragCoord.x/uDpr)),yi=int(floor((uRes.y-gl_FragCoord.y)/uDpr));
+  if(coast)col=vec3(5.,13.,24.)/255.;else if(fe)col=vec3(1.,.843,.212);
+  else if(nat)col=uFocus>0?vec3(.678,.651,.604):vec3(.957,.969,.984);
+  else if(prov)col=base*(uProv==1?.8:.6);
+  else if(ta.r>.5&&((xi+yi)&7)<4)col=base*.68;
+  vec4 hf=tab(uTF,r);if(hf.a>0.)col=mix(col,hf.rgb,hf.a);
+  float w=ta.a*255./40.;
+  if(w>0.){vec4 hs=tab(uTS,r);float dd=max(1.,w*.8*uDpr);bool edge=false;
+    for(int k=0;k<8;k++){float a=float(k)*.785398;ivec4 n=cf(fc+ivec2(round(vec2(cos(a),sin(a))*dd)));if(n.a==0||n.r+n.g*256-1!=r){edge=true;break;}}
+    if(edge)col=mix(col,hs.rgb,hs.a);}
+  o=vec4(col,1.);
+}`;
+function glInit(){
+  if(glOK!==null)return glOK;glOK=false;
+  try{glC=document.createElement('canvas');glC.width=glC.height=16;const g=glC.getContext('webgl2',{alpha:true,premultipliedAlpha:true,antialias:false,preserveDrawingBuffer:true});if(!g||NN>255)return false;glG=g;
+    const mk=(fs)=>{const p=g.createProgram();for(const[t,s]of[[g.VERTEX_SHADER,GL_VS],[g.FRAGMENT_SHADER,fs]]){const sh=g.createShader(t);g.shaderSource(sh,s);g.compileShader(sh);if(!g.getShaderParameter(sh,g.COMPILE_STATUS))throw new Error(g.getShaderInfoLog(sh));g.attachShader(p,sh)}g.linkProgram(p);if(!g.getProgramParameter(p,g.LINK_STATUS))throw new Error(g.getProgramInfoLog(p));return p};
+    glP1=mk(GL_F1);glP2=mk(GL_F2);glOK=true}catch(e){console.warn('WebGL do mapa indisponível:',e);glOK=false}
+  return glOK}
+function glTexMk(name,w,h,ifmt,fmt,type,filter){const g=glG,t=g.createTexture();g.bindTexture(g.TEXTURE_2D,t);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.NEAREST);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.NEAREST);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);
+  g.texImage2D(g.TEXTURE_2D,0,ifmt,w,h,0,fmt,type,null);if(glTex[name])g.deleteTexture(glTex[name].t);glTex[name]={t,w,h};return t}
+function glPackRect(u0,v0,u1,v1){const w=u1-u0+1,h=v1-v0+1,b=new Uint8Array(w*h*4);let o=0;for(let v=v0;v<=v1;v++)for(let u=u0;u<=u1;u++){const p=v*FW+u,r=fLand[p]&&fReg[p]>=0?fReg[p]+1:0;b[o++]=r&255;b[o++]=r>>8;b[o++]=fDisp[p];b[o++]=0}return b}
+function glUpload(){ // textura do raster fino (regiao+1 em RG, nação em B)
+  const g=glG;glTexMk('F',FW,FH,g.RGBA8UI,g.RGBA_INTEGER,g.UNSIGNED_BYTE);g.bindTexture(g.TEXTURE_2D,glTex.F.t);g.pixelStorei(g.UNPACK_ALIGNMENT,1);
+  for(let v=0;v<FH;v+=256){const v1=Math.min(FH-1,v+255);g.texSubImage2D(g.TEXTURE_2D,0,0,v,FW,v1-v+1,g.RGBA_INTEGER,g.UNSIGNED_BYTE,glPackRect(0,v,FW-1,v1))}
+  glSrc=fReg;glVer++}
+function glCell(u0,v0,u1,v1){if(!glG||!glTex.F||glSrc!==fReg)return;u0=Math.max(0,u0);v0=Math.max(0,v0);u1=Math.min(FW-1,u1);v1=Math.min(FH-1,v1);if(u1<u0||v1<v0)return;
+  const g=glG;g.bindTexture(g.TEXTURE_2D,glTex.F.t);g.pixelStorei(g.UNPACK_ALIGNMENT,1);g.texSubImage2D(g.TEXTURE_2D,0,u0,v0,u1-u0+1,v1-v0+1,g.RGBA_INTEGER,g.UNSIGNED_BYTE,glPackRect(u0,v0,u1,v1));glVer++}
+const cssCache=new Map();
+function cssRGBA(s){let o=cssCache.get(s);if(o)return o;let m;
+  if((m=/^#([0-9a-f]{3})$/i.exec(s)))o=[...m[1]].map(x=>parseInt(x+x,16)/255).concat(1);
+  else if((m=/^#([0-9a-f]{6})$/i.exec(s)))o=[0,2,4].map(i=>parseInt(m[1].substr(i,2),16)/255).concat(1);
+  else if((m=/^rgba?\(([^)]+)\)$/.exec(s))){const p=m[1].split(',').map(Number);o=[p[0]/255,p[1]/255,p[2]/255,p.length>3?p[3]:1]}
+  else o=[1,1,1,1];cssCache.set(s,o);return o}
+function grayCss(s){const c=cssRGBA(s),y=(c[0]*.3+c[1]*.59+c[2]*.11)*.62+.2;return `rgba(${y*250|0},${y*255|0},${y*255|0},${c[3]})`}
+function glHlAdd(r,fa,stroke,w){let e=glHl.get(r.id);if(!e){e={f:null,s:null,w:0};glHl.set(r.id,e)}
+  if(fa){const n=cssRGBA(fa);if(!e.f)e.f=n.slice();else{const a=n[3]+e.f[3]*(1-n[3]);if(a>0)for(let i=0;i<3;i++)e.f[i]=(n[i]*n[3]+e.f[i]*e.f[3]*(1-n[3]))/a;e.f[3]=a}}
+  if(stroke){e.s=cssRGBA(stroke);e.w=w}}
+function glRender(){
+  const g=glG,cwD=Math.max(1,Math.round(cw*dpr)),chD=Math.max(1,Math.round(ch*dpr));
+  if(glSrc!==fReg||!glTex.F)glUpload();
+  const sz=cwD+'x'+chD;if(sz!==glSz){glSz=sz;glC.width=cwD;glC.height=chD;glTexMk('C',cwD,chD,g.RGBA8UI,g.RGBA_INTEGER,g.UNSIGNED_BYTE);
+    if(!glFbo)glFbo=g.createFramebuffer();g.bindFramebuffer(g.FRAMEBUFFER,glFbo);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,glTex.C.t,0);glSig=''}
+  const nR=regions.length,rows=Math.ceil(nR/glTW)||1;
+  if(!glTex.TA||glTex.TA.h!==rows){for(const k of['TA','TF','TS'])glTexMk(k,glTW,rows,g.RGBA8,g.RGBA,g.UNSIGNED_BYTE);glTexMk('P',256,1,g.RGBA8,g.RGBA,g.UNSIGNED_BYTE)}
+  const sig=[cam.x,cam.y,cam.k,cwD,chD,dpr,glVer].join();
+  g.bindVertexArray(null);
+  if(sig!==glSig){glSig=sig;g.bindFramebuffer(g.FRAMEBUFFER,glFbo);g.viewport(0,0,cwD,chD);g.useProgram(glP1);
+    g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,glTex.F.t);g.uniform1i(g.getUniformLocation(glP1,'uF'),0);
+    g.uniform2f(g.getUniformLocation(glP1,'uRes'),cwD,chD);g.uniform2f(g.getUniformLocation(glP1,'uCam'),cam.x,cam.y);g.uniform1f(g.getUniformLocation(glP1,'uK'),cam.k);g.uniform1f(g.getUniformLocation(glP1,'uS'),S);g.uniform1f(g.getUniformLocation(glP1,'uDpr'),dpr);g.uniform2i(g.getUniformLocation(glP1,'uFS'),FW,FH);
+    g.drawArrays(g.TRIANGLES,0,3)}
+  // tabelas por setor: [listra, névoa, terreno, largura do traço], preenchimento e traço dos realces
+  const A=new Uint8Array(glTW*rows*4),Fb=new Uint8Array(glTW*rows*4),Sb=new Uint8Array(glTW*rows*4);
+  for(let i=0;i<nR;i++){const r=regions[i],o=i*4;A[o]=r.stripe?255:0;A[o+1]=fogOn&&r.fg?255:0;A[o+2]=r.ter|0}
+  for(const[id,e]of glHlCur){const o=id*4;if(e.f){Fb[o]=e.f[0]*255;Fb[o+1]=e.f[1]*255;Fb[o+2]=e.f[2]*255;Fb[o+3]=e.f[3]*255}
+    if(e.s){Sb[o]=e.s[0]*255;Sb[o+1]=e.s[1]*255;Sb[o+2]=e.s[2]*255;Sb[o+3]=e.s[3]*255;A[o+3]=Math.min(255,Math.round(e.w*40))}}
+  const up=(k,b,w,h)=>{g.bindTexture(g.TEXTURE_2D,glTex[k].t);g.pixelStorei(g.UNPACK_ALIGNMENT,1);g.texSubImage2D(g.TEXTURE_2D,0,0,0,w,h,g.RGBA,g.UNSIGNED_BYTE,b)};
+  up('TA',A,glTW,rows);up('TF',Fb,glTW,rows);up('TS',Sb,glTW,rows);
+  const pal=new Uint32Array(256);for(let d=0;d<256;d++){let c=d&&natRGB[d]?natRGB[d]:C_LAND;if(focusNat&&d&&d!==focusNat)c=grayc(c);pal[d]=c}
+  up('P',new Uint8Array(pal.buffer),256,1);
+  g.bindFramebuffer(g.FRAMEBUFFER,null);g.viewport(0,0,cwD,chD);g.useProgram(glP2);
+  const bt=(u,k,i)=>{g.activeTexture(g.TEXTURE0+i);g.bindTexture(g.TEXTURE_2D,glTex[k].t);g.uniform1i(g.getUniformLocation(glP2,u),i)};
+  bt('uC','C',0);bt('uPal','P',1);bt('uTA','TA',2);bt('uTF','TF',3);bt('uTS','TS',4);
+  g.uniform2f(g.getUniformLocation(glP2,'uRes'),cwD,chD);g.uniform1f(g.getUniformLocation(glP2,'uDpr'),dpr);g.uniform1i(g.getUniformLocation(glP2,'uFocus'),focusNat|0);g.uniform1i(g.getUniformLocation(glP2,'uProv'),pixProv);g.uniform1i(g.getUniformLocation(glP2,'uTW'),glTW);g.uniform1i(g.getUniformLocation(glP2,'uTerM'),mapTheme==='terreno'?1:0);
+  g.uniform3fv(g.getUniformLocation(glP2,'uTer[0]'),new Float32Array([...TERC.flatMap(t=>[t[0]/255,t[1]/255,t[2]/255]),0,0,0,0,0,0,0,0,0,0,0,0,0,0,0].slice(0,24)));
+  g.drawArrays(g.TRIANGLES,0,3)}
 function hiPaint(x0,y0,x1,y1){
   x0=Math.max(0,x0);y0=Math.max(0,y0);x1=Math.min(cw-1,x1);y1=Math.min(ch-1,y1);if(x1<x0||y1<y0)return;
   const bw=x1-x0+3,bh=y1-y0+3,n=bw*bh;if(hL.length<n){hL=new Uint8Array(n);hR=new Int16Array(n);hD=new Int16Array(n)}
@@ -500,7 +615,7 @@ function renderMap(){
     g.strokeStyle='#050d18';g.lineWidth=px*2.2;g.stroke(landPath);
   }else{
     pixUpdate();g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
-    if(hiOk&&hiC&&hiBuilt&&hiBuilt.x===cam.x&&hiBuilt.y===cam.y&&hiBuilt.k===cam.k){g.setTransform(dpr,0,0,dpr,0,0);g.drawImage(hiC,0,0,cw,ch)}
+    if(glOn){}else if(hiOk&&hiC&&hiBuilt&&hiBuilt.x===cam.x&&hiBuilt.y===cam.y&&hiBuilt.k===cam.k){g.setTransform(dpr,0,0,dpr,0,0);g.drawImage(hiC,0,0,cw,ch)}
     else{for(const ci of cps)for(const cj of cpy){shiftT(ci,cj);g.drawImage(fineC,0,0,W,H)}
       if(hiC&&hiRow>8&&hiBuilt&&hiBuilt.x===cam.x&&hiBuilt.y===cam.y&&hiBuilt.k===cam.k){ // faixa de cima já refeita em alta qualidade: troca só ela
         const hr=Math.min(ch,hiRow),hd=Math.ceil(hr*dpr);g.save();g.setTransform(1,0,0,1,0,0);g.beginPath();g.rect(0,0,mapC.width,hd);g.clip();g.clearRect(0,0,mapC.width,hd);
@@ -517,6 +632,7 @@ let lastDrawT=0;
 function draw(now){
   const lim=GFX[gfx].fps;if(lim&&now-lastDrawT<1000/lim-3){requestAnimationFrame(draw);return}lastDrawT=now;drawMini(now);hiStep(now);
   const t=now;
+  {const gw=gfx==='ultra'&&style==='pixels'&&!!fReg&&phase!=='menu'&&cam.k/S>=1.6&&glInit();if(gw!==glOn){glOn=gw;mapDirty=true;lastRender=0}if(glOn)pixUpdate()}
   if(phase!=='menu'&&landPath){
     const moving=snap&&(snap.x!==cam.x||snap.y!==cam.y||snap.k!==cam.k);
     if(!snap||(mapDirty&&t-lastRender>GFX[gfx].rr)||(moving&&t-camT>140&&t-lastRender>GFX[gfx].rr*.7)||dirtyNat.size>40)renderMap();
@@ -525,8 +641,9 @@ function draw(now){
   const gr=ctx.createRadialGradient(cw/2,ch/2,0,cw/2,ch/2,Math.max(cw,ch)*.7);if(mapTheme==='atlas'){gr.addColorStop(0,'#c6d3cc');gr.addColorStop(1,'#a9bcb7')}else if(mapTheme==='terreno'){gr.addColorStop(0,'#cfe2ee');gr.addColorStop(1,'#a5c3d8')}else{gr.addColorStop(0,light?'#cfe6f8':'#10304f');gr.addColorStop(1,light?'#a8cbe8':'#06101c')}
   ctx.fillStyle=gr;ctx.fillRect(0,0,cw,ch);
   if(snap){const s=cam.k/snap.k;ctx.save();ctx.translate(cam.x,cam.y);ctx.scale(s,s);ctx.translate(-snap.x,-snap.y);ctx.drawImage(mapC,0,0,cw,ch);ctx.restore()}
+  if(glOn){try{glRender();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(glC,0,0,cv.width,cv.height)}catch(e){console.warn('GL falhou, voltando ao modo normal',e);glOK=false;glOn=false;mapDirty=true}}
   if(phase==='menu'||!landPath){requestAnimationFrame(draw);return}
-  {const cx0=cam.x,cy0=cam.y,P=W*cam.k,Q=H*cam.k,cpy=copyIdy();for(const ci of copyIdx())for(const cj of cpy){cam.x=cx0+ci*P;cam.y=cy0+cj*Q;drawWorld(now)}cam.x=cx0;cam.y=cy0}
+  {const cx0=cam.x,cy0=cam.y,P=W*cam.k,Q=H*cam.k,cpy=copyIdy();let first=true;glHl=new Map();for(const ci of copyIdx())for(const cj of cpy){cam.x=cx0+ci*P;cam.y=cy0+cj*Q;hlRec=first;first=false;drawWorld(now)}cam.x=cx0;cam.y=cy0;hlRec=false;glHlCur=glHl}
   frame(now);
   requestAnimationFrame(draw);
 }
@@ -669,7 +786,7 @@ function stepFx2(dt){const now=performance.now();
   if(now-(stepFx2.t||0)>500){stepFx2.t=now;for(const r of regions){const s=r.siege;if(s&&!s.conq&&s.idx>0&&r.att>0)fightAt.set(r.id,now)}}
   if(GOV.scars)for(const s of scars){const age=(now-s.t0)/1000,sx=s.x*cam.k+cam.x,sy=s.y*cam.k+cam.y;if(age>30||sx<-40||sx>cw+40||sy<-40||sy>ch+40)continue;
     if(Math.random()<dt*(s.big?4:2))smoke(s.x,s.y,1);if(age<12&&Math.random()<dt*1.2)spark(s.x,s.y,'#ff8a2a',1,.9,.8)}
-  if(GOV.siegefx)for(const[id,t]of fightAt)if(now-t<2000&&Math.random()<dt*2){const r=regions[id];if(visible(r)){const c=r.cells[(Math.random()*r.cells.length)|0];ring(c%W+.5,((c/W)|0)+.5,'#fff3b0',1.6)}}}
+  if(GOV.siegefx)for(const[id,t]of fightAt)if(now-t<2000&&Math.random()<dt*2){const r=regions[id];if(visible(r)&&(!focusNat||r.nat===focusNat)){const c=r.cells[(Math.random()*r.cells.length)|0];ring(c%W+.5,((c/W)|0)+.5,'#fff3b0',1.6)}}}
 /* ---------- tipos de mapa (visões): normal, terrenos, construções, tropas ---------- */
 let viewMode='normal',prevTheme=null;
 const VMS=['normal','terrain','build','troops'],VIC={normal:'🗺',terrain:'⛰',build:'🏗',troops:'📈'},VNM={normal:'Mapa normal',terrain:'Terrenos',build:'Construções',troops:'Crescimento das tropas'};
@@ -696,7 +813,9 @@ function drawBuildIcons(r,k,CF){const sz=Math.max(11,Math.min(24,k*Math.sqrt(r.c
 function drawWorld(now){const atl=mapTheme==='atlas'||mapTheme==='terreno',CF=atl?'rgba(242,232,206,.93)':'rgba(8,16,28,.82)',CF2=atl?'rgba(242,232,206,.95)':'rgba(8,16,28,.88)',CT=atl?'#3a2a1e':'#fff'; // desenha uma cópia do mundo (cam.x já deslocado para a cópia)
   ctx.setTransform(dpr*cam.k,0,0,dpr*cam.k,dpr*cam.x,dpr*cam.y);ctx.lineJoin=ctx.lineCap='round';
   const px=1/cam.k,pulse=GOV.pulse?.5+.5*Math.sin(now/200):.5;
-  const hl=(r,fa,stroke,w)=>{if(style==='pixels'&&!r.fill)regPaths(r);if(fa){ctx.fillStyle=fa;ctx.fill(r.fill,style==='lines'?'evenodd':'nonzero')}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=px*w;ctx.stroke(r.line)}};
+  const hl=(r,fa,stroke,w)=>{if(focusNat&&r.nat!==focusNat){if(fa)fa=grayCss(fa);if(stroke)stroke=grayCss(stroke)}
+    if(glOn){if(hlRec)glHlAdd(r,fa,stroke,w);return}
+    if(style==='pixels'&&!r.fill)regPaths(r);if(fa){ctx.fillStyle=fa;ctx.fill(r.fill,style==='lines'?'evenodd':'nonzero')}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=px*w;ctx.stroke(r.line)}};
   if(picking()){
     const hn=hoverReg>=0?regions[hoverReg].nat:0;
     for(const id of[hn,...takenNats(),selNat])if(id)for(const r of nations[id].secs)hl(r,id===selNat?'rgba(255,255,255,.3)':id===hn?'rgba(255,255,255,.16)':'rgba(255,255,255,.1)',id===selNat?'#fff':null,3);
@@ -706,7 +825,7 @@ function drawWorld(now){const atl=mapTheme==='atlas'||mapTheme==='terreno',CF=at
     if(phase==='play')stripeUpdate(now);
     if(phase==='play'&&GOV.relb&&cam.k>=.9){relUpdate(now);for(const r of relC.al)hl(r,null,'rgba(90,255,140,.9)',2.4);for(const r of relC.en)hl(r,null,'rgba(255,80,80,.6)',1.8);for(const r of relC.dm)hl(r,r.dam>1?'rgba(30,8,0,.5)':'rgba(40,16,0,.3)',null,0)}
     if(inspectReg&&inspectReg!==selReg)hl(inspectReg,null,'rgba(255,255,255,.8)',3);
-    if(GOV.siegering&&cam.k>=1.2)for(const r of regions)if(r.siege&&!r.siege.conq&&r.siege.idx>0&&visible(r)){ctx.beginPath();ctx.arc(r.cx,r.cy,Math.sqrt(r.cells.length)*.6+.3*pulse,0,7);ctx.strokeStyle=`rgba(255,${90+pulse*110|0},60,${.4+.5*pulse})`;ctx.lineWidth=px*2.4;ctx.stroke()}
+    if(GOV.siegering&&cam.k>=1.2)for(const r of regions)if(r.siege&&!r.siege.conq&&r.siege.idx>0&&visible(r)&&(!focusNat||r.nat===focusNat)){ctx.beginPath();ctx.arc(r.cx,r.cy,Math.sqrt(r.cells.length)*.6+.3*pulse,0,7);ctx.strokeStyle=`rgba(255,${90+pulse*110|0},60,${.4+.5*pulse})`;ctx.lineWidth=px*2.4;ctx.stroke()}
     if(multi.size>1)for(const i of multi){const m=regions[i];if(m&&m!==selReg&&m.nat===humanNat)hl(m,'rgba(255,255,255,.22)','#fff',3)}
     if(selReg){
       hl(selReg,'rgba(255,255,255,.2)','#fff',4);
@@ -759,10 +878,10 @@ function drawWorld(now){const atl=mapTheme==='atlas'||mapTheme==='terreno',CF=at
           ctx.fillStyle=CT;ctx.font=`700 ${r2*1.05}px system-ui`;ctx.fillText(n,X,Y+.5);if(r2>=9){ctx.font=`${r2*.75}px system-ui`;ctx.fillText(ic,X,Y-r2-4)}}
         continue}}
       const hot=r.nat===humanNat||r===selReg||multi.has(r.id)||fightAt.has(r.id),rb=hot?rr:rr*.8;ctx.globalAlpha=hot?1:.8;
-      ctx.beginPath();ctx.arc(x,y,rb,0,7);ctx.fillStyle=CF;ctx.fill();ctx.lineWidth=hot?2:1.4;ctx.strokeStyle=r.nat===humanNat?(atl?'#b8860b':'#ffd84a'):nations[r.nat].color;ctx.stroke();
+      ctx.beginPath();ctx.arc(x,y,rb,0,7);ctx.fillStyle=CF;ctx.fill();ctx.lineWidth=hot?2:1.4;ctx.strokeStyle=focusNat&&r.nat!==focusNat?'#9aa4ad':r.nat===humanNat?(atl?'#b8860b':'#ffd84a'):nations[r.nat].color;ctx.stroke();
       {const sp=numSprite(String(Math.floor(r.armies)),rb*1.05,CT);ctx.drawImage(sp.c,x-sp.w/2,y-sp.h/2,sp.w,sp.h)}ctx.fillStyle=CT;ctx.globalAlpha=1;
       if(viewMode==='troops'&&rr>=8&&Math.abs(r.gr||0)>=.05){const g=r.gr;ctx.font=`700 ${Math.max(9,rr*.7)}px system-ui`;ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.75)';const tx=(g>0?'▲':'▼')+Math.abs(g).toFixed(1);ctx.strokeText(tx,x,y-rr-6);ctx.fillStyle=g>0?'#6dff9a':'#ff7a6e';ctx.fillText(tx,x,y-rr-6);ctx.fillStyle=CT}
-      if(GOV.bicons&&rr>=9&&(r.rail||r.fort||r.port||r.silo||r.aa||r.radar||r.air||r.fab||r.uni||r.dam||r.occ)){const ks=BLD.filter(b=>r[b[0]]),isz=rr*.95,fl=(r.occ?'🏴':'')+(r.dam?'💥':'');ctx.font=`${rr*.9}px system-ui`;let tw=ks.length*isz,x0=x-(tw+(fl?isz:0))/2;if(fl){ctx.fillText(fl,x0+isz/2,y+rr+7);x0+=isz}ks.forEach((b,i)=>drawIcon(ctx,b[0],x0+(i+.5)*isz,y+rr+7,isz,0,false))}}
+      if(GOV.bicons&&rr>=9&&(r.rail||r.fort||r.port||r.silo||r.aa||r.radar||r.air||r.fab||r.uni||r.dam||r.occ)){const ks=BLD.filter(b=>r[b[0]]),isz=rr*.95,fl=(r.occ?'🏴':'')+(r.dam?'💥':'');ctx.font=`${rr*.9}px system-ui`;let tw=ks.length*isz,x0=x-(tw+(fl?isz:0))/2;if(fl){ctx.fillText(fl,x0+isz/2,y+rr+7);x0+=isz}const gf=focusNat&&r.nat!==focusNat;if(gf)ctx.filter='grayscale(1) opacity(.7)';ks.forEach((b,i)=>drawIcon(ctx,b[0],x0+(i+.5)*isz,y+rr+7,isz,0,false));if(gf)ctx.filter='none'}}
   }
   drawAlerts(now,k);
   if(ord){const k=cam.k,nc=wx=>{const s0=wx*k+cam.x;return s0+Math.round((ord.x-s0)/(W*k))*W*k},sx=nc(ord.src.cx),sy=ord.src.cy*k+cam.y,tr=regionAt({clientX:ord.x,clientY:ord.y}),ok=tr&&tr!==ord.src,ex=ok?nc(tr.cx):ord.x,ey=ok?tr.cy*k+cam.y:ord.y;
@@ -1465,6 +1584,7 @@ let hostBase='';
 function copyText(t){let ok=false;try{if(navigator.clipboard){navigator.clipboard.writeText(t);ok=true}}catch{}
   if(!ok){const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();try{ok=document.execCommand('copy')}catch{}a.remove()}
   toast(ok?'Copiado: '+t:'Copie manualmente: '+t)}
+if(VER){const sv=document.createElement('div');sv.id='sitever';sv.textContent='v'+VER;document.body.appendChild(sv);fetch('/api/serverinfo').then(r=>r.ok?r.json():null).then(j=>{if(j&&j.local)sv.remove()}).catch(()=>{})} // versão no canto (só no site; no .exe ela vai na barra de título)
 fetch('/api/serverinfo').then(r=>r.ok?r.json():null).then(j=>{if(!j||!j.local)return;
   const rad=j.addrs.filter(a=>a.kind==='radmin'),oth=j.addrs.filter(a=>a.kind!=='radmin'),main=rad[0]||oth[0];
   if(main)hostBase='http://'+main.ip+':'+j.port;
@@ -1540,7 +1660,8 @@ $('#resclose').onclick=()=>{$('#resov').style.display='none'};
     if(j.newer&&j.canApply){btn.textContent='⬇ Nova versão v'+j.latest+' disponível — Atualizar agora';btn.dataset.page='';btn.style.display='block'}
     else if(j.newer){btn.textContent='⬇ Nova versão v'+j.latest+' — baixar';btn.dataset.page=j.page;btn.style.display='block'}
     else btn.style.display='none';
-    const v=$('#vtag');if(v)v.textContent=j.cur&&j.cur!=='dev'?'v'+j.cur:'';window.__updInfo=j}).catch(()=>{});
+    const v=$('#vtag');if(v)v.textContent=j.cur&&j.cur!=='dev'?'v'+j.cur:'';if(j.cur&&j.cur!=='dev')document.title='WAR v'+j.cur; // janela do .exe: a versão aparece na barra de título
+    window.__updInfo=j}).catch(()=>{});
   btn.onclick=async()=>{if(btn.dataset.page){window.open(btn.dataset.page,'_blank');return}
     busy=true;btn.style.display='none';$('#updov').style.display='flex';
     try{const r=await fetch('/api/update/apply',{method:'POST',headers:{'x-war':'1'}}),j=await r.json();if(!j.ok)throw new Error(j.error||'falha')}catch(e){busy=false;$('#updov').style.display='none';toast('Não foi possível atualizar: '+e.message);check();return}
