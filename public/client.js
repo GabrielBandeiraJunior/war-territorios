@@ -1671,6 +1671,21 @@ function tutShow(i){if(!TUT)return;TUT.step=i;const el=$('#tut');el.style.displa
 function tutEnd(){TUT=null;$('#tut').style.display='none'}
 setInterval(()=>{if(!TUT||TUT.auto||phase!=='play')return;const i=TUT.step;if(i>=TUTS.length-1||TUT.wait)return;let ok=false;try{ok=TUTS[i][1]()}catch{}
   if(ok){TUT.wait=1;$('#tut').classList.add('ok');$('#tuttxt').innerHTML='✔ Muito bem!';setTimeout(()=>{if(TUT){TUT.wait=0;tutShow(i+1)}},1100)}},400);
+// ---------- instalar como app (PWA): atalho na tela inicial sem barra do navegador ----------
+{const standalone=matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||navigator.standalone===true;
+  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  let defer=null;const btn=$('#showinst');
+  const show=()=>{if(!standalone)btn.style.display=''};
+  if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('/sw.js').catch(()=>{});
+  addEventListener('beforeinstallprompt',e=>{e.preventDefault();defer=e;show()});
+  addEventListener('appinstalled',()=>{btn.style.display='none';defer=null});
+  if(TOUCH)show(); // no celular o botão aparece sempre (no iOS não há evento de instalação: mostramos o passo a passo)
+  btn.onclick=async()=>{
+    if(defer){defer.prompt();try{await defer.userChoice}catch{}defer=null;return}
+    $('#insttxt').innerHTML=ios?'No <b>iPhone/iPad</b> (use o <b>Safari</b>):<br>1. Toque no botão <b>Compartilhar</b> (quadrado com seta para cima, na barra de baixo).<br>2. Role e toque em <b>Adicionar à Tela de Início</b>.<br>3. Toque em <b>Adicionar</b>.<br><br>Depois é só abrir o ícone <b>WAR</b>: o jogo abre em tela cheia, sem barra do navegador.'
+      :'No <b>Android</b> (Chrome):<br>1. Toque nos <b>três pontinhos ⋮</b> no canto do navegador.<br>2. Toque em <b>Instalar app</b> (ou <b>Adicionar à tela inicial</b>).<br>3. Confirme.<br><br>Depois é só abrir o ícone <b>WAR</b>: o jogo abre em tela cheia, sem barra do navegador.';
+    $('#instov').style.display='flex'};
+  $('#instclose').onclick=()=>{$('#instov').style.display='none'}}
 $('#showtut').onclick=tutStart;$('#tutskip').onclick=tutEnd;
 /* servidor hospedado num PC (WAR-Servidor.exe): mostra IP e porta para os amigos conectarem, por exemplo pelo Radmin VPN */
 let hostBase='';

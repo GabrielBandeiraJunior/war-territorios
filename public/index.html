@@ -9,6 +9,10 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#0b1d3a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="WAR">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="WAR — conquista de territórios em tempo real. Jogue com os amigos no navegador.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="WAR">
@@ -22,7 +26,7 @@
 <style>
 
 *{box-sizing:border-box;margin:0}
-html,body{height:100%;background:#06101c;color:#d7e2ef;font:14px/1.4 system-ui,Segoe UI,Roboto,sans-serif;overflow:hidden;user-select:none}
+html,body{height:100%;overscroll-behavior:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;background:#06101c;color:#d7e2ef;font:14px/1.4 system-ui,Segoe UI,Roboto,sans-serif;overflow:hidden;user-select:none}
 #stage{position:absolute;inset:0}
 canvas{position:absolute;inset:0;display:block;touch-action:none}
 button{background:#17466f;border:1px solid #2b6aa3;color:#fff;padding:7px 11px;border-radius:6px;cursor:pointer;font:inherit;font-weight:600}
@@ -583,7 +587,7 @@ body.lowfx :not(canvas){backdrop-filter:none!important;-webkit-backdrop-filter:n
     <div class="opt"><label>META DE VITÓRIA: <span id="goalv">40</span>% DO MUNDO</label><input type="range" id="goal" min="25" max="80" value="40"></div>
     <button id="create" style="padding:12px;font-size:16px">Criar sala</button>
   </div></div>
-  <div class="seg" id="mextra"><button id="showtut" class="alt">🎓 Tutorial (3 min)</button><button id="showrank" class="alt">🏆 Ranking</button><button id="showhelp" class="alt">❓ Como jogar</button></div>
+  <div class="seg" id="mextra"><button id="showinst" class="alt" style="display:none">📲 Instalar app</button><button id="showtut" class="alt">🎓 Tutorial (3 min)</button><button id="showrank" class="alt">🏆 Ranking</button><button id="showhelp" class="alt">❓ Como jogar</button></div>
   </div>
 </div>
 <button id="updbtn" style="display:none"></button>
@@ -606,6 +610,7 @@ body.lowfx :not(canvas){backdrop-filter:none!important;-webkit-backdrop-filter:n
 <h4>DESEMPENHO</h4><p>Em PC fraco, use gráficos Baixo (menu ou botões B/M/A no topo).</p>
 <button id="closehelp">Fechar</button></div></div>
 <div id="toasts"></div>
+<div id="instov" class="overlay" style="display:none"><div class="card" style="max-width:420px"><h2>📲 Instalar o WAR</h2><div id="insttxt" style="font-size:14px;line-height:1.55"></div><button id="instclose" style="margin-top:12px">Entendi</button></div></div>
 <div id="tut" style="display:none"><div id="tuttxt"></div><div class="tutbar"><span id="tutstep"></span><button id="tutskip" class="alt">Pular tutorial</button></div></div>
 <div id="keyhint" style="display:none"><b>Q</b> pesquisa <i>·</i> <b>G</b> acordos <i>·</i> <b>M</b> mapa <i>·</i> <b>L</b> jogadores <i>·</i> <b>C</b> meu país <i>·</i> <b>1–0</b> % tropas <i>·</i> <b>R F P</b> construir <i>·</i> <b>Enter</b> chat <i>·</i> <b>H</b> ajuda <button id="keyx" class="alt" title="Esconder (reative em ⚙ Interface)">✕</button></div>
 <script>/* diagnóstico: mostra na tela se o script do jogo falhar (útil em PCs com navegador restrito/antivírus) */
