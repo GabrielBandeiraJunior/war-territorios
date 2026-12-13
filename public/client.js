@@ -617,7 +617,8 @@ function fitWorld(){const sb=scBox();if(sb){const bw=sb[2]-sb[0]+1,bh=sb[3]-sb[1
   cam.k=Math.max(fitK*.98,minK(),(phase==='menu'||phase==='room')?ch/H:0); // menu/sala de espera: o mapa de fundo cobre a tela (sem repetir na vertical)
   cam.x=(cw-W*cam.k)/2;cam.y=(ch-H*cam.k)/2;camT=performance.now()}
 function focusBox(b){const bw=b[2]-b[0]+1,bh=b[3]-b[1]+1;const k=Math.max(minK(),Math.min(14,Math.min(cw*.5/bw,ch*.55/bh)));
-  cam.k=k;cam.x=cw/2-(b[0]+bw/2)*k-100;cam.y=ch/2-(b[1]+bh/2)*k;camT=performance.now()}
+  cam.k=k;cam.x=cw/2-(b[0]+bw/2)*k-(cw>700?100:0);cam.y=ch/2-(b[1]+bh/2)*k;camT=performance.now()}
+function focusCore(nid){const n=nations[nid];if(!n||!n.secs.length)return;let c=n.secs.find(r=>r.cap)||n.secs.reduce((a,b)=>b.cells.length>a.cells.length?b:a);const D=W*.07;let b=null;for(const r of n.secs){if(Math.abs(r.cx-c.cx)>D||Math.abs(r.cy-c.cy)>D)continue;const q=r.box||[r.cx,r.cy,r.cx,r.cy];if(!b)b=q.slice();else{b[0]=Math.min(b[0],q[0]);b[1]=Math.min(b[1],q[1]);b[2]=Math.max(b[2],q[2]);b[3]=Math.max(b[3],q[3])}}focusBox(b||natBox[nid])} // foca o núcleo da nação (capital e vizinhas), não as colônias do outro lado do mundo
 function clampCam(){cam.k=Math.max(minK(),Math.min(45,cam.k));
   {const P=W*cam.k;cam.x=-((((-cam.x)%P)+P)%P)} // mundo contínuo: a câmera dá a volta horizontalmente
   {const Q=H*cam.k;cam.y=-((((-cam.y)%Q)+Q)%Q)}} // e verticalmente: depois da Antártica vem o norte da Rússia/Canadá (mapa redondo)
@@ -809,7 +810,7 @@ function specUpd(){const on=phase==='play'&&!humanNat;$('#specbar').style.displa
   const h='<option value="0">Seguir nação…</option>'+list.map(n=>`<option value="${n.id}">${n.name} (${(n.cells/totalLand*100).toFixed(1)}%)</option>`).join('');
   if(sel.dataset.h!==h){sel.innerHTML=h;sel.dataset.h=h;sel.value=cur}}
 function specTick(now){if(phase!=='play'||humanNat)return;if(now-spec.t<(spec.follow?3500:7000))return;spec.t=now;
-  if(spec.follow){const n=nations[spec.follow];if(n&&n.secs.length)focusBox(natBox[n.id]);else{spec.follow=0;$('#specsel').value='0'}return}
+  if(spec.follow){const n=nations[spec.follow];if(n&&n.secs.length)focusCore(n.id);else{spec.follow=0;$('#specsel').value='0'}return}
   if(!spec.auto)return;let best=null,bs=0;for(const r of regions){const s=r.siege;if(s&&!s.conq&&r.att>0){const sc=r.att+r.armies;if(sc>bs){bs=sc;best=r}}}
   if(!best){for(const[id,t]of fightAt)if(now-t<9000){best=regions[id];break}}
   if(best)focusBox(best.box?best.box:[best.cx-6,best.cy-6,best.cx+6,best.cy+6])}
@@ -1222,7 +1223,7 @@ function handle(m){
     case 'ms':{if(regions[m.f]&&regions[m.f].nat===humanNat)sfx('launch');if(regions[m.to]&&regions[m.to].nat===humanNat&&m.nat!==humanNat&&m.k!=='s'){sfx('alarm');toast(`${m.k==='b'?'✈ Bombardeiro':'🚀 Míssil'} a caminho de <b>${rn(regions[m.to])}</b>!`)}missiles.push({k:m.k||'m',f:m.f,to:m.to,nat:m.nat,dur:m.dur,hit:m.hit,t0:performance.now()});if(m.nat===humanNat&&!m.k)regions[m.f].cd=gt+25;if(m.nat===humanNat)sfx('conquer');break}
     case 'tr':{const f=nations[m.from];addProp('tr'+m.id,m.from,`${f.name} propõe uma troca`,40,[['Ver',()=>openTrade(m.from,m),true],['Recusar',()=>send({t:'trn',id:m.id})]]);break}
     case 'lg':{const mg=/Saque em .*?\+(\d+) de ouro/.exec(m.x||'');if(mg)goldPop(+mg[1])}log(m.x);if(m.x.startsWith('🪂')&&m.x.includes('Antiaéreo'))sfx('flak');if(m.x.startsWith('★')&&humanNat&&m.x.includes(nations[humanNat].name))sfx('capital');break;
-    case 'rv':{const r=regions[m.r];if(r){toast(`🔥 <b>Revolta</b> em ${rn(r)}! Retome o setor com tropas vizinhas.`);ring(r.cx,r.cy,'#ff5a4a',7);sfx('revolt')}break}
+    case 'rv':{const r=regions[m.r];if(r){toast(`🔥 <b>Revolta</b> em ${rn(r)}! Suas tropas lutam contra os rebeldes: mande reforços ou retire-as.`);ring(r.cx,r.cy,'#ff5a4a',7);sfx('revolt')}break}
     case 'tc':{if(m.v){dropProp('truce'+m.a);dropProp('truce'+m.b)}if(m.v)truces.set(akey(m.a,m.b),m.e);else truces.delete(akey(m.a,m.b));updRank();break}
     case 'pc':{if(m.v)pacts.set(akey(m.a,m.b),m.e);else pacts.delete(akey(m.a,m.b));break}
     case 'eb':{if(m.v)embs.set(m.from+'>'+m.to,m.e);else embs.delete(m.from+'>'+m.to);break}
@@ -1267,7 +1268,7 @@ function showStats(st,target){
 }
 function startPlayUI(){loadSprites();
   phase='play';updKeys();if(cfg&&SCN[cfg.sc])toast('📜 '+SCN[cfg.sc].name+' — '+SCN[cfg.sc].date);if(TUT&&TUT.auto){TUT.auto=0;tutShow(0)}setPaused(paused);document.body.classList.add('playing');$('#bbar').style.display='flex';$('#selbar').style.display='none';$('#hud').style.display='flex';$('#side').style.display='flex';
-  if(humanNat&&nations[humanNat].secs.length)focusBox(natBox[humanNat]);
+  if(humanNat&&nations[humanNat].secs.length)focusCore(humanNat);
   inspectReg=humanNat?nations[humanNat].secs[0]:null;selReg=null;mapDirty=true;updHud();
   log(humanNat?`Você comanda ${nations[humanNat].name}. Bom jogo!`:'Você é espectador: a partida já começou, então só dá para assistir.');
 }
@@ -1307,7 +1308,7 @@ function updRoomBar(){
   $('#selgo').style.display=isHost&&phase==='room'?'':'none';
   {const bo=!!cfg.botsOnly;$('#selpickbox').style.display=bo?'none':'';if(!bo){const q=($('#selq').value||'').toLowerCase();
     $('#sellist').innerHTML=nations.filter(n=>n&&n.alive&&n.secs.length>=2&&!n.pl&&n.name.toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name)).map(n=>`<div data-pk="${n.id}"><span class="dot" style="background:${n.color}"></span> ${n.name} <small>${n.secs.length} setores</small></div>`).join('')||'<div style="cursor:default">Nenhum país livre</div>';
-    $('#sellist').querySelectorAll('[data-pk]').forEach(d=>d.onclick=()=>{send({t:'pick',nat:+d.dataset.pk});const n=nations[+d.dataset.pk];if(n&&n.secs.length)focusBox(natBox[n.id])})}}
+    $('#sellist').querySelectorAll('[data-pk]').forEach(d=>d.onclick=()=>{send({t:'pick',nat:+d.dataset.pk});const n=nations[+d.dataset.pk];if(n&&n.secs.length)focusCore(n.id)})}}
   $('#selskip').style.display=isHost&&phase==='select'?'':'none';
   $('#selhint').textContent=phase==='room'?(isHost?(cfg.botsOnly?'Você é o anfitrião: inicie quando quiser (todos assistem).':'Você é o anfitrião: inicie quando todos entrarem.'):'Aguardando o anfitrião iniciar.'):'Quem não escolher recebe uma nação aleatória; o resto fica com bots.';
   $('#link').textContent=(hostBase||location.origin)+'/?r='+cfg.id;
@@ -1376,7 +1377,7 @@ function updSector(){
   const r=inspectReg,el=$('#secbody');if(!r){el.innerHTML='<div class="muted">Nenhum setor selecionado. Clique num setor para ver os detalhes.</div>';$('#bbuild').innerHTML='<span class="hint">Selecione um setor seu para construir ou recrutar</span>';return}
   let bh='';
   const n=nations[r.nat],mine=r.nat===humanNat;
-  let h=`<div class="t"><span class="dot" style="background:${n.color}"></span>${n.name} · ${rn(r)}${n.pl?` · 👤 ${n.pl}`:n.bot?' · 🤖':''}${mine&&!r.rebel&&r.revp>0?(()=>{const rk=r.revp*5;return ` · <span title="Estabilidade do setor" style="color:${rk>=80?'#ff5a4a':rk>=50?'#ffb03a':rk>=25?'#ffe27a':'#8fe3a0'}">🕊 ${100-rk}%</span>`})():''}</div>
+  let h=`<div class="t">${mine&&!r.rebel&&r.revp>0?(()=>{const rk=r.revp*5,c=rk>=80?'#ff5a4a':rk>=50?'#ffb03a':rk>=25?'#ffe27a':'#8fe3a0';return `<span class="stb" title="Estabilidade do setor (100% = sem agitação; em 0% o setor se revolta)" style="color:${c};border-color:${c}">🕊${100-rk}%</span>`})():''}<span class="dot" style="background:${n.color}"></span>${n.name} · ${rn(r)}${n.pl?` · 👤 ${n.pl}`:n.bot?' · 🤖':''}</div>
   ${r.cap?`<div style="color:#ffd84a">★ Capital${r.capName?' · '+r.capName:''} <small class="muted">(+ouro, +tropas; perdê-la custa 25% das tropas e metade do ouro)</small></div>`:''}
   <div>👥 ~${r.pop>=1?r.pop.toFixed(r.pop<10?1:0):r.pop>=.01?Math.round(r.pop*1000)+' mil':'quase desabitado'}${r.pop>=1?' mi':''} · mobilização ${r.pf<.3?'muito lenta':r.pf<.7?'lenta':r.pf<1.3?'normal':'rápida'}${r.coastal?' · litoral':''}${r.fg?' · 🌫 fora de visão':''}</div>
   ${mine&&!r.rebel&&r.revp>0?(()=>{const rk=r.revp*5,st=100-rk,col=rk>=80?'#ff5a4a':rk>=50?'#ffb03a':rk>=25?'#ffe27a':'#8fe3a0';return `<div style="font-size:12px" title="A agitação sobe em setores conquistados e cai com o tempo, guarnição, fortaleza e pacificação. Em 100% o setor entra em revolta.">🕊 Estabilidade <b style="color:${col}">${st}%</b> · risco de revolta <b style="color:${col}">~${rk}%</b> <span style="display:inline-block;width:60px;height:6px;background:#1f3a58;border-radius:3px;vertical-align:middle"><i style="display:block;height:6px;width:${rk}%;background:${col};border-radius:3px"></i></span></div>`})():''}
@@ -1415,14 +1416,14 @@ function updRank(){sampleHist();renderPlayers();specUpd();
   {const me=humanNat?nations[humanNat]:null,al=me?nations.filter(n=>n&&n.id!==humanNat&&allied(n.id,humanNat)&&n.secs.length).sort((x,y)=>y.cells-x.cells):[];
     $('#allies').style.display=al.length?'':'none';
     $('#allybody').innerHTML=al.map(n=>{const left=Math.max(0,Math.ceil((allyExp.get(akey(n.id,humanNat))||0)-gt));const pc=Math.min(100,left/600*100),low=left<60;if(low&&!allyWarn.has(n.id)){allyWarn.add(n.id);toast(`⏳ Aliança com <b>${n.name}</b> termina em menos de 1 minuto`)}if(!low)allyWarn.delete(n.id);return `<div class="rk al ${low?'low':''}" data-n="${n.id}"><i style="background:${n.color}"></i><span>${n.name}${n.pl?` 👤${n.pl}`:''} 🤝</span><b>${(n.cells/totalLand*100).toFixed(1)}%</b><small>${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}</small><u style="width:${pc}%"></u></div>`}).join('');
-    $('#allybody').querySelectorAll('.rk').forEach(d=>d.onclick=()=>{const n=nations[+d.dataset.n];if(n.secs.length)focusBox(natBox[n.id])})}
+    $('#allybody').querySelectorAll('.rk').forEach(d=>d.onclick=()=>{const n=nations[+d.dataset.n];if(n.secs.length)focusCore(n.id)})}
   const list=nations.filter(n=>n&&n.secs.length).sort((a,b)=>b.cells-a.cells);
   const top=list.slice(0,9);const me2=humanNat?nations[humanNat]:null;if(me2&&me2.secs.length&&!top.includes(me2))top.push(me2);
   $('#rankbody').innerHTML=top.map(n=>{const al=humanNat&&allied(n.id,humanNat)&&n.id!==humanNat;
     const left=al?Math.max(0,Math.ceil((allyExp.get(akey(n.id,humanNat))||0)-gt)):0,mm=String(Math.floor(left/60)),ss=String(left%60).padStart(2,'0');
     const btn=humanNat&&n.id!==humanNat?(al?`<button class="alt" disabled title="Aliança não pode ser rompida">${mm}:${ss}</button>`:`<button class="alt" data-a="${n.id}">Aliar</button>`):'';
     return `<div class="rk ${n.id===humanNat?'me':''}" data-n="${n.id}">${flagImg(n.id)}<span>${n.name}${n.pl?` 👤${n.pl}`:''}${al?' 🤝':humanNat&&n.id!==humanNat&&peaceC(n.id,humanNat)?' 🕊':''}</span><b>${(n.cells/totalLand*100).toFixed(1)}%</b>${btn}</div>`}).join('');
-  $('#rankbody').querySelectorAll('.rk').forEach(d=>d.onclick=e=>{if(e.target.dataset.a)return;const n=nations[+d.dataset.n];if(n.secs.length)focusBox(natBox[n.id])});
+  $('#rankbody').querySelectorAll('.rk').forEach(d=>d.onclick=e=>{if(e.target.dataset.a)return;const n=nations[+d.dataset.n];if(n.secs.length)focusCore(n.id)});
   $('#rankbody').querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const id=+b.dataset.a;if(!allied(id,humanNat))send({t:'prop',to:id})});
 }
 /* ---------- menu de nação (botão direito) e trocas ---------- */
@@ -1691,7 +1692,7 @@ addEventListener('keydown',e=>{
   else if(['arrowright','d'].includes(k)){cam.x-=70;clampCam();camT=performance.now()}
   else if(['arrowup','w'].includes(k)){cam.y+=70;clampCam();camT=performance.now()}
   else if(['arrowdown','s'].includes(k)){cam.y-=70;clampCam();camT=performance.now()}
-  else if(play&&k==='c'&&humanNat&&nations[humanNat].secs.length){focusBox(natBox[humanNat])}
+  else if(play&&k==='c'&&humanNat&&nations[humanNat].secs.length){focusCore(humanNat)}
   else if(play&&humanNat&&selReg&&selReg.nat===humanNat&&['r','f','p'].includes(k)){build(selReg,{r:'rail',f:'fort',p:'port'}[k])}
   else return;
   if(k.startsWith('arrow')||k==='+'||k==='-')e.preventDefault();
@@ -1797,7 +1798,7 @@ $('#chto').onchange=chRender;
 $('#chquick').innerHTML=QUICK.map(q=>`<button class="alt">${q}</button>`).join('');$('#chquick').querySelectorAll('button').forEach(b=>b.onclick=()=>{const i=$('#chin');i.value+=b.textContent;i.focus();if(!b.textContent.endsWith(' '))chSend()});
 function syncMini(){const off=localStorage.getItem('war_mini')==='0';document.body.classList.toggle('nomini',off);$('#bmini').textContent=off?'🗺 Minimapa: desligado':'🗺 Minimapa: ligado'}
 $('#bmini').onclick=()=>{try{localStorage.setItem('war_mini',localStorage.getItem('war_mini')==='0'?'1':'0')}catch{}syncMini()};syncMini();
-$('#hnat').onclick=()=>{if(humanNat&&nations[humanNat]&&nations[humanNat].secs.length)focusBox(natBox[humanNat])};
+$('#hnat').onclick=()=>{if(humanNat&&nations[humanNat]&&nations[humanNat].secs.length)focusCore(humanNat)};
 $('#bsfx').onclick=()=>{AU.sfx=!AU.sfx;try{localStorage.setItem('war_sfx',AU.sfx?'1':'0')}catch{}if(AU.sfx)sfx('notify');syncAudioBtns()};
 $('#bmus').onclick=()=>{AU.mus=!AU.mus;try{localStorage.setItem('war_mus',AU.mus?'1':'0')}catch{}if(AU.mus)auCtx();syncAudioBtns()};syncAudioBtns();
 $('#btheme').onclick=()=>setTheme(!light);$('#bmt').onclick=()=>{const L=['classico','atlas'],N={classico:'Clássico',atlas:'Histórico'},nx=L[(L.indexOf(mapTheme)+1)%2];if(viewMode==='terrain')setView('normal');setMapTheme(nx);toast('🎨 Mapa '+N[nx])};$('#bfull').onclick=toggleFull;$('#bhelp').onclick=toggleHelp;$('#closehelp').onclick=toggleHelp;
@@ -1902,7 +1903,7 @@ function renderPlayers(){if($('#plov').style.display!=='flex')return;
   const rows=players.slice().sort((a,b)=>(!!b.nat-!!a.nat)||((b.nat?nations[b.nat].cells:0)-(a.nat?nations[a.nat].cells:0))||a.name.localeCompare(b.name));
   $('#plbody').innerHTML=rows.length?rows.map(p=>{const n=p.nat?nations[p.nat]:null,pc=n&&totalLand?(n.cells/totalLand*100).toFixed(1)+'%':'';
     return `<div class="pr ${p.id===me.id?'me':''} ${p.on===false?'off':''}" data-n="${p.nat||0}"><i style="background:${n?n.color:'#6b7f95'}"></i><div><b>${chEsc(p.name)}</b>${p.host?' ★':''}<small><span class="on ${p.on===false?'x':''}"></span>${p.on===false?'desconectado':'online'} · ${p.spec?'espectador':n?(n.alive&&n.secs.length?'comanda '+n.name:n.name+' (eliminado)'):'escolhendo país'}</small></div><span class="pct">${pc}</span></div>`}).join(''):'<div class="muted">Sem jogadores.</div>';
-  $('#plbody').querySelectorAll('.pr').forEach(el=>el.onclick=()=>{const id=+el.dataset.n;if(id&&natBox[id]&&nations[id].secs.length){focusBox(natBox[id]);$('#plov').style.display='none'}})}
+  $('#plbody').querySelectorAll('.pr').forEach(el=>el.onclick=()=>{const id=+el.dataset.n;if(id&&natBox[id]&&nations[id].secs.length){focusCore(id);$('#plov').style.display='none'}})}
 const fmtT=l=>{l=Math.max(0,Math.ceil(l));return Math.floor(l/60)+':'+String(l%60).padStart(2,'0')};
 function renderDip(){const el=$('#dipbody');if(!el||!humanNat)return;const me0=humanNat,other=(a,b)=>a===me0?b:a;
   const sec=(title,arr)=>`<div><h4>${title}</h4>${arr.length?arr.join(''):'<div class="dn">Nenhum</div>'}</div>`;
@@ -1913,7 +1914,7 @@ function renderDip(){const el=$('#dipbody');if(!el||!humanNat)return;const me0=h
   const tc=mine(truces).filter(([k,e])=>e>gt).map(([k,e])=>{const[a,b]=k.split(',').map(Number);return row(other(a,b),'⏳ '+fmtT(e-gt))});
   const eo=[],ei=[];for(const[k,e]of embs){const[f,t]=k.split('>').map(Number);if(e<=gt)continue;if(f===me0)eo.push(row(t,'⏳ '+fmtT(e-gt)));else if(t===me0)ei.push(row(f,'⏳ '+fmtT(e-gt)))}
   el.innerHTML=sec('🤝 ALIANÇAS',al)+sec('🎁 PRESENTES ATIVOS',pc)+sec('🕊 CESSAR-FOGO',tc)+sec('🚫 EMBARGOS QUE VOCÊ IMPÔS',eo)+sec('⛔ EMBARGOS CONTRA VOCÊ',ei);
-  el.querySelectorAll('.dr').forEach(d=>d.onclick=e=>{const id=+d.dataset.n;if(e.target.closest('button')){const b=e.target.closest('button').getBoundingClientRect();$('#dipov').style.display='none';showNatMenu(id,b.left,b.bottom);return}if(nations[id].secs.length){focusBox(natBox[id]);$('#dipov').style.display='none'}})}
+  el.querySelectorAll('.dr').forEach(d=>d.onclick=e=>{const id=+d.dataset.n;if(e.target.closest('button')){const b=e.target.closest('button').getBoundingClientRect();$('#dipov').style.display='none';showNatMenu(id,b.left,b.bottom);return}if(nations[id].secs.length){focusCore(id);$('#dipov').style.display='none'}})}
 const toggleDip=()=>{const o=$('#dipov');if(o.style.display==='flex'){o.style.display='none';return}if(!humanNat)return;renderDip();o.style.display='flex'};
 $('#bdip').onclick=toggleDip;$('#dipclose').onclick=()=>{$('#dipov').style.display='none'};setInterval(()=>{if($('#dipov').style.display==='flex')renderDip()},1000);
 const togglePlayers=()=>{const o=$('#plov');if(o.style.display==='flex'){o.style.display='none';return}o.style.display='flex';renderPlayers()};
