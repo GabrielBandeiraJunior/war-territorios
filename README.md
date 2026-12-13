@@ -60,3 +60,6 @@ Setor conquistado tem afinidade com o conquistador: **natal** (nunca revolta), *
 
 ## Mar e paraquedistas
 Tropas só atravessam o mar saindo de um **porto**, até um setor litorâneo, e seguem a **rota real pela água** (A* sobre o mar, sem cortar terra; sem água ligando os dois litorais não há rota). Setores do **interior** (sem mar) que não são vizinhos só podem ser atacados por **paraquedistas**: de um setor com **aeroporto**, alcance de `AIR.R`; o antiaéreo do alvo abate `PARA.aa` + nível (máx. 90%) das tropas na descida. Bots com aeroporto também saltam (`aiPara`).
+
+## Créditos
+- Ícones de navios: [Kenney Watercraft Kit](https://www.kenney.nl) (CC0, domínio público), renderizados em vista de cima.

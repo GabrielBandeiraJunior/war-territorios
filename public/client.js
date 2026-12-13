@@ -866,7 +866,7 @@ function drawWorld(now){const atl=mapTheme==='atlas'||mapTheme==='terreno',CF=at
         const tx=bx,ty=by,pr=11+3*Math.sin(now/180);ctx.save();ctx.strokeStyle=tg?'#ff6a4a':'#7be3ff';ctx.lineWidth=2.2;ctx.beginPath();ctx.arc(tx,ty,pr,0,7);ctx.moveTo(tx-pr-5,ty);ctx.lineTo(tx-pr+5,ty);ctx.moveTo(tx+pr-5,ty);ctx.lineTo(tx+pr+5,ty);ctx.moveTo(tx,ty-pr-5);ctx.lineTo(tx,ty-pr+5);ctx.moveTo(tx,ty+pr-5);ctx.lineTo(tx,ty+pr+5);ctx.stroke();ctx.restore()}
       else if(mine||GOV.trails){ctx.strokeStyle=mine?'rgba(255,216,74,.75)':'rgba(255,255,255,.35)';ctx.lineWidth=mine?2.5:1.5;ctx.setLineDash([6,5]);ctx.lineDashOffset=-now/45;ctx.stroke();ctx.setLineDash([]);ctx.lineDashOffset=0}
       if(sp){ // navio: esteira de espuma atrás + casco rotacionado pela rota
-        ctx.save();ctx.lineCap='round';ctx.lineJoin='round';for(const[len,al,w]of[[.18,.22,1.9],[.1,.38,1.1],[.05,.55,.55]]){ctx.strokeStyle=`rgba(255,255,255,${al})`;ctx.lineWidth=rr*w;ctx.beginPath();for(let j=0;j<=8;j++){const q=at(Math.max(0,f-len*j/8));j?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])}ctx.stroke()}ctx.restore();drawIcon(ctx,'ship',x,y,Math.max(44,rr*4),ang)}
+        ctx.save();ctx.lineCap='round';ctx.lineJoin='round';for(const[len,al,w]of[[.18,.22,1.9],[.1,.38,1.1],[.05,.55,.55]]){ctx.strokeStyle=`rgba(255,255,255,${al})`;ctx.lineWidth=rr*w;ctx.beginPath();for(let j=0;j<=8;j++){const q=at(Math.max(0,f-len*j/8));j?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])}ctx.stroke()}ctx.restore();drawShip(x,y,Math.max(64,rr*5.5),ang)}
       if(GOV.trails){for(let j=1;j<=4;j++){const[tx,ty]=at(Math.max(0,f-.035*j));ctx.beginPath();ctx.arc(tx,ty,rr*(1-j*.17),0,7);ctx.globalAlpha=.36-j*.07;ctx.fillStyle=nations[m.nat].color;ctx.fill()}ctx.globalAlpha=1}
       if(GOV.trails&&(sp||Math.hypot(bx-ax,by-ay)>30)){ctx.save();ctx.translate(x,y);ctx.rotate(ang);ctx.beginPath();ctx.moveTo(rr+10,0);ctx.lineTo(rr+2,-5);ctx.lineTo(rr+2,5);ctx.closePath();ctx.fillStyle=mine?'#ffd84a':'rgba(255,255,255,.7)';ctx.fill();ctx.restore()} // seta: sentido da marcha
       ctx.beginPath();ctx.arc(x,y,rr,0,7);ctx.fillStyle=nations[m.nat].color;ctx.fill();ctx.lineWidth=mine?2.5:1.5;ctx.strokeStyle=mine?'#ffd84a':'#fff';ctx.stroke();
@@ -1052,6 +1052,10 @@ const build=(r,type)=>{const L=selAll();if(L.length>1){let n=0;for(const x of L)
 const recruit=r=>{const L=selAll();for(const x of(L.length>1?L:[r]))send({t:'recruit',r:x.id,n:recSel});sfx('notify')};
 function showOverlay(id){document.body.classList.toggle('inmenu',id==='menu');if(id==='menu')setTimeout(staleReload,0);for(const o of['menuov','roomsov','rankov','loading','end','lost'])$('#'+o).style.display=(o===id||(id==='menu'&&o==='menuov'))?'flex':'none'}
 let curWl=0,curSc='',BAN=new Set();
+const SHIPIMG={};for(const k of['sail','steam']){const i=new Image();i.src='ship-'+k+'.png';SHIPIMG[k]=i} // navios (Kenney, CC0): veleiro nas Napoleônicas, a vapor/motor depois
+function drawShip(x,y,px,ang){const im=SHIPIMG[curSc==='nap'?'sail':'steam'];
+  if(!im||!im.complete||!im.naturalWidth){drawIcon(ctx,'ship',x,y,px,ang);return}
+  const w=px*1.25,h=w*im.naturalHeight/im.naturalWidth;ctx.save();ctx.translate(x,y);ctx.rotate(ang);ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=6;ctx.drawImage(im,-w/2,-h/2,w,h);ctx.restore()}
 const techBan=k=>BAN.has('tech')||BAN.has('tech:'+k);
 function scApplyUI(){const b=document.getElementById('bres');if(b)b.style.display=BAN.has('tech')?'none':''}
 async function loadWorld(seed,cs,wl,sc){curWl=wl;curSc=sc||'';
