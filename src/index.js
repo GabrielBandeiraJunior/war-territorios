@@ -134,6 +134,7 @@ export class Room extends DurableObject{
     let m;try{m=JSON.parse(raw)}catch{return}if(!m||typeof m!=='object'||Array.isArray(m))return;
     const g=this.game,N=g.nations,R=g.regions,n=p.nat?N[p.nat]:null;
     switch(m.t){
+      case 'ping':{this.send(p,{t:'pong'});break}
       case 'pause':{if(!p.host||this.phase!=='play')return;this.paused=!!m.v;this.all({t:'pz',v:this.paused});this.save();break}
       case 'spec':{p.spec=!!m.v;if(p.spec&&!n){}this.broadcastPl();break}
       case 'pick':{if(p.spec)return;const id=m.nat|0;if(!N[id]||!N[id].alive||N[id].human&&N[id].human!==p.id)return;
