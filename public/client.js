@@ -1582,7 +1582,7 @@ document.querySelectorAll('#diffSeg button').forEach(b=>b.onclick=()=>document.q
 document.querySelectorAll('#modeSeg button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#modeSeg button').forEach(x=>x.classList.toggle('on',x===b));const bo=b.dataset.m==='1';$('#goal').disabled=bo;if(bo){$('#goal').value=80;$('#goalv').textContent='100'}else $('#goalv').textContent=$('#goal').value});
 document.querySelectorAll('#botSeg button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#botSeg button').forEach(x=>x.classList.toggle('on',x===b))});
 $('#goal').oninput=()=>$('#goalv').textContent=$('#goal').value;
-{const ss=$('#scSel');ss.innerHTML=SCN_LIST.map(([k,n])=>`<option value="${k}">${n}</option>`).join('');const sd=()=>{const s=SCN[ss.value];$('#scDesc').textContent=s?'📜 '+s.date+'. '+s.desc+' Dados históricos aproximados.':''};ss.onchange=sd;sd()}
+{const ss=$('#scSel');ss.innerHTML=SCN_LIST.map(([k,n])=>`<option value="${k}">${n}</option>`).join('');const sd=()=>{const s=SCN[ss.value];$('#scDesc').textContent=s?'📜 '+s.date+'. '+s.desc+' Dados históricos aproximados.':''};ss.onchange=()=>{sd();const s=SCN[ss.value];if(s&&s.goal&&+$('#goal').value<s.goal){$('#goal').value=s.goal;$('#goal').dispatchEvent(new Event('input'))}};sd()}
 $('#create').onclick=()=>createRoom();$('#selgo').onclick=()=>send({t:'start'});$('#selskip').onclick=()=>send({t:'skip'});
 $('#lostspec').onclick=()=>{$('#lost').style.display='none';toast('Você está espectando a partida.')};
 $('#lostrep').onclick=()=>{const s=$('#loststats');s.style.display=s.style.display==='none'?'flex':'none';$('#lostrep').textContent=s.style.display==='none'?'📊 Ver relatório':'📊 Ocultar relatório'};

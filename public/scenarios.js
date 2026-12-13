@@ -12,7 +12,8 @@
 export const SCN={
   nap:{
     name:'Guerras Napoleônicas',date:'9 de novembro de 1799 (18 Brumário: Napoleão assume o poder na França)',
-    short:'Napoleônicas 1799',
+    short:'Napoleônicas 1799',goal:55, // meta mínima: o Império Russo já começa com 34% do mapa recortado
+    
     desc:'Europa, Norte da África e Oriente Médio em 1799. Sem ferrovias, aviões, mísseis, radar ou pesquisa: só fortalezas, portos e manufaturas.',
     crop:[[28,72,-26,64],[24,28,24,36]],
     ban:['rail','silo','aa','radar','air','uni','para','tech'],
@@ -66,7 +67,8 @@ export const SCN={
       'Dinamarca-Noruega':/Sjaælland/,'Suécia':/Östergötland/,'Pérsia':/Mazandaran/,'Espanha':/Ciudad Real/,'Portugal':/Setúbal/,'Estados Papais':/Viterbo/,'Reino de Nápoles':/Catania/},
   },
   ww1:{
-    name:'Primeira Guerra Mundial',date:'28 de julho de 1914 (Áustria-Hungria declara guerra à Sérvia)',short:'1ª Guerra 1914',
+    name:'Primeira Guerra Mundial',date:'28 de julho de 1914 (Áustria-Hungria declara guerra à Sérvia)',short:'1ª Guerra 1914',goal:70, // o Império Russo já começa com 47% do mapa recortado
+    
     desc:'Europa, Norte da África e Oriente Médio em 1914. Há ferrovias e aviões; ainda não existem mísseis, radar, antiaéreo, paraquedistas nem pesquisa.',
     crop:[[28,72,-26,64],[24,28,24,36]],
     ban:['silo','aa','radar','uni','para','tech'],
@@ -104,7 +106,8 @@ export const SCN={
       'Romênia':/Prahova/,'Bulgária':/Lovech/,'Grécia':/Stere/,'Pérsia':/Mazandaran/,'Suíça':/Bern/,'Bélgica':/Hainaut/,'Albânia':/Berat/,'Montenegro':/Kolašin/},
   },
   ww2:{
-    name:'Segunda Guerra Mundial',date:'1º de setembro de 1939 (invasão da Polônia)',short:'2ª Guerra 1939',
+    name:'Segunda Guerra Mundial',date:'1º de setembro de 1939 (invasão da Polônia)',short:'2ª Guerra 1939',goal:65, // a União Soviética já começa com 42% do mapa recortado
+    
     desc:'Europa, Norte da África e Oriente Médio em setembro de 1939. Há aviões, radar, antiaéreo e paraquedistas; ainda não existem mísseis.',
     crop:[[28,72,-26,64],[24,28,24,36]],
     ban:['silo','tech:m'],

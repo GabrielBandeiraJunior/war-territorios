@@ -50,7 +50,8 @@ const pair=g=>{for(const a of g.regions)for(const i of a.adj)if(g.regions[i].nat
  const m=g.marches.at(-1),n0=m.n;const aa=g.regions.find(r=>r.nat===T.nat);aa.aa=true;aa.cx=T.cx;aa.cy=T.cy;m.t=999;g.step(.05);const got=g.battles.filter(x=>x.to===T.id).reduce((q,x)=>q+x.n,0)+(T.nat===P.nat?1:0);t('antiaereo abate parte dos paraquedistas',got<n0&&got>0,got+'/'+n0)}
 {const g=mk(),R=g.regions,co=R.filter(r=>r.coastal);let nan=0,n=0;for(let i=0;i<co.length&&n<400;i+=3)for(let j=i+1;j<co.length&&j<i+40;j+=5){const a=co[i],b=co[j];if(a.adj.includes(b.id)||!seaAccess(R,a,b))continue;const sp=seaPath(R,a,b);if(!sp)continue;n++;const q=seaPos(sp,.5);if(!isFinite(q[0]+q[1]+q[2]))nan++}t('seaPos sempre finito (inclui rota de 1 ponto)',n>50&&nan===0,nan+'/'+n)}
 // 8 cenários históricos: recorte, proibições e simulação de bots sem travar
-for(const sc of['nap','ww1','ww2']){const g=new Game(5,{bots:true,goal:60,sc},{emit(){},elim(){}});g.start();
+for(const sc of['nap','ww1','ww2']){const g=new Game(5,{bots:true,goal:[0,0,0].length&&{nap:55,ww1:70,ww2:65}[sc],sc},{emit(){},elim(){}});g.start();
+ {const top=Math.max(...g.nations.filter(x=>x&&x.alive).map(x=>x.share));t('cenário '+sc+': ninguém começa já vencendo',top<g.settings.goal/100-.05&&!g.checkWin(),top)}
  t('cenário '+sc+': mapa recortado',g.regions.length<700&&g.regions.length>150,g.regions.length);
  const n=g.nations.find(x=>x&&x.alive&&x.secs.length>3),r=n.secs[0];n.gold=9999;n.tech={m:3,r:3,a:3};
  for(const b of g.ban){if(['rail','silo','aa','radar','air','uni'].includes(b))t(sc+': constrói '+b+' proibido',!g.build(r,b))}
