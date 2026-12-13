@@ -482,7 +482,7 @@ export class Game{
     return null;
   }
   /* ----- estado para enviar ----- */
-  flags(r){return (r.rail?1:0)|(r.fort?2:0)|(r.port?4:0)|(r.silo?8:0)|(r.aa?16:0)|(r.radar?32:0)|(r.air?64:0)|(r.fab?128:0)|(r.uni?256:0)|(r.dam>.05?512:0)|(r.dam>.5?1024:0)|(r.occ>0?2048:0)|(r.rev>=REV.warn?4096:0)|(r.rev>=REV.alert?8192:0)|(r.rebel?16384:0)}
+  flags(r){return (r.rail?1:0)|(r.fort?2:0)|(r.port?4:0)|(r.silo?8:0)|(r.aa?16:0)|(r.radar?32:0)|(r.air?64:0)|(r.fab?128:0)|(r.uni?256:0)|(r.dam>.05?512:0)|(r.dam>.5?1024:0)|(r.occ>0?2048:0)|(r.rev>=REV.warn?4096:0)|(r.rev>=REV.alert?8192:0)|(r.rebel?16384:0)|(r.rebel||!(r.rev>.02)?0:Math.min(20,Math.max(1,Math.round(r.rev*20)))<<15)} // bits 15-19: agitação em passos de 5% (para mostrar a estabilidade ao dono)
   regEntry(r){const fr=Math.round(this.frac(r)*100);
     return[r.id,r.nat,Math.floor(r.armies),this.flags(r),r.sg?r.sg.own:0,r.sg?fr:0,r.sg?this.battles.reduce((s,b)=>b.to===r.id&&b.nat===r.sg.own?s+b.n:s,0):0]} // [..., dono do cerco, % cercado, tropas atacantes]
   visFor(nid){const R=this.regions,v=new Uint8Array(R.length);
