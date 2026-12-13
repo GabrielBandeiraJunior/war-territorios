@@ -749,7 +749,8 @@ function flagCanvas(id){let c=_flagC.get(id);if(c)return c;
   g.strokeStyle='rgba(0,0,0,.45)';g.lineWidth=2;g.strokeRect(1,1,w-2,h-2);_flagC.set(id,c);return c}
 let FL=null; // bandeiras reais (arquivo à parte, carregado depois do jogo para não atrasar a abertura)
 import('./flags.js').then(m=>{FL=m;_flagU.clear();try{updRank();updHud()}catch{}}).catch(()=>{});
-const flagURL=id=>{let u=_flagU.get(id);if(!u){const n=nations[id],iso=FL&&n&&FL.FLAG_ISO[(n.fl||id)-1],b=iso&&FL.FLAGS[iso];u=b?'data:image/webp;base64,'+b:flagCanvas(id).toDataURL();if(b||!FL)_flagU.set(id,u)}return u};
+function renameNat(id,name){const n=nations[id];if(!n)return;n.name=name;n.fl=-1;_flagU.delete(id);_flagC.delete(id);_cfl.delete(id)} // país novo (independência): nome gerado e bandeira desenhada
+const flagURL=id=>{let u=_flagU.get(id);if(!u){const n=nations[id],iso=FL&&n&&FL.FLAG_ISO[(n.fl||id)-1],b=iso&&FL.FLAGS[iso];u=b?'data:image/webp;base64,'+b:flagCanvas(id).toDataURL();if(b||!FL||(n&&n.fl===-1))_flagU.set(id,u)}return u};
 const flagImg=id=>!GOV.flags?`<i class="dot" style="display:inline-block;width:11px;height:11px;border-radius:50%;flex:none;background:${nations[id]?nations[id].color:'#888'}"></i>`:`<img class="fl" src="${flagURL(id)}" alt="" style="border-color:${nations[id]?nations[id].color:'#888'}">`;
 // registro de trocas de dono (para o replay no fim da partida)
 const rec={d0:null,c:[],n:[],t:[]};
@@ -1093,7 +1094,7 @@ function applyReg(e,instant){
     if(msg){log(msg);const t=performance.now();if(t-(applyReg.tt||0)>600){applyReg.tt=t;toast(msg)}}}
   if(!instant&&visible(r)){if(fl&~oldFl&511){ring(r.cx,r.cy,'#7dffb0',5);spark(r.cx,r.cy,'#7dffb0',14,2.4,.9)}else if(nat===oldNat&&oldArm>=0&&arm>=0&&arm<oldArm-1){spark(r.cx,r.cy,'#ff5a4a',Math.min(14,(oldArm-arm)*2),2.6,.6)}}
   {const nd=fl&1024?2:fl&512?1:0;if(!instant&&nd>(r.dam||0)&&visible(r))boom(r,nd>1)}
-  r.att=att||0;r.armies=arm;r.rail=!!(fl&1);r.fort=!!(fl&2);r.port=!!(fl&4);r.silo=!!(fl&8);r.aa=!!(fl&16);r.radar=!!(fl&32);r.air=!!(fl&64);r.fab=!!(fl&128);r.uni=!!(fl&256);r.dam=fl&1024?2:fl&512?1:0;r.occ=!!(fl&2048);r.revw=!!(fl&4096);r.revp=(fl>>15)&31;r.reva=!!(fl&8192);r.rebel=!!(fl&16384);
+  r.att=att||0;r.armies=arm;r.rail=!!(fl&1);r.fort=!!(fl&2);r.port=!!(fl&4);r.silo=!!(fl&8);r.aa=!!(fl&16);r.radar=!!(fl&32);r.air=!!(fl&64);r.fab=!!(fl&128);r.uni=!!(fl&256);r.dam=fl&1024?2:fl&512?1:0;r.occ=!!(fl&2048);r.revw=!!(fl&4096);r.revp=(fl>>15)&31;r.reva=!!(fl&8192);r.rebel=!!(fl&16384);r.rarm=(fl>>20)&1023;
   {const fg=arm<0;if(fg!==!!r.fg){r.fg=fg;if(fogOn&&fDisp){pixRow=0;mapDirty=true}}}
   if(nat!==r.nat){
     if(instant){r.siege=null;setOwner(r,nat);for(const c of r.cells)flip(c,nat);return}
@@ -1194,7 +1195,7 @@ function handle(m){
       break}
     case 'go':startPlayUI();break;
     case 'snap':{
-      gt=m.gt;for(const e of m.regs)applyReg(e,true);
+      for(const[i,nm]of m.nn||[])renameNat(i,nm);gt=m.gt;for(const e of m.regs)applyReg(e,true);
       for(const n of nations)if(n)n.allies.clear();
       allyExp.clear();for(const[a,b,e]of m.al){nations[a].allies.add(b);nations[b].allies.add(a);allyExp.set(akey(a,b),e)}
       marches=m.mk.map(([id,from,to,n,nat,left,k])=>({id,from,to,n,nat,t:0,dur:left,k}));
@@ -1214,6 +1215,7 @@ function handle(m){
       break}
     case 'al':{const A=nations[m.a],B=nations[m.b];if(m.v){dropProp('al'+m.a);dropProp('al'+m.b);A.allies.add(m.b);B.allies.add(m.a);allyExp.set(akey(m.a,m.b),m.e);if(m.a===humanNat||m.b===humanNat)sfx('ally')}else{A.allies.delete(m.b);B.allies.delete(m.a);allyExp.delete(akey(m.a,m.b))}updRank();break}
     case 'pz':setPaused(m.v);break;
+    case 'nn':renameNat(m.id,m.name);break;
     case 'sb':cfg.sb=m.sb;sbRender();break;
     case 'chat':chAdd(m);break;
     case 'chathist':chat.log=chat.log.filter(x=>x.c!=='all');for(const x of m.h)chat.log.unshift(x);chat.log.sort((a,b)=>a.ts-b.ts);if(chat.open)chRender();break;
@@ -1380,7 +1382,7 @@ function updSector(){
   ${mine&&!r.rebel&&r.revp>0?(()=>{const rk=r.revp*5,st=100-rk,col=rk>=80?'#ff5a4a':rk>=50?'#ffb03a':rk>=25?'#ffe27a':'#8fe3a0';return `<div style="font-size:12px" title="A agitação sobe em setores conquistados e cai com o tempo, guarnição, fortaleza e pacificação. Em 100% o setor entra em revolta.">🕊 Estabilidade <b style="color:${col}">${st}%</b> · risco de revolta <b style="color:${col}">~${rk}%</b> <span style="display:inline-block;width:60px;height:6px;background:#1f3a58;border-radius:3px;vertical-align:middle"><i style="display:block;height:6px;width:${rk}%;background:${col};border-radius:3px"></i></span></div>`})():''}
   <div class="muted" style="font-size:12px">${r.rail?iconImg('rail',14)+' Trilho ':''}${r.fort?iconImg('fort',14)+' Fortaleza ':''}${r.port?iconImg('port',14)+' Porto ':''}${r.silo?iconImg('silo',14)+' Silo ':''}${r.aa?iconImg('aa',14)+' Antiaéreo ':''}${r.radar?iconImg('radar',14)+' Radar ':''}${r.air?iconImg('air',14)+' Aeroporto ':''}${r.fab?iconImg('fab',14)+' Fábrica estatal ':''}${r.uni?iconImg('uni',14)+' Universidade':''}${!r.rail&&!r.fort&&!r.port&&!r.silo&&!r.aa&&!r.radar&&!r.air&&!r.fab&&!r.uni?'Sem construções':''}</div>
   <div class="muted" style="font-size:12px">${terTxt(r)}</div>
-  ${r.rebel?'<div style="font-size:12px;color:#ff6a5a">🔥 <b>Em revolta</b>: sem ouro, sem recrutar e sem construir. Ataque com tropas vizinhas para retomar; se durar demais vira país independente.</div>':r.revw?`<div style="font-size:12px;color:#ffc24a">⚠ Agitação ${r.reva?"alta":"crescente"}: o povo resiste ao domínio estrangeiro. Guarnição, fortaleza e ouro (pacificar) seguram a revolta${mine?` · <button class="alt" data-pac style="padding:2px 8px;font-size:11px" ${myGold<Math.ceil(50*Math.max(.6,Math.min(1.8,Math.sqrt(r.cells.length/SZ))))?"disabled":""} title="Gasta ouro para acalmar o setor por 90 s">☮ Pacificar</button>`:""}</div>`:''}
+  ${r.rebel?(r.rarm>0?`<div style="font-size:12px;color:#ff6a5a">🔥 <b>Em revolta</b>: ${r.rarm} rebeldes lutam contra as suas ${Math.floor(r.armies)} tropas. Você pode retirá-las ou mandar reforços; sem sufocar a revolta a tempo, o setor vira país independente.</div>`:'<div style="font-size:12px;color:#ff6a5a">🔥 <b>Em revolta</b>: os rebeldes dominam o setor. Ataque com tropas vizinhas para retomar; se durar demais vira país independente.</div>'):r.revw?`<div style="font-size:12px;color:#ffc24a">⚠ Agitação ${r.reva?"alta":"crescente"}: o povo resiste ao domínio estrangeiro. Guarnição, fortaleza e ouro (pacificar) seguram a revolta${mine?` · <button class="alt" data-pac style="padding:2px 8px;font-size:11px" ${myGold<Math.ceil(50*Math.max(.6,Math.min(1.8,Math.sqrt(r.cells.length/SZ))))?"disabled":""} title="Gasta ouro para acalmar o setor por 90 s">☮ Pacificar</button>`:""}</div>`:''}
   ${r.occ?'<div style="font-size:12px;color:#ffb86b">🏴 Setor ocupado: rende pouco até a ocupação acabar</div>':''}${r.dam?`<div style="font-size:12px;color:#ff8a7a">💥 Setor ${r.dam>1?'muito ':''}danificado: produção reduzida${mine?` · <button class="alt" data-recon style="padding:2px 8px;font-size:11px" ${myGold<Math.ceil(60*(r.dam>1?.7:.3)*Math.max(.6,Math.min(1.8,Math.sqrt(r.cells.length/SZ))))?'disabled':''}>🛠 Reconstruir</button>`:''}</div>`:''}`;
   if(!mine&&humanNat&&!spectOnly){const bs=nations[humanNat].secs.filter(s=>s.air);if(bs.length){const dm=Math.min(...bs.map(s=>Math.hypot(wdx(s.cx,r.cx),s.cy-r.cy))),ok=dm<=AIR.R,g2=Math.floor(myGold),ally=allied(r.nat,humanNat);
     h+=`<div class="row"><button data-air="b" ${!ok||ally||g2<AIR.cost.b?'disabled':''} title="Mata até 40% das tropas (máx. 25). Antiaéreo pode abater.">${iconImg('bomber',15)} Bombardear ${AIR.cost.b}</button><button data-air="s" ${!ok||g2<AIR.cost.s?'disabled':''} title="Revela os setores ao redor por 25 s">${iconImg('spy',15)} Espionar ${AIR.cost.s}</button></div>${ok?'':`<div class="muted" style="font-size:11px">Fora do alcance do aeroporto (${Math.round(dm)} > ${AIR.R}).</div>`}`}}
