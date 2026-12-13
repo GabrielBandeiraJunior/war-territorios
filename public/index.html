@@ -503,6 +503,7 @@ body.inmenu #bvm,body.inmenu #bmt,body.inmenu #bplay,body.inmenu #bdip,body.inme
 @media (max-width:760px) and (min-height:521px){body.playing.selown #sendp{bottom:calc(72px + var(--sb))}body.playing.selown #tools{bottom:calc(154px + var(--sb))}body.playing.selown #mini{bottom:calc(200px + var(--sb))}}
 /* PC fraco (gráficos Baixo): sem desfoque de vidro, sombras, filtros e animações caras */
 body.lowfx :not(canvas){backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important;text-shadow:none!important;transition:none!important;animation:none!important}
+#updchk{display:none;position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:61;padding:3px 12px;font-size:11px;font-weight:600;color:#9db4cd;background:rgba(10,20,34,.55);border:1px solid rgba(157,180,205,.35);border-radius:999px;cursor:pointer;opacity:.75}#updchk:hover{opacity:1}#updchk.new{color:#05230f;background:#5fe38f;border-color:#d8ffe6;opacity:1;font-weight:800}body.inmenu #updchk.on{display:block}
 </style>
 </head>
 <body>
@@ -570,6 +571,7 @@ body.lowfx :not(canvas){backdrop-filter:none!important;-webkit-backdrop-filter:n
   </div>
 </div>
 <button id="updbtn" style="display:none"></button>
+<button id="updchk" title="Verificar se há versão nova do jogo"></button>
 <div id="updov" class="overlay" style="z-index:60"><div class="card" style="text-align:center;align-items:center"><div id="updtxt" style="font-size:20px;color:#fff;font-weight:800">Atualizando o WAR…</div><div class="sub" id="updsub" style="margin:0">Baixando a nova versão. O jogo reinicia sozinho em instantes.</div><div class="updbar"><i></i></div></div></div>
 <div id="plov" class="overlay" style="z-index:30"><div class="card" style="max-width:420px"><h2 style="color:#fff;font-size:18px">👥 Jogadores na partida</h2><div id="plbody" style="display:flex;flex-direction:column;gap:6px;max-height:60vh;overflow:auto"></div><button id="plclose" class="alt">Fechar</button></div></div>
 <div id="dipov" class="overlay" style="z-index:30"><div class="card" style="max-width:460px"><h2 style="color:#fff;font-size:18px">🤝 Acordos e relações</h2><div id="dipbody" style="display:flex;flex-direction:column;gap:10px;max-height:62vh;overflow:auto;text-align:left"></div><button id="dipclose" class="alt">Fechar</button></div></div>

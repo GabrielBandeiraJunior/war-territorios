@@ -1675,6 +1675,7 @@ $('#resclose').onclick=()=>{$('#resov').style.display='none'};
     else if(j.newer){btn.textContent='⬇ Nova versão v'+j.latest+' — baixar';btn.dataset.page=j.page;btn.style.display='block'}
     else btn.style.display='none';
     const v=$('#vtag');if(v)v.textContent=j.cur&&j.cur!=='dev'?'v'+j.cur:'';if(j.cur&&j.cur!=='dev')document.title='WAR v'+j.cur; // janela do .exe: a versão aparece na barra de título
+    {const ck=$('#updchk');if(ck&&j.cur&&j.cur!=='dev'&&!ck.dataset.busy){ck.classList.add('on');ck.classList.toggle('new',!!j.newer);ck.textContent=j.newer?'⬇ Atualizar para v'+j.latest:'v'+j.cur+' · verificar atualizações'}}
     window.__updInfo=j}).catch(()=>{});
   btn.onclick=async()=>{if(btn.dataset.page){window.open(btn.dataset.page,'_blank');return}
     busy=true;btn.style.display='none';$('#updov').style.display='flex';
@@ -1682,6 +1683,12 @@ $('#resclose').onclick=()=>{$('#resov').style.display='none'};
     $('#updsub').textContent='Reiniciando o servidor…';let down=false;const v0=(btn.dataset.cur||'');
     const poll=setInterval(()=>fetch('/api/serverinfo',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.version&&!j.old&&(down||j.version!==v0)){clearInterval(poll);if(phase==='menu'||phase==='lobby')location.reload();else{busy=false;$('#updov').style.display='none';btn.dataset.cur=j.version;toast('Servidor atualizado para v'+j.version+'. Sua partida continua; recarregue a página (F5) quando quiser o visual novo.');check()}}}).catch(()=>{down=true}),700);
     setTimeout(()=>{clearInterval(poll);$('#updtxt').textContent='Demorou mais que o normal';$('#updsub').textContent='Feche e abra o WAR de novo.'},90000)};
+  {const ck=$('#updchk');if(ck)ck.onclick=async()=>{if(ck.dataset.busy)return;ck.dataset.busy='1';const old=ck.textContent;ck.textContent='verificando…';
+    try{const r=await fetch('/api/update/check?force=1'),u=await r.json();window.__updInfo=u;delete ck.dataset.busy;await check();
+      if(u.err)toast('⚠ Não consegui consultar o GitHub ('+u.err+'). Baixe a versão nova em: '+u.page);
+      else if(u.newer){if(u.canApply){btn.dataset.page='';btn.click()}else{toast('⬇ Versão v'+u.latest+' disponível, mas esta cópia não se atualiza sozinha: abrindo a página de download.');window.open(u.page,'_blank')}}
+      else toast('✔ Você está na versão mais recente (v'+u.cur+')')}
+    catch(e){delete ck.dataset.busy;ck.textContent=old;toast('⚠ Falha ao verificar: '+e.message)}}}
   fetch('/api/serverinfo').then(r=>r.ok?r.json():null).then(j=>{if(j&&j.local){check();setInterval(check,60000);addEventListener('focus',check);document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
     const v=$('#vtag');if(v){v.style.cssText='opacity:.8;cursor:pointer;text-decoration:underline dotted';v.title='Clique para verificar atualizações';v.onclick=async()=>{v.textContent='verificando…';try{const r=await fetch('/api/update/check?force=1'),u=await r.json();window.__updInfo=u;check();
       toast(u.err?'⚠ Não consegui consultar o GitHub ('+u.err+'). Baixe a versão nova em: '+u.page:u.newer?'⬇ Versão v'+u.latest+' disponível — use o botão verde no topo':'✔ Você está na versão mais recente (v'+u.cur+')')}catch(e){toast('⚠ Falha ao verificar: '+e.message)}setTimeout(()=>{v.textContent='v'+((window.__updInfo&&window.__updInfo.cur)||'')},300)}}}}).catch(()=>{})}
