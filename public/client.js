@@ -910,6 +910,12 @@ function drawWorld(now){const atl=mapTheme==='atlas'||mapTheme==='terreno',CF=at
       {const dd=Math.hypot(bx-ax,by-ay),hh=q.k?.04:.18,vy=(by-ay)-Math.cos(Math.PI*f)*Math.PI*dd*hh,ang=Math.atan2(vy,bx-ax),sz=q.k?30:34;drawIcon(ctx,q.k==='b'?'bomber':q.k==='s'?'spy':'missile',x,y,sz,ang)}}
   }
   if(phase==='play'||phase==='over'){
+    if(GOV.bicons&&k>=1.2){ctx.save();ctx.lineCap='round'; // trilhos: linha entre setores vizinhos do mesmo dono que têm trilho (é isso que liga o envio instantâneo)
+      for(const r of regions){if(!r.rail||!visible(r))continue;for(const j of r.adj){const o=regions[j];if(j<r.id||!o.rail||o.nat!==r.nat||!visible(o))continue;
+        const ax=r.cx*k+cam.x,ay=r.cy*k+cam.y,bx=ax+wdx(r.cx,o.cx)*k,by=o.cy*k+cam.y;if(Math.max(ax,bx)<-20||Math.min(ax,bx)>cw+20||Math.max(ay,by)<-20||Math.min(ay,by)>ch+20)continue;
+        const w=Math.max(3,Math.min(9,k*.5));ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.setLineDash([]);ctx.strokeStyle='rgba(28,20,14,.9)';ctx.lineWidth=w;ctx.stroke();
+        ctx.setLineDash([w*.5,w*.9]);ctx.strokeStyle='rgba(235,220,190,.95)';ctx.lineWidth=w*.55;ctx.stroke()}}
+      ctx.restore()}
     for(const r of regions){if(!visible(r))continue;
       if(GOV.flags&&r.cap&&k>=3.5&&nations[r.nat]){const fi=capFlag(r.nat);if(fi&&fi.complete&&fi.naturalWidth){const fw=Math.max(22,Math.min(46,k*3.4)),fh=fw*.66,x=r.cx*k+cam.x,y=r.cy*k+cam.y-Math.min(14,k*Math.sqrt(r.cells.length)*.32)-fh*.5;
         ctx.save();ctx.strokeStyle='#e8e2d0';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-fw/2,y+fh*.9);ctx.lineTo(x-fw/2,y-fh*.5);ctx.stroke();ctx.shadowColor='rgba(0,0,0,.6)';ctx.shadowBlur=5;ctx.drawImage(fi,x-fw/2,y-fh*.5,fw,fh);ctx.shadowBlur=0;ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=1;ctx.strokeRect(x-fw/2,y-fh*.5,fw,fh);ctx.restore()}}
