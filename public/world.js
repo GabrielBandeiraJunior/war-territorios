@@ -88,24 +88,41 @@ export function genWorld(seed,wl=2,sc=''){ // wl = layout dos setores: 1 = Rúss
   for(let i=0;i<W*H;i++)if(LAND[i])LAND[i]=MERGE.map[LAND[i]];
   const N4=(c,f)=>{const x=c%W;if(x>0)f(c-1);if(x<W-1)f(c+1);if(c>=W)f(c-W);if(c<W*H-W)f(c+W)};
   const SCd=sc&&SCN[sc]?SCN[sc]:null;let SCP=null;
+  const inBox=(c,lat,lon)=>lat>=c[0]&&lat<=c[1]&&lon>=c[2]&&lon<=c[3];
   const modName=id=>MERGE.names.get(id)||NAMES[id-1],idOf=new Map();for(let id=1;id<=NAMES.length;id++)idOf.set(modName(id),id);
   if(SCd){ // cenário histórico: recorta o mapa e reatribui o dono de cada setor-base
     const nb=BNAT.length,cnt=new Int32Array(nb),sx=new Float64Array(nb),sy=new Float64Array(nb),mod=new Uint16Array(nb),nmAll=RN.split('|');
     for(let i=0;i<W*H;i++){const b=BREG[i];if(b<0||!LAND[i])continue;cnt[b]++;sx[b]+=i%W+.5;sy[b]+=((i/W)|0)+.5;mod[b]=LAND[i]}
     SCP={slot:new Int32Array(nb),mod,key:new Array(nb).fill(null)};
-    for(let b=0;b<nb;b++){if(!cnt[b])continue;const rule=SCd.own[modName(mod[b])];if(!rule)continue;
-      const lat=84-sy[b]/cnt[b]*.5,lon=sx[b]/cnt[b]*.5-180;if(!SCd.crop.some(c=>lat>=c[0]&&lat<=c[1]&&lon>=c[2]&&lon<=c[3]))continue;
-      let key=rule;if(Array.isArray(rule)){key=rule[rule.length-1];for(const r of rule.slice(0,-1))if(r[0].test(nmAll[b]||'')){key=r[1];break}}
+    for(let b=0;b<nb;b++){if(!cnt[b])continue;let rule=SCd.own[modName(mod[b])];
+      const lat=84-sy[b]/cnt[b]*.5,lon=sx[b]/cnt[b]*.5-180;
+      if(SCd.world)rule=rule||modName(mod[b]); // cenário de mundo inteiro: o país que não tem regra continua sendo ele mesmo
+      if(!rule)continue;
+      if(SCd.crop&&!SCd.crop.some(c=>inBox(c,lat,lon)))continue;
+      let key=rule;if(Array.isArray(rule)){key=rule[rule.length-1];for(const r of rule.slice(0,-1))if(Array.isArray(r[0])?inBox(r[0],lat,lon):r[0].test(nmAll[b]||'')){key=r[1];break}} // regra: regex do nome do setor OU caixa [lat mín, lat máx, lon mín, lon máx]
       const d=SCd.nat[key],hn=d&&d.host||key,sl=idOf.get(hn);if(!sl)throw new Error('cenário '+sc+': sem casa para '+key);
       SCP.slot[b]=sl;SCP.key[b]=key}}
   const secNat=[],secMod=[],secKey=[],remap=new Int32Array(BNAT.length).fill(-1);
   for(let i=0;i<W*H;i++){const b=BREG[i];if(b<0||!LAND[i])continue;if(SCP&&!SCP.slot[b])continue;if(remap[b]<0){remap[b]=secNat.length;secNat.push(SCP?SCP.slot[b]:LAND[i]);secMod.push(SCP?SCP.mod[b]:LAND[i]);secKey.push(SCP?SCP.key[b]:null)}reg[i]=remap[b]}
+  const secName=[]; // nomes dos setores extras criados pelos cortes históricos
+  if(SCP&&SCd.cut){ // cortes históricos: uma fronteira da época que passa DENTRO de um setor atual cria um setor extra (polígono [lat,lon]...)
+    const inPoly=(poly,lat,lon)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a[1]>lon)!==(b[1]>lon)&&lat<(b[0]-a[0])*(lon-a[1])/(b[1]-a[1])+a[0])c=!c}return c};
+    const nmc=RN.split('|');
+    for(const[country,rx,poly,key,label]of SCd.cut){const d=SCd.nat[key],sl=idOf.get(d&&d.host||key);if(!sl)throw new Error('corte '+sc+': sem casa para '+key);
+      const box=poly.length===4&&typeof poly[0]==='number';
+      for(let b=0;b<remap.length;b++){const rs=remap[b];if(rs<0||modName(secMod[rs])!==country||(rx&&!rx.test(nmc[b]||'')))continue;
+        const inside=[];let tot=0;for(let i=0;i<W*H;i++)if(reg[i]===rs){tot++;const lat=84-((i/W)|0)*.5-.25,lon=(i%W)*.5-180+.25;if(box?inBox(poly,lat,lon):inPoly(poly,lat,lon))inside.push(i)}
+        if(!inside.length)continue;
+        if(inside.length>=tot*.97){secNat[rs]=sl;secKey[rs]=key;continue}
+        if(inside.length<tot*.04)continue; // fatia pequena demais para virar setor
+        const ns=secNat.length;secNat.push(sl);secMod.push(secMod[rs]);secKey.push(key);secName[ns]=(nmc[b]||'')+' ('+(label||'fronteira')+')';for(const i of inside)reg[i]=ns}}}
   for(let i=0;i<W*H;i++)if(reg[i]<0)LAND[i]=0;else if(SCP)LAND[i]=secNat[reg[i]];
   let totalLand=0;for(let i=0;i<W*H;i++)if(LAND[i])totalLand++;
   const regions=secNat.map((nat,id)=>({id,nat,armies:6,acc:0,cells:[],adj:[],sea:[],box:[W,H,0,0],cx:0,cy:0,coastal:false,coast:[],
     mod:secMod[id],key:secKey[id],rail:false,fort:false,port:false,siege:null,sg:null,fill:null,line:null,idx:0,name:'',cap:false,capName:''}));
   {const nm=RN.split('|'),ca=b64(RC),cn=RCN.split('|');
     for(let b=0;b<remap.length;b++)if(remap[b]>=0)regions[remap[b]].name=nm[b]||'';
+    secName.forEach((n,i)=>{if(n&&regions[i])regions[i].name=n});
     for(let c=1;c<=NN;c++){const bi=((ca[c*2]<<8)|ca[c*2+1])-1;if(bi>=0&&remap[bi]>=0){const g=regions[remap[bi]];g.cap=true;g.capName=cn[c]||''}}}
   if(SCd){ // capitais do cenário: uma por dono
     const by=new Map();for(const g of regions){g.cap0=g.cap;g.cap=false;(by.get(g.nat)||by.set(g.nat,[]).get(g.nat)).push(g)}
@@ -166,6 +183,7 @@ export function genWorld(seed,wl=2,sc=''){ // wl = layout dos setores: 1 = Rúss
       if(g.mod===5&&lat>52)d*=.3; if(g.mod===8&&lat>-30&&lat<-12&&lon>128&&lon<142)d*=.5;
       if(g.coastal)d*=1.35;if(g.cap)d*=3;return d};
     const P={160:.005,1:335,2:5.2,3:144,4:68,5:39,6:29,7:1410,8:26,9:19.5,10:215,11:.057,12:5.5,13:1420,14:275,15:46,16:19.5,17:128,18:60,19:124,20:45,21:48,22:6,23:3.4,24:36,25:89,26:22,27:10.3,28:34,29:37,30:46,31:6.8,32:235,33:52,34:26,35:10.5,36:33,37:123,38:18,39:35,40:54,41:2.6,42:12,43:28,44:10,45:4.7,46:115,47:35,48:17,49:41,50:38,51:34,52:59,53:71,54:85,55:65,56:112,57:20,58:224,59:5.6,60:5.5,61:99,62:6.5,63:67,64:18,65:30,66:11,67:28,68:2.6,69:55,70:44,71:34,72:4.6,73:84,74:6.8,75:102,76:7.5,77:.7,78:10.4,79:38,80:.6,81:16,82:9.2,83:23,84:7,85:19,86:14,87:28,88:4.5,89:.8,90:2.4,91:11,92:.38,93:10,94:26,95:22,96:30,97:48,98:.29,99:12,100:34,101:18,102:52,103:172,104:3.4,105:20,106:6,107:17,108:6,109:16,110:5.9,111:18,112:13,113:11.7,114:9.6,115:21,116:6.5,117:19,118:1.9,119:5.3,120:5.1,121:.6,122:3.7,123:9.4,124:10.5,125:18,126:14,127:2.8,128:4.4,129:1.4,130:23.5,131:2.6,132:4,134:5.4,136:8.4,138:22,139:22,140:1.7,145:.78,146:2.1,148:2.3,150:1.3,154:25,157:4.3};
+    if(SCd&&SCd.popf)for(const id of Object.keys(P))P[id]*=SCd.popf; // mundo inteiro: países sem população própria usam a atual reduzida pelo fator da época
     if(SCd)for(const[nm,v]of Object.entries(SCd.pop)){const id=idOf.get(nm);if(id)P[id]=v}
     const tot=new Map(),dd=new Map();for(const g of regions){const w=g.cells.length*dens(g);dd.set(g,w);tot.set(g.mod,(tot.get(g.mod)||0)+w)}
     for(const g of regions){g.pop=(P[g.mod]??g.cells.length*.1)*dd.get(g)/tot.get(g.mod);
