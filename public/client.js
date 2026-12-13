@@ -403,12 +403,10 @@ void main(){
   for(int ty=0;ty<6;ty++){int vv=v0-2+ty;float wy=max(0.,1.-abs(float(vv)-fy)/3.);if(wy==0.)continue;
     for(int tx=0;tx<6;tx++){int uu=u0-2+tx;float w=wy*max(0.,1.-abs(float(uu)-fx)/3.);if(w==0.)continue;tot+=w;
       ivec4 p=ft(uu,vv);int rg=p.r+p.g*256;if(rg==0)continue;land+=w;rid[n]=rg;did[n]=p.b;wt[n]=w;n++;}}
-  float fr=land/max(tot,1e-6);
-  if(fr<.5){bool isl=false;
-    if(fr>=.02){float wx=fx-float(u0),wy1=fy-float(v0);
-      float bil=(ft(u0,v0).r+ft(u0,v0).g>0?(1.-wx)*(1.-wy1):0.)+(ft(u0+1,v0).r+ft(u0+1,v0).g>0?wx*(1.-wy1):0.)+(ft(u0,v0+1).r+ft(u0,v0+1).g>0?(1.-wx)*wy1:0.)+(ft(u0+1,v0+1).r+ft(u0+1,v0+1).g>0?wx*wy1:0.);
-      isl=bil>=.5;}
-    if(!isl){o=uvec4(0u);return;}}
+  // costa: interpolação bilinear do raster (preserva ilhas, canais e detalhes finos); o voto largo só suaviza as divisas entre setores
+  {float wx=fx-float(u0),wy1=fy-float(v0);
+    float bil=(ft(u0,v0).r+ft(u0,v0).g>0?(1.-wx)*(1.-wy1):0.)+(ft(u0+1,v0).r+ft(u0+1,v0).g>0?wx*(1.-wy1):0.)+(ft(u0,v0+1).r+ft(u0,v0+1).g>0?(1.-wx)*wy1:0.)+(ft(u0+1,v0+1).r+ft(u0+1,v0+1).g>0?wx*wy1:0.);
+    if(bil<.5||n==0){o=uvec4(0u);return;}}
   int br=0,bd=0;float bwr=-1.,bwd=-1.;
   for(int i=0;i<n;i++){float sr=0.,sd=0.;for(int j=0;j<n;j++){if(rid[j]==rid[i])sr+=wt[j];if(did[j]==did[i])sd+=wt[j];}
     if(sr>bwr){bwr=sr;br=rid[i];}if(sd>bwd){bwd=sd;bd=did[i];}}
