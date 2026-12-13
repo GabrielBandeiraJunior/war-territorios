@@ -8,6 +8,7 @@
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
+<script>if(!matchMedia("(pointer:coarse)").matches){var _l=document.querySelector("link[rel=manifest]");_l&&_l.remove()}</script>
 <meta name="theme-color" content="#0b1d3a">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -525,6 +526,26 @@ body.inmenu #bvm,body.inmenu #bmt,body.inmenu #bplay,body.inmenu #bdip,body.inme
 /* PC fraco (gráficos Baixo): sem desfoque de vidro, sombras, filtros e animações caras */
 body.lowfx :not(canvas){backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important;text-shadow:none!important;transition:none!important;animation:none!important}
 #updchk{display:none;position:fixed;left:50%;bottom:8px;transform:translateX(-50%);z-index:61;padding:3px 12px;font-size:11px;font-weight:600;color:#9db4cd;background:rgba(10,20,34,.55);border:1px solid rgba(157,180,205,.35);border-radius:999px;cursor:pointer;opacity:.75}#updchk:hover{opacity:1}#updchk.new{color:#05230f;background:#5fe38f;border-color:#d8ffe6;opacity:1;font-weight:800}body.inmenu #updchk.on{display:block}
+
+/* menu: seletor de cenário no padrão dos demais campos; celular com seções separadas; celular deitado em duas colunas */
+#scSel{appearance:none;-webkit-appearance:none;color-scheme:dark;width:100%;background:#0b1a2b url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%239db4cd' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 12px center;border:1px solid #2c425c;color:#fff;padding:9px 34px 9px 10px;border-radius:6px;font:inherit;cursor:pointer}
+#scSel:hover,#scSel:focus{border-color:#4f8fd0;outline:none}#scSel option{background:#0f2236;color:#fff}
+body.light #scSel{background-color:#fff;color:#14263a;border-color:#a9c2db;color-scheme:light}body.light #scSel option{background:#fff;color:#14263a}
+body.tt-atlas #scSel{background-color:#1e1710;border-color:#7a6548;color:#f6ebcb}
+@media (max-width:899px){
+ .mgrid{gap:20px}
+ .mcol{background:#0f2236;border:1px solid #1f3a58;border-radius:14px;padding:16px 16px 18px;box-shadow:0 6px 20px #0006}
+ #mcreate{border-color:#3a5f8a}.mcol input.tx{background:#0b1a2b}
+ .mh{display:block!important;margin:0 0 4px;font-size:14px;letter-spacing:.2em;text-transform:uppercase;color:#ffd84a;border-bottom:1px solid #1f3a58;padding-bottom:8px}
+ #mplay #showrooms,#mcreate #create{padding:13px;font-size:16px}
+}
+@media (max-height:520px) and (min-width:560px) and (max-width:899px){
+ #menuwrap{width:min(97vw,900px);max-height:96vh;overflow:auto;padding:10px 16px 14px}
+ #menuwrap h1{font-size:28px;margin:0}#menuwrap .sub{margin:0 0 6px;font-size:12px}
+ .mgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+ .mopts{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}.mcol{padding:10px 12px;gap:8px}.mh{font-size:12px}
+ #mextra{margin-top:6px}
+}
 </style>
 </head>
 <body>
@@ -588,7 +609,7 @@ body.lowfx :not(canvas){backdrop-filter:none!important;-webkit-backdrop-filter:n
     <div class="opt"><label>META DE VITÓRIA: <span id="goalv">40</span>% DO MUNDO</label><input type="range" id="goal" min="25" max="80" value="40"></div>
     <button id="create" style="padding:12px;font-size:16px">Criar sala</button>
   </div></div>
-  <div class="seg" id="mextra"><button id="showinst" class="alt" style="display:none">📲 Instalar app</button><button id="showtut" class="alt">🎓 Tutorial (3 min)</button><button id="showrank" class="alt">🏆 Ranking</button><button id="showhelp" class="alt">❓ Como jogar</button></div>
+  <div class="seg" id="mextra"><button id="showinst" class="alt" style="display:none">📲 Instalar app</button><button id="showpc" class="alt" style="display:none" title="Baixa o instalador do WAR para Windows: ele permite hospedar salas no seu PC para os amigos">💻 Baixar para PC (hospedar salas)</button><button id="showtut" class="alt">🎓 Tutorial (3 min)</button><button id="showrank" class="alt">🏆 Ranking</button><button id="showhelp" class="alt">❓ Como jogar</button></div>
   </div>
 </div>
 <button id="updbtn" style="display:none"></button>

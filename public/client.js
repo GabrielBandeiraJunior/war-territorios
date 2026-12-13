@@ -1751,7 +1751,8 @@ setInterval(()=>{if(!TUT||TUT.auto||phase!=='play')return;const i=TUT.step;if(i>
 {const standalone=matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches||navigator.standalone===true;
   const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   let defer=null;const btn=$('#showinst');
-  const show=()=>{if(!standalone)btn.style.display=''};
+  const show=()=>{if(!standalone&&TOUCH)btn.style.display=''}; // só no celular/tablet; no PC o botão é o de baixar o .exe
+  if(!TOUCH){const pc=$('#showpc');fetch('/api/serverinfo').then(r=>r.ok?r.json():null).catch(()=>null).then(j=>{if(!(j&&j.local))pc.style.display=''});pc.onclick=()=>{window.open('https://github.com/GabrielBandeiraJunior/war-territorios/releases/latest/download/WAR-Instalador.exe','_blank','noopener');toast('⬇ Baixando o instalador do WAR para Windows. Depois de instalar, abra o WAR para hospedar salas.')}}
   if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('/sw.js').catch(()=>{});
   addEventListener('beforeinstallprompt',e=>{e.preventDefault();defer=e;show()});
   addEventListener('appinstalled',()=>{btn.style.display='none';defer=null});
