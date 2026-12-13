@@ -52,7 +52,7 @@ const pair=g=>{for(const a of g.regions)for(const i of a.adj)if(g.regions[i].nat
 // 8 cenários históricos: recorte, proibições e simulação de bots sem travar
 for(const sc of['nap','ww1','ww2']){const g=new Game(5,{bots:true,goal:[0,0,0].length&&{nap:55,ww1:70,ww2:65}[sc],sc},{emit(){},elim(){}});g.start();
  {const top=Math.max(...g.nations.filter(x=>x&&x.alive).map(x=>x.share));t('cenário '+sc+': ninguém começa já vencendo',top<g.settings.goal/100-.05&&!g.checkWin(),top)}
- t('cenário '+sc+': mapa recortado',g.regions.length<700&&g.regions.length>150,g.regions.length);
+ t('cenário '+sc+': mundo inteiro',g.regions.length>1500,g.regions.length);
  const n=g.nations.find(x=>x&&x.alive&&x.secs.length>3),r=n.secs[0];n.gold=9999;n.tech={m:3,r:3,a:3};
  for(const b of g.ban){if(['rail','silo','aa','radar','air','uni'].includes(b))t(sc+': constrói '+b+' proibido',!g.build(r,b))}
  if(g.ban.has('tech'))t(sc+': pesquisa proibida',!g.buyTech(n.id,'r'));
