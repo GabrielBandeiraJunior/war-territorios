@@ -14,7 +14,7 @@ export const TECH={ // árvore de tecnologia (3 níveis por ramo): custo em pont
 export const DAMG={bomb:.35,missile:.55,recover:.1,mul:.7,cost:60}; // dano por bombardeio: produção cai até -70%; recupera 10%/min sozinho; reconstruir custa ouro
 export const REF={round:.012,bomb:.03,missile:.08,conq:.1,keep:.6,flee:.7,min:.15,max:1.5}; // refugiados: fração da população que foge, mínimo/máximo em relação à população original
 export const REV={rate:[1/45,1/130,0],assim:1800,indep:300,warn:.5,alert:.8,garr:.45,garrHalf:.75,fort:.65,ally:.3,cap:[18,.6,35,.8],calm:90,pacCost:50,pacCut:.4,rebArmy:8}; // revoltas (branch futuro): descontentamento/s por afinidade [longe, vizinho, natal]; assimilação em 30 min; independência após 5 min de revolta
-export const PACT={t:360,bonus:.1,max:3}; // acordo comercial: +10% de ouro para cada lado (até 3 acordos), dura 6 min
+export const PACT={t:360,bonus:.1,max:3}; // PRESENTE (antigo acordo comercial; só com aliado ou cessar-fogo, sem aceitar): +10% de ouro para cada lado (até 3 acordos), dura 6 min
 export const AIR={R:55,spd:40,cd:12,cost:{b:60,s:25},chance:.7,spyDur:25,spyR:14,kill:.4,maxKill:25,max:6}; // aeroporto lança bombardeiros (b) e aviões espiões (s)
 export const PARA={R:AIR.R,spd:30,aa:.35,max:.9}; // paraquedistas: saem de um aeroporto até um setor INTERIOR inimigo (alcance R); antiaéreo na região abate aa+nível das tropas (máx. 90%)
 export const MISS={cost:40,R:60,AAR:30,cd:25,spd:25,chance:.8,max:4,win:60,radarR:35}; // míssil: custo, alcance máx. (células), alcance do antiaéreo, recarga do silo (s), velocidade, chance de abate
@@ -80,7 +80,7 @@ export class Game{
   pactCount(a){let c=0;for(const[k,e]of this.pacts)if(e>this.gt&&(Math.floor(k/1000)===a||k%1000===a))c++;return c}
   hasPact(a,b){return(this.pacts.get(this.pactKey(a,b))||0)>this.gt}
   pact(a,b){if(this.hasPact(a,b)||this.embargoed(a,b)||this.pactCount(a)>=PACT.max||this.pactCount(b)>=PACT.max)return;const e=+(this.gt+PACT.t).toFixed(1);this.pacts.set(this.pactKey(a,b),e);
-    this.emit(null,{t:'pc',a,b,v:1,e});this.emit([a,b],{t:'lg',x:'📜 Acordo comercial: '+this.nations[a].name+' + '+this.nations[b].name+' (+10% de ouro por 6 min)'})}
+    this.emit(null,{t:'pc',a,b,v:1,e});this.emit([a,b],{t:'lg',x:'🎁 Presente: '+this.nations[a].name+' + '+this.nations[b].name+' (+10% de ouro para os dois por 6 min)'})}
   breakPact(a,b){const k=this.pactKey(a,b);if(this.pacts.delete(k))this.emit(null,{t:'pc',a,b,v:0})}
   pactList(){const o=[];for(const[k,e]of this.pacts)if(e>this.gt)o.push([Math.floor(k/1000),k%1000,e]);return o}
   // refugiados: parte da população foge do setor atacado e vai para os setores vizinhos do mesmo país
@@ -239,9 +239,12 @@ export class Game{
   dip(k,from,to){
     const N=this.nations,F=N[from],T=N[to];if(!F||!T||from===to||!F.alive||!T.alive)return;
     if(k==='emb')return this.embargo(from,to);
-    if(k==='pact'){if(this.hasPact(from,to)||this.embargoed(from,to)||this.pactCount(from)>=PACT.max)return;
-      if(T.human){if(F.human)this.emit([from],{t:'lg',x:'Proposta comercial enviada para '+T.name});this.pend.set('pact:'+from+'>'+to,this.gt+30);this.emit([to],{t:'dprop',k,from});return}
-      if(this.pactCount(to)<PACT.max&&Math.random()<.65)this.pact(from,to);else if(F.human)this.emit([from],{t:'lg',x:T.name+' recusou o acordo comercial'});return}
+    if(k==='pact'){ // presente: só entre aliados ou com cessar-fogo ativo; vale na hora, o outro lado não precisa aceitar
+      const say=x=>{if(F.human)this.emit([from],{t:'lg',x})};
+      if(!this.peace(from,to)){say('🎁 Presente só com aliados ou com cessar-fogo ativo (você está em guerra com '+T.name+')');return}
+      if(this.hasPact(from,to)||this.embargoed(from,to))return;
+      if(this.pactCount(from)>=PACT.max||this.pactCount(to)>=PACT.max){say('🎁 Limite de '+PACT.max+' presentes ativos ('+(this.pactCount(from)>=PACT.max?'você':T.name)+')');return}
+      this.pact(from,to);return}
     if(k==='truce'){if(this.peace(from,to))return}
     else if(k==='aid'){if(!this.allied(from,to))return;
       if((this.aidCd.get(from)||0)>this.gt){this.emit([from],{t:'lg',x:'Aguarde um pouco para pedir ajuda de novo'});return}

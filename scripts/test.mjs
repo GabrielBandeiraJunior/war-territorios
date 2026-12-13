@@ -80,7 +80,8 @@ const dist=(a,b)=>Math.hypot(wdx(a.cx,b.cx),a.cy-b.cy);
  t('dano reduz produção',pm<1);t('reconstruir custa ouro e restaura',g3.reconstruct(r3)&&r3.dam===0&&N3.gold===g0-c&&g3.prodMul(r3)===1);
  const g4=mk({bots:false}),v=g4.regions.find(r=>r.adj.some(i=>g4.regions[i].nat===r.nat)),nb=g4.regions[v.adj.find(i=>g4.regions[i].nat===v.nat)];const p0=v.pop,q0=nb.pop;g4.refugees(v,.2);
  t('refugiados: setor atacado perde população e o vizinho ganha',v.pop<p0&&nb.pop>q0);
- const g5=mk({bots:false}),[x,y]=pair(g5);const m0=g5.incMul()[x.nat];g5.pact(x.nat,y.nat);t('acordo comercial aumenta o ouro dos dois',g5.incMul()[x.nat]>m0&&g5.incMul()[y.nat]>1);
+ const g5=mk({bots:false}),[x,y]=pair(g5);const m0=g5.incMul()[x.nat];g5.pact(x.nat,y.nat);t('presente aumenta o ouro dos dois',g5.incMul()[x.nat]>m0&&g5.incMul()[y.nat]>1);
+ {const g8=mk({bots:false}),[p,q]=pair(g8);g8.dip('pact',p.nat,q.nat);const war=!g8.hasPact(p.nat,q.nat);g8.ally(p.nat,q.nat);g8.dip('pact',p.nat,q.nat);t('presente: recusado em guerra, imediato entre aliados',war&&g8.hasPact(p.nat,q.nat))}
  x.armies=30;g5.sendTroops(x,y,1);t('atacar rompe o acordo',!g5.hasPact(x.nat,y.nat));
  const g6=mk({bots:false}),nn=g6.nations[g6.regions[3].nat];nn.rp=77;nn.tech.m=2;g6.regions[3].dam=.4;g6.regions[3].fab=true;g6.pact(nn.id,g6.regions[0].nat===nn.id?g6.regions[20].nat:g6.regions[0].nat);
  const g7=mk({bots:false});g7.load(JSON.parse(JSON.stringify(g6.dump())));const m7=g7.nations[nn.id];t('persistência: pesquisa, dano, fábrica e acordos',m7.rp===77&&m7.tech.m===2&&g7.regions[3].dam===.4&&g7.regions[3].fab&&g7.pacts.size===1)}

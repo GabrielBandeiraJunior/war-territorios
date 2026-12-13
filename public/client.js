@@ -1202,7 +1202,7 @@ function handle(m){
     case 'tc':{if(m.v){dropProp('truce'+m.a);dropProp('truce'+m.b)}if(m.v)truces.set(akey(m.a,m.b),m.e);else truces.delete(akey(m.a,m.b));updRank();break}
     case 'pc':{if(m.v)pacts.set(akey(m.a,m.b),m.e);else pacts.delete(akey(m.a,m.b));break}
     case 'eb':{if(m.v)embs.set(m.from+'>'+m.to,m.e);else embs.delete(m.from+'>'+m.to);break}
-    case 'dprop':{const f=nations[m.from];addProp(m.k+m.from,m.from,m.k==='aid'?`${f.name} pede ajuda militar`:m.k==='pact'?`${f.name} propõe um acordo comercial (+10% de ouro, 6 min)`:`${f.name} propõe cessar-fogo de 2 min`,30,[['Aceitar',()=>send({t:'dpa',k:m.k,from:m.from})],['Recusar',()=>{}]]);break}
+    case 'dprop':{const f=nations[m.from];addProp(m.k+m.from,m.from,m.k==='aid'?`${f.name} pede ajuda militar`:m.k==='pact'?`${f.name} enviou um presente (+10% de ouro, 6 min)`:`${f.name} propõe cessar-fogo de 2 min`,30,[['Aceitar',()=>send({t:'dpa',k:m.k,from:m.from})],['Recusar',()=>{}]]);break}
     case 'prop':{const f=nations[m.from];addProp('al'+m.from,m.from,`${f.name} propõe aliança`,30,[['Aceitar',()=>send({t:'acc',from:m.from})],['Recusar',()=>{}]]);break}
     case 'elim':{sfx('lose');humanNat=0;selReg=null;inspectReg=null;spectOnly=true;updHud();
       showStats(m.stats||[],'loststats');$('#loststats').style.display='none';
@@ -1334,7 +1334,7 @@ function updSector(){
   const r=inspectReg,el=$('#secbody');if(!r){el.innerHTML='<div class="muted">Nenhum setor selecionado. Clique num setor para ver os detalhes.</div>';$('#bbuild').innerHTML='<span class="hint">Selecione um setor seu para construir ou recrutar</span>';return}
   let bh='';
   const n=nations[r.nat],mine=r.nat===humanNat;
-  let h=`<div class="t"><span class="dot" style="background:${n.color}"></span>${n.name} · ${rn(r)}${n.pl?` · 👤 ${n.pl}`:n.bot?' · 🤖':''}</div>
+  let h=`<div class="t"><span class="dot" style="background:${n.color}"></span>${n.name} · ${rn(r)}${n.pl?` · 👤 ${n.pl}`:n.bot?' · 🤖':''}${mine&&!r.rebel&&r.revp>0?(()=>{const rk=r.revp*5;return ` · <span title="Estabilidade do setor" style="color:${rk>=80?'#ff5a4a':rk>=50?'#ffb03a':rk>=25?'#ffe27a':'#8fe3a0'}">🕊 ${100-rk}%</span>`})():''}</div>
   ${r.cap?`<div style="color:#ffd84a">★ Capital${r.capName?' · '+r.capName:''} <small class="muted">(+ouro, +tropas; perdê-la custa 25% das tropas e metade do ouro)</small></div>`:''}
   <div>👥 ~${r.pop>=1?r.pop.toFixed(r.pop<10?1:0):r.pop>=.01?Math.round(r.pop*1000)+' mil':'quase desabitado'}${r.pop>=1?' mi':''} · mobilização ${r.pf<.3?'muito lenta':r.pf<.7?'lenta':r.pf<1.3?'normal':'rápida'}${r.coastal?' · litoral':''}${r.fg?' · 🌫 fora de visão':''}</div>
   ${mine&&!r.rebel&&r.revp>0?(()=>{const rk=r.revp*5,st=100-rk,col=rk>=80?'#ff5a4a':rk>=50?'#ffb03a':rk>=25?'#ffe27a':'#8fe3a0';return `<div style="font-size:12px" title="A agitação sobe em setores conquistados e cai com o tempo, guarnição, fortaleza e pacificação. Em 100% o setor entra em revolta.">🕊 Estabilidade <b style="color:${col}">${st}%</b> · risco de revolta <b style="color:${col}">~${rk}%</b> <span style="display:inline-block;width:60px;height:6px;background:#1f3a58;border-radius:3px;vertical-align:middle"><i style="display:block;height:6px;width:${rk}%;background:${col};border-radius:3px"></i></span></div>`})():''}
@@ -1409,7 +1409,7 @@ function showNatMenu(nid,x,y){
   const left=al?Math.max(0,Math.ceil((allyExp.get(akey(nid,humanNat))||0)-gt)):0;
   cmenu.innerHTML=`<div class="ct"><span class="dot" style="background:${n.color}"></span>${n.name}${n.pl?' · 👤 '+n.pl:n.bot?' · 🤖':''}</div>`+
     `<button data-o="focus">${focusNat===nid?'✖ Tirar foco':'🎯 Focar nesta nação'}</button>`+(mine?'<div class="ci">Sua nação</div>':!humanNat?'<div class="ci">Entre numa nação para negociar</div>':
-    `<button data-o="ally" ${al?'disabled':''}>${al?'Aliados · restam '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'🤝 Propor aliança (10 min)'}</button><button data-o="trade" ${embOn(nid)?'disabled':''}>⇄ Propor troca…${embOn(nid)?' (embargo)':''}</button><button data-o="pact" ${embOn(nid)||(pacts.get(akey(nid,humanNat))||0)>gt?'disabled':''}>${(pacts.get(akey(nid,humanNat))||0)>gt?'📜 Acordo comercial ativo':'📜 Acordo comercial (+10% ouro)'}</button>`+
+    `<button data-o="ally" ${al?'disabled':''}>${al?'Aliados · restam '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'🤝 Propor aliança (10 min)'}</button><button data-o="trade" ${embOn(nid)?'disabled':''}>⇄ Propor troca…${embOn(nid)?' (embargo)':''}</button><button data-o="pact" ${embOn(nid)||(pacts.get(akey(nid,humanNat))||0)>gt||!peaceC(nid,humanNat)?'disabled':''} title="Presente: +10% de ouro para os dois por 6 min, na hora (sem precisar aceitar). Só com aliados ou cessar-fogo. Até 3 ao mesmo tempo.">${(pacts.get(akey(nid,humanNat))||0)>gt?'🎁 Presente ativo':'🎁 Presente (+10% ouro)'}</button>`+
     (al?'<button data-o="aid">🛡 Pedir ajuda militar</button>':(()=>{const tl=Math.ceil((truces.get(akey(nid,humanNat))||0)-gt),eo=(embs.get(humanNat+'>'+nid)||0)>gt;
       return `<button data-o="truce" ${tl>0?'disabled':''}>${tl>0?'🕊 Cessar-fogo · restam '+Math.floor(tl/60)+':'+String(tl%60).padStart(2,'0'):'🕊 Propor cessar-fogo (2 min)'}</button><button data-o="emb" ${eo||myGold<80?'disabled':''}>${eo?'⛔ Embargo ativo':'⛔ Impor embargo (80 ouro)'}</button>`})()));
   cmenu.style.display='block';
@@ -1867,7 +1867,7 @@ function renderDip(){const el=$('#dipbody');if(!el||!humanNat)return;const me0=h
   const pc=mine(pacts).map(([k,e])=>{const[a,b]=k.split(',').map(Number);return row(other(a,b),'⏳ '+fmtT(e-gt))});
   const tc=mine(truces).filter(([k,e])=>e>gt).map(([k,e])=>{const[a,b]=k.split(',').map(Number);return row(other(a,b),'⏳ '+fmtT(e-gt))});
   const eo=[],ei=[];for(const[k,e]of embs){const[f,t]=k.split('>').map(Number);if(e<=gt)continue;if(f===me0)eo.push(row(t,'⏳ '+fmtT(e-gt)));else if(t===me0)ei.push(row(f,'⏳ '+fmtT(e-gt)))}
-  el.innerHTML=sec('🤝 ALIANÇAS',al)+sec('📜 PACTOS DE NÃO AGRESSÃO',pc)+sec('🕊 CESSAR-FOGO',tc)+sec('🚫 EMBARGOS QUE VOCÊ IMPÔS',eo)+sec('⛔ EMBARGOS CONTRA VOCÊ',ei);
+  el.innerHTML=sec('🤝 ALIANÇAS',al)+sec('🎁 PRESENTES ATIVOS',pc)+sec('🕊 CESSAR-FOGO',tc)+sec('🚫 EMBARGOS QUE VOCÊ IMPÔS',eo)+sec('⛔ EMBARGOS CONTRA VOCÊ',ei);
   el.querySelectorAll('.dr').forEach(d=>d.onclick=e=>{const id=+d.dataset.n;if(e.target.closest('button')){const b=e.target.closest('button').getBoundingClientRect();$('#dipov').style.display='none';showNatMenu(id,b.left,b.bottom);return}if(nations[id].secs.length){focusBox(natBox[id]);$('#dipov').style.display='none'}})}
 const toggleDip=()=>{const o=$('#dipov');if(o.style.display==='flex'){o.style.display='none';return}if(!humanNat)return;renderDip();o.style.display='flex'};
 $('#bdip').onclick=toggleDip;$('#dipclose').onclick=()=>{$('#dipov').style.display='none'};setInterval(()=>{if($('#dipov').style.display==='flex')renderDip()},1000);
