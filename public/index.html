@@ -61,7 +61,8 @@ body.tt-atlas .panel{background:rgba(40,30,23,.97);border-color:#8a7556}body.tt-
 .bsep{width:1px;align-self:stretch;background:#2b4a6c;flex:none}
 #bbuild{display:flex;gap:6px;align-items:center}#bbuild .row{display:contents}#bbuild div[style*="font-size:11px"]{display:none}#bbuild .hint{display:inline;color:#98aec6;font-size:12px}
 body.playing #tools{bottom:66px}body.playing #mini{bottom:112px}body.playing #chatbox,body.playing #gearbox{bottom:112px}body.playing #toasts{bottom:70px}
-@media(max-width:760px){#bbar{right:10px;bottom:calc(10px + env(safe-area-inset-bottom))}body.playing #tools{bottom:calc(66px + env(safe-area-inset-bottom))}}
+@media(max-width:760px){#bbar{right:10px;bottom:calc(10px + env(safe-area-inset-bottom))}body.playing #tools{bottom:calc(66px + env(safe-area-inset-bottom))}
+ body.playing #toasts{top:calc(60px + env(safe-area-inset-top))!important;bottom:auto!important}} /* avisos no topo: não cobrem a barra de botões */
 #hud{position:absolute;left:10px;top:10px;display:none;gap:14px;align-items:center;flex-wrap:wrap;max-width:calc(100% - 320px)}
 #hud b{color:#fff}.dot{width:12px;height:12px;border-radius:50%;display:inline-block;border:2px solid #fff;vertical-align:-1px;margin-right:6px}
 #hud .st{font-size:13px;color:#9db4cd}
@@ -124,6 +125,12 @@ input[type=range]{width:100%}
 #rooms{display:flex;flex-direction:column;gap:6px;max-height:60vh;overflow:auto}
 #rfilt{display:flex;flex-direction:column;gap:8px}#rfilt .rfr{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}#rfilt label{display:flex;align-items:center;gap:6px;font-size:12px;color:#98aec6}#rfilt input[type=number]{width:62px;padding:6px 8px}#rfilt select{padding:6px 8px;background:#0b1a2b;color:#e6eef8;border:1px solid #1f3a58;border-radius:8px;font:inherit;font-size:12px}body.light #rfilt select{background:#fff;color:#14263a;border-color:#a9c2db}#rfilt #rclear{padding:6px 12px;font-size:12px;margin-left:auto}
 body.light #rfilt label{color:#4a6580}
+#tut{position:absolute;left:50%;top:58px;transform:translateX(-50%);z-index:8;width:min(460px,92vw);padding:12px 14px;background:#0b1a2bf5;border:2px solid #ffd84a;border-radius:12px;color:#e6eef8;font-size:14px;box-shadow:0 10px 40px #000a;display:none}
+#tut b{color:#ffd84a}#tut .tutbar{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:11px;color:#9db4cd}#tut button{padding:3px 10px;font-size:12px}
+#tut.ok{border-color:#5be38a}body.light #tut{background:#f4f8fcf5;color:#14263a}
+#keyhint{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:5;display:none;align-items:center;gap:6px;padding:5px 10px;font-size:11.5px;color:#9db4cd;background:#0b1a2bd9;border:1px solid #1f3a58;border-radius:999px;white-space:nowrap;pointer-events:auto}
+#keyhint b{color:#fff;background:#1c3550;border-radius:4px;padding:1px 5px}#keyhint i{opacity:.4;font-style:normal}#keyhint button{padding:0 6px;font-size:11px;border-radius:999px}
+body.light #keyhint{background:#f4f8fcd9;border-color:#a9c2db;color:#4a6580}body.light #keyhint b{background:#dbe7f3;color:#14263a}
 #roomscard{width:min(1000px,96vw)}#mextra{justify-content:center;gap:10px;margin-top:6px}#mextra button{flex:0 1 220px}
 #rooms .room,#rooms .rhead{display:grid;grid-template-columns:minmax(140px,2.2fr) 78px 84px 78px 78px minmax(90px,1.3fr) 215px;align-items:center;gap:8px}
 #rooms .rhead{font-size:11px;letter-spacing:.06em;color:#98aec6;padding:0 10px;text-transform:uppercase}
@@ -575,7 +582,7 @@ body.lowfx :not(canvas){backdrop-filter:none!important;-webkit-backdrop-filter:n
     <div class="opt"><label>META DE VITÓRIA: <span id="goalv">40</span>% DO MUNDO</label><input type="range" id="goal" min="25" max="80" value="40"></div>
     <button id="create" style="padding:12px;font-size:16px">Criar sala</button>
   </div></div>
-  <div class="seg" id="mextra"><button id="showrank" class="alt">🏆 Ranking</button><button id="showhelp" class="alt">❓ Como jogar</button></div>
+  <div class="seg" id="mextra"><button id="showtut" class="alt">🎓 Tutorial (3 min)</button><button id="showrank" class="alt">🏆 Ranking</button><button id="showhelp" class="alt">❓ Como jogar</button></div>
   </div>
 </div>
 <button id="updbtn" style="display:none"></button>
@@ -598,6 +605,8 @@ body.lowfx :not(canvas){backdrop-filter:none!important;-webkit-backdrop-filter:n
 <h4>DESEMPENHO</h4><p>Em PC fraco, use gráficos Baixo (menu ou botões B/M/A no topo).</p>
 <button id="closehelp">Fechar</button></div></div>
 <div id="toasts"></div>
+<div id="tut" style="display:none"><div id="tuttxt"></div><div class="tutbar"><span id="tutstep"></span><button id="tutskip" class="alt">Pular tutorial</button></div></div>
+<div id="keyhint" style="display:none"><b>Q</b> pesquisa <i>·</i> <b>G</b> acordos <i>·</i> <b>M</b> mapa <i>·</i> <b>L</b> jogadores <i>·</i> <b>C</b> meu país <i>·</i> <b>1–0</b> % tropas <i>·</i> <b>R F P</b> construir <i>·</i> <b>Enter</b> chat <i>·</i> <b>H</b> ajuda <button id="keyx" class="alt" title="Esconder (reative em ⚙ Interface)">✕</button></div>
 <script>/* diagnóstico: mostra na tela se o script do jogo falhar (útil em PCs com navegador restrito/antivírus) */
 (function(){function box(t){var b=document.getElementById('diagbox');if(!b){b=document.createElement('div');b.id='diagbox';b.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;background:#7a1020;color:#fff;font:12px/1.4 monospace;padding:8px 10px;border-radius:6px;white-space:pre-wrap;user-select:text';document.body.appendChild(b)}b.textContent+=t+'\n'}
 window.addEventListener('error',function(e){box('ERRO: '+(e.message||'?')+(e.filename?' ('+e.filename.split('/').pop()+':'+e.lineno+')':''))});

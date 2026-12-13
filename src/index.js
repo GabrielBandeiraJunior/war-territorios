@@ -1,6 +1,7 @@
 import {DurableObject} from 'cloudflare:workers';
 import {Game} from './game.js';
 import {NAMES} from '../public/data.js';
+import {VER} from '../public/build.js';
 import {BUILD} from '../public/build.js';
 
 const MAXP=16,SELECT_TIME=20;
@@ -123,7 +124,7 @@ export class Room extends DurableObject{
   reportLobby(del,idle){
     if(!this.cfg||(this.dead&&!del))return;
     const stub=this.env.LOBBY.get(this.env.LOBBY.idFromName('main'));
-    const body=del?{id:this.cfg.id,del:1}:{id:this.cfg.id,name:this.cfg.name,players:this.connected(),max:MAXP,phase:this.phase,bots:this.cfg.bots,goal:this.cfg.goal,fog:!!this.cfg.fog,diff:this.cfg.diff,idle:idle?1:0,botsOnly:!!this.cfg.botsOnly,host:String(this.env.DEVICE||'').slice(0,24)};
+    const body=del?{id:this.cfg.id,del:1}:{id:this.cfg.id,name:this.cfg.name,players:this.connected(),max:MAXP,phase:this.phase,bots:this.cfg.bots,goal:this.cfg.goal,fog:!!this.cfg.fog,diff:this.cfg.diff,idle:idle?1:0,botsOnly:!!this.cfg.botsOnly,host:String(this.env.DEVICE||'').slice(0,24),ver:String(this.env.VERSION||VER||'').slice(0,12)};
     this.ctx.waitUntil(stub.fetch('https://lobby/update',{method:'POST',body:JSON.stringify(body)}).catch(()=>{}));
   }
   /* ----- mensagens do cliente ----- */

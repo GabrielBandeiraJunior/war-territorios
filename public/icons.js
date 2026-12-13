@@ -17,6 +17,18 @@ const BOMBER=[
   L('M48 30 C52 30 56 31 59 32 C56 33 52 34 48 34 Z','#33506b',null),
   L('M22 12 a2.6 2.6 0 1 0 .01 0 Z','#4b5663',null),L('M22 52 a2.6 2.6 0 1 0 .01 0 Z','#4b5663',null),
   L('M28 21 a2.4 2.4 0 1 0 .01 0 Z','#4b5663',null),L('M28 43 a2.4 2.4 0 1 0 .01 0 Z','#4b5663',null)];
+const SHIP=[ // navio de transporte visto de cima, proa para a direita (+x)
+  L('M2 22 H42 C53 22 60 28 63 32 C60 36 53 42 42 42 H2 Z','#4a5d73'),
+  L('M6 25 H41 C50 25 56 29 59 32 C56 35 50 39 41 39 H6 Z','#8fa0b3',null),
+  L('M10 27 H24 V37 H10 Z','#d7dee7'),L('M27 28 H34 V36 H27 Z','#c0392b',null),
+  L('M38 29 H44 V35 H38 Z','#6d7b8c',null),L('M2 28 H6 V36 H2 Z','#e6eaf0',null)];
+const PARAPLANE=[ // avião de transporte (paraquedistas): asa alta, 4 motores, cauda em T
+  L('M30 32 L24 2 L33 2 L42 32 Z','#6f8a5a'),L('M30 32 L24 62 L33 62 L42 32 Z','#6f8a5a'),
+  L('M7 29 L1 20 L8 20 L15 29 Z','#5d7649'),L('M7 35 L1 44 L8 44 L15 35 Z','#5d7649'),
+  L('M3 29 H48 C56 29 61 31 63 32 C61 33 56 35 48 35 H3 Z','#a9b88f'),
+  L('M44 30 C48 29.4 52 30 55 31.4 L55 32 H44 Z','#33506b',null),
+  L('M26 8 h5 v4 h-5 Z','#2b3440',null),L('M26 52 h5 v4 h-5 Z','#2b3440',null),L('M33 14 h4 v3 h-4 Z','#2b3440',null),L('M33 47 h4 v3 h-4 Z','#2b3440',null),
+  L('M12 30 H20 V34 H12 Z','#e8f0d8',null)];
 const SPY=[
   L('M30 31 L25 5 L30 5 L40 31 Z','#7aa6c8'),L('M30 33 L25 59 L30 59 L40 33 Z','#7aa6c8'),
   L('M6 31 L1 22 L6 22 L14 31 Z','#6592b4'),L('M6 33 L1 42 L6 42 L14 33 Z','#6592b4'),
@@ -63,7 +75,7 @@ const AIR=[
   {...L('M32 30 L12 3 L21 3 L47 30 Z','#c5ced9'),t:[.62,0,0,.62,0,16]},
   {...L('M5 29 H46 C55 29 60 31 63 32 C60 33 55 35 46 35 H5 Z','#c5ced9'),t:[.62,0,0,.62,0,16]},
   {...L('M32 34 L12 61 L21 61 L47 34 Z','#c5ced9'),t:[.62,0,0,.62,0,16]}];
-export const ICONS={missile:MISSILE,bomber:BOMBER,spy:SPY,fab:FAB,uni:UNI,fort:FORT,port:PORT,rail:RAIL,silo:SILO,aa:AA,radar:RADAR,air:AIR};
+export const ICONS={missile:MISSILE,bomber:BOMBER,ship:SHIP,para:PARAPLANE,spy:SPY,fab:FAB,uni:UNI,fort:FORT,port:PORT,rail:RAIL,silo:SILO,aa:AA,radar:RADAR,air:AIR};
 const cache=new Map(),paths=new Map();
 const P2=d=>{let p=paths.get(d);if(!p){p=new Path2D(d);paths.set(d,p)}return p};
 function paint(g,name){

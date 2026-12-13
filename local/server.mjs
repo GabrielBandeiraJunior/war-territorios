@@ -32,7 +32,7 @@ function ns(Cls,disk){const inst=new Map();
   const get=name=>{let o=inst.get(name);if(!o){o=new Cls({storage:disk?storage:memStorage(),waitUntil:p=>{Promise.resolve(p).catch(()=>{})},blockConcurrencyWhile:fn=>Promise.resolve().then(fn)},env);inst.set(name,o)}return o};
   if(!disk)setInterval(()=>{const now=Date.now();for(const[k,o]of inst){const idle=o.idleSince=o.connected&&o.connected()===0?(o.idleSince||now):0;if(idle&&now-idle>(o.players&&o.players.size?30*60000:2*60000)){try{o.stopTimer&&o.stopTimer();o.reportLobby&&o.reportLobby(true)}catch{}inst.delete(k)}}},30000).unref();
   return{del:id=>{const o=inst.get(id);if(!o||!o.cfg)return false;try{o.shutdown&&o.shutdown()}catch{}inst.delete(id);return true},idFromName:n=>n,count:()=>inst.size,has:id=>inst.has(id),ids:()=>[...inst.keys()],get:id=>({fetch:(u,init)=>get(id).fetch(u instanceof Request?u:new Request(u,init))})}}
-env.ROOM=ns(Room);env.LOBBY=ns(Lobby,true);env.DEVICE=String(os.hostname()||'PC').replace(/[^\w .-]/g,'').slice(0,24)||'PC'; // nome do dispositivo que hospeda (aparece na lista de salas)
+env.ROOM=ns(Room);env.LOBBY=ns(Lobby,true);env.VERSION=VERSION;env.DEVICE=String(os.hostname()||'PC').replace(/[^\w .-]/g,'').slice(0,24)||'PC'; // nome do dispositivo que hospeda (aparece na lista de salas)
 
 /* ---- endereços para os amigos ---- */
 function addrs(){const out=[];
@@ -65,7 +65,7 @@ async function peerRooms(){
   await Promise.all([...peers.values()].map(async p=>{try{
     const r=await fetch('http://'+p.ip+':'+p.port+'/api/rooms?own=1',{signal:AbortSignal.timeout(1500)});if(!r.ok)return;
     const l=await r.json();if(!Array.isArray(l))return;
-    for(const x of l.slice(0,20))if(x&&/^[a-z0-9]{3,12}$/.test(x.id))out.push({id:x.id,name:String(x.name||'').slice(0,24),players:x.players|0,max:x.max|0,phase:String(x.phase||'').slice(0,8),bots:!!x.bots,goal:x.goal|0,fog:!!x.fog,diff:String(x.diff||'').slice(0,5),botsOnly:!!x.botsOnly,host:String(x.host||p.name||p.ip).slice(0,24),url:'http://'+p.ip+':'+p.port,t:0})
+    for(const x of l.slice(0,20))if(x&&/^[a-z0-9]{3,12}$/.test(x.id))out.push({id:x.id,name:String(x.name||'').slice(0,24),players:x.players|0,max:x.max|0,phase:String(x.phase||'').slice(0,8),bots:!!x.bots,goal:x.goal|0,fog:!!x.fog,diff:String(x.diff||'').slice(0,5),botsOnly:!!x.botsOnly,host:String(x.host||p.name||p.ip).slice(0,24),ver:String(x.ver||'').slice(0,12),url:'http://'+p.ip+':'+p.port,t:0})
   }catch{}}));
   peerCache={t:Date.now(),l:out};return out}
 

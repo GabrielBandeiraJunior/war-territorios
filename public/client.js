@@ -29,7 +29,10 @@ const SFX={
   boom:t=>{noise(t,.9,.5,900,60);tone(70,t,.7,'sine',.35,32)},
   launch:t=>{noise(t,.7,.22,300,2400);tone(180,t,.6,'sawtooth',.07,520)},
   tech:t=>[440,554,659,880].forEach((f,i)=>tone(f,t+i*.06,.22,'sine',.16)),
-  drum:t=>{tone(62,t,.3,'sine',.3,38);noise(t,.12,.08,500,200)}};
+  drum:t=>{tone(62,t,.3,'sine',.3,38);noise(t,.12,.08,500,200)},
+  para:t=>{tone(95,t,1.1,'sawtooth',.09,70);tone(142,t,1.1,'sawtooth',.05,105);noise(t,1.1,.1,500,1800)}, // avião de transporte passando (paraquedistas)
+  flak:t=>{[0,.11,.24].forEach(d=>{noise(t+d,.18,.3,2400,200);tone(120,t+d,.14,'square',.12,50)})}, // antiaéreo disparando
+  revolt:t=>{noise(t,.9,.16,1500,500);tone(62,t,.3,'sine',.3,38);tone(62,t+.32,.3,'sine',.3,38);[0,.2,.4].forEach(d=>tone(740,t+.5+d,.12,'square',.07))}}; // multidão + tambores + alerta
 function sfx(n){if(!AU.sfx)return;const now=performance.now();if(now-(AU.t[n]||0)<(n==='conquer'||n==='lost'?250:120))return;AU.t[n]=now;const c=auCtx();if(c)SFX[n](c.currentTime)}
 let _star=null;
 function starImg(){if(!_star){_star=document.createElement('canvas');_star.width=_star.height=64;const g=_star.getContext('2d');g.font='700 40px system-ui';g.textAlign='center';g.textBaseline='middle';g.lineWidth=6;g.strokeStyle='rgba(5,13,24,.9)';g.strokeText('★',32,34);g.fillStyle='#ffd84a';g.fillText('★',32,34)}return _star} // estrela da capital pré-renderizada (strokeText a cada quadro era caro)
@@ -85,7 +88,7 @@ const GOL=[
  ['trails','Rastros e setas das marchas e mísseis','Efeitos',[0,1,1,1]],['fx','Faíscas, fumaça e ondas de choque','Efeitos',[0,1,1,1]],['siegefx','Clarões nos combates','Efeitos',[0,1,1,1]],
  ['scars','Marcas e fumaça persistente das explosões','Efeitos',[0,1,1,1]],['fronts','Frentes de batalha pulsantes','Efeitos',[0,1,1,1]],
  ['flags','Bandeiras das nações','Interface',[1,1,1,1]],['alerts','Setas de alerta nas bordas da tela','Interface',[1,1,1,1]],['card','Cartão da nação ao passar o mouse','Interface',[1,1,1,1]],
- ['cursor','Cursor temático','Interface',[1,1,1,1]],['uianim','Animações da interface','Interface',[1,1,1,1]],['hires','Resolução total da tela (mais nítido, mais pesado)','Interface',[0,1,1,1]]];
+ ['keys','Legenda de atalhos na tela (só no PC)','Interface',[1,1,1,1]],['cursor','Cursor temático','Interface',[1,1,1,1]],['uianim','Animações da interface','Interface',[1,1,1,1]],['hires','Resolução total da tela (mais nítido, mais pesado)','Interface',[0,1,1,1]]];
 const GOV={};let GOO={};
 try{GOO=JSON.parse(localStorage.getItem('war_gopt')||'{}')||{};if(typeof GOO!=='object')GOO={};if(GOO.waves===undefined&&localStorage.getItem('war_waves')==='0')GOO.waves=false}catch{GOO={}}
 const GLV={baixo:0,medio:1,alto:2,ultra:3};
@@ -99,6 +102,7 @@ function goApply(k){try{
   else if(k==='prov'||k==='stripes'){if(k==='stripes'&&!GOV.stripes)for(const r of regions)r.stripe=false;if(worldReady&&fDisp){pixRow=0;mapDirty=true}}
   else if(k==='flags'){hideNatCard();if(phase!=='menu'){updRank();updHud()}}
   else if(k==='hires'){resize();if(worldReady){clampCam();camT=performance.now();snap=null;mapDirty=true}}
+  else if(k==='keys')updKeys();
   else if(k==='cursor'){themedCursor.c=null;cv.style.cursor=''}
   else if(k==='card')hideNatCard();
   else mapDirty=true}catch(e){console.warn('opção gráfica',k,e)}}
@@ -576,11 +580,13 @@ function flip(c,nid){const old=disp[c];if(old===nid)return;recFlip(c,nid);disp[c
 /* ---------- câmera / canvas ---------- */
 const cv=$('#c'),ctx=cv.getContext('2d'),mapC=document.createElement('canvas'),mctx=mapC.getContext('2d');
 let dpr=1,cw=0,ch=0,cam={x:0,y:0,k:1},snap=null,mapDirty=true,camT=0,lastRender=0,fitK=1;
-function resize(){cw=innerWidth;ch=innerHeight;dpr=GOV.hires?Math.min(GFX[gfx].dpr,devicePixelRatio||1):1;
+let lite=1;try{if(localStorage.getItem('war_lite')==='1')lite=.7}catch{} // modo leve automático: reduz a resolução quando nem o gráfico Baixo roda bem
+function resize(){cw=innerWidth;ch=innerHeight;dpr=(GOV.hires?Math.min(GFX[gfx].dpr,devicePixelRatio||1):1)*lite;
   for(const c of[cv,mapC]){c.width=Math.round(cw*dpr);c.height=Math.round(ch*dpr)}cv.style.width=cw+'px';cv.style.height=ch+'px';
   fitK=Math.min(cw/W,ch/H);mapDirty=true;if(!snap)fitWorld()}
 const minK=()=>fitK*GFX[gfx].minZ;
-function fitWorld(){cam.k=Math.max(fitK*.98,minK());cam.x=(cw-W*cam.k)/2;cam.y=(ch-H*cam.k)/2;camT=performance.now()}
+function fitWorld(){cam.k=Math.max(fitK*.98,minK(),(phase==='menu'||phase==='room')?ch/H:0); // menu/sala de espera: o mapa de fundo cobre a tela (sem repetir na vertical)
+  cam.x=(cw-W*cam.k)/2;cam.y=(ch-H*cam.k)/2;camT=performance.now()}
 function focusBox(b){const bw=b[2]-b[0]+1,bh=b[3]-b[1]+1;const k=Math.max(minK(),Math.min(14,Math.min(cw*.5/bw,ch*.55/bh)));
   cam.k=k;cam.x=cw/2-(b[0]+bw/2)*k-100;cam.y=ch/2-(b[1]+bh/2)*k;camT=performance.now()}
 function clampCam(){cam.k=Math.max(minK(),Math.min(45,cam.k));
@@ -853,11 +859,16 @@ function drawWorld(now){const atl=mapTheme==='atlas'||mapTheme==='terreno',CF=at
       [x,y,ang]=at(f);if(x<-20||y<-20||x>cw+20||y>ch+20)continue;
       const mine=m.nat===humanNat,rr=Math.max(mine?7:4,Math.min(mine?13:10,k*(mine?1.5:1.1)));ctx.beginPath();
       if(sp){for(let i=0;i<sp.p.length;i+=2){const X=(sp.p[i]+so)*k+cam.x,Y=sp.p[i+1]*k+cam.y;if(i)ctx.lineTo(X,Y);else ctx.moveTo(X,Y)}}else{ctx.moveTo(ax,ay);ctx.lineTo(bx,by)}
-      if(mine||GOV.trails){ctx.strokeStyle=mine?'rgba(255,216,74,.75)':'rgba(255,255,255,.35)';ctx.lineWidth=mine?2.5:1.5;ctx.setLineDash([6,5]);ctx.lineDashOffset=-now/45;ctx.stroke();ctx.setLineDash([]);ctx.lineDashOffset=0}
+      if(para&&(mine||b.nat===humanNat||GOV.trails)){ // paraquedistas: rota em linha cheia com brilho + mira no destino (vermelha se é um setor seu sob ataque)
+        const tg=b.nat===humanNat;ctx.save();ctx.lineCap='round';ctx.strokeStyle=tg?'rgba(255,80,60,.35)':'rgba(120,225,255,.3)';ctx.lineWidth=8;ctx.stroke();ctx.strokeStyle=tg?'#ff6a4a':mine?'#7be3ff':'rgba(255,255,255,.8)';ctx.lineWidth=2.6;ctx.setLineDash([12,7]);ctx.lineDashOffset=-now/30;ctx.stroke();ctx.setLineDash([]);ctx.restore();
+        const tx=bx,ty=by,pr=11+3*Math.sin(now/180);ctx.save();ctx.strokeStyle=tg?'#ff6a4a':'#7be3ff';ctx.lineWidth=2.2;ctx.beginPath();ctx.arc(tx,ty,pr,0,7);ctx.moveTo(tx-pr-5,ty);ctx.lineTo(tx-pr+5,ty);ctx.moveTo(tx+pr-5,ty);ctx.lineTo(tx+pr+5,ty);ctx.moveTo(tx,ty-pr-5);ctx.lineTo(tx,ty-pr+5);ctx.moveTo(tx,ty+pr-5);ctx.lineTo(tx,ty+pr+5);ctx.stroke();ctx.restore()}
+      else if(mine||GOV.trails){ctx.strokeStyle=mine?'rgba(255,216,74,.75)':'rgba(255,255,255,.35)';ctx.lineWidth=mine?2.5:1.5;ctx.setLineDash([6,5]);ctx.lineDashOffset=-now/45;ctx.stroke();ctx.setLineDash([]);ctx.lineDashOffset=0}
+      if(sp){ // navio: esteira de espuma atrás + casco rotacionado pela rota
+        ctx.save();ctx.lineCap='round';ctx.lineJoin='round';for(const[len,al,w]of[[.18,.22,1.9],[.1,.38,1.1],[.05,.55,.55]]){ctx.strokeStyle=`rgba(255,255,255,${al})`;ctx.lineWidth=rr*w;ctx.beginPath();for(let j=0;j<=8;j++){const q=at(Math.max(0,f-len*j/8));j?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])}ctx.stroke()}ctx.restore();drawIcon(ctx,'ship',x,y,Math.max(44,rr*4),ang)}
       if(GOV.trails){for(let j=1;j<=4;j++){const[tx,ty]=at(Math.max(0,f-.035*j));ctx.beginPath();ctx.arc(tx,ty,rr*(1-j*.17),0,7);ctx.globalAlpha=.36-j*.07;ctx.fillStyle=nations[m.nat].color;ctx.fill()}ctx.globalAlpha=1}
       if(GOV.trails&&(sp||Math.hypot(bx-ax,by-ay)>30)){ctx.save();ctx.translate(x,y);ctx.rotate(ang);ctx.beginPath();ctx.moveTo(rr+10,0);ctx.lineTo(rr+2,-5);ctx.lineTo(rr+2,5);ctx.closePath();ctx.fillStyle=mine?'#ffd84a':'rgba(255,255,255,.7)';ctx.fill();ctx.restore()} // seta: sentido da marcha
       ctx.beginPath();ctx.arc(x,y,rr,0,7);ctx.fillStyle=nations[m.nat].color;ctx.fill();ctx.lineWidth=mine?2.5:1.5;ctx.strokeStyle=mine?'#ffd84a':'#fff';ctx.stroke();
-      if(para){drawIcon(ctx,'bomber',x,y-rr-8,Math.max(20,rr*2.2),ang)} // paraquedistas: avião acima da tropa
+      if(para){ctx.save();ctx.shadowColor='rgba(255,255,255,.9)';ctx.shadowBlur=10;drawIcon(ctx,'para',x,y-rr-14,Math.max(48,rr*4.4),ang);ctx.restore();ctx.fillStyle='#fff';ctx.font=`${Math.max(14,rr*1.5)}px system-ui`;ctx.fillText('🪂',x+rr+10,y-rr-2)} // paraquedistas: avião de transporte bem visível acima da tropa
       if(rr>=6){ctx.fillStyle='#fff';ctx.font=`700 ${rr}px system-ui`;ctx.fillText(m.n,x,y+.5)}}}
     {const sr=inspectReg||selReg;if(sr&&sr.nat===humanNat&&(sr.silo||sr.aa||sr.radar||sr.air)){const R0=sr.silo?tkR(humanNat,'m'):sr.air?AIR.R:sr.aa?tkR(humanNat,'a'):tkR(humanNat,'r');ctx.beginPath();ctx.arc(sr.cx*k+cam.x,sr.cy*k+cam.y,R0*k,0,7);ctx.setLineDash([8,6]);ctx.lineWidth=2;ctx.strokeStyle=sr.silo?'rgba(255,90,70,.8)':'rgba(80,190,255,.8)';ctx.stroke();ctx.setLineDash([]);ctx.fillStyle=sr.silo?'rgba(255,90,70,.07)':'rgba(80,190,255,.07)';ctx.fill()}}
     const tnow=performance.now();for(let i=missiles.length-1;i>=0;i--){const q=missiles[i],a=regions[q.f],b=regions[q.to],f=(tnow-q.t0)/1000/q.dur;
@@ -948,7 +959,7 @@ function labelFit(n){
       if(bd<1e18){res={fw,cx:bx+px+wi/2,cy:by+py+hi/2,lines:o.L,hh};break}}}
   n._lf=res;return res}
 function applyGfx(level,manual){
-  if(!GFX[level])return;gfx=level;if(manual){gfxAuto=false;GOO={};goSave();try{localStorage.setItem('war_gfx',level)}catch{}}goRecalc();goRender();
+  if(!GFX[level])return;gfx=level;if(manual){lite=1;try{localStorage.removeItem('war_lite')}catch{}gfxAuto=false;GOO={};goSave();try{localStorage.setItem('war_gfx',level)}catch{}}goRecalc();goRender();
   document.body.classList.toggle('lowfx',gfx==='baixo');document.querySelectorAll('.gfxseg button').forEach(b=>b.classList.toggle('on',b.dataset.g===gfx));
   const gs=document.querySelector('#gfxauto');if(gs)gs.textContent=gfxAuto?'(automático para o seu dispositivo)':'';
   resize();if(worldReady){clampCam();camT=performance.now()}
@@ -1029,7 +1040,7 @@ const allyExp=new Map(); // par "a,b" -> tempo de jogo em que a aliança expira
 const akey=(a,b)=>a<b?a+","+b:b+","+a;
 
 /* ---------- rede ---------- */
-const send=o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))};
+const send=o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o));if(TUT)tutSeen(o)};
 let sendMode='pct',sendQty=0,sendSel=-1;try{sendMode=localStorage.getItem('war_smode')==='qty'?'qty':'pct'}catch{}
 function setSendMode(m){sendMode=m==='qty'?'qty':'pct';try{localStorage.setItem('war_smode',sendMode)}catch{}document.body.classList.toggle('sm-qty',sendMode==='qty');document.querySelectorAll('#smode button').forEach(b=>b.classList.toggle('on',b.dataset.sm===sendMode));sendSel=-1;updSendN()}
 const sendTroops=(a,b,p)=>{
@@ -1082,6 +1093,9 @@ function handle(m){
       if(np==='play'&&phase!=='play'&&phase!=='over'){startPlayUI()}
       else if(np==='room'||np==='select'){if(phase==='play'||phase==='over'){/* nova partida chega via init */}else phase=np}
       if(m.phase==='select'||m.phase==='lobby')updRoomBar();
+      if(TUT&&TUT.auto&&isHost){ // tutorial: monta a partida sozinho (Brasil, nações neutras)
+        if(m.phase==='lobby'&&!TUT.s1){TUT.s1=1;send({t:'start'})}
+        else if(m.phase==='select'){if(!humanNat){const b=nations.find(n=>n&&n.name==='Brasil');if(b&&!TUT.s2){TUT.s2=1;send({t:'pick',nat:b.id})}}else if(!TUT.s3){TUT.s3=1;send({t:'skip'})}}}
       if(phase==='play'){updHud();pauseBtnUpd();saveMark()}
       break}
     case 'go':startPlayUI();break;
@@ -1098,7 +1112,7 @@ function handle(m){
     case 'd':{
       gt=m.gt;
       if(m.r)for(const e of m.r)applyReg(e,false);
-      if(m.mk)for(const[id,from,to,n,nat,dur,k]of m.mk){marches.push({id,from,to,n,nat,t:0,dur,k});
+      if(m.mk)for(const[id,from,to,n,nat,dur,k]of m.mk){marches.push({id,from,to,n,nat,t:0,dur,k});if(k==='p'&&humanNat&&(nat===humanNat||regions[to]&&regions[to].nat===humanNat))sfx('para');
         if(humanNat&&nat!==humanNat&&regions[to]&&regions[to].nat===humanNat&&!allied(nat,humanNat)){const t=performance.now();if(t-(chat.at||0)>4000){chat.at=t;sfx('alarm');toast(`⚠ <b>${nations[nat].name}</b> está atacando <b>${rn(regions[to])}</b> (${n} tropas)!`)}}}
       if(m.ar){const s=new Set(m.ar);for(const x of marches)if(s.has(x.id)){const b=regions[x.to];if(b&&x.nat!==b.nat&&!allied(x.nat,b.nat))markFight(b.id);if(b&&nations[x.nat]&&visible(b))spark(b.cx,b.cy,nations[x.nat].color,6,2.2,.6)}marches=marches.filter(x=>!s.has(x.id))}
       if(m.pp)for(const[i,v]of m.pp){const r=regions[i];r.pop=v/100;r.pf=pfOf(r.pop)}
@@ -1110,8 +1124,8 @@ function handle(m){
     case 'chathist':chat.log=chat.log.filter(x=>x.c!=='all');for(const x of m.h)chat.log.unshift(x);chat.log.sort((a,b)=>a.ts-b.ts);if(chat.open)chRender();break;
     case 'ms':{if(regions[m.f]&&regions[m.f].nat===humanNat)sfx('launch');if(regions[m.to]&&regions[m.to].nat===humanNat&&m.nat!==humanNat&&m.k!=='s'){sfx('alarm');toast(`${m.k==='b'?'✈ Bombardeiro':'🚀 Míssil'} a caminho de <b>${rn(regions[m.to])}</b>!`)}missiles.push({k:m.k||'m',f:m.f,to:m.to,nat:m.nat,dur:m.dur,hit:m.hit,t0:performance.now()});if(m.nat===humanNat&&!m.k)regions[m.f].cd=gt+25;if(m.nat===humanNat)sfx('conquer');break}
     case 'tr':{const f=nations[m.from];addProp('tr'+m.id,m.from,`${f.name} propõe uma troca`,40,[['Ver',()=>openTrade(m.from,m),true],['Recusar',()=>send({t:'trn',id:m.id})]]);break}
-    case 'lg':{const mg=/Saque em .*?\+(\d+) de ouro/.exec(m.x||'');if(mg)goldPop(+mg[1])}log(m.x);if(m.x.startsWith('★')&&humanNat&&m.x.includes(nations[humanNat].name))sfx('capital');break;
-    case 'rv':{const r=regions[m.r];if(r){toast(`🔥 <b>Revolta</b> em ${rn(r)}! Retome o setor com tropas vizinhas.`);ring(r.cx,r.cy,'#ff5a4a',7);sfx('capital')}break}
+    case 'lg':{const mg=/Saque em .*?\+(\d+) de ouro/.exec(m.x||'');if(mg)goldPop(+mg[1])}log(m.x);if(m.x.startsWith('🪂')&&m.x.includes('Antiaéreo'))sfx('flak');if(m.x.startsWith('★')&&humanNat&&m.x.includes(nations[humanNat].name))sfx('capital');break;
+    case 'rv':{const r=regions[m.r];if(r){toast(`🔥 <b>Revolta</b> em ${rn(r)}! Retome o setor com tropas vizinhas.`);ring(r.cx,r.cy,'#ff5a4a',7);sfx('revolt')}break}
     case 'tc':{if(m.v){dropProp('truce'+m.a);dropProp('truce'+m.b)}if(m.v)truces.set(akey(m.a,m.b),m.e);else truces.delete(akey(m.a,m.b));updRank();break}
     case 'pc':{if(m.v)pacts.set(akey(m.a,m.b),m.e);else pacts.delete(akey(m.a,m.b));break}
     case 'eb':{if(m.v)embs.set(m.from+'>'+m.to,m.e);else embs.delete(m.from+'>'+m.to);break}
@@ -1121,7 +1135,7 @@ function handle(m){
       showStats(m.stats||[],'loststats');$('#loststats').style.display='none';
       $('#lost').style.display='flex';break}
     case 'end':{
-      phase='over';saveDrop(cfg.id);setPaused(false);const mine=humanNat&&m.win.includes(humanNat);if(humanNat)sfx(mine?'win':'lose');
+      phase='over';updKeys();saveDrop(cfg.id);setPaused(false);const mine=humanNat&&m.win.includes(humanNat);if(humanNat)sfx(mine?'win':'lose');
       $('#endmsg').textContent=humanNat?(mine?'VITÓRIA':'DERROTA'):'FIM DE JOGO';
       $('#endsub').textContent=`${m.names[0]}${m.names.length>1?' e aliados':''} dominou ${(m.pct*100).toFixed(0)}% do mundo.`;
       showStats(m.stats||[]);podium();replayInit();
@@ -1155,11 +1169,14 @@ function showStats(st,target){
   drawEndViz(el);
 }
 function startPlayUI(){
-  phase='play';setPaused(paused);document.body.classList.add('playing');$('#bbar').style.display='flex';$('#selbar').style.display='none';$('#hud').style.display='flex';$('#side').style.display='flex';
+  phase='play';updKeys();if(TUT&&TUT.auto){TUT.auto=0;tutShow(0)}setPaused(paused);document.body.classList.add('playing');$('#bbar').style.display='flex';$('#selbar').style.display='none';$('#hud').style.display='flex';$('#side').style.display='flex';
   if(humanNat&&nations[humanNat].secs.length)focusBox(natBox[humanNat]);
   inspectReg=humanNat?nations[humanNat].secs[0]:null;selReg=null;mapDirty=true;updHud();
   log(humanNat?`Você comanda ${nations[humanNat].name}. Bom jogo!`:'Você é espectador: a partida já começou, então só dá para assistir.');
 }
+const TOUCH=matchMedia('(pointer:coarse)').matches; // celular/tablet: sem dicas de teclado/mouse
+function updKeys(){const e=document.getElementById('keyhint');if(e)e.style.display=(!TOUCH&&GOV.keys&&phase==='play'&&innerWidth>=1150)?'flex':'none'} // legenda de atalhos: só no PC, só em jogo
+addEventListener('resize',updKeys);document.addEventListener('click',e=>{if(e.target&&e.target.id==='keyx')setGO('keys',false)});
 const perf={t0:0,n:0,done:false};
 function frame(now){
   if(props.size&&now-propT>400){propT=now;tickProps()}
@@ -1167,7 +1184,8 @@ function frame(now){
   if(phase==='play'&&!perf.done&&!document.hidden){if(!perf.t0)perf.t0=now+2500; // ignora os 2,5 s iniciais (carregamento)
     if(now>=perf.t0){if(!perf.s){perf.s=now;perf.n=0}perf.n++;const el=(now-perf.s)/1000;
       if(el>(gfxAuto?4:7)){const fps=perf.n/el,nx=gfx==='ultra'?'alto':gfx==='alto'?'medio':'baixo',nm=nx==='alto'?'altos':nx==='medio'?'médios':'baixos';perf.s=0;
-        if(fps<(gfxAuto?20:22)&&gfx!=='baixo'){
+        if(gfxAuto&&gfx==='baixo'&&fps<14&&lite>.6){lite=lite>.75?.7:.6;try{localStorage.setItem('war_lite','1')}catch{}resize();if(worldReady){clampCam();camT=performance.now();mapDirty=true}perf.t0=performance.now()+2500;toast(`Seu PC estava a ${fps.toFixed(0)} fps: ativei o <b>modo leve</b> (menos resolução). Para voltar ao normal, escolha outra qualidade em ⚙.`)}
+        else if(fps<(gfxAuto?20:22)&&gfx!=='baixo'){
           if(gfxAuto){applyGfx(nx,false);perf.t0=performance.now()+2500;toast(`Seu PC estava a ${fps.toFixed(0)} fps: ajustei os gráficos para ${nm}. Mude em ⚙ se quiser.`)} // automático: já baixa sozinho e reavalia
           else{perf.done=true;toast(`Desempenho baixo (${fps.toFixed(0)} fps). Usar gráficos ${nm}?`,[['Sim',()=>applyGfx(nx,true)],['Não',()=>{}]])}}
         else perf.done=true}}}
@@ -1319,6 +1337,8 @@ function openTrade(other,incoming){
 tdlg.addEventListener('pointerdown',e=>{if(e.target===tdlg)tdlg.style.display='none'});
 /* ---------- menu / salas ---------- */
 let roomTimer=null;
+const mm=v=>String(v||'').split('.').slice(0,2).join('.');
+function verTag(r){if(!r.ver)return'';const diff=VER&&mm(r.ver)!==mm(VER);return` · <span title="${diff?(r.url?'Servidor de outro PC em versão diferente da sua: o jogo carrega a versão dele.':'Sala criada numa versão diferente da sua: pode haver diferenças.'):'Versão da sala'}" style="${diff?'color:#ffd84a':''}">${diff?'⚠ ':''}v${chEsc(r.ver)}</span>`}
 const DIFFN={easy:'Fácil',med:'Médio',hard:'Difícil'};
 let ROOMS=[];
 const RF={q:'',min:null,max:null,diff:'',bots:'',fog:''}; // filtros da lista de salas (só no navegador)
@@ -1336,7 +1356,7 @@ function renderRooms(){
     const canClose=!!(SRV&&SRV.local)&&/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
     const row=r=>{const ph=r.phase==='play'?'em jogo':r.phase==='over'?'terminou':'aguardando',bots=r.botsOnly?'só bots':r.bots?'sim':'não',df=r.bots||r.botsOnly?(DIFFN[r.diff]||'Médio'):'—';
       const host=r.url?chEsc(r.host||'rede local'):r.host?chEsc(r.host)+' (este PC)':'Servidor online';
-      return `<div class="room"><div class="tt"><b>${chEsc(r.name)}</b><small>${chEsc(r.id)} · ${ph} · meta ${r.goal|0}%</small></div><div data-l="Jogadores">${r.players}/${r.max}</div><div data-l="Dificuldade">${df}</div><div data-l="Bots">${bots}</div><div data-l="Névoa">${r.fog?'ligada':'desligada'}</div><div data-l="Dispositivo" class="${r.url?'lan':''}" title="${host}">${r.url?'🖥 ':'☁ '}${host}</div><div class="rb">${canClose&&!r.url?`<button class="alt" data-x="${chEsc(r.id)}" title="Fechar esta sala (desconecta todos)">Fechar</button>`:''}<button data-j="${chEsc(r.id)}"${r.url?` data-u="${chEsc(r.url)}"`:''}>Entrar</button><button class="alt" data-s="${chEsc(r.id)}"${r.url?` data-u="${chEsc(r.url)}"`:''} title="Assistir sem jogar">Espectar</button></div></div>`};
+      return `<div class="room"><div class="tt"><b>${chEsc(r.name)}</b><small>${chEsc(r.id)} · ${ph} · meta ${r.goal|0}%${verTag(r)}</small></div><div data-l="Jogadores">${r.players}/${r.max}</div><div data-l="Dificuldade">${df}</div><div data-l="Bots">${bots}</div><div data-l="Névoa">${r.fog?'ligada':'desligada'}</div><div data-l="Dispositivo" class="${r.url?'lan':''}" title="${host}">${r.url?'🖥 ':'☁ '}${host}</div><div class="rb">${canClose&&!r.url?`<button class="alt" data-x="${chEsc(r.id)}" title="Fechar esta sala (desconecta todos)">Fechar</button>`:''}<button data-j="${chEsc(r.id)}"${r.url?` data-u="${chEsc(r.url)}"`:''}>Entrar</button><button class="alt" data-s="${chEsc(r.id)}"${r.url?` data-u="${chEsc(r.url)}"`:''} title="Assistir sem jogar">Espectar</button></div></div>`};
     $('#rooms').innerHTML=l.length?'<div class="rhead"><div>Sala</div><div>Jogadores</div><div>Bots: nível</div><div>Bots</div><div>Névoa</div><div>Dispositivo</div><div></div></div>'+l.map(row).join(''):`<div class="muted" style="font-size:13px">${all.length?'Nenhuma sala com esses filtros.':'Nenhuma sala aberta. Crie a primeira!'}</div>`;
     const go=(id,u,spec)=>{if(u&&/^http:\/\/\d{1,3}(\.\d{1,3}){3}:\d{2,5}$/.test(u)){let nm='';try{nm=($('#pname').value||'').trim().slice(0,16)}catch{}location.href=u+'/?r='+encodeURIComponent(id)+'&go=1'+(spec?'&spec=1':'')+(nm?'&nm='+encodeURIComponent(nm):'')}else join(id,spec)};
     $('#rooms').querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{if(!confirm('Fechar esta sala? Todos os jogadores serão desconectados e a partida se perde.'))return;let ok=false;try{ok=(await fetch('/api/room/close?id='+encodeURIComponent(b.dataset.x),{method:'POST',headers:{'x-war':'1'}})).ok}catch{}if(!ok)toast('Não foi possível fechar esta sala (talvez ela rode em uma versão antiga do servidor: reinicie o WAR-Servidor).');saveDrop(b.dataset.x);refreshRooms()});
@@ -1393,8 +1413,8 @@ async function join(id,spec){
   openSock(id,spec,true);
   history.replaceState(null,'','/?r='+id);
 }
-async function createRoom(){
-  const body={name:$('#roomName').value,style:'pixels',bots:document.querySelector('#botSeg .on').dataset.b==='1',goal:+$('#goal').value,fog:document.querySelector('#fogSeg .on').dataset.f==='1',botsOnly:document.querySelector('#modeSeg .on').dataset.m==='1',diff:document.querySelector('#diffSeg .on').dataset.d};
+async function createRoom(pre){
+  const body=pre?{style:'pixels',...pre}:{name:$('#roomName').value,style:'pixels',bots:document.querySelector('#botSeg .on').dataset.b==='1',goal:+$('#goal').value,fog:document.querySelector('#fogSeg .on').dataset.f==='1',botsOnly:document.querySelector('#modeSeg .on').dataset.m==='1',diff:document.querySelector('#diffSeg .on').dataset.d};
   $('#create').disabled=true;
   try{const rs=await fetch('/api/rooms',{method:'POST',body:JSON.stringify(body)});const r=await rs.json();if(!rs.ok||!r.id){toMenu(r.err||'Falha ao criar sala.');return}join(r.id)}catch{toMenu('Falha ao criar sala.')}
   $('#create').disabled=false;
@@ -1402,7 +1422,7 @@ async function createRoom(){
 function toMenu(msg){
   hideReconn();curSeed=null;
   if(ws){const s=ws;ws=null;try{s.onclose=null;s.close()}catch{}}
-  phase='menu';props.clear();renderProps();worldReady=false;queue=[];players=[];humanNat=0;snap=null;
+  phase='menu';updKeys();if(TUT)tutEnd();props.clear();renderProps();worldReady=false;queue=[];players=[];humanNat=0;snap=null;
   document.body.classList.remove('playing');for(const id of['#selbar','#hud','#side','#bbar'])$(id).style.display='none';
   paused=false;document.body.classList.remove('paused');$('#pausetag').style.display='none';if(viewMode!=='normal')setView('normal');showOverlay('menu');history.replaceState(null,'','/');$('#menumsg').textContent=msg||'';refreshRooms();
 }
@@ -1531,7 +1551,7 @@ function syncPct(){document.querySelectorAll('#pcts button').forEach(b=>b.classL
   document.querySelectorAll('#smode button').forEach(b=>b.onclick=()=>setSendMode(b.dataset.sm));setSendMode(sendMode);
   document.querySelectorAll('.wavesck').forEach(c=>{c.checked=GOV.waves;c.onchange=()=>setGO('waves',c.checked)})}
 function updSendN(){const e=$('#sendn');if(!e)return;const r=selReg&&humanNat&&selReg.nat===humanNat?selReg:null;
-  let t;if(multi.size>1&&selAll().length>1)t=`<b style="color:#fff">${selAll().length}</b> setores · ${sendMode==='qty'?'quantidade fixa':Math.round(pct*100)+'% de cada'}`;else if(!r)t='Selecione um setor seu (Ctrl+arrastar ou Shift+clique = vários)';else if(sendMode==='qty'){const mx=Math.floor(r.armies-1),sl=$('#sendr');if(sendSel!==r.id){sendSel=r.id;sendQty=Math.max(1,Math.floor(mx/2))}if(sendQty>mx)sendQty=Math.max(1,mx);
+  let t;if(multi.size>1&&selAll().length>1)t=`<b style="color:#fff">${selAll().length}</b> setores · ${sendMode==='qty'?'quantidade fixa':Math.round(pct*100)+'% de cada'}`;else if(!r)t=TOUCH?'Selecione um setor seu':'Selecione um setor seu (Ctrl+arrastar ou Shift+clique = vários)';else if(sendMode==='qty'){const mx=Math.floor(r.armies-1),sl=$('#sendr');if(sendSel!==r.id){sendSel=r.id;sendQty=Math.max(1,Math.floor(mx/2))}if(sendQty>mx)sendQty=Math.max(1,mx);
     sl.max=Math.max(1,mx);if(+sl.value!==sendQty)sl.value=sendQty;sl.disabled=mx<1;t=mx>=1?`Enviará <b style="color:#fff">${sendQty}</b> de ${Math.floor(r.armies)} tropas`:'Tropas insuficientes'}
   else{const n=Math.floor((r.armies-1)*pct);t=n>=1?`Enviará <b style="color:#fff">${n}</b> de ${Math.floor(r.armies)} tropas`:`Tropas insuficientes para ${Math.round(pct*100)}%`}
   if(e._t!==t){e._t=t;e.innerHTML=t}document.body.classList.toggle('selown',!!humanNat&&phase==='play')}
@@ -1542,7 +1562,7 @@ document.querySelectorAll('#diffSeg button').forEach(b=>b.onclick=()=>document.q
 document.querySelectorAll('#modeSeg button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#modeSeg button').forEach(x=>x.classList.toggle('on',x===b));const bo=b.dataset.m==='1';$('#goal').disabled=bo;if(bo){$('#goal').value=80;$('#goalv').textContent='100'}else $('#goalv').textContent=$('#goal').value});
 document.querySelectorAll('#botSeg button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#botSeg button').forEach(x=>x.classList.toggle('on',x===b))});
 $('#goal').oninput=()=>$('#goalv').textContent=$('#goal').value;
-$('#create').onclick=createRoom;$('#selgo').onclick=()=>send({t:'start'});$('#selskip').onclick=()=>send({t:'skip'});
+$('#create').onclick=()=>createRoom();$('#selgo').onclick=()=>send({t:'start'});$('#selskip').onclick=()=>send({t:'skip'});
 $('#lostspec').onclick=()=>{$('#lost').style.display='none';toast('Você está espectando a partida.')};
 $('#lostrep').onclick=()=>{const s=$('#loststats');s.style.display=s.style.display==='none'?'flex':'none';$('#lostrep').textContent=s.style.display==='none'?'📊 Ver relatório':'📊 Ocultar relatório'};
 $('#lostleave').onclick=()=>{$('#lost').style.display='none';toMenu()};
@@ -1614,6 +1634,23 @@ try{setTheme(localStorage.getItem('war_theme')==='light')}catch{}
 try{$('#pname').value=localStorage.getItem('war_name')||''}catch{}
 const qr=new URLSearchParams(location.search).get('r');
 resize();requestAnimationFrame(t=>{last=t;requestAnimationFrame(draw)});
+/* ---------- tutorial guiado (sala solo, nações neutras) ---------- */
+let TUT=null;
+const TUTS=[
+  ['Este é o <b>seu país</b> (a cor mais destacada). Os números nos setores são as <b>tropas</b>. Clique num setor <b>seu</b> para selecioná-lo.',()=>selReg&&selReg.nat===humanNat],
+  ['Agora <b>recrute</b> tropas: use o botão de recrutar na barra de baixo (custa ouro 💰). Quanto mais tropas, mais fundo você invade.',()=>TUT.did.recruit],
+  ['Hora de <b>atacar</b>: com seu setor selecionado, clique num setor <b>vizinho de outra cor</b>. Dica: 1 a 9 e 0 escolhem a porcentagem de tropas enviada.',()=>TUT.did.send],
+  ['Setores rendem ouro. <b>Construa</b>: selecione um setor seu e clique em <b>Fábrica</b> (mais ouro) ou <b>Fortaleza</b> (defesa) na barra de baixo.',()=>TUT.did.build],
+  ['Tecnologia: aperte <b>Q</b> (ou o botão <b>Pesquisa</b>) para ver mísseis, radar e antiaéreo. Pontos vêm de <b>universidades</b>.',()=>$('#resov').style.display==='flex'||TUT.did.res],
+  ['Aperte <b>M</b> para trocar o modo do mapa (terrenos, construções, crescimento das tropas). Ele ajuda a decidir onde atacar.',()=>viewMode!=='normal'||TUT.did.view],
+  ['Pronto! 🎉 Você vence ao dominar <b>40% do mundo</b>. <b>G</b> abre os acordos (alianças e trégua), <b>H</b> a ajuda completa. Boa sorte, comandante!',()=>false]];
+function tutStart(){TUT={auto:1,step:0,did:{}};createRoom({name:'Tutorial',bots:false,goal:40,fog:false,diff:'easy'})}
+function tutSeen(o){if(!TUT||TUT.auto)return;const t=o&&o.t;if(t==='recruit')TUT.did.recruit=1;else if(t==='send')TUT.did.send=1;else if(t==='build')TUT.did.build=1}
+function tutShow(i){if(!TUT)return;TUT.step=i;const el=$('#tut');el.style.display='block';el.classList.remove('ok');$('#tuttxt').innerHTML=TUTS[i][0];$('#tutstep').textContent='Passo '+(i+1)+' de '+TUTS.length;$('#tutskip').textContent=i===TUTS.length-1?'Terminar':'Pular tutorial'}
+function tutEnd(){TUT=null;$('#tut').style.display='none'}
+setInterval(()=>{if(!TUT||TUT.auto||phase!=='play')return;const i=TUT.step;if(i>=TUTS.length-1||TUT.wait)return;let ok=false;try{ok=TUTS[i][1]()}catch{}
+  if(ok){TUT.wait=1;$('#tut').classList.add('ok');$('#tuttxt').innerHTML='✔ Muito bem!';setTimeout(()=>{if(TUT){TUT.wait=0;tutShow(i+1)}},1100)}},400);
+$('#showtut').onclick=tutStart;$('#tutskip').onclick=tutEnd;
 /* servidor hospedado num PC (WAR-Servidor.exe): mostra IP e porta para os amigos conectarem, por exemplo pelo Radmin VPN */
 let hostBase='';
 function copyText(t){let ok=false;try{if(navigator.clipboard){navigator.clipboard.writeText(t);ok=true}}catch{}
@@ -1624,6 +1661,8 @@ if(VER){const sv=document.createElement('div');sv.id='sitever';sv.textContent='v
 SINFO.then(j=>{if(!j||!j.local)return;
   const rad=j.addrs.filter(a=>a.kind==='radmin'),oth=j.addrs.filter(a=>a.kind!=='radmin'),main=rad[0]||oth[0];
   if(main)hostBase='http://'+main.ip+':'+j.port;
+  {const cb=$('#copy'),lw=cb.parentNode;cb.style.display='none'; // um botão de copiar link por endereço (Radmin / rede local), já com o IP certo
+   for(const a of[...rad,...oth]){const b=document.createElement('button');b.className='alt';b.style.cssText='padding:2px 8px;font-size:11px';b.textContent='Copiar link ('+(a.kind==='radmin'?'Radmin':a.name)+')';b.title='http://'+a.ip+':'+j.port;b.onclick=()=>copyText('http://'+a.ip+':'+j.port+'/?r='+cfg.id);lw.appendChild(b)}}
   const row=a=>'<div><b>IP</b> <span class="big">'+a.ip+'</span> &nbsp; <b>Porta</b> <span class="big">'+j.port+'</span> <button class="alt" data-cp="http://'+a.ip+':'+j.port+'" style="padding:2px 8px;font-size:11px">Copiar link</button></div>';
   $('#hostinfo').innerHTML='<details><summary style="cursor:pointer;font-weight:700"><b>🖥 Servidor hospedado neste PC</b> <span style="font-weight:400;opacity:.7">· endereços para convidar amigos (clique)</span></summary><div style="margin-top:6px"></div>'+
     (rad.length?'<div><small>Amigos no <b>Radmin VPN</b> conectam por (navegador: http://IP:PORTA):</small></div>'+rad.map(row).join(''):'<div style="color:#ffd84a">Radmin VPN não detectado. Abra o Radmin, entre na rede e reinicie o servidor.</div>')+
