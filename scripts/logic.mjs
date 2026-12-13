@@ -1,4 +1,5 @@
-import {Game,COST,TECH,OCC,PACT} from '../src/game.js';
+import {Game,COST,TECH,OCC,PACT,PARA} from '../src/game.js';
+import {seaPath,seaAccess,wdx,W,H} from '../public/world.js';
 let bad=0;const t=(n,c,x='')=>{if(!c){bad++;console.log('✘',n,x)}};
 const mk=(s=3)=>{const g=new Game(s,{bots:false,goal:60},{emit(){},elim(){}});g.start();return g};
 const pair=g=>{for(const a of g.regions)for(const i of a.adj)if(g.regions[i].nat!==a.nat)return[a,g.regions[i]]};
@@ -35,4 +36,16 @@ const pair=g=>{for(const a of g.regions)for(const i of a.adj)if(g.regions[i].nat
 // 13 recuar
 {const g=mk(),[a,b]=pair(g);a.armies=200;g.sendTroops(a,b,.5);const n0=g.battles.find(x=>x.to===b.id).n;const before=a.armies;t('recuar volta tropas',g.retreat(a.nat,b.id)&&a.armies===before+n0&&!g.battles.some(x=>x.to===b.id&&x.nat===a.nat));t('recuar sem batalha falha',!g.retreat(a.nat,b.id));g.step(2)}
 {const g=mk(),[a,b]=pair(g);const nb=b.adj.map(i=>g.regions[i]).find(x=>x.nat===a.nat&&x.id!==a.id);if(nb){a.armies=200;g.sendTroops(a,b,.5);const n0=g.battles.find(x=>x.to===b.id).n,b0=nb.armies;g.retreat(a.nat,b.id,nb.id);t('recuar para setor escolhido',nb.armies===b0+n0,[b0,n0,nb.armies])}t('destino inválido cai na origem',(()=>{const g=mk(),[a,b]=pair(g);a.armies=200;g.sendTroops(a,b,.5);const n0=g.battles.find(x=>x.to===b.id).n,x0=a.armies;const far=g.regions.find(r=>r.nat===a.nat&&!b.adj.includes(r.id)&&r.id!==a.id);g.retreat(a.nat,b.id,far.id);return a.armies===x0+n0})())}
+// rotas marítimas e paraquedistas
+{const g=mk(),R=g.regions,reg=R.wg.reg,co=R.filter(r=>r.coastal),water=(x,y)=>{const ix=((Math.floor(x)%W)+W)%W,iy=Math.floor(y);return iy>=0&&iy<H&&reg[iy*W+ix]<0};
+ let ok=0,bad=0,sem=0;for(let k=0;k<30;k++){const a=co[(k*37)%co.length],b=co[(k*91+13)%co.length];if(a===b||a.adj.includes(b.id)||!seaAccess(R,a,b))continue;const sp=seaPath(R,a,b);if(!sp){sem++;continue}ok++;
+  for(let i=2;i<sp.p.length;i+=2){const n=Math.ceil(Math.hypot(sp.p[i]-sp.p[i-2],sp.p[i+1]-sp.p[i-1])*4);for(let s=0;s<=n;s++)if(!water(sp.p[i-2]+(sp.p[i]-sp.p[i-2])*s/n,sp.p[i-1]+(sp.p[i+1]-sp.p[i-1])*s/n)){bad++;break}}}
+ t('rota maritima: existe quando ha agua ligando',ok>5&&sem===0,ok+' '+sem);t('rota maritima nunca atravessa terra',bad===0,bad);
+ const A=g.nations.find(n=>n&&n.alive&&n.secs.some(s=>s.coastal)).secs.find(s=>s.coastal),b=co.find(x=>x.nat!==A.nat&&!A.adj.includes(x.id)&&seaAccess(R,A,x));A.armies=100;A.port=false;
+ t('litoral sem porto: nao envia',g.sendTroops(A,b,.5)===false&&!g.marches.length);A.port=true;t('litoral com porto: envia por mar',g.sendTroops(A,b,.5)===true&&g.marches.length===1&&g.marches[0].k===undefined)}
+{const g=mk();let P=null,T=null;for(const a of g.regions){for(const d of g.regions)if(!d.coastal&&d.nat!==a.nat&&!a.adj.includes(d.id)&&Math.hypot(wdx(a.cx,d.cx),a.cy-d.cy)<=PARA.R){P=a;T=d;break}if(P)break}
+ P.armies=100;t('paraquedistas: sem aeroporto nao envia',g.sendTroops(P,T,.5)===false);P.air=true;t('paraquedistas: com aeroporto envia',g.sendTroops(P,T,.5)===true&&g.marches.at(-1).k==='p');
+ const far=g.regions.find(r=>!r.coastal&&r.nat!==P.nat&&Math.hypot(wdx(P.cx,r.cx),P.cy-r.cy)>PARA.R);t('paraquedistas: fora do alcance nao envia',g.sendTroops(P,far,.5)===false);
+ const co=g.regions.find(r=>r.coastal&&r.nat!==P.nat&&!P.adj.includes(r.id));t('paraquedistas nao atacam setor litoraneo',g.sendTroops(P,co,.5)===false);
+ const m=g.marches.at(-1),n0=m.n;const aa=g.regions.find(r=>r.nat===T.nat);aa.aa=true;aa.cx=T.cx;aa.cy=T.cy;m.t=999;g.step(.05);const got=g.battles.filter(x=>x.to===T.id).reduce((q,x)=>q+x.n,0)+(T.nat===P.nat?1:0);t('antiaereo abate parte dos paraquedistas',got<n0&&got>0,got+'/'+n0)}
 console.log(bad?`✘ ${bad}`:'✔ lógica ok');

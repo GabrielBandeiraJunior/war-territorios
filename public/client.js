@@ -5,7 +5,7 @@ import {drawIcon,iconImg,li} from './icons.js';
 {const ic=(el,n)=>{if(!el)return;for(const x of[...el.childNodes])if(x.nodeType===3&&x.textContent.trim()!=='?'||x.nodeType===3)x.remove();el.insertAdjacentHTML('afterbegin',li(n,18))};
  for(const[id,n]of Object.entries({btheme:'sun',bvm:'map',bmt:'palette',bplay:'users',bdip:'scroll',bchat:'chat',bgear:'sliders',bfull:'full',bhelp:'help',bzin:'plus',bzout:'minus'}))ic(document.getElementById(id),n);
  for(const[v,n]of Object.entries({normal:'map',terrain:'mountain',build:'build',troops:'chart'})){const b=document.querySelector('#vmodes [data-vm='+v+']');if(b){const t=b.textContent.replace(/^[^\wÀ-ú]+/,'').trim();b.innerHTML=li(n,15)+' '+t}}}
-import {W,H,genWorld,fbm,fineNations,linkOk as _linkOk,seaLink,reach as _reach,wdx,pfOf,TER} from './world.js';
+import {W,H,genWorld,fbm,fineNations,linkOk as _linkOk,seaLink,seaPath,seaPos,reach as _reach,wdx,pfOf,TER} from './world.js';
 /* ---------- áudio (sintetizado, sem arquivos) ---------- */
 const AU={ctx:null,master:null,sfx:true,mus:false,t:{},ch:0};
 try{AU.sfx=localStorage.getItem('war_sfx')!=='0';AU.mus=localStorage.getItem('war_mus')==='1'}catch{}
@@ -723,14 +723,17 @@ function drawWorld(now){const atl=mapTheme==='atlas'||mapTheme==='terreno',CF=at
   const k=cam.k;
   if(phase!=='select'||true){
     // marchas
-    for(const m of marches){const a=regions[m.from],b=regions[m.to],f=Math.min(1,m.t/m.dur),dxw=wdx(a.cx,b.cx),wrap=Math.abs(dxw)!==Math.abs(b.cx-a.cx); // wrap: rota pelo Pacífico (borda do mapa)
-      {const off=0;
-      const ax=a.cx*k+cam.x+off,ay=a.cy*k+cam.y,bx=ax+dxw*k,by=b.cy*k+cam.y,x=ax+(bx-ax)*f,y=ay+(by-ay)*f;if(x<-20||y<-20||x>cw+20||y>ch+20)continue;
-      const mine=m.nat===humanNat,rr=Math.max(mine?7:4,Math.min(mine?13:10,k*(mine?1.5:1.1)));ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);
+    for(const m of marches){const a=regions[m.from],b=regions[m.to],f=Math.min(1,m.t/m.dur),dxw=wdx(a.cx,b.cx),para=m.k==='p',sp=para||m.k==='a'||a.adj.includes(b.id)?null:seaPath(regions,a,b); // sp: rota real pela água (nunca corta terra); paraquedistas voam em linha reta
+      {const ax=a.cx*k+cam.x,ay=a.cy*k+cam.y,bx=ax+dxw*k,by=b.cy*k+cam.y,so=sp?Math.round((a.cx-sp.p[0])/W)*W:0, // so: desloca a rota para a cópia do mundo onde o setor de origem está
+      at=ff=>{if(sp){const q=seaPos(sp,ff);return[(q[0]+so)*k+cam.x,q[1]*k+cam.y,q[2]]}return[ax+(bx-ax)*ff,ay+(by-ay)*ff,Math.atan2(by-ay,bx-ax)]},
+      [x,y,ang]=at(f);if(x<-20||y<-20||x>cw+20||y>ch+20)continue;
+      const mine=m.nat===humanNat,rr=Math.max(mine?7:4,Math.min(mine?13:10,k*(mine?1.5:1.1)));ctx.beginPath();
+      if(sp){for(let i=0;i<sp.p.length;i+=2){const X=(sp.p[i]+so)*k+cam.x,Y=sp.p[i+1]*k+cam.y;if(i)ctx.lineTo(X,Y);else ctx.moveTo(X,Y)}}else{ctx.moveTo(ax,ay);ctx.lineTo(bx,by)}
       if(mine||GOV.trails){ctx.strokeStyle=mine?'rgba(255,216,74,.75)':'rgba(255,255,255,.35)';ctx.lineWidth=mine?2.5:1.5;ctx.setLineDash([6,5]);ctx.lineDashOffset=-now/45;ctx.stroke();ctx.setLineDash([]);ctx.lineDashOffset=0}
-      if(GOV.trails){for(let j=1;j<=4;j++){const fj=Math.max(0,f-.035*j),tx=ax+(bx-ax)*fj,ty=ay+(by-ay)*fj;ctx.beginPath();ctx.arc(tx,ty,rr*(1-j*.17),0,7);ctx.globalAlpha=.36-j*.07;ctx.fillStyle=nations[m.nat].color;ctx.fill()}ctx.globalAlpha=1}
-      if(GOV.trails&&Math.hypot(bx-ax,by-ay)>30){const ang=Math.atan2(by-ay,bx-ax);ctx.save();ctx.translate(x,y);ctx.rotate(ang);ctx.beginPath();ctx.moveTo(rr+10,0);ctx.lineTo(rr+2,-5);ctx.lineTo(rr+2,5);ctx.closePath();ctx.fillStyle=mine?'#ffd84a':'rgba(255,255,255,.7)';ctx.fill();ctx.restore()} // seta: sentido da marcha
+      if(GOV.trails){for(let j=1;j<=4;j++){const[tx,ty]=at(Math.max(0,f-.035*j));ctx.beginPath();ctx.arc(tx,ty,rr*(1-j*.17),0,7);ctx.globalAlpha=.36-j*.07;ctx.fillStyle=nations[m.nat].color;ctx.fill()}ctx.globalAlpha=1}
+      if(GOV.trails&&(sp||Math.hypot(bx-ax,by-ay)>30)){ctx.save();ctx.translate(x,y);ctx.rotate(ang);ctx.beginPath();ctx.moveTo(rr+10,0);ctx.lineTo(rr+2,-5);ctx.lineTo(rr+2,5);ctx.closePath();ctx.fillStyle=mine?'#ffd84a':'rgba(255,255,255,.7)';ctx.fill();ctx.restore()} // seta: sentido da marcha
       ctx.beginPath();ctx.arc(x,y,rr,0,7);ctx.fillStyle=nations[m.nat].color;ctx.fill();ctx.lineWidth=mine?2.5:1.5;ctx.strokeStyle=mine?'#ffd84a':'#fff';ctx.stroke();
+      if(para){drawIcon(ctx,'bomber',x,y-rr-8,Math.max(20,rr*2.2),ang)} // paraquedistas: avião acima da tropa
       if(rr>=6){ctx.fillStyle='#fff';ctx.font=`700 ${rr}px system-ui`;ctx.fillText(m.n,x,y+.5)}}}
     {const sr=inspectReg||selReg;if(sr&&sr.nat===humanNat&&(sr.silo||sr.aa||sr.radar||sr.air)){const R0=sr.silo?tkR(humanNat,'m'):sr.air?AIR.R:sr.aa?tkR(humanNat,'a'):tkR(humanNat,'r');ctx.beginPath();ctx.arc(sr.cx*k+cam.x,sr.cy*k+cam.y,R0*k,0,7);ctx.setLineDash([8,6]);ctx.lineWidth=2;ctx.strokeStyle=sr.silo?'rgba(255,90,70,.8)':'rgba(80,190,255,.8)';ctx.stroke();ctx.setLineDash([]);ctx.fillStyle=sr.silo?'rgba(255,90,70,.07)':'rgba(80,190,255,.07)';ctx.fill()}}
     const tnow=performance.now();for(let i=missiles.length-1;i>=0;i--){const q=missiles[i],a=regions[q.f],b=regions[q.to],f=(tnow-q.t0)/1000/q.dur;
@@ -836,7 +839,8 @@ function log(t){logs.push(t);if(logs.length>6)logs.shift();const el=$('#log');if
 function toast(msg,btns){const d=document.createElement('div');d.className='toast';d.innerHTML=`<span>${msg}</span>`;
   for(const[t,f]of btns||[]){const b=document.createElement('button');b.textContent=t;b.onclick=()=>{f();d.remove()};d.appendChild(b)}
   $('#toasts').appendChild(d);setTimeout(()=>d.remove(),btns?30000:4500)}
-const linkOk=(a,b)=>_linkOk(regions,a,b),reach=a=>_reach(regions,a);
+const paraOk=(a,b)=>!!(a.air&&!b.coastal&&b.nat!==a.nat&&!a.adj.includes(b.id)&&Math.hypot(wdx(a.cx,b.cx),a.cy-b.cy)<=AIR.R); // paraquedistas: do aeroporto a setor INTERIOR inimigo ao alcance
+const linkOk=(a,b)=>_linkOk(regions,a,b)||paraOk(a,b),reach=a=>{const l=_reach(regions,a);if(a.air)for(const b of regions)if(paraOk(a,b))l.push(b.id);return l};
 function setOwner(r,nid){
   const old=nations[r.nat];old.secs.splice(old.secs.indexOf(r),1);old.cells-=r.wc;
   r.nat=nid;const n=nations[nid];n.secs.push(r);n.cells+=r.wc;n.alive=true;if(!old.secs.length)old.alive=false;
@@ -959,7 +963,7 @@ function handle(m){
       gt=m.gt;for(const e of m.regs)applyReg(e,true);
       for(const n of nations)if(n)n.allies.clear();
       allyExp.clear();for(const[a,b,e]of m.al){nations[a].allies.add(b);nations[b].allies.add(a);allyExp.set(akey(a,b),e)}
-      marches=m.mk.map(([id,from,to,n,nat,left])=>({id,from,to,n,nat,t:0,dur:left}));
+      marches=m.mk.map(([id,from,to,n,nat,left,k])=>({id,from,to,n,nat,t:0,dur:left,k}));
       truces.clear();for(const[a,b,e]of m.tc||[])truces.set(akey(a,b),e);embs.clear();for(const[a,b,e]of m.eb||[])embs.set(a+'>'+b,e);
       myGold=m.g;myInc=m.inc;myRp=m.rp|0;if(m.tk)myTk=m.tk;if(m.techs)techs=m.techs;pacts.clear();for(const[a,b,e]of m.tr||[])pacts.set(akey(a,b),e);
       if(m.pp)m.pp.forEach((v,i)=>{regions[i].pop=v/100;regions[i].pf=pfOf(regions[i].pop)});
@@ -968,7 +972,7 @@ function handle(m){
     case 'd':{
       gt=m.gt;
       if(m.r)for(const e of m.r)applyReg(e,false);
-      if(m.mk)for(const[id,from,to,n,nat,dur]of m.mk){marches.push({id,from,to,n,nat,t:0,dur});
+      if(m.mk)for(const[id,from,to,n,nat,dur,k]of m.mk){marches.push({id,from,to,n,nat,t:0,dur,k});
         if(humanNat&&nat!==humanNat&&regions[to]&&regions[to].nat===humanNat&&!allied(nat,humanNat)){const t=performance.now();if(t-(chat.at||0)>4000){chat.at=t;sfx('alarm');toast(`⚠ <b>${nations[nat].name}</b> está atacando <b>${rn(regions[to])}</b> (${n} tropas)!`)}}}
       if(m.ar){const s=new Set(m.ar);for(const x of marches)if(s.has(x.id)){const b=regions[x.to];if(b&&x.nat!==b.nat&&!allied(x.nat,b.nat))markFight(b.id);if(b&&nations[x.nat]&&visible(b))spark(b.cx,b.cy,nations[x.nat].color,6,2.2,.6)}marches=marches.filter(x=>!s.has(x.id))}
       if(m.pp)for(const[i,v]of m.pp){const r=regions[i];r.pop=v/100;r.pf=pfOf(r.pop)}

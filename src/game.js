@@ -1,5 +1,5 @@
 // Simulação autoritativa (roda só no servidor).
-import {genWorld,W,H,SZ,linkOk,seaLink,reach,wdx,pfOf,TER} from '../public/world.js';
+import {genWorld,W,H,SZ,linkOk,seaLink,seaPath,reach,wdx,pfOf,TER} from '../public/world.js';
 export const DIFF={easy:{ally:false,dom:.5,iv:2,max:1,minDiff:5,ratio:.6,mis:0,prod:.85,build:.4},med:{ally:false,dom:1,iv:1,max:3,minDiff:2,ratio:.75,mis:1,prod:1,build:1},hard:{ally:true,dom:1.6,iv:.6,max:5,minDiff:1,ratio:.85,mis:1.6,prod:1.15,build:1}};
 export const COST={rail:40,fort:90,port:70,silo:120,aa:100,radar:80,air:110,fab:130,uni:150};
 export const ENC={mul:.6,max:2}; // enclaves: setor conquistado fora do bloco da capital rende 60%; bots limitam-se a 2 enclaves
@@ -15,6 +15,7 @@ export const REF={round:.012,bomb:.03,missile:.08,conq:.1,keep:.6,flee:.7,min:.1
 export const REV={rate:[1/45,1/130,0],assim:1800,indep:300,warn:.5,alert:.8,garr:.45,garrHalf:.75,fort:.65,ally:.3,cap:[18,.6,35,.8],calm:90,pacCost:50,pacCut:.4,rebArmy:8}; // revoltas (branch futuro): descontentamento/s por afinidade [longe, vizinho, natal]; assimilação em 30 min; independência após 5 min de revolta
 export const PACT={t:360,bonus:.1,max:3}; // acordo comercial: +10% de ouro para cada lado (até 3 acordos), dura 6 min
 export const AIR={R:55,spd:40,cd:12,cost:{b:60,s:25},chance:.7,spyDur:25,spyR:14,kill:.4,maxKill:25,max:6}; // aeroporto lança bombardeiros (b) e aviões espiões (s)
+export const PARA={R:AIR.R,spd:30,aa:.35,max:.9}; // paraquedistas: saem de um aeroporto até um setor INTERIOR inimigo (alcance R); antiaéreo na região abate aa+nível das tropas (máx. 90%)
 export const MISS={cost:40,R:60,AAR:30,cd:25,spd:25,chance:.8,max:4,win:60,radarR:35}; // míssil: custo, alcance máx. (células), alcance do antiaéreo, recarga do silo (s), velocidade, chance de abate
 export const RECRUIT={n:10,gold:3,opts:[10,50,100,500,1000,2000]}; // recrutamento: até 10 tropas por clique, 3 de ouro cada (sem teto por setor)
 const ROUND=.6,SIEGE_MAX=150,ALLY_TIME=600,TRADE_TTL=40,MAX_TRADE_REGS=40,MAX_TRADE_GOLD=1000000,TRUCE_TIME=120,EMB_TIME=120,EMB_COST=80,AID_CD=90,CAP_GOLD=1.2; // alianças duram 10 min de jogo e não podem ser rompidas
@@ -102,18 +103,23 @@ export class Game{
   sendTroops(a,b,p,abs){ // abs: quantidade exata de tropas (modo 'quantidade'); senão porcentagem
     const R=this.regions,n=abs!==undefined?Math.min(abs,Math.floor(a.armies-1)):Math.floor((a.armies-1)*p);if(!(n>=1)||!Number.isFinite(n))return false;
     if(a.rebel)return false; // setor em revolta não envia tropas
-    const reb=!!(b.rebel&&b.nat===a.nat); // retomar um setor seu em revolta é uma batalha
+    let rk=null;const reb=!!(b.rebel&&b.nat===a.nat); // retomar um setor seu em revolta é uma batalha
     if(b.nat===a.nat&&!reb){
       if(this.railConnected(a,b)){a.armies-=n;b.armies+=n;return true}
-      if(!linkOk(R,a,b))return false;
-    }else if(reb){if(!linkOk(R,a,b))return false}
-    else{if(!linkOk(R,a,b)||this.peace(a.nat,b.nat))return false;this.breakPact(a.nat,b.nat)}
+      rk=this.route(a,b,1);if(!rk)return false;
+    }else if(reb){rk=this.route(a,b,1);if(!rk)return false}
+    else{rk=this.route(a,b,1);if(!rk||this.peace(a.nat,b.nat))return false;this.breakPact(a.nat,b.nat)}
     if((b.nat!==a.nat||reb)&&a.adj.includes(b.id)){ // ataque a setor inimigo vizinho: a luta começa NA HORA, na fronteira (sem marchar até o centro)
       a.armies-=n;const ex=this.battles.find(x=>x.to===b.id&&x.nat===a.nat);if(ex)ex.n+=n;else this.battles.push({from:a.id,to:b.id,n,nat:a.nat,timer:ROUND});return true}
-    a.armies-=n;const dd=Math.hypot(wdx(a.cx,b.cx),a.cy-b.cy);
-    const m={id:this.mid++,from:a.id,to:b.id,n,nat:a.nat,t:0,dur:Math.max(.5,dd/((!a.adj.includes(b.id)?9:14)*TER[b.ter].mv))};
-    this.marches.push(m);this.mk.push([m.id,m.from,m.to,m.n,m.nat,+m.dur.toFixed(2)]);return true;
+    a.armies-=n;const air=rk==='air',sp=rk==='sea'?seaPath(R,a,b):null,dd=sp?sp.len:Math.hypot(wdx(a.cx,b.cx),a.cy-b.cy); // mar: o trajeto é a rota real pela água
+    const m={id:this.mid++,from:a.id,to:b.id,n,nat:a.nat,t:0,dur:Math.max(.5,air?dd/PARA.spd:dd/((sp?9:14)*TER[b.ter].mv))};if(air)m.k='p';
+    this.marches.push(m);this.mk.push([m.id,m.from,m.to,m.n,m.nat,+m.dur.toFixed(2),air?'p':0]);return true;
   }
+  // como as tropas chegam de a até b: 'land' (vizinhos), 'sea' (SÓ de um porto, por rota real na água), 'air' (paraquedistas: aeroporto -> setor INTERIOR inimigo ao alcance) ou null. warn: explica ao jogador por que não dá
+  route(a,b,warn){if(a.adj.includes(b.id))return'land';if(linkOk(this.regions,a,b))return seaPath(this.regions,a,b)?'sea':null;
+    if(a.air&&!b.coastal&&b.nat!==a.nat&&Math.hypot(wdx(a.cx,b.cx),a.cy-b.cy)<=PARA.R)return'air';
+    if(warn&&this.nations[a.nat].human)this.emit([a.nat],{t:'lg',x:'🚫 '+(b.coastal?(a.port&&a.coastal?'sem rota marítima até '+rn(b):'setor litorâneo: as tropas precisam sair de um porto (construa um porto em '+rn(a)+')'):(a.air?rn(b)+' está fora do alcance dos paraquedistas':rn(b)+' é interior: só por terra ou por paraquedistas (aeroporto)'))});
+    return null}
   retreat(nat,toId,destId){ // recuar: as tropas que atacam esse setor voltam para o setor de origem (ou um vizinho seu)
     const R=this.regions,to=R[toId];if(!to)return false;let back=0;
     for(let i=this.battles.length-1;i>=0;i--){const b=this.battles[i];if(b.to!==toId||b.nat!==nat||b.n<1)continue;
@@ -122,6 +128,8 @@ export class Game{
     if(back>0)this.emit([nat],{t:'lg',x:`Tropas recuaram de ${rn(to)} (${back})`});return back>0}
   arrive(m){
     const R=this.regions,a=R[m.from],r=R[m.to];this.ar.push(m.id);
+    if(m.k==='p'&&r.nat!==m.nat&&!this.allied(r.nat,m.nat)){const sh=this.shieldAt(r,r.nat);if(sh>=0){const loss=Math.min(m.n,Math.max(1,Math.round(m.n*Math.min(PARA.max,PARA.aa+sh)))); // antiaéreo abate parte dos paraquedistas na descida
+      m.n-=loss;this.emit([m.nat,r.nat],{t:'lg',x:'🪂 Antiaéreo de '+this.nations[r.nat].name+' abateu '+loss+' paraquedistas de '+this.nations[m.nat].name+' sobre '+rn(r)});if(m.n<1)return}}
     if(r.nat===m.nat&&!r.rebel){r.armies+=m.n;return}
     if(m.aid&&this.allied(r.nat,m.nat)){r.armies+=m.n;return}
     if(r.nat!==m.nat&&this.peace(r.nat,m.nat)){if(a.nat===m.nat)a.armies+=m.n;return}
@@ -255,7 +263,7 @@ export class Game{
     const hot=A.secs.filter(r=>r.sg||this.battles.some(b=>b.to===r.id)||r.adj.some(i=>!this.peace(R[i].nat,needy))),pool=hot.length?hot:A.secs;let tot=0;
     for(const s of src){let best=pool[0],bd=1e9;for(const d of pool){const dd=Math.hypot(wdx(s.cx,d.cx),s.cy-d.cy);if(dd<bd){bd=dd;best=d}}
       const n=Math.floor((s.armies-1)*.4);if(n<1)continue;s.armies-=n;tot+=n;
-      const m={id:this.mid++,from:s.id,to:best.id,n,nat:helper,t:0,dur:Math.max(.8,bd/14),aid:1};this.marches.push(m);this.mk.push([m.id,m.from,m.to,m.n,m.nat,+m.dur.toFixed(2)])}
+      const m={id:this.mid++,from:s.id,to:best.id,n,nat:helper,t:0,dur:Math.max(.8,bd/14),aid:1};this.marches.push(m);this.mk.push([m.id,m.from,m.to,m.n,m.nat,+m.dur.toFixed(2),'a'])}
     this.emit([helper,needy],{t:'lg',x:`Ajuda militar: ${H.name} enviou ${tot} tropas para ${A.name}`})}
   embargoed(a,b){const t=this.gt;return(this.emb.get(a*1000+b)||0)>t||(this.emb.get(b*1000+a)||0)>t}
   embargo(from,to){const F=this.nations[from],T=this.nations[to];
@@ -393,7 +401,7 @@ export class Game{
       return false};
     const diplo=()=>{if(!D.ally||this.settings.botsOnly||Math.random()>.1||n.allies.size>=2)return false;const nbr=new Set();for(const a of secs)for(const i of a.adj){const t=R[i].nat;if(t!==n.id&&!this.allied(t,n.id)&&this.nations[t].alive)nbr.add(t)}
       const arr=[...nbr].filter(t=>this.nations[t].cells>=n.cells*.6);if(!arr.length)return false;this.propose(n.id,arr[(Math.random()*arr.length)|0]);return true};
-    const acts=[attack,reinforce,builds,diplo,econ,()=>Math.random()<(this.settings.botsOnly?.5:.6*D.build)&&this.aiRecruit(n)];if(D.mis>0)acts.push(()=>this.aiMissile(n),()=>this.aiAir(n));
+    const acts=[attack,reinforce,builds,diplo,econ,()=>Math.random()<(this.settings.botsOnly?.5:.6*D.build)&&this.aiRecruit(n)];if(D.mis>0)acts.push(()=>this.aiMissile(n),()=>this.aiAir(n),()=>Math.random()<.15&&this.aiPara(n));
     if(!this.settings.botsOnly&&D.build>=1)acts.push(()=>Math.random()<.12*P.amph&&this.aiAmphibious(n)); // jogo normal: bots médio/difícil também tentam desembarques (menos que no modo só bots)
     if(this.settings.botsOnly){acts.push(()=>Math.random()<Math.min(1,(n.share>.5?1:.5)*P.amph)&&this.aiAmphibious(n),()=>{if(n.gold<COST.port||secs.some(x=>x.port))return false;const c=secs.find(x=>x.coastal);return !!(c&&this.build(c,'port'))})} // modo só bots: faz tudo que um jogador faz (construir, pesquisar, recrutar, mísseis, aviões, desembarque)
     // ataque tem prioridade na maioria das vezes; o resto vem em ordem aleatória. Para na primeira ação que der certo.
@@ -415,6 +423,10 @@ export class Game{
   // recruta tropas nas fronteiras (uma compra por decisão) para que alguém consiga romper o impasse e dominar tudo
   aiRecruit(n){const R=this.regions;if(n.gold<RECRUIT.n*RECRUIT.gold*1.5)return false;const pool=n.secs.filter(s=>s.port||s.adj.some(i=>R[i].nat!==n.id&&!this.peace(R[i].nat,n.id))),fr=(pool.length?pool:n.secs).slice().sort((x,y)=>y.armies-x.armies)[0];if(!fr)return false;
     return this.recruit(fr)}
+  aiPara(n){const R=this.regions;for(const a of n.secs){if(!a.air||a.rebel||a.armies<14)continue;let best=null,bs=-1e9; // paraquedistas: alvo interior inimigo ao alcance que ainda seja vencível depois da perda no antiaéreo
+    for(const d of R){if(d.coastal||d.nat===n.id||this.peace(d.nat,n.id)||a.adj.includes(d.id)||Math.hypot(wdx(a.cx,d.cx),a.cy-d.cy)>PARA.R)continue;if((a.armies-1)*.7*(1-PARA.aa)<=d.armies*(d.fort?1.5:1)*TER[d.ter].def+2)continue;
+      const sc=(d.cap?60:0)+(d.fab?40:0)+(d.uni?25:0)-d.armies;if(sc>bs){bs=sc;best=d}}
+    if(best&&this.sendTroops(a,best,.7))return true}return false}
   aiAmphibious(n){const R=this.regions;if(n.encN>=ENC.max&&Math.random()>.1)return false;
     const srcs=n.secs.filter(a=>a.port&&a.coastal&&a.armies>=14).sort((x,y)=>y.armies-x.armies).slice(0,3);if(!srcs.length)return false;
     for(const a of srcs){const cand=[];

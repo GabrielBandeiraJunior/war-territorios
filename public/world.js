@@ -156,12 +156,57 @@ export function genWorld(seed){
     for(const g of n.secs){b=[Math.min(b[0],g.box[0]),Math.min(b[1],g.box[1]),Math.max(b[2],g.box[2]),Math.max(b[3],g.box[3])]}natBox.push(b)}
   {const TG=terrainGrid();for(const g of regions){const c=[0,0,0,0,0];for(const i of g.cells)c[TG[i]]++;let b=0;for(let k=1;k<5;k++)if(c[k]>c[b])b=k;g.ter=b}}
   let cs=regions.length;for(const g of regions)cs=(cs*31+g.cells.length*7+g.adj.length+g.nat)%1000000007;
+  regions.wg={reg}; // grade de água (reg<0) usada nas rotas marítimas
   return{NN,NAMES,LAND,reg,disp,regions,nations,natBox,totalLand,cs};
 }
 export const pfOf=pop=>Math.max(.05,Math.min(2.4,Math.pow(pop/2.5,.7))); // fator de mobilização a partir da população (milhões)
 export const linkOk=(regions,a,b)=>{if(a.id===b.id)return false;if(a.adj.includes(b.id))return true;
-  for(const l of a.sea)if(l.to===b.id&&l.d<=BASE_R)return true;
-  return !!(a.port&&a.coastal&&b.coastal)}; // com porto, o alcance pelo mar é ilimitado (qualquer setor litorâneo do mundo)
+  return !!(a.port&&a.coastal&&b.coastal&&seaAccess(regions,a,b))}; // pelo mar SÓ saindo de um porto (sem porto não há travessia) e só se houver água ligando os dois litorais
 export const wdx=(ax,bx)=>{let d=bx-ax;if(d>W/2)d-=W;else if(d<-W/2)d+=W;return d}; // diferença em x pelo caminho mais curto (o mundo é cíclico)
 export const seaLink=(a,b)=>a.sea.find(l=>l.to===b.id);
-export const reach=(regions,a)=>{const out=new Set(a.adj);for(const l of a.sea)if(l.d<=BASE_R||(a.port&&l.d<=PORT_R))out.add(l.to);return[...out]};
+export const reach=(regions,a)=>{const out=new Set(a.adj);if(a.port&&a.coastal)for(const l of a.sea)if(l.d<=PORT_R&&seaAccess(regions,a,regions[l.to]))out.add(l.to);return[...out]};
+/* ---------- rotas marítimas reais ----------
+   Tropas que cruzam o mar saem de um porto e seguem pela ÁGUA (A* sobre as células de mar; o mundo dá a volta em x), contornando a terra.
+   O mundo é determinístico: servidor e cliente calculam a MESMA rota (o servidor só decide; ambos a desenham). */
+const WC=new WeakMap(),WS=new WeakMap();
+const nb4=i=>{const x=i%W,y=(i/W)|0;return[x>0?i-1:i+W-1,x<W-1?i+1:i-W+1,y>0?i-W:-1,y<H-1?i+W:-1]};
+const wComp=regions=>{const wg=regions.wg;if(!wg)return null;if(wg.comp)return wg; // componentes de água (mares ligados entre si)
+  const{reg}=wg,N=W*H,comp=new Int32Array(N).fill(-1),q=new Int32Array(N);let k=0;
+  for(let s=0;s<N;s++){if(reg[s]>=0||comp[s]>=0)continue;let h=0,t=0;q[t++]=s;comp[s]=k;
+    while(h<t){const i=q[h++];for(const j of nb4(i))if(j>=0&&reg[j]<0&&comp[j]<0){comp[j]=k;q[t++]=j}}k++}
+  wg.comp=comp;return wg};
+const coastWater=(wg,a)=>{let c=WC.get(a);if(c)return c;const{reg}=wg,seen=new Set();c=[]; // células de água encostadas no litoral do setor
+  for(const i of a.cells)for(const j of nb4(i))if(j>=0&&reg[j]<0&&!seen.has(j)){seen.add(j);c.push(j)}
+  WC.set(a,c);return c};
+const compsOf=(wg,a)=>{let s=WS.get(a);if(!s){s=new Set();for(const i of coastWater(wg,a))s.add(wg.comp[i]);WS.set(a,s)}return s};
+export const seaAccess=(regions,a,b)=>{const wg=wComp(regions);if(!wg)return true;const ca=compsOf(wg,a),cb=compsOf(wg,b);for(const c of ca)if(cb.has(c))return true;return false};
+let ST=null;
+export function seaPath(regions,a,b){ // {p:[x0,y0,x1,y1,...] (x "desenrolado", sem pular a borda), c:[distância acumulada], len} ou null se não há rota
+  const wg=wComp(regions);if(!wg)return null;const pc=wg.pc||(wg.pc=new Map()),key=a.id*65536+b.id;if(pc.has(key))return pc.get(key);
+  const{reg,comp}=wg,N=W*H;if(!ST)ST={g:new Float32Array(N),st:new Int32Array(N),cl:new Int32Array(N),par:new Int32Array(N),tg:new Int32Array(N),ver:0};
+  const S=ST,v=++S.ver,srcAll=coastWater(wg,a),dstAll=coastWater(wg,b);let res=null;
+  const dc=new Set(dstAll.map(i=>comp[i])),src=srcAll.filter(i=>dc.has(comp[i])),sc=new Set(src.map(i=>comp[i])),dst=dstAll.filter(i=>sc.has(comp[i]));
+  if(src.length&&dst.length){
+    let rb=0;for(const i of dst){S.tg[i]=v;const d=Math.hypot(wdx(b.cx,i%W+.5),b.cy-((i/W)|0)-.5);if(d>rb)rb=d}
+    const H0=i=>Math.max(0,Math.hypot(wdx(i%W+.5,b.cx),((i/W)|0)+.5-b.cy)-rb); // heurística admissível: distância ao centro do destino menos o raio do litoral dele
+    const hf=[],hi=[];
+    const push=(f,i)=>{let k=hf.length;hf.push(f);hi.push(i);while(k>0){const p=(k-1)>>1;if(hf[p]<=f)break;hf[k]=hf[p];hi[k]=hi[p];k=p}hf[k]=f;hi[k]=i};
+    const pop=()=>{const ri=hi[0],lf=hf.pop(),li=hi.pop(),n=hf.length;if(n){let k=0;for(;;){let c=2*k+1;if(c>=n)break;if(c+1<n&&hf[c+1]<hf[c])c++;if(hf[c]>=lf)break;hf[k]=hf[c];hi[k]=hi[c];k=c}hf[k]=lf;hi[k]=li}return ri};
+    for(const i of src){S.g[i]=0;S.st[i]=v;S.par[i]=-1;push(H0(i),i)}
+    let goal=-1;
+    while(hf.length){const i=pop();if(S.cl[i]===v)continue;S.cl[i]=v;if(S.tg[i]===v){goal=i;break}
+      const gi=S.g[i];for(const j of nb4(i)){if(j<0||reg[j]>=0||S.cl[j]===v)continue;const ng=gi+1;if(S.st[j]!==v||ng<S.g[j]){S.st[j]=v;S.g[j]=ng;S.par[j]=i;push(ng+H0(j),j)}}}
+    if(goal>=0){const idx=[];for(let i=goal;i!==-1;i=S.par[i])idx.push(i);idx.reverse();
+      let px=idx[0]%W+.5,pr=idx[0]%W;const P=[[px,((idx[0]/W)|0)+.5]];
+      for(let k=1;k<idx.length;k++){const x=idx[k]%W;px+=wdx(pr,x);pr=x;P.push([px,((idx[k]/W)|0)+.5])}
+      const water=(x,y)=>{const ix=((Math.floor(x)%W)+W)%W,iy=Math.floor(y);return iy>=0&&iy<H&&reg[iy*W+ix]<0};
+      const los=(p,q)=>{const dx=q[0]-p[0],dy=q[1]-p[1],n=Math.ceil(Math.hypot(dx,dy)*4);let ox=p[0],oy=p[1]; // linha reta só se toda ela for água (sem raspar em quinas de terra)
+        for(let s=1;s<=n;s++){const x=p[0]+dx*s/n,y=p[1]+dy*s/n;if(!water(x,y))return false;if(Math.floor(x)!==Math.floor(ox)&&Math.floor(y)!==Math.floor(oy)&&(!water(x,oy)||!water(ox,y)))return false;ox=x;oy=y}return true};
+      const out=[P[0]];let i=0;while(i<P.length-1){let j=Math.min(P.length-1,i+120);while(j>i+1&&!los(P[i],P[j]))j--;out.push(P[j]);i=j}
+      const fp=[],c=[0];let len=0;for(let k=0;k<out.length;k++){fp.push(out[k][0],out[k][1]);if(k){len+=Math.hypot(out[k][0]-out[k-1][0],out[k][1]-out[k-1][1]);c.push(len)}}
+      res={p:fp,c,len}}}
+  pc.set(key,res);return res}
+export function seaPos(sp,f){ // posição (x,y) e ângulo a uma fração f do trajeto
+  const d=Math.max(0,Math.min(1,f))*sp.len,c=sp.c;let k=1;while(k<c.length-1&&c[k]<d)k++;
+  const x0=sp.p[2*k-2],y0=sp.p[2*k-1],x1=sp.p[2*k],y1=sp.p[2*k+1],t=c[k]>c[k-1]?(d-c[k-1])/(c[k]-c[k-1]):0;
+  return[x0+(x1-x0)*t,y0+(y1-y0)*t,Math.atan2(y1-y0,x1-x0)]}
