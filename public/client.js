@@ -923,7 +923,7 @@ async function loadWorld(seed,cs){
 }
 let curSeed=null;
 // versão nova no servidor: sem aviso nem botão (quem joga pelo site só precisa recarregar); recarrega sozinho ao voltar ao menu, uma vez por versão
-function verCheck(v){if(v&&v!==BUILD)window.__stale=v}
+function verCheck(v){if(v&&v!==BUILD&&parseInt(v,36)>parseInt(BUILD,36))window.__stale=v} // só recarrega se o servidor da sala for MAIS NOVO (sala antiga, de versão anterior, continua jogando normalmente)
 function staleReload(){const v=window.__stale;if(!v)return;try{if(sessionStorage.getItem('war_rl')===v)return;sessionStorage.setItem('war_rl',v)}catch{return}location.reload()}
 async function onInit(m){
   verCheck(m.ver);
@@ -1545,7 +1545,7 @@ $('#resclose').onclick=()=>{$('#resov').style.display='none'};
     busy=true;btn.style.display='none';$('#updov').style.display='flex';
     try{const r=await fetch('/api/update/apply',{method:'POST',headers:{'x-war':'1'}}),j=await r.json();if(!j.ok)throw new Error(j.error||'falha')}catch(e){busy=false;$('#updov').style.display='none';toast('Não foi possível atualizar: '+e.message);check();return}
     $('#updsub').textContent='Reiniciando o servidor…';let down=false;const v0=(btn.dataset.cur||'');
-    const poll=setInterval(()=>fetch('/api/serverinfo',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.version&&(down||j.version!==v0)){clearInterval(poll);location.reload()}}).catch(()=>{down=true}),700);
+    const poll=setInterval(()=>fetch('/api/serverinfo',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j.version&&!j.old&&(down||j.version!==v0)){clearInterval(poll);if(phase==='menu'||phase==='lobby')location.reload();else{busy=false;$('#updov').style.display='none';btn.dataset.cur=j.version;toast('Servidor atualizado para v'+j.version+'. Sua partida continua; recarregue a página (F5) quando quiser o visual novo.');check()}}}).catch(()=>{down=true}),700);
     setTimeout(()=>{clearInterval(poll);$('#updtxt').textContent='Demorou mais que o normal';$('#updsub').textContent='Feche e abra o WAR de novo.'},90000)};
   fetch('/api/serverinfo').then(r=>r.ok?r.json():null).then(j=>{if(j&&j.local){check();setInterval(check,60000);addEventListener('focus',check);document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
     const v=$('#vtag');if(v){v.style.cssText='opacity:.8;cursor:pointer;text-decoration:underline dotted';v.title='Clique para verificar atualizações';v.onclick=async()=>{v.textContent='verificando…';try{const r=await fetch('/api/update/check?force=1'),u=await r.json();window.__updInfo=u;check();

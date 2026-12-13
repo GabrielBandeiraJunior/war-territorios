@@ -7,6 +7,7 @@ import {exec,spawn} from 'node:child_process';
 import crypto from 'node:crypto';
 import {pipeline} from 'node:stream/promises';
 import {Readable} from 'node:stream';
+import net from 'node:net';
 import {createRequire} from 'node:module';
 import {WebSocketServer} from 'ws';
 import worker,{Room,Lobby} from '../src/index.js';
@@ -29,7 +30,7 @@ const memStorage=()=>{const m=new Map();return{async get(k){return m.get(k)},asy
 function ns(Cls,disk){const inst=new Map();
   const get=name=>{let o=inst.get(name);if(!o){o=new Cls({storage:disk?storage:memStorage(),waitUntil:p=>{Promise.resolve(p).catch(()=>{})},blockConcurrencyWhile:fn=>Promise.resolve().then(fn)},env);inst.set(name,o)}return o};
   if(!disk)setInterval(()=>{const now=Date.now();for(const[k,o]of inst){const idle=o.idleSince=o.connected&&o.connected()===0?(o.idleSince||now):0;if(idle&&now-idle>(o.players&&o.players.size?30*60000:2*60000)){try{o.stopTimer&&o.stopTimer();o.reportLobby&&o.reportLobby(true)}catch{}inst.delete(k)}}},30000).unref();
-  return{idFromName:n=>n,count:()=>inst.size,get:id=>({fetch:(u,init)=>get(id).fetch(u instanceof Request?u:new Request(u,init))})}}
+  return{idFromName:n=>n,count:()=>inst.size,has:id=>inst.has(id),ids:()=>[...inst.keys()],get:id=>({fetch:(u,init)=>get(id).fetch(u instanceof Request?u:new Request(u,init))})}}
 env.ROOM=ns(Room);env.LOBBY=ns(Lobby,true);
 
 /* ---- endereços para os amigos ---- */
@@ -41,7 +42,7 @@ function addrs(){const out=[];
   return out.sort((a,b)=>(a.kind==='radmin'?0:1)-(b.kind==='radmin'?0:1))}
 
 /* ---- atualização automática (GitHub Releases) ---- */
-if(sea){try{fs.rmSync(process.execPath+'.old',{force:true})}catch{}} // sobra da atualização anterior
+if(sea){try{const d=path.dirname(process.execPath),b=path.basename(process.execPath);for(const f of fs.readdirSync(d))if(f.startsWith(b+'.old')||f.startsWith(b+'.bad')){try{fs.rmSync(path.join(d,f),{force:true})}catch{}}}catch{}} // sobras de atualizações anteriores (as ainda em uso ficam para a próxima)
 const cmpV=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 let upd={at:0,data:null,asset:null},updating=false;
 async function checkUpdate(force){
@@ -51,21 +52,48 @@ async function checkUpdate(force){
     upd={at:Date.now(),asset:as||null,data:{err:'',cur:VERSION,latest:ver,newer:VERSION!=='dev'&&/^\d+\.\d+\.\d+$/.test(ver)&&cmpV(ver,VERSION)>0,canApply:!!sea&&!!as,page:j.html_url||('https://github.com/'+REPO+'/releases/latest')}}}
   catch(e){const err=String(e&&e.message||e).slice(0,120);if(!upd.data)upd={at:Date.now()-90000,asset:null,data:{cur:VERSION,latest:VERSION,newer:false,canApply:false,err,page:'https://github.com/'+REPO+'/releases/latest'}};else{upd.at=Date.now()-90000;upd.data.err=err}}
   return upd.data}
+/* ---- atualização SEM derrubar o servidor ----
+   A versão antiga continua viva só para as salas que já existem (mesmas regras, mesmos jogadores conectados, sem queda).
+   A versão nova assume a porta, serve o site (visual novo) e encaminha para a antiga tudo o que for de sala antiga.
+   Salas criadas depois da atualização nascem na versão nova. Quando a última sala antiga acaba, a antiga se encerra sozinha. */
+const argTake=process.argv.find(a=>a.startsWith('--takeover='));
+let legacy=argTake?{port:+argTake.slice(11),ids:new Set()}:null;let retired=false,pipes=0;
+const lget=(p,path)=>fetch('http://127.0.0.1:'+p+path,{headers:{'x-war-internal':'1'},signal:AbortSignal.timeout(4000)});
+async function legacyRefresh(){if(!legacy)return;try{const r=await lget(legacy.port,'/__war/rooms');if(!r.ok)throw 0;legacy.ids=new Set(await r.json());legacy.fail=0}catch{if((legacy.fail=(legacy.fail||0)+1)>=3)legacy=null}}
+const legacyOwns=id=>!!legacy&&legacy.ids.has(id)&&!env.ROOM.has(id);
+const myRooms=()=>[...env.ROOM.ids(),...(legacy?[...legacy.ids]:[])];
+async function proxyHttp(req,res,body){const r=await fetch('http://127.0.0.1:'+legacy.port+req.url,{method:req.method,headers:{'x-war-internal':'1'},body,signal:AbortSignal.timeout(10000)});
+  const h=Object.fromEntries(r.headers);delete h['content-encoding'];delete h['content-length'];res.writeHead(r.status,h);res.end(Buffer.from(await r.arrayBuffer()))}
+function proxyWs(req,socket,head){pipes++;let done=false;const fin=()=>{if(!done){done=true;pipes--}try{socket.destroy()}catch{}try{up.destroy()}catch{}};
+  const up=net.connect(legacy.port,'127.0.0.1',()=>{up.write(req.method+' '+req.url+' HTTP/1.1\r\n'+Object.entries(req.headers).map(([k,v])=>k+': '+v).join('\r\n')+'\r\n\r\n');if(head&&head.length)up.write(head);socket.pipe(up);up.pipe(socket)});
+  up.on('error',fin);socket.on('error',fin);up.on('close',fin);socket.on('close',fin)}
+// versão antiga aposentada: encerra quando não resta sala, jogador nem sala ainda mais antiga atrás dela
+setInterval(async()=>{await legacyRefresh();if(retired&&!env.ROOM.count()&&!pipes&&!(legacy&&legacy.ids.size)&&!wss.clients.size)process.exit(0)},10000).unref();
+if(legacy)legacyRefresh();
+const relaunch=args=>sea?[process.execPath,args]:[process.execPath,[process.argv[1],...args]];
+async function handoff(){ // põe esta instância em modo "só salas antigas" e sobe a nova no lugar
+  const inner=http.createServer(handler);inner.on('upgrade',onUpgrade);
+  await new Promise((ok,no)=>{inner.once('error',no);inner.listen(0,'127.0.0.1',ok)});const ip=inner.address().port;
+  server.close();retired=true;server.closeIdleConnections();
+  const args=process.argv.slice(2).filter(x=>x.startsWith('--')&&!['--no-open','--retry'].includes(x)&&!x.startsWith('--takeover=')),[cmd,a]=relaunch([...args,'--no-open','--retry','--takeover='+ip]);
+  const ch=spawn(cmd,a,{detached:true,stdio:'ignore',cwd:path.dirname(process.execPath)});ch.unref();let dead=false;ch.on('exit',()=>{dead=true});
+  for(let i=0;i<40;i++){await new Promise(r=>setTimeout(r,500));try{const r=await fetch('http://127.0.0.1:'+PORT+'/api/serverinfo',{signal:AbortSignal.timeout(1500)});const j=await r.json();if(j&&j.pid&&j.pid!==process.pid)return{ok:true,port:ip}}catch{}if(dead)break}
+  retired=false;inner.close();await new Promise(r=>server.listen(PORT,'0.0.0.0',r));return{ok:false,error:'a nova versão não iniciou'}} // rede de segurança: se a nova não subir, esta volta a atender a porta
 // baixa o novo .exe, troca o arquivo em execução (renomeia o antigo) e reinicia sozinho
 async function applyUpdate(){
   if(updating)return{ok:true};const d=await checkUpdate(true);
   if(!d.newer||!d.canApply||!upd.asset)return{ok:false,error:'sem atualização disponível'};
   const a=upd.asset,url=a.browser_download_url;if(!process.env.WAR_UPDATE_FEED&&!String(url).startsWith('https://github.com/'+REPO+'/releases/download/'))return{ok:false,error:'origem inválida'};
-  updating=true;const exe=process.execPath,nw=exe+'.new',old=exe+'.old';
+  updating=true;const exe=process.execPath,nw=exe+'.new',old=exe+'.old'+Date.now();
   try{const r=await fetch(url,{redirect:'follow',headers:{'user-agent':'WAR-Servidor'}});if(!r.ok||!r.body)throw new Error('download falhou ('+r.status+')');
     await pipeline(Readable.fromWeb(r.body),fs.createWriteStream(nw));
     const st=fs.statSync(nw);if(a.size&&st.size!==a.size)throw new Error('arquivo incompleto');
     if(/^sha256:/.test(a.digest||'')){const h=crypto.createHash('sha256').update(fs.readFileSync(nw)).digest('hex');if(h!==a.digest.slice(7))throw new Error('verificação falhou')}
-    fs.rmSync(old,{force:true});fs.renameSync(exe,old);
+    fs.renameSync(exe,old);
     try{fs.renameSync(nw,exe)}catch(e){fs.renameSync(old,exe);throw e}
-    const args=process.argv.filter(x=>x.startsWith('--')&&x!=='--no-open'&&x!=='--retry');
-    spawn(exe,[...args,'--no-open','--retry'],{detached:true,stdio:'ignore',cwd:path.dirname(exe)}).unref();
-    setTimeout(()=>process.exit(0),500);return{ok:true}}
+    const h=await handoff();
+    if(!h.ok){try{fs.rmSync(exe+'.bad',{force:true});fs.renameSync(exe,exe+'.bad');fs.renameSync(old,exe)}catch{}updating=false;return h}
+    return{ok:true}}
   catch(e){updating=false;try{fs.rmSync(nw,{force:true})}catch{}return{ok:false,error:String(e.message||e)}}}
 const csrfOk=req=>req.headers['x-war']==='1'&&(req.headers['sec-fetch-site']||'same-origin')!=='cross-site'; // anti-CSRF: um site qualquer aberto no navegador não pode mandar POST para o servidor local
 const isLoop=req=>{const a=req.socket.remoteAddress||'';return/^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(a)&&/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.host||'')};
@@ -88,11 +116,14 @@ function serveStatic(req,res){
 
 async function toNode(r,res){res.writeHead(r.status,Object.fromEntries(r.headers));res.end(Buffer.from(await r.arrayBuffer()))}
 
-const server=http.createServer(async(req,res)=>{
+const handler=async(req,res)=>{
+  if(retired)res.setHeader('connection','close');
   try{
     const u=new URL(req.url,'http://x');
     if(u.pathname==='/api/serverinfo'){res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});
-      res.end(JSON.stringify({local:true,port:PORT,addrs:addrs(),version:VERSION}));return}
+      res.end(JSON.stringify({local:true,port:PORT,addrs:addrs(),version:VERSION,pid:process.pid,old:retired}));return}
+    if(u.pathname==='/__war/rooms'&&req.headers['x-war-internal']==='1'&&isLoop(req)){res.writeHead(200,{'content-type':'application/json'});res.end(JSON.stringify(myRooms()));return}
+    if(process.env.WAR_TEST==='1'&&u.pathname==='/__war/handoff'&&isLoop(req)){const h=await handoff();res.writeHead(200,{'content-type':'application/json'});res.end(JSON.stringify(h));return}
     if(u.pathname==='/api/quit'&&req.method==='POST'){if(!isLoop(req)||!csrfOk(req)){res.writeHead(403);res.end('{}');return}res.writeHead(200,{'content-type':'application/json'});res.end('{"ok":true}');setTimeout(()=>process.exit(0),200);return}
     if(u.pathname==='/api/update/check'){const d=await checkUpdate(u.searchParams.get('force')==='1'&&isLoop(req));res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify({...d,updating}));return}
     if(u.pathname==='/api/update/apply'&&req.method==='POST'){const ok=isLoop(req)&&csrfOk(req)?await applyUpdate():{ok:false,error:'só o anfitrião pode atualizar'};res.writeHead(ok.ok?200:403,{'content-type':'application/json'});res.end(JSON.stringify(ok));return}
@@ -100,21 +131,27 @@ const server=http.createServer(async(req,res)=>{
     if(req.method==='GET'&&serveStatic(req,res))return;
     const chunks=[];let sz=0;for await(const c of req){sz+=c.length;if(sz>65536){res.writeHead(413);res.end('{}');return}chunks.push(c)}
     const body=chunks.length?Buffer.concat(chunks):undefined;
+    const ck=u.pathname.match(/^\/api\/check\/([a-z0-9]{3,12})$/);if(ck&&legacyOwns(ck[1])){await proxyHttp(req,res);return}
+    if(legacy&&u.pathname==='/api/rooms'&&req.method==='GET'){const mine=await worker.fetch(new Request('http://localhost/api/rooms'),env).then(r=>r.json());let old=[];try{old=await(await lget(legacy.port,'/api/rooms')).json()}catch{}
+      res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify([...mine,...old].sort((a,b)=>b.players-a.players||b.t-a.t).slice(0,50)));return}
     const r=new Request('http://localhost'+req.url,{method:req.method,headers:req.headers,body:req.method==='GET'||req.method==='HEAD'?undefined:body});
     await toNode(await worker.fetch(r,env),res);
   }catch(e){console.error(e);try{res.writeHead(500);res.end('erro')}catch{}}
-});
+};
+const server=http.createServer(handler);
 
 const wss=new WebSocketServer({noServer:true});
-server.on('upgrade',async(req,socket,head)=>{
+async function onUpgrade(req,socket,head){
   try{
+    const wm=new URL(req.url,'http://x').pathname.match(/^\/ws\/([a-z0-9]{3,12})$/);if(wm&&legacyOwns(wm[1])){proxyWs(req,socket,head);return}
     const r=new Request('http://localhost'+req.url,{headers:{...req.headers,upgrade:'websocket'}});
     const resp=await worker.fetch(r,env);
     if(resp.status!==101){const t=await resp.text();
       socket.write(`HTTP/1.1 ${resp.status} X\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: ${Buffer.byteLength(t)}\r\nConnection: close\r\n\r\n${t}`);socket.destroy();return}
     wss.handleUpgrade(req,socket,head,ws=>resp.webSocket._srv.attach(ws));
   }catch(e){console.error(e);try{socket.destroy()}catch{}}
-});
+}
+server.on('upgrade',onUpgrade);
 server.on('error',e=>{
   if(e.code==='EADDRINUSE'&&process.argv.includes('--retry')&&(globalThis.__retry=(globalThis.__retry||0)+1)<40){setTimeout(()=>server.listen(PORT,'0.0.0.0'),500);return}
   if(e.code==='EADDRINUSE'&&!process.argv.includes('--no-open')){fetch('http://localhost:'+PORT+'/api/serverinfo').then(r=>r.json()).then(j=>{if(j&&j.local){openApp();setTimeout(()=>process.exit(0),800)}else throw 0}).catch(()=>console.error('A porta '+PORT+' já está em uso.'));return}

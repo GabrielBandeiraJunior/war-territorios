@@ -23,3 +23,8 @@ OBSERVACOES
 - Se o IP do Radmin nao aparecer, abra o Radmin, entre na rede e reinicie o servidor.
 - O ranking e salvo no arquivo ranking.json, ao lado do .exe.
 - Esta versao nao usa a Cloudflare: sem limites de uso, mas a partida so existe enquanto o seu PC e o servidor estiverem ligados.
+
+ATUALIZACAO SEM DERRUBAR O SERVIDOR
+- Ao clicar em "Atualizar agora", as salas que ja estao em andamento NAO caem: continuam rodando na versao antiga (mesmas regras,
+  mesmos jogadores conectados). A versao nova assume a porta, serve o visual novo e cria as salas novas.
+- Quando a ultima sala antiga termina, o processo antigo se encerra sozinho. Se a nova versao nao subir, a antiga volta a atender a porta.
