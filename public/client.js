@@ -893,7 +893,7 @@ function drawWorld(now){const atl=mapTheme==='atlas'||mapTheme==='terreno',CF=at
         const tx=bx,ty=by,pr=11+3*Math.sin(now/180);ctx.save();ctx.strokeStyle=tg?'#ff6a4a':'#7be3ff';ctx.lineWidth=2.2;ctx.beginPath();ctx.arc(tx,ty,pr,0,7);ctx.moveTo(tx-pr-5,ty);ctx.lineTo(tx-pr+5,ty);ctx.moveTo(tx+pr-5,ty);ctx.lineTo(tx+pr+5,ty);ctx.moveTo(tx,ty-pr-5);ctx.lineTo(tx,ty-pr+5);ctx.moveTo(tx,ty+pr-5);ctx.lineTo(tx,ty+pr+5);ctx.stroke();ctx.restore()}
       else if(mine||GOV.trails){ctx.strokeStyle=mine?'rgba(255,216,74,.75)':'rgba(255,255,255,.35)';ctx.lineWidth=mine?2.5:1.5;ctx.setLineDash([6,5]);ctx.lineDashOffset=-now/45;ctx.stroke();ctx.setLineDash([]);ctx.lineDashOffset=0}
       if(sp){ // navio: esteira de espuma atrás + casco rotacionado pela rota
-        ctx.save();ctx.lineCap='round';ctx.lineJoin='round';for(const[len,al,w]of[[.18,.22,1.9],[.1,.38,1.1],[.05,.55,.55]]){ctx.strokeStyle=`rgba(255,255,255,${al})`;ctx.lineWidth=rr*w;ctx.beginPath();for(let j=0;j<=8;j++){const q=at(Math.max(0,f-len*j/8));j?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])}ctx.stroke()}ctx.restore();drawShip(x,y,Math.max(64,rr*5.5),ang)}
+        ctx.save();ctx.lineCap='round';ctx.lineJoin='round';for(const[len,al,w]of[[.18,.22,1.9],[.1,.38,1.1],[.05,.55,.55]]){ctx.strokeStyle=`rgba(255,255,255,${al})`;ctx.lineWidth=rr*w;ctx.beginPath();for(let j=0;j<=8;j++){const q=at(Math.max(0,f-len*j/8));j?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])}ctx.stroke()}ctx.restore();drawShip(x,y,Math.max(16,rr*1.4),ang)}
       if(GOV.trails){for(let j=1;j<=4;j++){const[tx,ty]=at(Math.max(0,f-.035*j));ctx.beginPath();ctx.arc(tx,ty,rr*(1-j*.17),0,7);ctx.globalAlpha=.36-j*.07;ctx.fillStyle=nations[m.nat].color;ctx.fill()}ctx.globalAlpha=1}
       if(GOV.trails&&(sp||Math.hypot(bx-ax,by-ay)>30)){ctx.save();ctx.translate(x,y);ctx.rotate(ang);ctx.beginPath();ctx.moveTo(rr+10,0);ctx.lineTo(rr+2,-5);ctx.lineTo(rr+2,5);ctx.closePath();ctx.fillStyle=mine?'#ffd84a':'rgba(255,255,255,.7)';ctx.fill();ctx.restore()} // seta: sentido da marcha
       ctx.beginPath();ctx.arc(x,y,rr,0,7);ctx.fillStyle=nations[m.nat].color;ctx.fill();ctx.lineWidth=mine?2.5:1.5;ctx.strokeStyle=mine?'#ffd84a':'#fff';ctx.stroke();
@@ -1297,6 +1297,19 @@ function updHud(){
   updSector();updRank();
 }
 const terTxt=r=>{const t=TER[r.ter],p=[];if(t.def>1)p.push('defesa +'+Math.round((t.def-1)*100)+'%');if(t.mv<1)p.push('velocidade das tropas −'+Math.round((1-t.mv)*100)+'%');if(t.eco<1)p.push('ouro −'+Math.round((1-t.eco)*100)+'%');return t.ic+' '+t.n+(p.length?' · '+p.join(' · '):' · sem efeitos')};
+// ----- celular: Mover -> toque no destino -> escolhe % -> Confirmar -----
+const MV={on:false,from:null,to:null};
+function mvReset(){MV.on=false;MV.from=null;MV.to=null}
+function updMv(){const t=TOUCH&&phase==='play'&&humanNat&&!spectOnly;
+  if(!t||(MV.on&&(!MV.from||MV.from.nat!==humanNat)))mvReset();
+  document.body.classList.toggle('tmv',!!t);document.body.classList.toggle('tmvc',!!(t&&MV.on&&MV.to));
+  const bar=$('#mvbar');if(!bar)return;const own=t&&selReg&&selReg.nat===humanNat;
+  const show=t&&!MV.to&&(MV.on||own);bar.classList.toggle('on',!!show);
+  if(show){$('#mvgo').style.display=MV.on?'none':'';$('#mvx').style.display=MV.on?'':'none';$('#mvtxt').textContent=MV.on?'Toque no setor de destino ('+rn(MV.from)+' →)':rn(selReg)}}
+setInterval(updMv,200);
+$('#mvgo').onclick=()=>{if(selReg&&selReg.nat===humanNat){MV.on=true;MV.from=selReg;MV.to=null;updMv()}};
+$('#mvx').onclick=$('#mvx2').onclick=()=>{mvReset();updMv()};
+$('#mvok').onclick=()=>{if(MV.from&&MV.to)sendTroops(MV.from,MV.to,pct);const f=MV.from;mvReset();selReg=f;updSector();updMv()};
 function updSector(){
   if(document.activeElement&&document.activeElement.id==='rcsel')return; // não recria a barra com a lista aberta
   const r=inspectReg,el=$('#secbody');if(!r){el.innerHTML='<div class="muted">Nenhum setor selecionado. Clique num setor para ver os detalhes.</div>';$('#bbuild').innerHTML='<span class="hint">Selecione um setor seu para construir ou recrutar</span>';return}
@@ -1546,7 +1559,7 @@ cv.addEventListener('pointerdown',e=>{hideMenu();cv.setPointerCapture(e.pointerI
   drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y,moved:false,btn:e.button,order:null};
   if(e.button===0&&(e.ctrlKey||e.shiftKey)&&e.pointerType==='mouse'&&phase==='play'&&humanNat&&!spectOnly){ // Ctrl/Shift+arrastar = quadrado de seleção (Ctrl substitui, Shift soma); Shift+clique = marca/desmarca um setor
     const base=new Set(e.shiftKey?(multi.size?multi:(selReg&&selReg.nat===humanNat?[selReg.id]:[])):[]);drag.marq={x:e.clientX,y:e.clientY,base,sh:e.shiftKey,n:-1};return}
-  if(e.button===0&&phase==='play'&&humanNat&&!spectOnly&&(e.pointerType==='mouse'||e.pointerType==='touch')){const r0=regionAt(e);if(r0&&r0.nat===humanNat&&(e.pointerType==='mouse'||selReg===r0))drag.order=r0} // no toque: arrastar a partir do setor já selecionado = ordem; fora dele = mover o mapa
+  if(e.button===0&&phase==='play'&&humanNat&&!spectOnly&&e.pointerType==='mouse'&&!TOUCH){const r0=regionAt(e);if(r0&&r0.nat===humanNat&&(e.pointerType==='mouse'||selReg===r0))drag.order=r0} // no toque: arrastar a partir do setor já selecionado = ordem; fora dele = mover o mapa
   if(e.pointerType==='touch'){const t=performance.now();if(pointerLast.t&&t-pointerLast.t<300&&Math.hypot(e.clientX-pointerLast.x,e.clientY-pointerLast.y)<30){zoomAt(1.8,e.clientX,e.clientY);drag=null;pointerLast.t=0;return}pointerLast={t,x:e.clientX,y:e.clientY}} // toque duplo = aproxima
   if(e.pointerType==='touch'&&phase==='play'){clearTimeout(lp);const px=e.clientX,py=e.clientY; // toque longo = menu da nação (equivale ao botão direito)
     lp=setTimeout(()=>{if(drag&&!drag.moved){drag.moved=true;const r=regionAt({clientX:px,clientY:py});if(r){selReg=null;showNatMenu(r.nat,px,py)}}},520)}});
@@ -1573,13 +1586,14 @@ cv.addEventListener('pointerup',e=>{
   if(picking()){if(!nations[r.nat].pl||nations[r.nat].pl&&players.find(p=>p.id===me.id&&p.nat===r.nat))send({t:'pick',nat:r.nat});return}
   if(phase!=='play')return;
   if(!humanNat){inspectReg=r;updSector();return} // espectador: só inspeciona
+  if(MV.on){if(r===MV.from)return;MV.to=r;inspectReg=r;selReg=MV.from;updSector();updMv();return} // celular: com "Mover" ativo, o toque escolhe o destino (aí aparece a barra de % e o Confirmar)
   const impasse=x=>x&&x.nat!==humanNat&&x.att>0&&x.siege&&!x.siege.conq&&x.siege.own===humanNat;
   if(selReg&&impasse(selReg)&&r.nat===humanNat){send({t:'retreat',r:selReg.id,d:r.id});toast('↩ Tropas recuando de '+rn(selReg)+' para '+rn(r));selReg=null;inspectReg=r;updSector();return} // recuar: selecione o setor em impasse e depois um setor seu
   if(e.shiftKey&&r.nat===humanNat){multiSet(r,!multi.has(r.id));if(multi.size===1){selReg=regions[[...multi][0]]}inspectReg=r;updSector();if(multi.size>1)toast(multi.size+' setores selecionados — clique no destino para enviar tropas');return}
   if(multi.size>1){const L=selAll();if(L.length>1&&!multi.has(r.id)){let n=0;for(const x of L)if(x!==r&&linkOk(x,r)){sendTroops(x,r,pct);n++}if(!n)toast('Nenhum dos setores selecionados alcança esse destino');inspectReg=r;updSector();return}multi.clear();selReg=r;inspectReg=r;updSector();return}
   const again=inspectReg===r;inspectReg=r;
   if((!selReg||again)&&impasse(r)){selReg=r;toast('Setor em impasse selecionado: clique num setor seu para recuar as tropas para lá');updSector();return}
-  if(selReg&&r!==selReg&&selReg.nat===humanNat){
+  if(selReg&&r!==selReg&&selReg.nat===humanNat&&!TOUCH){ // no celular só se envia tropas pelo botão Mover
     sendTroops(selReg,r,pct);updSector();return}
   if(r.nat===humanNat){selReg=r;multi.clear()}
   updSector();
