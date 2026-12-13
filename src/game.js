@@ -13,7 +13,7 @@ export const TECH={ // árvore de tecnologia (3 níveis por ramo): custo em pont
   a:{name:'Antiaéreo',cost:[60,140,260],R:[30,38,46,55],chance:[0,.05,.1,.15]}};
 export const DAMG={bomb:.35,missile:.55,recover:.1,mul:.7,cost:60}; // dano por bombardeio: produção cai até -70%; recupera 10%/min sozinho; reconstruir custa ouro
 export const REF={round:.012,bomb:.03,missile:.08,conq:.1,keep:.6,flee:.7,min:.15,max:1.5}; // refugiados: fração da população que foge, mínimo/máximo em relação à população original
-export const REV={rate:[1/45,1/130,0],assim:1800,indep:300,warn:.5,alert:.8,garr:.45,garrHalf:.75,fort:.65,ally:.3,cap:[18,.6,35,.8],calm:90,pacCost:50,pacCut:.4,rebArmy:8,fk:.03}; // revoltas (branch futuro): descontentamento/s por afinidade [longe, vizinho, natal]; assimilação em 30 min; independência após 5 min de revolta
+export const REV={rate:[1/45,1/130,0],assim:1800,indep:300,warn:.5,alert:.8,garr:.45,garr3:.2,garr8:.08,garrHalf:.75,fort:.65,ally:.3,cap:[18,.6,35,.8],calm:90,pacCost:50,pacCut:.4,rebArmy:8,fk:.03}; // revoltas (branch futuro): descontentamento/s por afinidade [longe, vizinho, natal]; assimilação em 30 min; independência após 5 min de revolta
 export const PACT={t:360,bonus:.1,max:3}; // PRESENTE (antigo acordo comercial; só com aliado ou cessar-fogo, sem aceitar): +10% de ouro para cada lado (até 3 acordos), dura 6 min
 export const AIR={R:55,spd:40,cd:12,cost:{b:60,s:25},chance:.7,spyDur:25,spyR:14,kill:.4,maxKill:25,max:6}; // aeroporto lança bombardeiros (b) e aviões espiões (s)
 export const PARA={R:AIR.R,spd:30,aa:.35,max:.9}; // paraquedistas: saem de um aeroporto até um setor INTERIOR inimigo (alcance R); antiaéreo na região abate aa+nível das tropas (máx. 90%)
@@ -345,7 +345,7 @@ export class Game{
     const n=this.nations[r.nat];if(r.aff>=2||!n||!n.alive)return;
     if(r.cAge>=REV.assim){if(r.rev>0)r.rev=Math.max(0,r.rev-dt/600);return} // com o tempo o setor se assimila e a agitação cai
     let rate=REV.rate[r.aff]*r.temper*Math.max(0,1-r.cAge/REV.assim);
-    rate*=r.armies>=this.garrison(r)?REV.garr:r.armies>=this.garrison(r)/2?REV.garrHalf:1; // guarnição
+    {const gq=this.garrison(r);rate*=r.armies>=gq*8?REV.garr8:r.armies>=gq*3?REV.garr3:r.armies>=gq?REV.garr:r.armies>=this.garrison(r)/2?REV.garrHalf:1}; // guarnição
     if(r.fort)rate*=REV.fort;
     if(r.prev&&r.prev!==r.nat&&this.nations[r.prev]&&(this.allied(r.nat,r.prev)||this.peace(r.nat,r.prev)))rate*=REV.ally; // aliança/trégua com a nação de origem
     {let dm=1e9;for(const c of n.secs)if(c.cap)dm=Math.min(dm,Math.hypot(wdx(r.cx,c.cx),r.cy-c.cy));rate*=dm<=REV.cap[0]?REV.cap[1]:dm<=REV.cap[2]?REV.cap[3]:1} // perto da capital
