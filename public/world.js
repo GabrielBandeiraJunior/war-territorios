@@ -1,5 +1,5 @@
 // Gerador de mundo determinístico — usado igual pelo servidor e pelo navegador.
-import {NAMES,FRASTER,RREG,RNAT,RNAME,RCAP,RCN} from './data.js';
+import {NAMES,FRASTER,RREG,RNAT,RNAME,RCAP,RCN,RREG1,RNAME1,RCAP1} from './data.js';
 import {terrainGrid} from './terrain.js';
 export const W=720,H=348,SZ=30,BASE_R=6,PORT_R=24,FINE=4;
 // Terrenos (relevo real baked em terrain.js). def = vantagem do defensor (desempate nos dados), mv = velocidade das marchas, eco = produção de ouro.
@@ -41,9 +41,11 @@ function kmeansSeeds(cells,k,R){
 const b64=s=>{const b=atob(s),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a};
 // Setores = províncias/estados reais (junção dos muito pequenos, divisão dos gigantes), pré-calculados em grade de 0,5°.
 let RAW=null,BREG=null,BNAT=null;
+const BREGS={};
+function decRegs(s){const a=b64(s),B=new Int16Array(W*H);let p=0;for(let i=0;i<a.length;i+=3){const v=((a[i]<<8)|a[i+1])-1,l=a[i+2];for(let k=0;k<l;k++)B[p++]=v}return B}
 function decodeBaked(){
-  const a=b64(RREG);BREG=new Int16Array(W*H);let p=0;for(let i=0;i<a.length;i+=3){const v=((a[i]<<8)|a[i+1])-1,l=a[i+2];for(let k=0;k<l;k++)BREG[p++]=v}
-  BNAT=b64(RNAT);RAW=new Uint16Array(W*H);for(let i=0;i<W*H;i++)RAW[i]=BREG[i]>=0?BNAT[BREG[i]]:0}
+  BREGS[2]=BREG=decRegs(RREG);
+  BNAT=b64(RNAT);RAW=new Uint16Array(W*H);for(let i=0;i<W*H;i++)RAW[i]=BREG[i]>=0?BNAT[BREG[i]]:0} // a camada de nações é a mesma nos dois layouts
 let MERGE=null;
 /* Países em raster fino (FINE× a grade do jogo), já com as fusões de nações pequenas aplicadas. */
 export function fineNations(){
@@ -76,8 +78,8 @@ function mergePlan(raw){
     names.set(rep,NAMES[ms[0]-1]);flag.set(rep,ms[0])} // o território fundido leva o nome e a bandeira do maior país (os menores deixam o nome)
   return{map,names,flag};
 }
-export function genWorld(seed){
-  const NN=NAMES.length;if(!RAW)decodeBaked();if(!MERGE)MERGE=mergePlan(RAW);
+export function genWorld(seed,wl=2){ // wl = layout dos setores: 1 = Rússia antiga (95 setores, salas criadas antes da v1.1.0), 2 = atual
+  const NN=NAMES.length;if(!RAW)decodeBaked();if(wl!==1)wl=2;if(!BREGS[wl])BREGS[wl]=decRegs(RREG1);BREG=BREGS[wl];const RN=wl===1?RNAME1:RNAME,RC=wl===1?RCAP1:RCAP;if(!MERGE)MERGE=mergePlan(RAW);
   const R=rng(seed),nz=(R()*1000)|0;
   const LAND=new Uint16Array(W*H),reg=new Int16Array(W*H).fill(-1),disp=new Uint16Array(W*H);
   LAND.set(RAW);
@@ -90,7 +92,7 @@ export function genWorld(seed){
   let totalLand=0;for(let i=0;i<W*H;i++)if(LAND[i])totalLand++;
   const regions=secNat.map((nat,id)=>({id,nat,armies:6,acc:0,cells:[],adj:[],sea:[],box:[W,H,0,0],cx:0,cy:0,coastal:false,coast:[],
     rail:false,fort:false,port:false,siege:null,sg:null,fill:null,line:null,idx:0,name:'',cap:false,capName:''}));
-  {const nm=RNAME.split('|'),ca=b64(RCAP),cn=RCN.split('|');
+  {const nm=RN.split('|'),ca=b64(RC),cn=RCN.split('|');
     for(let b=0;b<remap.length;b++)if(remap[b]>=0)regions[remap[b]].name=nm[b]||'';
     for(let c=1;c<=NN;c++){const bi=((ca[c*2]<<8)|ca[c*2+1])-1;if(bi>=0&&remap[bi]>=0){const g=regions[remap[bi]];g.cap=true;g.capName=cn[c]||''}}}
   for(let i=0;i<W*H;i++){const r=reg[i];if(r<0)continue;const g=regions[r],x=i%W,y=(i/W)|0;g.cells.push(i);

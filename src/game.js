@@ -23,7 +23,7 @@ const sizeF=r=>Math.max(.6,Math.min(1.8,Math.sqrt(r.cells.length/SZ)));
 export class Game{
   constructor(seed,settings,hooks){
     this.settings=settings;this.hooks=hooks;this.seed=seed;
-    const w=genWorld(seed);this.w=w;this.regions=w.regions;for(const r of this.regions)r.home=r.nat;this.encDirty=true;this.encT=0;this.nations=w.nations;this.NN=w.NN;this.totalLand=w.totalLand;this.cs=w.cs;
+    const w=genWorld(seed,settings&&settings.wl||1);this.w=w;this.regions=w.regions;for(const r of this.regions)r.home=r.nat;this.encDirty=true;this.encT=0;this.nations=w.nations;this.NN=w.NN;this.totalLand=w.totalLand;this.cs=w.cs;
     this.gt=0;this.marches=[];this.missiles=[];this.battles=[];this.mid=1;this.mk=[];this.ar=[];this.pend=new Map();this.allyExp=new Map();this.trades=new Map();this.tid=1;
     this.truces=new Map();this.emb=new Map();this.aidCd=new Map();this.pacts=new Map();this.popD=new Set();this.initStats();this.econAcc=0;this.winAcc=0;this.started=false;this.over=false;
     this.last=new Int32Array(this.regions.length*7).fill(-9);

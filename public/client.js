@@ -1028,10 +1028,11 @@ const sendTroops=(a,b,p)=>{
 const build=(r,type)=>{const L=selAll();if(L.length>1){let n=0;for(const x of L){send({t:'build',r:x.id,b:type});n++}toast('Construindo em '+n+' setores selecionados')}else send({t:'build',r:r.id,b:type})};
 const recruit=r=>{const L=selAll();for(const x of(L.length>1?L:[r]))send({t:'recruit',r:x.id,n:recSel});sfx('notify')};
 function showOverlay(id){document.body.classList.toggle('inmenu',id==='menu');if(id==='menu')setTimeout(staleReload,0);for(const o of['menuov','roomsov','rankov','loading','end','lost'])$('#'+o).style.display=(o===id||(id==='menu'&&o==='menuov'))?'flex':'none'}
-async function loadWorld(seed,cs){
+let curWl=0;
+async function loadWorld(seed,cs,wl){curWl=wl;
   worldReady=false;$('#loadtxt').textContent='GERANDO MUNDO…';showOverlay('loading');await sleep(40);
   setScale(gfxS());
-  const w=genWorld(seed);
+  const w=genWorld(seed,wl);
   LAND.set(w.LAND);reg.set(w.reg);disp.set(w.disp);regions=w.regions;nations=w.nations;natBox=w.natBox;totalLand=w.totalLand;NN=w.NN;
   {const an=nations.findIndex(n=>n&&n.name==='Antártica');if(an>0)nations[an].color='hsl(205,30%,80%)'} // Antártica: gelo neutro (só visual)
   if(w.cs!==cs)console.warn('mundo diferente do servidor',w.cs,cs);
@@ -1047,7 +1048,7 @@ function staleReload(){const v=window.__stale;if(!v)return;try{if(sessionStorage
 async function onInit(m){
   verCheck(m.ver);
   cfg=m.cfg;recReset();paused=false;style='pixels';fogOn=!!cfg.fog;truces.clear();embs.clear();me.id=m.you;if(m.tok){me.tok=m.tok;try{localStorage.setItem('war_tok_'+cfg.id,m.tok)}catch{}}
-  if(!(worldReady&&curSeed===m.seed))await loadWorld(m.seed,m.cs);
+  if(!(worldReady&&curSeed===m.seed&&curWl===(cfg.wl||1)))await loadWorld(m.seed,m.cs,cfg.wl||1);
   curSeed=m.seed;rcN=0;hideReconn();
   phase='room';humanNat=0;selNat=0;$('#hud').style.display='none';$('#side').style.display='none';
   const q=queue;queue=[];for(const x of q)handle(x);
