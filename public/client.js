@@ -1320,17 +1320,26 @@ tdlg.addEventListener('pointerdown',e=>{if(e.target===tdlg)tdlg.style.display='n
 /* ---------- menu / salas ---------- */
 let roomTimer=null;
 const DIFFN={easy:'Fácil',med:'Médio',hard:'Difícil'};
-async function refreshRooms(){
-  try{const l=await (await fetch('/api/rooms')).json();
-    const here=l.filter(r=>!r.url).length,lan=l.length-here;
-    $('#roomsnote').textContent=lan?`· ${here} neste servidor, ${lan} na sua rede`:'';
+let ROOMS=[];
+const RF={q:'',min:null,max:null,diff:'',bots:'',fog:''}; // filtros da lista de salas (só no navegador)
+function roomMatch(r){const bots=!!(r.bots||r.botsOnly);
+  if(RF.q){const t=(r.name+' '+r.id+' '+(r.host||(r.url?'rede local':'servidor online'))).toLowerCase();if(!t.includes(RF.q))return false}
+  if(RF.min!=null&&r.players<RF.min)return false;if(RF.max!=null&&r.players>RF.max)return false;
+  if(RF.diff&&!(bots&&(r.diff||'med')===RF.diff))return false;
+  if(RF.bots&&(RF.bots==='1')!==bots)return false;
+  if(RF.fog&&(RF.fog==='1')!==!!r.fog)return false;return true}
+async function refreshRooms(){try{ROOMS=await (await fetch('/api/rooms')).json();renderRooms()}catch{}}
+function renderRooms(){
+  try{const all=ROOMS,l=all.filter(roomMatch);
+    const here=all.filter(r=>!r.url).length,lan=all.length-here;
+    $('#roomsnote').textContent=(lan?`· ${here} neste servidor, ${lan} na sua rede`:'')+(l.length!==all.length?` · mostrando ${l.length} de ${all.length}`:'');
     const canClose=!!(SRV&&SRV.local)&&/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
     const row=r=>{const ph=r.phase==='play'?'em jogo':r.phase==='over'?'terminou':'aguardando',bots=r.botsOnly?'só bots':r.bots?'sim':'não',df=r.bots||r.botsOnly?(DIFFN[r.diff]||'Médio'):'—';
       const host=r.url?chEsc(r.host||'rede local'):r.host?chEsc(r.host)+' (este PC)':'Servidor online';
       return `<div class="room"><div class="tt"><b>${chEsc(r.name)}</b><small>${chEsc(r.id)} · ${ph} · meta ${r.goal|0}%</small></div><div data-l="Jogadores">${r.players}/${r.max}</div><div data-l="Dificuldade">${df}</div><div data-l="Bots">${bots}</div><div data-l="Névoa">${r.fog?'ligada':'desligada'}</div><div data-l="Dispositivo" class="${r.url?'lan':''}" title="${host}">${r.url?'🖥 ':'☁ '}${host}</div><div class="rb">${canClose&&!r.url?`<button class="alt" data-x="${chEsc(r.id)}" title="Fechar esta sala (desconecta todos)">Fechar</button>`:''}<button data-j="${chEsc(r.id)}"${r.url?` data-u="${chEsc(r.url)}"`:''}>Entrar</button><button class="alt" data-s="${chEsc(r.id)}"${r.url?` data-u="${chEsc(r.url)}"`:''} title="Assistir sem jogar">Espectar</button></div></div>`};
-    $('#rooms').innerHTML=l.length?'<div class="rhead"><div>Sala</div><div>Jogadores</div><div>Bots: nível</div><div>Bots</div><div>Névoa</div><div>Dispositivo</div><div></div></div>'+l.map(row).join(''):'<div class="muted" style="font-size:13px">Nenhuma sala aberta. Crie a primeira!</div>';
+    $('#rooms').innerHTML=l.length?'<div class="rhead"><div>Sala</div><div>Jogadores</div><div>Bots: nível</div><div>Bots</div><div>Névoa</div><div>Dispositivo</div><div></div></div>'+l.map(row).join(''):`<div class="muted" style="font-size:13px">${all.length?'Nenhuma sala com esses filtros.':'Nenhuma sala aberta. Crie a primeira!'}</div>`;
     const go=(id,u,spec)=>{if(u&&/^http:\/\/\d{1,3}(\.\d{1,3}){3}:\d{2,5}$/.test(u)){let nm='';try{nm=($('#pname').value||'').trim().slice(0,16)}catch{}location.href=u+'/?r='+encodeURIComponent(id)+'&go=1'+(spec?'&spec=1':'')+(nm?'&nm='+encodeURIComponent(nm):'')}else join(id,spec)};
-    $('#rooms').querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{if(!confirm('Fechar esta sala? Todos os jogadores serão desconectados e a partida se perde.'))return;try{await fetch('/api/room/close?id='+encodeURIComponent(b.dataset.x),{method:'POST',headers:{'x-war':'1'}})}catch{}saveDrop(b.dataset.x);renderSaves();refreshRooms()});
+    $('#rooms').querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{if(!confirm('Fechar esta sala? Todos os jogadores serão desconectados e a partida se perde.'))return;try{await fetch('/api/room/close?id='+encodeURIComponent(b.dataset.x),{method:'POST',headers:{'x-war':'1'}})}catch{}saveDrop(b.dataset.x);refreshRooms()});
     $('#rooms').querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>go(b.dataset.j,b.dataset.u,false));
     $('#rooms').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>go(b.dataset.s,b.dataset.u,true))}catch{}
 }
@@ -1368,13 +1377,6 @@ function savesGet(){try{return JSON.parse(localStorage.getItem(SAVEK)||'[]').fil
 function savesPut(l){try{localStorage.setItem(SAVEK,JSON.stringify(l.slice(0,8)))}catch{}}
 function saveMark(){if(!cfg||!cfg.id||phase!=='play')return;const l=savesGet().filter(x=>x.id!==cfg.id);l.unshift({id:cfg.id,name:cfg.name,at:Date.now(),nat:humanNat?nations[humanNat].name:'espectador',goal:cfg.goal});savesPut(l)}
 function saveDrop(id){savesPut(savesGet().filter(x=>x.id!==id))}
-function renderSaves(){const l=savesGet(),box=$('#mysaves');if(!l.length){box.style.display='none';return}box.style.display='';
-  const ago=t=>{const m=Math.max(1,Math.round((Date.now()-t)/60000));return m<60?m+' min':m<1440?Math.round(m/60)+' h':Math.round(m/1440)+' d'};
-  $('#mysaveslist').innerHTML=l.map(x=>`<div class="sv"><div><b>${chEsc(x.name||'Sala')}</b> <small>${x.id}</small><br><small>${chEsc(x.nat)} · há ${ago(x.at)}</small></div><div style="display:flex;gap:4px"><button data-c="${x.id}">Continuar</button><button class="alt" data-x="${x.id}" title="Esquecer">✕</button></div></div>`).join('');
-  $('#mysaveslist').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>join(b.dataset.c));
-  $('#mysaveslist').querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{saveDrop(b.dataset.x);renderSaves()});
-  // remove da lista as salas que o servidor já não tem (ex.: servidor local reiniciado)
-  Promise.all(l.map(x=>fetch('/api/check/'+x.id).then(r=>r.status===404?x.id:null).catch(()=>null))).then(g=>{const gone=g.filter(Boolean);if(gone.length){savesPut(savesGet().filter(x=>!gone.includes(x.id)));renderSaves()}})}
 setInterval(()=>{if(phase==='play')saveMark()},30000);
 async function join(id,spec){
   id=String(id||'').trim().toLowerCase();if(!/^[a-z0-9]{3,12}$/.test(id))return;
@@ -1402,7 +1404,7 @@ function toMenu(msg){
   if(ws){const s=ws;ws=null;try{s.onclose=null;s.close()}catch{}}
   phase='menu';props.clear();renderProps();worldReady=false;queue=[];players=[];humanNat=0;snap=null;
   document.body.classList.remove('playing');for(const id of['#selbar','#hud','#side','#bbar'])$(id).style.display='none';
-  paused=false;document.body.classList.remove('paused');$('#pausetag').style.display='none';if(viewMode!=='normal')setView('normal');showOverlay('menu');history.replaceState(null,'','/');$('#menumsg').textContent=msg||'';refreshRooms();renderSaves();
+  paused=false;document.body.classList.remove('paused');$('#pausetag').style.display='none';if(viewMode!=='normal')setView('normal');showOverlay('menu');history.replaceState(null,'','/');$('#menumsg').textContent=msg||'';refreshRooms();
 }
 /* ---------- entrada ---------- */
 const hitCtx=document.createElement('canvas').getContext('2d');
@@ -1546,7 +1548,10 @@ $('#lostrep').onclick=()=>{const s=$('#loststats');s.style.display=s.style.displ
 $('#lostleave').onclick=()=>{$('#lost').style.display='none';toMenu()};
 $('#menu').onclick=()=>toMenu();$('#leave').onclick=()=>toMenu();$('#again').onclick=()=>send({t:'again'});
 $('#joincode').onclick=()=>join($('#code').value);
-$('#showrooms').onclick=()=>{showOverlay('roomsov');renderSaves();refreshRooms();clearInterval(roomTimer);roomTimer=setInterval(()=>{if($('#roomsov').style.display!=='flex'){clearInterval(roomTimer);return}refreshRooms()},4000)};$('#closerooms').onclick=()=>showOverlay('menu');
+{const rf=()=>{const n=v=>v===''?null:Math.max(0,+v);RF.q=$('#rq').value.trim().toLowerCase();RF.min=n($('#rmin').value);RF.max=n($('#rmax').value);RF.diff=$('#rdiff').value;RF.bots=$('#rbots').value;RF.fog=$('#rfog').value;renderRooms()};
+  for(const id of['rq','rmin','rmax'])$('#'+id).oninput=rf;for(const id of['rdiff','rbots','rfog'])$('#'+id).onchange=rf;
+  $('#rclear').onclick=()=>{for(const id of['rq','rmin','rmax','rdiff','rbots','rfog'])$('#'+id).value='';rf()}} // filtros da lista de salas
+$('#showrooms').onclick=()=>{showOverlay('roomsov');refreshRooms();clearInterval(roomTimer);roomTimer=setInterval(()=>{if($('#roomsov').style.display!=='flex'){clearInterval(roomTimer);return}refreshRooms()},4000)};$('#closerooms').onclick=()=>showOverlay('menu');
 $('#specbtn').onclick=()=>{spectOnly=!spectOnly;send({t:'spec',v:spectOnly?1:0});updHud();updSector()};
 document.querySelectorAll('.gfxseg button').forEach(b=>b.onclick=()=>applyGfx(b.dataset.g,true));$('#copy').onclick=()=>copyText($('#link').textContent);
 /* ---------- tema, tela cheia, ajuda, ranking ---------- */
@@ -1709,7 +1714,7 @@ $('#resclose').onclick=()=>{$('#resov').style.display='none'};
   SINFO.then(j=>{if(j&&j.local){check();setInterval(check,60000);addEventListener('focus',check);document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
     const v=$('#vtag');if(v){v.style.cssText='opacity:.8;cursor:pointer;text-decoration:underline dotted';v.title='Clique para verificar atualizações';v.onclick=async()=>{v.textContent='verificando…';try{const r=await fetch('/api/update/check?force=1'),u=await r.json();window.__updInfo=u;check();
       toast(u.err?'⚠ Não consegui consultar o GitHub ('+u.err+'). Baixe a versão nova em: '+u.page:u.newer?'⬇ Versão v'+u.latest+' disponível — use o botão verde no topo':'✔ Você está na versão mais recente (v'+u.cur+')')}catch(e){toast('⚠ Falha ao verificar: '+e.message)}setTimeout(()=>{v.textContent='v'+((window.__updInfo&&window.__updInfo.cur)||'')},300)}}}}).catch(()=>{})}
-showOverlay('menu');refreshRooms();renderSaves();setInterval(()=>{if(phase==='menu'&&$('#roomsov').style.display==='flex')refreshRooms()},4000);
+showOverlay('menu');refreshRooms();setInterval(()=>{if(phase==='menu'&&$('#roomsov').style.display==='flex')refreshRooms()},4000);
 applyGfx(gfx);
 if(qr){$('#menumsg').innerHTML=`Convite para a sala <b>${qr}</b>`;$('#code').value=qr}
 {const Q2=new URLSearchParams(location.search);if(qr&&Q2.get('go')==='1'){const nm=(Q2.get('nm')||'').slice(0,16);if(nm&&!$('#pname').value)$('#pname').value=nm;history.replaceState(null,'',location.pathname+'?r='+encodeURIComponent(qr));setTimeout(()=>join(qr,Q2.get('spec')==='1'),50)}} // entrada direta vinda da lista de salas de outro PC da rede
