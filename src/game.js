@@ -1,4 +1,5 @@
 // Simulação autoritativa (roda só no servidor).
+import {scBan} from '../public/scenarios.js';
 import {genWorld,W,H,SZ,linkOk,seaLink,seaPath,reach,wdx,pfOf,TER} from '../public/world.js';
 export const DIFF={easy:{ally:false,dom:.5,iv:2,max:1,minDiff:5,ratio:.6,mis:0,prod:.85,build:.4},med:{ally:false,dom:1,iv:1,max:3,minDiff:2,ratio:.75,mis:1,prod:1,build:1},hard:{ally:true,dom:1.6,iv:.6,max:5,minDiff:1,ratio:.85,mis:1.6,prod:1.15,build:1}};
 export const COST={rail:40,fort:90,port:70,silo:120,aa:100,radar:80,air:110,fab:130,uni:150};
@@ -25,7 +26,7 @@ const sizeF=r=>Math.max(.6,Math.min(1.8,Math.sqrt(r.cells.length/SZ)));
 export class Game{
   constructor(seed,settings,hooks){
     this.settings=settings;this.hooks=hooks;this.seed=seed;
-    const w=genWorld(seed,settings&&settings.wl||1);this.w=w;this.regions=w.regions;for(const r of this.regions)r.home=r.nat;this.encDirty=true;this.encT=0;this.nations=w.nations;this.NN=w.NN;this.totalLand=w.totalLand;this.cs=w.cs;
+    const w=genWorld(seed,settings&&settings.wl||1,settings&&settings.sc||'');this.ban=scBan(settings&&settings.sc);this.w=w;this.regions=w.regions;for(const r of this.regions)r.home=r.nat;this.encDirty=true;this.encT=0;this.nations=w.nations;this.NN=w.NN;this.totalLand=w.totalLand;this.cs=w.cs;
     this.gt=0;this.marches=[];this.missiles=[];this.battles=[];this.mid=1;this.mk=[];this.ar=[];this.pend=new Map();this.allyExp=new Map();this.trades=new Map();this.tid=1;
     this.truces=new Map();this.emb=new Map();this.aidCd=new Map();this.pacts=new Map();this.popD=new Set();this.initStats();this.econAcc=0;this.winAcc=0;this.started=false;this.over=false;
     this.last=new Int32Array(this.regions.length*7).fill(-9);this.revInit();
@@ -72,7 +73,7 @@ export class Game{
   recGold(n){return RECRUIT.gold*(1-FAB.recruit*this.fabK(n))}
   missR(n){return TECH.m.R[this.tl(n,'m')]}
   radR(n){return TECH.r.R[this.tl(n,'r')]}
-  buyTech(nat,k){const n=this.nations[nat];if(!n||!n.alive||!Object.hasOwn(TECH,k))return false;const l=this.tl(n,k);if(l>=3)return false;const c=TECH[k].cost[l];
+  buyTech(nat,k){const n=this.nations[nat];if(!n||!n.alive||!Object.hasOwn(TECH,k)||this.ban.has('tech')||this.ban.has('tech:'+k))return false;const l=this.tl(n,k);if(l>=3)return false;const c=TECH[k].cost[l];
     if((n.rp||0)<c){this.emit([nat],{t:'lg',x:'🎓 Pontos de pesquisa insuficientes ('+Math.floor(n.rp||0)+'/'+c+')'});return false}
     n.rp-=c;n.tech[k]=l+1;this.emit([nat],{t:'lg',x:'🎓 Pesquisa concluída: '+TECH[k].name+' nível '+(l+1)});return true}
   pactKey(a,b){return this.allyKey(a,b)}
@@ -117,7 +118,7 @@ export class Game{
   }
   // como as tropas chegam de a até b: 'land' (vizinhos), 'sea' (SÓ de um porto, por rota real na água), 'air' (paraquedistas: aeroporto -> setor INTERIOR inimigo ao alcance) ou null. warn: explica ao jogador por que não dá
   route(a,b,warn){if(a.adj.includes(b.id))return'land';if(linkOk(this.regions,a,b))return seaPath(this.regions,a,b)?'sea':null;
-    if(a.air&&!b.coastal&&b.nat!==a.nat&&Math.hypot(wdx(a.cx,b.cx),a.cy-b.cy)<=PARA.R)return'air';
+    if(a.air&&!this.ban.has('para')&&!b.coastal&&b.nat!==a.nat&&Math.hypot(wdx(a.cx,b.cx),a.cy-b.cy)<=PARA.R)return'air';
     if(warn&&this.nations[a.nat].human)this.emit([a.nat],{t:'lg',x:'🚫 '+(b.coastal?(a.port&&a.coastal?'sem rota marítima até '+rn(b):'setor litorâneo: as tropas precisam sair de um porto (construa um porto em '+rn(a)+')'):(a.air?rn(b)+' está fora do alcance dos paraquedistas':rn(b)+' é interior: só por terra ou por paraquedistas (aeroporto)'))});
     return null}
   retreat(nat,toId,destId){ // recuar: as tropas que atacam esse setor voltam para o setor de origem (ou um vizinho seu)
@@ -212,7 +213,7 @@ export class Game{
     const had=r.rail||r.fort||r.port||r.silo||r.aa||r.radar||r.air||r.fab||r.uni;r.rail=r.fort=r.port=r.silo=r.aa=r.radar=r.air=r.fab=r.uni=false;this.damage(r,DAMG.missile);this.refugees(r,REF.missile);
     if(had)this.emit([ms.nat,ms.def],{t:'lg',x:'💥 Míssil de '+this.nations[ms.nat].name+' destruiu as construções de '+this.nations[ms.def].name})}
   build(r,type){const n=this.nations[r.nat];
-    if(r.rebel||!COST[type]||r[type]||(type==='radar'&&!this.tl(n,'r'))||(type==='aa'&&!this.tl(n,'a'))||(type==='aa'&&r.aa)||n.gold<COST[type]||(type==='port'&&!r.coastal))return false;n.gold-=COST[type];r[type]=true;return true}
+    if(r.rebel||!COST[type]||this.ban.has(type)||r[type]||(type==='radar'&&!this.tl(n,'r'))||(type==='aa'&&!this.tl(n,'a'))||(type==='aa'&&r.aa)||n.gold<COST[type]||(type==='port'&&!r.coastal))return false;n.gold-=COST[type];r[type]=true;return true}
   allyKey(a,b){return a<b?a*1000+b:b*1000+a}
   ally(a,b){this.nations[a].allies.add(b);this.nations[b].allies.add(a);const e=+(this.gt+ALLY_TIME).toFixed(1);this.allyExp.set(this.allyKey(a,b),e);this.truces.delete(this.allyKey(a,b));
     this.battles=this.battles.filter(x=>!((x.nat===a&&this.regions[x.to].nat===b)||(x.nat===b&&this.regions[x.to].nat===a)));

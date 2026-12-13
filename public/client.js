@@ -5,6 +5,7 @@ import {drawIcon,iconImg,li} from './icons.js';
 {const ic=(el,n)=>{if(!el)return;for(const x of[...el.childNodes])if(x.nodeType===3&&x.textContent.trim()!=='?'||x.nodeType===3)x.remove();el.insertAdjacentHTML('afterbegin',li(n,18))};
  for(const[id,n]of Object.entries({btheme:'sun',bvm:'map',bmt:'palette',bplay:'users',bdip:'scroll',bchat:'chat',bgear:'sliders',bfull:'full',bhelp:'help',bzin:'plus',bzout:'minus'}))ic(document.getElementById(id),n);
  for(const[v,n]of Object.entries({normal:'map',terrain:'mountain',build:'build',troops:'chart'})){const b=document.querySelector('#vmodes [data-vm='+v+']');if(b){const t=b.textContent.replace(/^[^\wÀ-ú]+/,'').trim();b.innerHTML=li(n,15)+' '+t}}}
+import {SCN,SCN_LIST,scBan} from './scenarios.js';
 import {W,H,genWorld,fbm,fineNations,linkOk as _linkOk,seaLink,seaPath,seaPos,reach as _reach,wdx,pfOf,TER} from './world.js';
 /* ---------- áudio (sintetizado, sem arquivos) ---------- */
 const AU={ctx:null,master:null,sfx:true,mus:false,t:{},ch:0};
@@ -585,7 +586,8 @@ function resize(){cw=innerWidth;ch=innerHeight;dpr=(GOV.hires?Math.min(GFX[gfx].
   for(const c of[cv,mapC]){c.width=Math.round(cw*dpr);c.height=Math.round(ch*dpr)}cv.style.width=cw+'px';cv.style.height=ch+'px';
   fitK=Math.min(cw/W,ch/H);mapDirty=true;if(!snap)fitWorld()}
 const minK=()=>fitK*GFX[gfx].minZ;
-function fitWorld(){cam.k=Math.max(fitK*.98,minK(),(phase==='menu'||phase==='room')?ch/H:0); // menu/sala de espera: o mapa de fundo cobre a tela (sem repetir na vertical)
+function fitWorld(){const sb=scBox();if(sb){const bw=sb[2]-sb[0]+1,bh=sb[3]-sb[1]+1;cam.k=Math.max(minK(),Math.min(cw/bw,ch/bh)*.96);cam.x=cw/2-(sb[0]+bw/2)*cam.k;cam.y=ch/2-(sb[1]+bh/2)*cam.k;clampCam();camT=performance.now();return}
+  cam.k=Math.max(fitK*.98,minK(),(phase==='menu'||phase==='room')?ch/H:0); // menu/sala de espera: o mapa de fundo cobre a tela (sem repetir na vertical)
   cam.x=(cw-W*cam.k)/2;cam.y=(ch-H*cam.k)/2;camT=performance.now()}
 function focusBox(b){const bw=b[2]-b[0]+1,bh=b[3]-b[1]+1;const k=Math.max(minK(),Math.min(14,Math.min(cw*.5/bw,ch*.55/bh)));
   cam.k=k;cam.x=cw/2-(b[0]+bw/2)*k-100;cam.y=ch/2-(b[1]+bh/2)*k;camT=performance.now()}
@@ -975,7 +977,7 @@ function log(t){logs.push(t);if(logs.length>6)logs.shift();const el=$('#log');if
 function toast(msg,btns){const d=document.createElement('div');d.className='toast';d.innerHTML=`<span>${msg}</span>`;
   for(const[t,f]of btns||[]){const b=document.createElement('button');b.textContent=t;b.onclick=()=>{f();d.remove()};d.appendChild(b)}
   $('#toasts').appendChild(d);setTimeout(()=>d.remove(),btns?30000:4500)}
-const paraOk=(a,b)=>!!(a.air&&!b.coastal&&b.nat!==a.nat&&!a.adj.includes(b.id)&&Math.hypot(wdx(a.cx,b.cx),a.cy-b.cy)<=AIR.R); // paraquedistas: do aeroporto a setor INTERIOR inimigo ao alcance
+const paraOk=(a,b)=>!!(a.air&&!BAN.has('para')&&!b.coastal&&b.nat!==a.nat&&!a.adj.includes(b.id)&&Math.hypot(wdx(a.cx,b.cx),a.cy-b.cy)<=AIR.R); // paraquedistas: do aeroporto a setor INTERIOR inimigo ao alcance
 const linkOk=(a,b)=>_linkOk(regions,a,b)||paraOk(a,b),reach=a=>{const l=_reach(regions,a);if(a.air)for(const b of regions)if(paraOk(a,b))l.push(b.id);return l};
 function setOwner(r,nid){
   const old=nations[r.nat];old.secs.splice(old.secs.indexOf(r),1);old.cells-=r.wc;
@@ -1049,11 +1051,13 @@ const sendTroops=(a,b,p)=>{
 const build=(r,type)=>{const L=selAll();if(L.length>1){let n=0;for(const x of L){send({t:'build',r:x.id,b:type});n++}toast('Construindo em '+n+' setores selecionados')}else send({t:'build',r:r.id,b:type})};
 const recruit=r=>{const L=selAll();for(const x of(L.length>1?L:[r]))send({t:'recruit',r:x.id,n:recSel});sfx('notify')};
 function showOverlay(id){document.body.classList.toggle('inmenu',id==='menu');if(id==='menu')setTimeout(staleReload,0);for(const o of['menuov','roomsov','rankov','loading','end','lost'])$('#'+o).style.display=(o===id||(id==='menu'&&o==='menuov'))?'flex':'none'}
-let curWl=0;
-async function loadWorld(seed,cs,wl){curWl=wl;
+let curWl=0,curSc='',BAN=new Set();
+const techBan=k=>BAN.has('tech')||BAN.has('tech:'+k);
+function scApplyUI(){const b=document.getElementById('bres');if(b)b.style.display=BAN.has('tech')?'none':''}
+async function loadWorld(seed,cs,wl,sc){curWl=wl;curSc=sc||'';
   worldReady=false;$('#loadtxt').textContent='GERANDO MUNDO…';showOverlay('loading');await sleep(40);
   setScale(gfxS());
-  const w=genWorld(seed,wl);
+  const w=genWorld(seed,wl,sc||'');
   LAND.set(w.LAND);reg.set(w.reg);disp.set(w.disp);regions=w.regions;nations=w.nations;natBox=w.natBox;totalLand=w.totalLand;NN=w.NN;
   {const an=nations.findIndex(n=>n&&n.name==='Antártica');if(an>0)nations[an].color='hsl(205,30%,80%)'} // Antártica: gelo neutro (só visual)
   if(w.cs!==cs)console.warn('mundo diferente do servidor',w.cs,cs);
@@ -1069,7 +1073,8 @@ function staleReload(){const v=window.__stale;if(!v)return;try{if(sessionStorage
 async function onInit(m){
   verCheck(m.ver);
   cfg=m.cfg;recReset();paused=false;style='pixels';fogOn=!!cfg.fog;truces.clear();embs.clear();me.id=m.you;if(m.tok){me.tok=m.tok;try{localStorage.setItem('war_tok_'+cfg.id,m.tok)}catch{}}
-  if(!(worldReady&&curSeed===m.seed&&curWl===(cfg.wl||1)))await loadWorld(m.seed,m.cs,cfg.wl||1);
+  BAN=scBan(cfg.sc);scApplyUI();
+  if(!(worldReady&&curSeed===m.seed&&curWl===(cfg.wl||1)&&curSc===(cfg.sc||'')))await loadWorld(m.seed,m.cs,cfg.wl||1,cfg.sc||'');
   curSeed=m.seed;rcN=0;hideReconn();
   phase='room';humanNat=0;selNat=0;$('#hud').style.display='none';$('#side').style.display='none';
   const q=queue;queue=[];for(const x of q)handle(x);
@@ -1169,7 +1174,7 @@ function showStats(st,target){
   drawEndViz(el);
 }
 function startPlayUI(){
-  phase='play';updKeys();if(TUT&&TUT.auto){TUT.auto=0;tutShow(0)}setPaused(paused);document.body.classList.add('playing');$('#bbar').style.display='flex';$('#selbar').style.display='none';$('#hud').style.display='flex';$('#side').style.display='flex';
+  phase='play';updKeys();if(cfg&&SCN[cfg.sc])toast('📜 '+SCN[cfg.sc].name+' — '+SCN[cfg.sc].date);if(TUT&&TUT.auto){TUT.auto=0;tutShow(0)}setPaused(paused);document.body.classList.add('playing');$('#bbar').style.display='flex';$('#selbar').style.display='none';$('#hud').style.display='flex';$('#side').style.display='flex';
   if(humanNat&&nations[humanNat].secs.length)focusBox(natBox[humanNat]);
   inspectReg=humanNat?nations[humanNat].secs[0]:null;selReg=null;mapDirty=true;updHud();
   log(humanNat?`Você comanda ${nations[humanNat].name}. Bom jogo!`:'Você é espectador: a partida já começou, então só dá para assistir.');
@@ -1198,6 +1203,8 @@ function frame(now){
   uiAcc+=rdt;if(uiAcc>.25){uiAcc=0;updHud()}
 }
 /* ---------- interface ---------- */
+function scBox(){ // caixa (células) dos setores do cenário, para enquadrar a câmera
+  if(!curSc||!regions.length)return null;let x0=1e9,y0=1e9,x1=-1,y1=-1;for(const r of regions){x0=Math.min(x0,r.box[0]);y0=Math.min(y0,r.box[1]);x1=Math.max(x1,r.box[2]);y1=Math.max(y1,r.box[3])}return[x0,y0,x1,y1]}
 function updRoomBar(){
   if(phase!=='room'&&phase!=='select'){$('#selbar').style.display='none';return}
   $('#selbar').style.display='flex';
@@ -1256,6 +1263,7 @@ function updSector(){
     <div style="font-size:11px;color:#7c93ad;margin-top:6px">Trilho: +50% tropas e envio instantâneo entre setores ligados. Fortaleza: defesa +1 e mais tropas. Porto: ouro e alcance marítimo.</div>`}
   el.innerHTML=h;
   const bb=$('#bbuild');bb.innerHTML=bh?(selAll().length>1?`<span class="hint" style="color:#9fd0ff">⛶ ${selAll().length} setores · </span>`+bh:bh):'<span class="hint">Selecione um setor seu para construir ou recrutar</span>';
+  if(BAN.size){bb.querySelectorAll('[data-b]').forEach(b=>{if(BAN.has(b.dataset.b))b.remove()});bb.querySelectorAll('.row').forEach(x=>{if(!x.children.length)x.remove()})}
   if(mine){const gg=Math.floor(myGold);bb.querySelectorAll('[data-b],[data-rc]').forEach(b=>{const c=b.dataset.b?COST[b.dataset.b]:Math.ceil(recN(r)*recG());if(!b.disabled||gg>=c)return;const done=b.textContent.includes('✔');b.classList.add('poor');b.style.setProperty('--p',Math.max(0,Math.min(100,gg/c*100))+'%');b.title+=` — faltam ${c-gg} de ouro`})}
   bb.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>build(r,b.dataset.b));
   bb.querySelectorAll('[data-rc]').forEach(b=>b.onclick=()=>recruit(r));const rs=bb.querySelector('#rcsel');if(rs)rs.onchange=()=>{recSel=+rs.value;try{localStorage.setItem('war_recn',recSel)}catch{}rs.blur();updSector()};
@@ -1356,7 +1364,7 @@ function renderRooms(){
     const canClose=!!(SRV&&SRV.local)&&/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
     const row=r=>{const ph=r.phase==='play'?'em jogo':r.phase==='over'?'terminou':'aguardando',bots=r.botsOnly?'só bots':r.bots?'sim':'não',df=r.bots||r.botsOnly?(DIFFN[r.diff]||'Médio'):'—';
       const host=r.url?chEsc(r.host||'rede local'):r.host?chEsc(r.host)+' (este PC)':'Servidor online';
-      return `<div class="room"><div class="tt"><b>${chEsc(r.name)}</b><small>${chEsc(r.id)} · ${ph} · meta ${r.goal|0}%${verTag(r)}</small></div><div data-l="Jogadores">${r.players}/${r.max}</div><div data-l="Dificuldade">${df}</div><div data-l="Bots">${bots}</div><div data-l="Névoa">${r.fog?'ligada':'desligada'}</div><div data-l="Dispositivo" class="${r.url?'lan':''}" title="${host}">${r.url?'🖥 ':'☁ '}${host}</div><div class="rb">${canClose&&!r.url?`<button class="alt" data-x="${chEsc(r.id)}" title="Fechar esta sala (desconecta todos)">Fechar</button>`:''}<button data-j="${chEsc(r.id)}"${r.url?` data-u="${chEsc(r.url)}"`:''}>Entrar</button><button class="alt" data-s="${chEsc(r.id)}"${r.url?` data-u="${chEsc(r.url)}"`:''} title="Assistir sem jogar">Espectar</button></div></div>`};
+      return `<div class="room"><div class="tt"><b>${chEsc(r.name)}</b><small>${chEsc(r.id)} · ${ph} · meta ${r.goal|0}%${r.sc&&SCN[r.sc]?' · 📜 '+chEsc(SCN[r.sc].short):''}${verTag(r)}</small></div><div data-l="Jogadores">${r.players}/${r.max}</div><div data-l="Dificuldade">${df}</div><div data-l="Bots">${bots}</div><div data-l="Névoa">${r.fog?'ligada':'desligada'}</div><div data-l="Dispositivo" class="${r.url?'lan':''}" title="${host}">${r.url?'🖥 ':'☁ '}${host}</div><div class="rb">${canClose&&!r.url?`<button class="alt" data-x="${chEsc(r.id)}" title="Fechar esta sala (desconecta todos)">Fechar</button>`:''}<button data-j="${chEsc(r.id)}"${r.url?` data-u="${chEsc(r.url)}"`:''}>Entrar</button><button class="alt" data-s="${chEsc(r.id)}"${r.url?` data-u="${chEsc(r.url)}"`:''} title="Assistir sem jogar">Espectar</button></div></div>`};
     $('#rooms').innerHTML=l.length?'<div class="rhead"><div>Sala</div><div>Jogadores</div><div>Bots: nível</div><div>Bots</div><div>Névoa</div><div>Dispositivo</div><div></div></div>'+l.map(row).join(''):`<div class="muted" style="font-size:13px">${all.length?'Nenhuma sala com esses filtros.':'Nenhuma sala aberta. Crie a primeira!'}</div>`;
     const go=(id,u,spec)=>{if(u&&/^http:\/\/\d{1,3}(\.\d{1,3}){3}:\d{2,5}$/.test(u)){let nm='';try{nm=($('#pname').value||'').trim().slice(0,16)}catch{}location.href=u+'/?r='+encodeURIComponent(id)+'&go=1'+(spec?'&spec=1':'')+(nm?'&nm='+encodeURIComponent(nm):'')}else join(id,spec)};
     $('#rooms').querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{if(!confirm('Fechar esta sala? Todos os jogadores serão desconectados e a partida se perde.'))return;let ok=false;try{ok=(await fetch('/api/room/close?id='+encodeURIComponent(b.dataset.x),{method:'POST',headers:{'x-war':'1'}})).ok}catch{}if(!ok)toast('Não foi possível fechar esta sala (talvez ela rode em uma versão antiga do servidor: reinicie o WAR-Servidor).');saveDrop(b.dataset.x);refreshRooms()});
@@ -1414,7 +1422,7 @@ async function join(id,spec){
   history.replaceState(null,'','/?r='+id);
 }
 async function createRoom(pre){
-  const body=pre?{style:'pixels',...pre}:{name:$('#roomName').value,style:'pixels',bots:document.querySelector('#botSeg .on').dataset.b==='1',goal:+$('#goal').value,fog:document.querySelector('#fogSeg .on').dataset.f==='1',botsOnly:document.querySelector('#modeSeg .on').dataset.m==='1',diff:document.querySelector('#diffSeg .on').dataset.d};
+  const body=pre?{style:'pixels',...pre}:{sc:$('#scSel').value,name:$('#roomName').value,style:'pixels',bots:document.querySelector('#botSeg .on').dataset.b==='1',goal:+$('#goal').value,fog:document.querySelector('#fogSeg .on').dataset.f==='1',botsOnly:document.querySelector('#modeSeg .on').dataset.m==='1',diff:document.querySelector('#diffSeg .on').dataset.d};
   $('#create').disabled=true;
   try{const rs=await fetch('/api/rooms',{method:'POST',body:JSON.stringify(body)});const r=await rs.json();if(!rs.ok||!r.id){toMenu(r.err||'Falha ao criar sala.');return}join(r.id)}catch{toMenu('Falha ao criar sala.')}
   $('#create').disabled=false;
@@ -1526,7 +1534,7 @@ addEventListener('keydown',e=>{
   else if(k==='h'||k==='?'){toggleHelp()}
   else if(k==='t'){setTheme(!light)}
   else if(k==='l'&&phase!=='menu'){togglePlayers()}
-  else if(k==='q'&&play&&humanNat){$('#bres').click()}
+  else if(k==='q'&&play&&humanNat&&!BAN.has('tech')){$('#bres').click()}
   else if(k==='g'&&play&&humanNat){toggleDip()}
   else if(k==='m'&&phase!=='menu'){cycleView()}
   else if(play&&/^[0-9]$/.test(k)){pct=k==='0'?1:+k/10;syncPct()} // 1=10% … 9=90%, 0=100%
@@ -1562,6 +1570,7 @@ document.querySelectorAll('#diffSeg button').forEach(b=>b.onclick=()=>document.q
 document.querySelectorAll('#modeSeg button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#modeSeg button').forEach(x=>x.classList.toggle('on',x===b));const bo=b.dataset.m==='1';$('#goal').disabled=bo;if(bo){$('#goal').value=80;$('#goalv').textContent='100'}else $('#goalv').textContent=$('#goal').value});
 document.querySelectorAll('#botSeg button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#botSeg button').forEach(x=>x.classList.toggle('on',x===b))});
 $('#goal').oninput=()=>$('#goalv').textContent=$('#goal').value;
+{const ss=$('#scSel');ss.innerHTML=SCN_LIST.map(([k,n])=>`<option value="${k}">${n}</option>`).join('');const sd=()=>{const s=SCN[ss.value];$('#scDesc').textContent=s?'📜 '+s.date+'. '+s.desc+' Dados históricos aproximados.':''};ss.onchange=sd;sd()}
 $('#create').onclick=()=>createRoom();$('#selgo').onclick=()=>send({t:'start'});$('#selskip').onclick=()=>send({t:'skip'});
 $('#lostspec').onclick=()=>{$('#lost').style.display='none';toast('Você está espectando a partida.')};
 $('#lostrep').onclick=()=>{const s=$('#loststats');s.style.display=s.style.display==='none'?'flex':'none';$('#lostrep').textContent=s.style.display==='none'?'📊 Ver relatório':'📊 Ocultar relatório'};
@@ -1688,11 +1697,11 @@ function renderRes(){const nU=humanNat?nations[humanNat].secs.filter(s=>s.uni).l
     const pct=l===cur+1&&cost?Math.min(100,myRp/cost*100):0;
     return '<button class="rn '+cls+sel+'" data-k="'+k+'" data-l="'+l+'" style="--p:'+pct+'%"><span class="rl">'+(l?'Nv '+l:'Base')+'</span><b>'+d.lv[l][0]+(k==='m'||k==='a'?'':'')+'</b><span class="rc">'+(l===0||l<=cur?'✔':cost+' pts')+'</span></button>'};
   const line=(k,l)=>'<i class="rline'+((myTk[k]|0)>=l?' on':'')+'"></i>';
-  const sel=resSel||{k:'m',l:0};
+  const sel=resSel&&!techBan(resSel.k)?resSel:{k:['m','r','a'].find(k=>!techBan(k))||'m',l:0};
   $('#resbody').innerHTML=
    '<div class="rtop"><div class="rpts"><span>Pontos de pesquisa</span><b>'+Math.floor(myRp)+'</b></div><div class="rhow">'+(nU?'🎓 '+nU+' universidade'+(nU>1?'s':'')+' geram <b>+'+inc.toFixed(1)+'/s</b>'+(nU>4?' (só 4 contam)':''):'🎓 Construa <b>universidades</b> (150 de ouro, no painel do setor) para gerar pontos. Cada uma dá +0,6/s, até 4.')+'</div></div>'+
    '<div class="rtree"><div class="rcol0"><div class="rroot" data-tip="Os pontos vêm das universidades. Gaste-os nos três ramos abaixo, sempre do nível mais baixo para o mais alto.">🎓<br><small>Pesquisa</small></div></div><div class="rbranches">'+
-   ['m','r','a'].map(k=>'<div class="rbr"><div class="rbn" data-tip="'+RDATA[k].desc.replace(/"/g,'&quot;')+'"><span>'+RDATA[k].ico+'</span><b>'+RDATA[k].nome+'</b></div><i class="rline on"></i>'+[0,1,2,3].map(l=>(l?line(k,l):'')+node(k,l)).join('')+'</div>').join('')+
+   ['m','r','a'].filter(k=>!techBan(k)).map(k=>'<div class="rbr"><div class="rbn" data-tip="'+RDATA[k].desc.replace(/"/g,'&quot;')+'"><span>'+RDATA[k].ico+'</span><b>'+RDATA[k].nome+'</b></div><i class="rline on"></i>'+[0,1,2,3].map(l=>(l?line(k,l):'')+node(k,l)).join('')+'</div>').join('')+
    '</div></div>'+
    '<div class="rdet"><div id="rdtxt">'+resDetail(sel.k,sel.l)+'</div><button id="rbuy" class="rbuy">Pesquisar</button></div>'+
    '<div class="rleg"><span class="lg d"></span>pesquisado <span class="lg n"></span>disponível <span class="lg l"></span>bloqueado — passe o mouse nos itens para ver o que cada um faz; clique para selecionar e pesquisar.</div>';

@@ -1,6 +1,7 @@
 import {DurableObject} from 'cloudflare:workers';
 import {Game} from './game.js';
 import {NAMES} from '../public/data.js';
+import {SCN} from '../public/scenarios.js';
 import {VER} from '../public/build.js';
 import {BUILD} from '../public/build.js';
 
@@ -46,7 +47,7 @@ export class Room extends DurableObject{
       if(this.cfg)return json({ok:1});
       const c=await req.json();
       const bo=!!c.botsOnly; // modo só bots: ninguém joga, os bots lutam sozinhos até um dominar 100% do mundo
-      this.cfg={id:clean(c.id,12),name:clean(c.name,24)||'Sala',bots:bo||!!c.bots,goal:bo?100:Math.max(25,Math.min(80,+c.goal||40)),style:'pixels',fog:bo?false:!!c.fog,botsOnly:bo,diff:['easy','med','hard'].includes(c.diff)?c.diff:'med',wl:2}; // wl: layout do mapa (2 = Rússia por sujeito federal); salas sem wl usam o layout antigo
+      this.cfg={id:clean(c.id,12),name:clean(c.name,24)||'Sala',bots:bo||!!c.bots,goal:bo?100:Math.max(25,Math.min(80,+c.goal||40)),sc:SCN[c.sc]?String(c.sc):'',style:'pixels',fog:bo?false:!!c.fog,botsOnly:bo,diff:['easy','med','hard'].includes(c.diff)?c.diff:'med',wl:2}; // wl: layout do mapa (2 = Rússia por sujeito federal); salas sem wl usam o layout antigo
       this.newGame();this.save();this.reportLobby();return json({ok:1});
     }
     if(u.pathname==='/check'){
@@ -124,7 +125,7 @@ export class Room extends DurableObject{
   reportLobby(del,idle){
     if(!this.cfg||(this.dead&&!del))return;
     const stub=this.env.LOBBY.get(this.env.LOBBY.idFromName('main'));
-    const body=del?{id:this.cfg.id,del:1}:{id:this.cfg.id,name:this.cfg.name,players:this.connected(),max:MAXP,phase:this.phase,bots:this.cfg.bots,goal:this.cfg.goal,fog:!!this.cfg.fog,diff:this.cfg.diff,idle:idle?1:0,botsOnly:!!this.cfg.botsOnly,host:String(this.env.DEVICE||'').slice(0,24),ver:String(this.env.VERSION||VER||'').slice(0,12)};
+    const body=del?{id:this.cfg.id,del:1}:{id:this.cfg.id,name:this.cfg.name,players:this.connected(),max:MAXP,phase:this.phase,bots:this.cfg.bots,goal:this.cfg.goal,fog:!!this.cfg.fog,diff:this.cfg.diff,idle:idle?1:0,botsOnly:!!this.cfg.botsOnly,host:String(this.env.DEVICE||'').slice(0,24),ver:String(this.env.VERSION||VER||'').slice(0,12),sc:this.cfg.sc||''};
     this.ctx.waitUntil(stub.fetch('https://lobby/update',{method:'POST',body:JSON.stringify(body)}).catch(()=>{}));
   }
   /* ----- mensagens do cliente ----- */

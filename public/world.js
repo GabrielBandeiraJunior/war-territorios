@@ -1,6 +1,7 @@
 // Gerador de mundo determinístico — usado igual pelo servidor e pelo navegador.
 import {NAMES,FRASTER,RREG,RNAT,RNAME,RCAP,RCN,RREG1,RNAME1,RCAP1} from './data.js';
 import {terrainGrid} from './terrain.js';
+import {SCN} from './scenarios.js';
 export const W=720,H=348,SZ=30,BASE_R=6,PORT_R=24,FINE=4;
 // Terrenos (relevo real baked em terrain.js). def = vantagem do defensor (desempate nos dados), mv = velocidade das marchas, eco = produção de ouro.
 // Deserto só penaliza a economia. Valores "sutis": o terreno ajuda mas não decide batalhas.
@@ -78,7 +79,7 @@ function mergePlan(raw){
     names.set(rep,NAMES[ms[0]-1]);flag.set(rep,ms[0])} // o território fundido leva o nome e a bandeira do maior país (os menores deixam o nome)
   return{map,names,flag};
 }
-export function genWorld(seed,wl=2){ // wl = layout dos setores: 1 = Rússia antiga (95 setores, salas criadas antes da v1.1.0), 2 = atual
+export function genWorld(seed,wl=2,sc=''){ // wl = layout dos setores: 1 = Rússia antiga (95 setores, salas criadas antes da v1.1.0), 2 = atual
   const NN=NAMES.length;if(!RAW)decodeBaked();if(wl!==1)wl=2;if(!BREGS[wl])BREGS[wl]=decRegs(RREG1);BREG=BREGS[wl];const RN=wl===1?RNAME1:RNAME,RC=wl===1?RCAP1:RCAP;if(!MERGE)MERGE=mergePlan(RAW);
   const R=rng(seed),nz=(R()*1000)|0;
   const LAND=new Uint16Array(W*H),reg=new Int16Array(W*H).fill(-1),disp=new Uint16Array(W*H);
@@ -86,15 +87,29 @@ export function genWorld(seed,wl=2){ // wl = layout dos setores: 1 = Rússia ant
   for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(x<2||y<2||x>W-3||y>H-3)LAND[y*W+x]=0;
   for(let i=0;i<W*H;i++)if(LAND[i])LAND[i]=MERGE.map[LAND[i]];
   const N4=(c,f)=>{const x=c%W;if(x>0)f(c-1);if(x<W-1)f(c+1);if(c>=W)f(c-W);if(c<W*H-W)f(c+W)};
-  const secNat=[],remap=new Int32Array(BNAT.length).fill(-1);
-  for(let i=0;i<W*H;i++){const b=BREG[i];if(b<0||!LAND[i])continue;if(remap[b]<0){remap[b]=secNat.length;secNat.push(LAND[i])}reg[i]=remap[b]}
-  for(let i=0;i<W*H;i++)if(reg[i]<0)LAND[i]=0;
+  const SCd=sc&&SCN[sc]?SCN[sc]:null;let SCP=null;
+  const modName=id=>MERGE.names.get(id)||NAMES[id-1],idOf=new Map();for(let id=1;id<=NAMES.length;id++)idOf.set(modName(id),id);
+  if(SCd){ // cenário histórico: recorta o mapa e reatribui o dono de cada setor-base
+    const nb=BNAT.length,cnt=new Int32Array(nb),sx=new Float64Array(nb),sy=new Float64Array(nb),mod=new Uint16Array(nb),nmAll=RN.split('|');
+    for(let i=0;i<W*H;i++){const b=BREG[i];if(b<0||!LAND[i])continue;cnt[b]++;sx[b]+=i%W+.5;sy[b]+=((i/W)|0)+.5;mod[b]=LAND[i]}
+    SCP={slot:new Int32Array(nb),mod,key:new Array(nb).fill(null)};
+    for(let b=0;b<nb;b++){if(!cnt[b])continue;const rule=SCd.own[modName(mod[b])];if(!rule)continue;
+      const lat=84-sy[b]/cnt[b]*.5,lon=sx[b]/cnt[b]*.5-180;if(!SCd.crop.some(c=>lat>=c[0]&&lat<=c[1]&&lon>=c[2]&&lon<=c[3]))continue;
+      let key=rule;if(Array.isArray(rule)){key=rule[rule.length-1];for(const r of rule.slice(0,-1))if(r[0].test(nmAll[b]||'')){key=r[1];break}}
+      const d=SCd.nat[key],hn=d&&d.host||key,sl=idOf.get(hn);if(!sl)throw new Error('cenário '+sc+': sem casa para '+key);
+      SCP.slot[b]=sl;SCP.key[b]=key}}
+  const secNat=[],secMod=[],secKey=[],remap=new Int32Array(BNAT.length).fill(-1);
+  for(let i=0;i<W*H;i++){const b=BREG[i];if(b<0||!LAND[i])continue;if(SCP&&!SCP.slot[b])continue;if(remap[b]<0){remap[b]=secNat.length;secNat.push(SCP?SCP.slot[b]:LAND[i]);secMod.push(SCP?SCP.mod[b]:LAND[i]);secKey.push(SCP?SCP.key[b]:null)}reg[i]=remap[b]}
+  for(let i=0;i<W*H;i++)if(reg[i]<0)LAND[i]=0;else if(SCP)LAND[i]=secNat[reg[i]];
   let totalLand=0;for(let i=0;i<W*H;i++)if(LAND[i])totalLand++;
   const regions=secNat.map((nat,id)=>({id,nat,armies:6,acc:0,cells:[],adj:[],sea:[],box:[W,H,0,0],cx:0,cy:0,coastal:false,coast:[],
-    rail:false,fort:false,port:false,siege:null,sg:null,fill:null,line:null,idx:0,name:'',cap:false,capName:''}));
+    mod:secMod[id],key:secKey[id],rail:false,fort:false,port:false,siege:null,sg:null,fill:null,line:null,idx:0,name:'',cap:false,capName:''}));
   {const nm=RN.split('|'),ca=b64(RC),cn=RCN.split('|');
     for(let b=0;b<remap.length;b++)if(remap[b]>=0)regions[remap[b]].name=nm[b]||'';
     for(let c=1;c<=NN;c++){const bi=((ca[c*2]<<8)|ca[c*2+1])-1;if(bi>=0&&remap[bi]>=0){const g=regions[remap[bi]];g.cap=true;g.capName=cn[c]||''}}}
+  if(SCd){ // capitais do cenário: uma por dono
+    const by=new Map();for(const g of regions){g.cap0=g.cap;g.cap=false;(by.get(g.nat)||by.set(g.nat,[]).get(g.nat)).push(g)}
+    for(const L of by.values()){const k=L[0].key,rx=SCd.cap&&SCd.cap[k];let c=rx&&L.find(g=>rx.test(g.name))||L.find(g=>g.cap0)||L[0];c.cap=true;if(!c.cap0)c.capName=''}}
   for(let i=0;i<W*H;i++){const r=reg[i];if(r<0)continue;const g=regions[r],x=i%W,y=(i/W)|0;g.cells.push(i);
     if(x<g.box[0])g.box[0]=x;if(y<g.box[1])g.box[1]=y;if(x>g.box[2])g.box[2]=x;if(y>g.box[3])g.box[3]=y;}
   { // peso de terra: a Antártica (enorme em células por causa da projeção) conta como ~9,5% da terra do mundo, como na vida real
@@ -122,6 +137,7 @@ export function genWorld(seed,wl=2){ // wl = layout dos setores: 1 = Rússia ant
   const nations=[null],natBox=[null];
   for(let id=1;id<=NN;id++)nations.push({id,fl:MERGE.flag.get(id)||id,name:MERGE.names.get(id)||NAMES[id-1],secs:[],cells:0,gold:0,allies:new Set(),alive:false,ai:false,aiT:0,path:null,pix:null,cx:0,cy:0,share:0,color:natColor(id),lastAlly:0,human:0,pl:null,bot:false});
   for(const g of regions){nations[g.nat].secs.push(g);nations[g.nat].cells+=g.wc}
+  if(SCd)for(const[k,d]of Object.entries(SCd.nat)){const sl=idOf.get(d.host||k),n=sl&&nations[sl];if(!n)continue;n.name=d.name||k;if(d.fl){const f=NAMES.indexOf(d.fl)+1;if(f)n.fl=f}}
   { // cores: coloração de grafo em espaço perceptual (Lab): países próximos recebem cores bem distintas, mesmo sem fazer fronteira
     const lab=(h,sa,l)=>{sa/=100;l/=100;const k=n=>(n+h/30)%12,a=sa*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,9-k(n),1));
       const lin=c=>c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4),r=lin(f(0)),g=lin(f(8)),bl=lin(f(4));
@@ -146,12 +162,13 @@ export function genWorld(seed,wl=2){ // wl = layout dos setores: 1 = Rússia ant
       if(al>66)d*=.05;else if(al>58)d*=.25;else if(al>52)d*=.7;
       const box=(a,b,c,e,f)=>{if(lat>=a&&lat<=b&&lon>=c&&lon<=e)d*=f};
       box(15,30,-17,36,.07);box(18,31,38,56,.15);box(36,46,80,118,.18);box(28,36,80,100,.1);box(-33,-18,120,141,.07);box(-29,-17,12,26,.15);box(-28,-18,-72,-68,.1);box(37,45,55,66,.2);box(-11,5,-75,-52,.35);box(22,36,-117,-100,.4);
-      if(g.nat===3){if(lon>60)d*=.3;if(lon>105)d*=.45}
-      if(g.nat===5&&lat>52)d*=.3; if(g.nat===8&&lat>-30&&lat<-12&&lon>128&&lon<142)d*=.5;
+      if(g.mod===3){if(lon>60)d*=.3;if(lon>105)d*=.45}
+      if(g.mod===5&&lat>52)d*=.3; if(g.mod===8&&lat>-30&&lat<-12&&lon>128&&lon<142)d*=.5;
       if(g.coastal)d*=1.35;if(g.cap)d*=3;return d};
     const P={160:.005,1:335,2:5.2,3:144,4:68,5:39,6:29,7:1410,8:26,9:19.5,10:215,11:.057,12:5.5,13:1420,14:275,15:46,16:19.5,17:128,18:60,19:124,20:45,21:48,22:6,23:3.4,24:36,25:89,26:22,27:10.3,28:34,29:37,30:46,31:6.8,32:235,33:52,34:26,35:10.5,36:33,37:123,38:18,39:35,40:54,41:2.6,42:12,43:28,44:10,45:4.7,46:115,47:35,48:17,49:41,50:38,51:34,52:59,53:71,54:85,55:65,56:112,57:20,58:224,59:5.6,60:5.5,61:99,62:6.5,63:67,64:18,65:30,66:11,67:28,68:2.6,69:55,70:44,71:34,72:4.6,73:84,74:6.8,75:102,76:7.5,77:.7,78:10.4,79:38,80:.6,81:16,82:9.2,83:23,84:7,85:19,86:14,87:28,88:4.5,89:.8,90:2.4,91:11,92:.38,93:10,94:26,95:22,96:30,97:48,98:.29,99:12,100:34,101:18,102:52,103:172,104:3.4,105:20,106:6,107:17,108:6,109:16,110:5.9,111:18,112:13,113:11.7,114:9.6,115:21,116:6.5,117:19,118:1.9,119:5.3,120:5.1,121:.6,122:3.7,123:9.4,124:10.5,125:18,126:14,127:2.8,128:4.4,129:1.4,130:23.5,131:2.6,132:4,134:5.4,136:8.4,138:22,139:22,140:1.7,145:.78,146:2.1,148:2.3,150:1.3,154:25,157:4.3};
-    const tot=new Map(),dd=new Map();for(const g of regions){const w=g.cells.length*dens(g);dd.set(g,w);tot.set(g.nat,(tot.get(g.nat)||0)+w)}
-    for(const g of regions){g.pop=(P[g.nat]??g.cells.length*.1)*dd.get(g)/tot.get(g.nat);
+    if(SCd)for(const[nm,v]of Object.entries(SCd.pop)){const id=idOf.get(nm);if(id)P[id]=v}
+    const tot=new Map(),dd=new Map();for(const g of regions){const w=g.cells.length*dens(g);dd.set(g,w);tot.set(g.mod,(tot.get(g.mod)||0)+w)}
+    for(const g of regions){g.pop=(P[g.mod]??g.cells.length*.1)*dd.get(g)/tot.get(g.mod);
       g.pop0=g.pop;g.pf=pfOf(g.pop)} // fator de mobilização: 1 = setor típico (~2,5 milhões)
   }
   for(let id=1;id<=NN;id++){const n=nations[id];n.alive=n.secs.length>0;let b=[W,H,0,0];
@@ -159,7 +176,7 @@ export function genWorld(seed,wl=2){ // wl = layout dos setores: 1 = Rússia ant
   {const TG=terrainGrid();for(const g of regions){const c=[0,0,0,0,0];for(const i of g.cells)c[TG[i]]++;let b=0;for(let k=1;k<5;k++)if(c[k]>c[b])b=k;g.ter=b}}
   let cs=regions.length;for(const g of regions)cs=(cs*31+g.cells.length*7+g.adj.length+g.nat)%1000000007;
   regions.wg={reg}; // grade de água (reg<0) usada nas rotas marítimas
-  return{NN,NAMES,LAND,reg,disp,regions,nations,natBox,totalLand,cs};
+  return{NN,NAMES,LAND,reg,disp,regions,nations,natBox,totalLand,cs,sc:SCd?sc:''};
 }
 export const pfOf=pop=>Math.max(.05,Math.min(2.4,Math.pow(pop/2.5,.7))); // fator de mobilização a partir da população (milhões)
 export const linkOk=(regions,a,b)=>{if(a.id===b.id)return false;if(a.adj.includes(b.id))return true;

@@ -65,7 +65,7 @@ async function peerRooms(){
   await Promise.all([...peers.values()].map(async p=>{try{
     const r=await fetch('http://'+p.ip+':'+p.port+'/api/rooms?own=1',{signal:AbortSignal.timeout(1500)});if(!r.ok)return;
     const l=await r.json();if(!Array.isArray(l))return;
-    for(const x of l.slice(0,20))if(x&&/^[a-z0-9]{3,12}$/.test(x.id))out.push({id:x.id,name:String(x.name||'').slice(0,24),players:x.players|0,max:x.max|0,phase:String(x.phase||'').slice(0,8),bots:!!x.bots,goal:x.goal|0,fog:!!x.fog,diff:String(x.diff||'').slice(0,5),botsOnly:!!x.botsOnly,host:String(x.host||p.name||p.ip).slice(0,24),ver:String(x.ver||'').slice(0,12),url:'http://'+p.ip+':'+p.port,t:0})
+    for(const x of l.slice(0,20))if(x&&/^[a-z0-9]{3,12}$/.test(x.id))out.push({id:x.id,name:String(x.name||'').slice(0,24),players:x.players|0,max:x.max|0,phase:String(x.phase||'').slice(0,8),bots:!!x.bots,goal:x.goal|0,fog:!!x.fog,diff:String(x.diff||'').slice(0,5),botsOnly:!!x.botsOnly,host:String(x.host||p.name||p.ip).slice(0,24),ver:String(x.ver||'').slice(0,12),sc:String(x.sc||'').slice(0,8),url:'http://'+p.ip+':'+p.port,t:0})
   }catch{}}));
   peerCache={t:Date.now(),l:out};return out}
 
