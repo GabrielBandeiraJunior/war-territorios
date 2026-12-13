@@ -123,7 +123,7 @@ export class Room extends DurableObject{
   reportLobby(del){
     if(!this.cfg)return;
     const stub=this.env.LOBBY.get(this.env.LOBBY.idFromName('main'));
-    const body=del?{id:this.cfg.id,del:1}:{id:this.cfg.id,name:this.cfg.name,players:this.connected(),max:MAXP,phase:this.phase,bots:this.cfg.bots,goal:this.cfg.goal,fog:!!this.cfg.fog};
+    const body=del?{id:this.cfg.id,del:1}:{id:this.cfg.id,name:this.cfg.name,players:this.connected(),max:MAXP,phase:this.phase,bots:this.cfg.bots,goal:this.cfg.goal,fog:!!this.cfg.fog,diff:this.cfg.diff,botsOnly:!!this.cfg.botsOnly,host:String(this.env.DEVICE||'').slice(0,24)};
     this.ctx.waitUntil(stub.fetch('https://lobby/update',{method:'POST',body:JSON.stringify(body)}).catch(()=>{}));
   }
   /* ----- mensagens do cliente ----- */

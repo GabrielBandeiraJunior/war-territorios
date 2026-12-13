@@ -8,6 +8,7 @@ import crypto from 'node:crypto';
 import {pipeline} from 'node:stream/promises';
 import {Readable} from 'node:stream';
 import net from 'node:net';
+import dgram from 'node:dgram';
 import {createRequire} from 'node:module';
 import {WebSocketServer} from 'ws';
 import worker,{Room,Lobby} from '../src/index.js';
@@ -31,7 +32,7 @@ function ns(Cls,disk){const inst=new Map();
   const get=name=>{let o=inst.get(name);if(!o){o=new Cls({storage:disk?storage:memStorage(),waitUntil:p=>{Promise.resolve(p).catch(()=>{})},blockConcurrencyWhile:fn=>Promise.resolve().then(fn)},env);inst.set(name,o)}return o};
   if(!disk)setInterval(()=>{const now=Date.now();for(const[k,o]of inst){const idle=o.idleSince=o.connected&&o.connected()===0?(o.idleSince||now):0;if(idle&&now-idle>(o.players&&o.players.size?30*60000:2*60000)){try{o.stopTimer&&o.stopTimer();o.reportLobby&&o.reportLobby(true)}catch{}inst.delete(k)}}},30000).unref();
   return{idFromName:n=>n,count:()=>inst.size,has:id=>inst.has(id),ids:()=>[...inst.keys()],get:id=>({fetch:(u,init)=>get(id).fetch(u instanceof Request?u:new Request(u,init))})}}
-env.ROOM=ns(Room);env.LOBBY=ns(Lobby,true);
+env.ROOM=ns(Room);env.LOBBY=ns(Lobby,true);env.DEVICE=String(os.hostname()||'PC').replace(/[^\w .-]/g,'').slice(0,24)||'PC'; // nome do dispositivo que hospeda (aparece na lista de salas)
 
 /* ---- endereços para os amigos ---- */
 function addrs(){const out=[];
@@ -40,6 +41,33 @@ function addrs(){const out=[];
     const radmin=/radmin/i.test(name)||a.address.startsWith('26.');
     out.push({name,ip:a.address,kind:radmin?'radmin':'lan'})}
   return out.sort((a,b)=>(a.kind==='radmin'?0:1)-(b.kind==='radmin'?0:1))}
+
+/* ---- descoberta de outros servidores na mesma rede / Radmin (UDP broadcast) ---- */
+const LAN_PORT=41234,peers=new Map(),myIps=new Set(),MYID=crypto.randomBytes(6).toString('hex'); // MYID: o mesmo servidor chega por várias interfaces (Radmin/Wi-Fi/cabo): conta uma vez só
+function lanStart(){try{
+  const sock=dgram.createSocket({type:'udp4',reuseAddr:true});
+  sock.on('error',()=>{});
+  sock.on('message',(buf,ri)=>{try{const m=JSON.parse(buf.toString());if(!m||m.w!=='war'||!(m.p>0&&m.p<65536))return;
+    if(m.i===MYID||(myIps.has(ri.address)&&m.p===PORT))return;const k=String(m.i||ri.address).slice(0,16)+':'+m.p,o=peers.get(k);peers.set(k,{ip:o&&Date.now()-o.t<12000?o.ip:ri.address,port:m.p,name:String(m.n||'').slice(0,24),t:Date.now()})}catch{}});
+  sock.bind(LAN_PORT,'0.0.0.0',()=>{try{sock.setBroadcast(true)}catch{}
+    const beat=()=>{myIps.clear();const dst=new Set(['255.255.255.255']);
+      for(const list of Object.values(os.networkInterfaces()))for(const a of list||[]){if(a.family!=='IPv4'||a.internal)continue;myIps.add(a.address);
+        const ip=a.address.split('.').map(Number),mk=a.netmask.split('.').map(Number);dst.add(ip.map((b,i)=>(b&mk[i])|(~mk[i]&255)).join('.'))}
+      const msg=Buffer.from(JSON.stringify({w:'war',p:PORT,n:env.DEVICE,i:MYID}));
+      for(const d of dst)try{sock.send(msg,LAN_PORT,d,()=>{})}catch{}
+      for(const[k,v]of peers)if(Date.now()-v.t>12000)peers.delete(k)};
+    beat();setInterval(beat,4000).unref()});
+}catch{}}
+let peerCache={t:0,l:[]};
+async function peerRooms(){
+  if(Date.now()-peerCache.t<2000)return peerCache.l;
+  const out=[];
+  await Promise.all([...peers.values()].map(async p=>{try{
+    const r=await fetch('http://'+p.ip+':'+p.port+'/api/rooms?own=1',{signal:AbortSignal.timeout(1500)});if(!r.ok)return;
+    const l=await r.json();if(!Array.isArray(l))return;
+    for(const x of l.slice(0,20))if(x&&/^[a-z0-9]{3,12}$/.test(x.id))out.push({id:x.id,name:String(x.name||'').slice(0,24),players:x.players|0,max:x.max|0,phase:String(x.phase||'').slice(0,8),bots:!!x.bots,goal:x.goal|0,fog:!!x.fog,diff:String(x.diff||'').slice(0,5),botsOnly:!!x.botsOnly,host:String(x.host||p.name||p.ip).slice(0,24),url:'http://'+p.ip+':'+p.port,t:0})
+  }catch{}}));
+  peerCache={t:Date.now(),l:out};return out}
 
 /* ---- atualização automática (GitHub Releases) ---- */
 if(sea){try{const d=path.dirname(process.execPath),b=path.basename(process.execPath);for(const f of fs.readdirSync(d))if(f.startsWith(b+'.old')||f.startsWith(b+'.bad')){try{fs.rmSync(path.join(d,f),{force:true})}catch{}}}catch{}} // sobras de atualizações anteriores (as ainda em uso ficam para a próxima)
@@ -132,13 +160,15 @@ const handler=async(req,res)=>{
     const chunks=[];let sz=0;for await(const c of req){sz+=c.length;if(sz>65536){res.writeHead(413);res.end('{}');return}chunks.push(c)}
     const body=chunks.length?Buffer.concat(chunks):undefined;
     const ck=u.pathname.match(/^\/api\/check\/([a-z0-9]{3,12})$/);if(ck&&legacyOwns(ck[1])){await proxyHttp(req,res);return}
-    if(legacy&&u.pathname==='/api/rooms'&&req.method==='GET'){const mine=await worker.fetch(new Request('http://localhost/api/rooms'),env).then(r=>r.json());let old=[];try{old=await(await lget(legacy.port,'/api/rooms')).json()}catch{}
-      res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify([...mine,...old].sort((a,b)=>b.players-a.players||b.t-a.t).slice(0,50)));return}
+    if(u.pathname==='/api/rooms'&&req.method==='GET'){const mine=await worker.fetch(new Request('http://localhost/api/rooms'),env).then(r=>r.json());let old=[];
+      if(legacy)try{old=await(await lget(legacy.port,'/api/rooms')).json()}catch{}
+      const lan=u.searchParams.get('own')==='1'?[]:await peerRooms().catch(()=>[]); // ?own=1: só as salas deste PC (evita um servidor repassar o do outro)
+      res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify([...mine,...old,...lan].sort((a,b)=>b.players-a.players||b.t-a.t).slice(0,50)));return}
     const r=new Request('http://localhost'+req.url,{method:req.method,headers:req.headers,body:req.method==='GET'||req.method==='HEAD'?undefined:body});
     await toNode(await worker.fetch(r,env),res);
   }catch(e){console.error(e);try{res.writeHead(500);res.end('erro')}catch{}}
 };
-const server=http.createServer(handler);
+const server=http.createServer(handler);lanStart();
 
 const wss=new WebSocketServer({noServer:true});
 async function onUpgrade(req,socket,head){

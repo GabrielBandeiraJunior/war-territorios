@@ -1319,11 +1319,18 @@ function openTrade(other,incoming){
 tdlg.addEventListener('pointerdown',e=>{if(e.target===tdlg)tdlg.style.display='none'});
 /* ---------- menu / salas ---------- */
 let roomTimer=null;
+const DIFFN={easy:'Fácil',med:'Médio',hard:'Difícil'};
 async function refreshRooms(){
   try{const l=await (await fetch('/api/rooms')).json();
-    $('#rooms').innerHTML=l.length?l.map(r=>`<div class="room"><div><b>${r.name}</b> <small>${r.id}</small><br><small>${r.players}/${r.max} jogadores · ${r.phase==='play'?'em jogo':r.phase==='over'?'terminou':'aguardando'} · meta ${r.goal}% · ${r.bots?'com bots':'sem bots'}${r.fog?' · névoa de guerra':''}</small></div><div style="display:flex;gap:6px"><button data-j="${r.id}">Entrar</button><button class="alt" data-s="${r.id}" title="Assistir sem jogar">Espectar</button></div></div>`).join(''):'<div class="muted" style="font-size:13px">Nenhuma sala aberta. Crie a primeira!</div>';
-    $('#rooms').querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>join(b.dataset.j));
-    $('#rooms').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>join(b.dataset.s,true))}catch{}
+    const here=l.filter(r=>!r.url).length,lan=l.length-here;
+    $('#roomsnote').textContent=lan?`· ${here} neste servidor, ${lan} na sua rede`:'';
+    const row=r=>{const ph=r.phase==='play'?'em jogo':r.phase==='over'?'terminou':'aguardando',bots=r.botsOnly?'só bots':r.bots?'sim':'não',df=r.bots||r.botsOnly?(DIFFN[r.diff]||'Médio'):'—';
+      const host=r.url?chEsc(r.host||'rede local'):r.host?chEsc(r.host)+' (este PC)':'Servidor online';
+      return `<div class="room"><div class="tt"><b>${chEsc(r.name)}</b><small>${chEsc(r.id)} · ${ph} · meta ${r.goal|0}%</small></div><div data-l="Jogadores">${r.players}/${r.max}</div><div data-l="Dificuldade">${df}</div><div data-l="Bots">${bots}</div><div data-l="Névoa">${r.fog?'ligada':'desligada'}</div><div data-l="Dispositivo" class="${r.url?'lan':''}" title="${host}">${r.url?'🖥 ':'☁ '}${host}</div><div class="rb"><button data-j="${chEsc(r.id)}"${r.url?` data-u="${chEsc(r.url)}"`:''}>Entrar</button><button class="alt" data-s="${chEsc(r.id)}"${r.url?` data-u="${chEsc(r.url)}"`:''} title="Assistir sem jogar">Espectar</button></div></div>`};
+    $('#rooms').innerHTML=l.length?'<div class="rhead"><div>Sala</div><div>Jogadores</div><div>Bots: nível</div><div>Bots</div><div>Névoa</div><div>Dispositivo</div><div></div></div>'+l.map(row).join(''):'<div class="muted" style="font-size:13px">Nenhuma sala aberta. Crie a primeira!</div>';
+    const go=(id,u,spec)=>{if(u&&/^http:\/\/\d{1,3}(\.\d{1,3}){3}:\d{2,5}$/.test(u)){let nm='';try{nm=($('#pname').value||'').trim().slice(0,16)}catch{}location.href=u+'/?r='+encodeURIComponent(id)+'&go=1'+(spec?'&spec=1':'')+(nm?'&nm='+encodeURIComponent(nm):'')}else join(id,spec)};
+    $('#rooms').querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>go(b.dataset.j,b.dataset.u,false));
+    $('#rooms').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>go(b.dataset.s,b.dataset.u,true))}catch{}
 }
 let rcN=0,rcBar=null;
 function showReconn(n){if(!rcBar){rcBar=document.createElement('div');rcBar.className='toast';rcBar.style.cssText='position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:20;border-color:#ffd84a';document.body.appendChild(rcBar)}rcBar.textContent='Conexão perdida — reconectando… ('+n+')'}
@@ -1536,7 +1543,7 @@ $('#lostrep').onclick=()=>{const s=$('#loststats');s.style.display=s.style.displ
 $('#lostleave').onclick=()=>{$('#lost').style.display='none';toMenu()};
 $('#menu').onclick=()=>toMenu();$('#leave').onclick=()=>toMenu();$('#again').onclick=()=>send({t:'again'});
 $('#joincode').onclick=()=>join($('#code').value);
-$('#showrooms').onclick=()=>{showOverlay('roomsov');refreshRooms()};$('#closerooms').onclick=()=>showOverlay('menu');
+$('#showrooms').onclick=()=>{showOverlay('roomsov');renderSaves();refreshRooms();clearInterval(roomTimer);roomTimer=setInterval(()=>{if($('#roomsov').style.display!=='flex'){clearInterval(roomTimer);return}refreshRooms()},4000)};$('#closerooms').onclick=()=>showOverlay('menu');
 $('#specbtn').onclick=()=>{spectOnly=!spectOnly;send({t:'spec',v:spectOnly?1:0});updHud();updSector()};
 document.querySelectorAll('.gfxseg button').forEach(b=>b.onclick=()=>applyGfx(b.dataset.g,true));$('#copy').onclick=()=>copyText($('#link').textContent);
 /* ---------- tema, tela cheia, ajuda, ranking ---------- */
@@ -1702,4 +1709,5 @@ $('#resclose').onclick=()=>{$('#resov').style.display='none'};
 showOverlay('menu');refreshRooms();renderSaves();setInterval(()=>{if(phase==='menu'&&$('#roomsov').style.display==='flex')refreshRooms()},4000);
 applyGfx(gfx);
 if(qr){$('#menumsg').innerHTML=`Convite para a sala <b>${qr}</b>`;$('#code').value=qr}
+{const Q2=new URLSearchParams(location.search);if(qr&&Q2.get('go')==='1'){const nm=(Q2.get('nm')||'').slice(0,16);if(nm&&!$('#pname').value)$('#pname').value=nm;history.replaceState(null,'',location.pathname+'?r='+encodeURIComponent(qr));setTimeout(()=>join(qr,Q2.get('spec')==='1'),50)}} // entrada direta vinda da lista de salas de outro PC da rede
 window.__dbg={get multi(){return multi},GOV,setGO,goAll,send,setTerOn,setView,get viewMode(){return viewMode},handle,markFight,rec,podium,replayInit,showNatCard,alertScan,setPaused,get paused(){return paused},toMenu,boom,goldPop,showStats,setMapTheme,get hist(){return hist},get nations(){return nations},get regions(){return regions},get cam(){return cam},get phase(){return phase},get humanNat(){return humanNat},get marches(){return marches},get selReg(){return selReg},set selReg(v){selReg=v},get gold(){return myGold},get players(){return players}};
