@@ -64,5 +64,5 @@ Tropas só atravessam o mar saindo de um **porto**, até um setor litorâneo, e 
 ## Créditos
 - Ícones de navios: [Kenney Watercraft Kit](https://www.kenney.nl) (CC0, domínio público), renderizados em vista de cima.
 
-- Kenney Smoke Particles e Tiny Battle (CC0): fumaça/fogo/explosões (`fx.png`) e soldados/tanque (`troops.png`).
+- Kenney Smoke Particles e Tiny Battle (CC0): fumaça/fogo/explosões (`fx.webp`) e soldados/tanque (`troops.png`).
 - Sea Warfare set, de Lowder2 (CC0, OpenGameArt): navio moderno (`ship-modern.png`, destroyer).

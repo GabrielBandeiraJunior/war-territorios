@@ -499,9 +499,12 @@ export class Game{
     return v}
   entry(r,v){return v&&!v[r.id]?[r.id,r.nat,-1,0,0,0,0]:this.regEntry(r)}
   fullRegs(v,L){const out=[];for(const r of this.regions){const e=this.entry(r,v);out.push(e);if(L)L.set(e,r.id*7)}return out}
-  deltaRegs(v,L=this.last){const out=[];
+  deltaRegs(v,L=this.last){const out=[],oc=[];out.c=oc; // out = entradas completas (clientes antigos); out.c = versão compacta (clientes novos, que avisam com {t:'vis'})
     for(const r of this.regions){const e=this.entry(r,v),o=r.id*7;
-      if(L[o+1]!==e[1]||L[o+2]!==e[2]||L[o+3]!==e[3]||L[o+4]!==e[4]||L[o+5]!==e[5]||L[o+6]!==e[6]){out.push(e);L.set(e,o)}}
+      if(L[o+1]!==e[1]||L[o+2]!==e[2]||L[o+3]!==e[3]||L[o+4]!==e[4]||L[o+5]!==e[5]||L[o+6]!==e[6]){
+        // só as tropas mudaram (o caso mais comum): manda [id,tropas] em vez da entrada inteira (menos bytes por segundo)
+        out.push(e);if(L[o+1]===e[1]&&L[o+3]===e[3]&&L[o+4]===e[4]&&L[o+5]===e[5]&&L[o+6]===e[6]&&L[o+2]>=0&&e[2]>=0)oc.push([e[0],e[2]]);else oc.push(e);
+        L.set(e,o)}}
     return out}
   allyPairs(){const out=[];for(const n of this.nations){if(!n)continue;for(const a of n.allies)if(a>n.id)out.push([n.id,a,this.allyExp.get(this.allyKey(n.id,a))||0])}return out}
   /* ----- persistência: serializa / restaura a partida ----- */

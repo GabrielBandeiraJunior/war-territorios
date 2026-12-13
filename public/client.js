@@ -40,8 +40,8 @@ const _cfl=new Map();function capFlag(id){let i=_cfl.get(id);if(!i){i=new Image(
 function starImg(){if(!_star){_star=document.createElement('canvas');_star.width=_star.height=64;const g=_star.getContext('2d');g.font='700 40px system-ui';g.textAlign='center';g.textBaseline='middle';g.lineWidth=6;g.strokeStyle='rgba(5,13,24,.9)';g.strokeText('★',32,34);g.fillStyle='#ffd84a';g.fillText('★',32,34)}return _star} // estrela da capital pré-renderizada (strokeText a cada quadro era caro)
 const fxp=[];
 function spark(x,y,col,n,spd,life){const mx=fxMax();if(!mx)return;for(let i=0;i<n&&fxp.length<mx;i++){const a=Math.random()*6.283,s=spd*(.4+Math.random());fxp.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,t:0,l:life*(.6+Math.random()*.6),c:col,r:1+Math.random()*1.7})}}
-const TRPI=new Image();TRPI.src='troops.png'; // Kenney Tiny Battle (CC0)
-const FXI=new Image();FXI.src='fx.png'; // sprites de fumaça/fogo/explosão (Kenney Smoke Particles, CC0): atlas 4x4 de 128px — linhas: 0 explosão, 1 fumaça preta, 2 fumaça branca, 3 clarão
+const TRPI=new Image(); // Kenney Tiny Battle (CC0)
+const FXI=new Image(); // sprites de fumaça/fogo/explosão (Kenney Smoke Particles, CC0): atlas 4x4 de 128px — linhas: 0 explosão, 1 fumaça preta, 2 fumaça branca, 3 clarão
 function fxSpr(x,y,row,sz,l,vx,vy,kind){const mx=fxMax();if(!mx||fxp.length>=mx)return;fxp.push({x,y,vx,vy,t:0,l,spr:1,row,col:(Math.random()*4)|0,sz,rot:Math.random()*6.283,vr:(Math.random()-.5)*.6,kind:kind||0})}
 function smoke(x,y,n){const mx=fxMax();if(!mx)return;for(let i=0;i<n&&fxp.length<mx;i++){const a=Math.random()*6.283,sp=.25+Math.random()*.7;
   if(FXI.complete&&FXI.naturalWidth)fxSpr(x+(Math.random()-.5)*2,y,Math.random()<.35?2:1,2.6+Math.random()*2,2.6+Math.random()*2,Math.cos(a)*sp*.4,-sp*.8-Math.random()*.4,1);
@@ -665,7 +665,8 @@ let hoverReg=-1,selReg=null,inspectReg=null,pct=.5,selNat=0,humanNat=0;
 let lastDrawT=0,inputT=0,lastSig='',lastFull=0;
 for(const ev of['pointermove','pointerdown','wheel','keydown','touchmove'])addEventListener(ev,()=>{inputT=performance.now()},{passive:true,capture:true});
 function draw(now){
-  const lim=BAT?Math.min(30,GFX[gfx].fps||30):GFX[gfx].fps;if(lim&&now-lastDrawT<1000/lim-3){requestAnimationFrame(draw);return}lastDrawT=now;
+  if(document.hidden){requestAnimationFrame(draw);return}
+  const lim=phase==='menu'?30:BAT?Math.min(30,GFX[gfx].fps||30):GFX[gfx].fps;if(lim&&now-lastDrawT<1000/lim-3){requestAnimationFrame(draw);return}lastDrawT=now;
   if(GFX[gfx].idle&&worldReady&&(phase==='play'||phase==='over')){ // PC fraco: com o mapa parado, só avança o jogo e redesenha a cada ~0,45 s (ou na hora, se algo mudou/se mexe)
     const sg=cam.x+'|'+cam.y+'|'+cam.k+'|'+hoverReg+'|'+(selReg?selReg.id:-1)+'|'+(inspectReg?inspectReg.id:-1)+'|'+multi.size+'|'+selNat+'|'+paused+'|'+focusNat+'|'+viewMode+'|'+cw+'|'+ch;
     const busy=marches.length||fxp.length||missiles.length||scars.length||alertC.l.length||dirtyNat.size||mapDirty||pixDirty.size||pixRow<FH||now-inputT<400||GOV.pulse||GOV.fronts||GOV.trails;
@@ -705,6 +706,13 @@ const _ns=new Map(),_mw=new Map();
 function numSprite(txt,sz,col){const key=txt+'|'+Math.round(sz*2)+'|'+col+'|'+dpr;let e=_ns.get(key);if(e)return e;if(_ns.size>900)_ns.clear();
   const f=`700 ${sz}px system-ui`,m=document.createElement('canvas').getContext('2d');m.font=f;const w=Math.ceil(m.measureText(txt).width)+4,h=Math.ceil(sz*1.5),c=document.createElement('canvas');c.width=Math.ceil(w*dpr);c.height=Math.ceil(h*dpr);
   const g=c.getContext('2d');g.scale(dpr,dpr);g.font=f;g.textAlign='center';g.textBaseline='middle';g.fillStyle=col;g.fillText(txt,w/2,h/2+.5);e={c,w,h};_ns.set(key,e);return e}
+// texto pré-renderizado (contorno + preenchimento) num canvas pequeno: desenhar uma imagem custa bem menos que strokeText+fillText a cada quadro
+const _ts=new Map();
+function txtSpr(txt,font,fill,stroke,lw,ls){const key=font+'|'+fill+'|'+(stroke||'')+'|'+lw+'|'+(ls||'')+'|'+txt+'|'+dpr;let e=_ts.get(key);if(e)return e;if(_ts.size>700)_ts.clear();
+  const mm=font.match(/([\d.]+)px/),sz=mm?+mm[1]:12,c0=document.createElement('canvas').getContext('2d');c0.font=font;if(ls&&c0.letterSpacing!==undefined)c0.letterSpacing=ls;
+  const pad=Math.ceil(lw/2)+3,w=Math.ceil(c0.measureText(txt).width)+pad*2,h=Math.ceil(sz*1.4)+pad*2,c=document.createElement('canvas');c.width=Math.ceil(w*dpr);c.height=Math.ceil(h*dpr);
+  const g=c.getContext('2d');g.scale(dpr,dpr);g.font=font;if(ls&&g.letterSpacing!==undefined)g.letterSpacing=ls;g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
+  if(stroke){g.lineWidth=lw;g.strokeStyle=stroke;g.strokeText(txt,w/2,h/2)}g.fillStyle=fill;g.fillText(txt,w/2,h/2);e={c,w,h};_ts.set(key,e);return e}
 function measureCached(font,txt){const k=font+'|'+txt;let v=_mw.get(k);if(v===undefined){if(_mw.size>2000)_mw.clear();v=ctx.measureText(txt).width;_mw.set(k,v)}return v}
 /* ===== extras (futuro): bandeiras, frentes, rotas, explosões, alertas, cartão de nação, espectador, replay ===== */
 const fightAt=new Map(),scars=[],_flagC=new Map(),_flagU=new Map();
@@ -860,7 +868,9 @@ function drawWorld(now){const atl=mapTheme==='atlas'||mapTheme==='terreno',CF=at
     const hn=hoverReg>=0?regions[hoverReg].nat:0;
     for(const id of[hn,...takenNats(),selNat])if(id)for(const r of nations[id].secs)hl(r,id===selNat?'rgba(255,255,255,.3)':id===hn?'rgba(255,255,255,.16)':'rgba(255,255,255,.1)',id===selNat?'#fff':null,3);
   }else{
-    if(terOn&&phase!=='menu'&&cam.k>=1.1){terPatterns();const sc=new DOMMatrix([px,0,0,px,0,0]);ctx.save();for(let t=1;t<5;t++){const pt=terPat[t];pt.setTransform(sc);ctx.fillStyle=pt;for(const r of regions)if(r.ter===t&&visible(r)){if(!r.fill)regPaths(r);ctx.fill(r.fill)}}ctx.restore()}
+    if(terOn&&phase!=='menu'&&cam.k>=1.1){terPatterns();const sc=new DOMMatrix([px,0,0,px,0,0]);ctx.save();for(let t=1;t<5;t++){const pt=terPat[t];pt.setTransform(sc);ctx.fillStyle=pt;for(const r of regions)if(r.ter===t&&visible(r)){
+      {const mg=Math.sqrt(r.cells.length)*cam.k*1.2+30,x0=r.cx*cam.k+cam.x,y0=r.cy*cam.k+cam.y;if(x0<-mg||y0<-mg||x0>cw+mg||y0>ch+mg)continue} // setor fora da tela
+      if(!r.fill)regPaths(r);ctx.fill(r.fill)}}ctx.restore()}
     if(GOV.hover&&hoverReg>=0)hl(regions[hoverReg],'rgba(255,255,255,.12)');
     if(phase==='play')stripeUpdate(now);
     if(phase==='play'&&GOV.relb&&cam.k>=.9){relUpdate(now);for(const r of relC.al)hl(r,null,'rgba(90,255,140,.9)',2.4);for(const r of relC.en)hl(r,null,'rgba(255,80,80,.6)',1.8);for(const r of relC.dm)hl(r,r.dam>1?'rgba(30,8,0,.5)':'rgba(40,16,0,.3)',null,0)}
@@ -917,6 +927,7 @@ function drawWorld(now){const atl=mapTheme==='atlas'||mapTheme==='terreno',CF=at
         ctx.setLineDash([w*.5,w*.9]);ctx.strokeStyle='rgba(235,220,190,.95)';ctx.lineWidth=w*.55;ctx.stroke()}}
       ctx.restore()}
     for(const r of regions){if(!visible(r))continue;
+      {const mg=Math.sqrt(r.cells.length)*k*.6+60,x0=r.cx*k+cam.x,y0=r.cy*k+cam.y;if(x0<-mg||y0<-mg||x0>cw+mg||y0>ch+mg)continue} // fora da tela: nem calcula
       if(GOV.flags&&r.cap&&k>=3.5&&nations[r.nat]){const fi=capFlag(r.nat);if(fi&&fi.complete&&fi.naturalWidth){const fw=Math.max(22,Math.min(46,k*3.4)),fh=fw*.66,x=r.cx*k+cam.x,y=r.cy*k+cam.y-Math.min(14,k*Math.sqrt(r.cells.length)*.32)-fh*.5;
         ctx.save();ctx.strokeStyle='#e8e2d0';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-fw/2,y+fh*.9);ctx.lineTo(x-fw/2,y-fh*.5);ctx.stroke();ctx.shadowColor='rgba(0,0,0,.6)';ctx.shadowBlur=5;ctx.drawImage(fi,x-fw/2,y-fh*.5,fw,fh);ctx.shadowBlur=0;ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=1;ctx.strokeRect(x-fw/2,y-fh*.5,fw,fh);ctx.restore()}}
       else if(GOV.stars&&r.cap&&k>=1.5){const sz=Math.max(10,Math.min(20,k*1.7)),x=r.cx*k+cam.x,y=r.cy*k+cam.y-Math.min(14,k*Math.sqrt(r.cells.length)*.32)-sz*.45;ctx.drawImage(starImg(),x-sz*.7,y-sz*.7,sz*1.4,sz*1.4)}
@@ -961,7 +972,7 @@ function drawWorld(now){const atl=mapTheme==='atlas'||mapTheme==='terreno',CF=at
     for(let id=1;id<=NN;id++){const n=nations[id];if(!n.secs.length)continue;
       if(Math.sqrt(n.cells)*k*1.3<minSz)continue; // pequeno demais para este zoom
       const lf=labelFit(n);if(!lf)continue;
-      const sz=Math.min(24,lf.fw*k*.97);if(sz<minSz)continue;
+      const sz=Math.round(Math.min(24,lf.fw*k*.97)*2)/2;if(sz<minSz)continue;
       const x=lf.cx*k+cam.x,y=lf.cy*k+cam.y;if(x<-80||y<-60||x>cw+80||y>ch+60)continue;list.push([n,sz,x,y,lf])}
     list.sort((p,q)=>q[0].cells-p[0].cells);
     for(const[n,sz,x,y,lf]of list){
@@ -969,8 +980,8 @@ function drawWorld(now){const atl=mapTheme==='atlas'||mapTheme==='terreno',CF=at
       let mw=0;for(const ln of lf.lines)mw=Math.max(mw,measureCached(ctx.font+ctx.letterSpacing,ln));const w=mw/2+2,h=lf.hh*k/2;
       if(placed.some(r=>Math.abs(r[0]-x)<r[2]+w&&Math.abs(r[1]-y)<r[3]+h))continue;placed.push([x,y,w,h]);
       const top=y-lf.hh*k/2,lh=1.05*sz;
-      lf.lines.forEach((ln,i)=>{const yy=top+(i+.5)*lh;
-        if(GOV.lblo&&now-camT>200){ctx.lineWidth=3;ctx.strokeStyle=atl?'rgba(244,236,214,.9)':'rgba(5,13,24,.85)';ctx.strokeText(ln,x,yy)}ctx.fillStyle=atl?'#3a2a1e':'#fff';ctx.fillText(ln,x,yy)});
+      lf.lines.forEach((ln,i)=>{const yy=top+(i+.5)*lh,so=GOV.lblo&&now-camT>200,sp=txtSpr(ln,ctx.font,atl?'#3a2a1e':'#fff',so?(atl?'rgba(244,236,214,.9)':'rgba(5,13,24,.85)'):null,3,mapTheme==='atlas'?ctx.letterSpacing:'');
+        ctx.drawImage(sp.c,x-sp.w/2,yy-sp.h/2,sp.w,sp.h)});
       if(mapTheme==='atlas')ctx.letterSpacing='0px';
       if(n.pl&&sz>=10){const yp=top+lf.lines.length*lh+.4*sz;ctx.font=`600 ${Math.max(9,sz*.55)}px system-ui`;ctx.fillStyle=atl?'#7a1f1f':'#ffd84a';ctx.strokeText('👤 '+n.pl,x,yp);ctx.fillText('👤 '+n.pl,x,yp)}}
   }
@@ -1010,12 +1021,10 @@ let _gb=null,_gbK='';function geoBox(){const key=curSc+'|'+regions.length;if(key
 function drawGeo(k){if(k<.5)return;const B=geoBox();ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
   for(const[t,lo,la,nm,w,an]of GEO){const wx=(lo+180)*2,wy=(84-la)*2;if(t==='m'&&k<2.2||t==='r'&&k<3||t==='s'&&w<4&&k<1.1)continue;if(w>=4&&k>5)continue;
     if(B&&!(wx>=B[0]&&wx<=B[1]&&wy>=B[2]&&wy<=B[3]))continue;
-    const sz=Math.max(8,Math.min(t==='s'?(w>=4?14:9):10,w*k*(t==='s'?(w>=4?.9:.6):.8)));
+    const sz=Math.round(Math.max(8,Math.min(t==='s'?(w>=4?14:9):10,w*k*(t==='s'?(w>=4?.9:.6):.8)))*2)/2;
     for(const off of[-W,0,W]){const x=(wx+off)*k+cam.x,y=wy*k+cam.y;if(x<-160||x>cw+160||y<-40||y>ch+40)continue;
-      ctx.save();ctx.translate(x,y);ctx.rotate(an*Math.PI/180);ctx.font=`${t==='s'?'italic 600':t==='m'?'700':'italic 500'} ${sz}px Georgia,serif`;
-      if(ctx.letterSpacing!==undefined)ctx.letterSpacing=(t==='s'?sz*.18:sz*.08)+'px';
-      ctx.lineWidth=2;ctx.strokeStyle='rgba(6,16,28,.45)';ctx.fillStyle=t==='s'?'rgba(170,205,235,.38)':t==='m'?'rgba(235,225,200,.6)':'rgba(120,195,235,.65)';
-      const txt=t==='m'?'▲ '+nm:nm;ctx.strokeText(txt,0,0);ctx.fillText(txt,0,0);ctx.restore()}}
+      const txt=t==='m'?'▲ '+nm:nm,sp=txtSpr(txt,`${t==='s'?'italic 600':t==='m'?'700':'italic 500'} ${sz}px Georgia,serif`,t==='s'?'rgba(170,205,235,.38)':t==='m'?'rgba(235,225,200,.6)':'rgba(120,195,235,.65)','rgba(6,16,28,.45)',2,(t==='s'?sz*.18:sz*.08)+'px');
+      ctx.save();ctx.translate(x,y);ctx.rotate(an*Math.PI/180);ctx.drawImage(sp.c,-sp.w/2,-sp.h/2,sp.w,sp.h);ctx.restore()}}
   ctx.restore()}
 function applyGfx(level,manual){
   if(!GFX[level])return;gfx=level;if(manual){lite=1;try{localStorage.removeItem('war_lite')}catch{}gfxAuto=false;GOO={};goSave();try{localStorage.setItem('war_gfx',level)}catch{}}goRecalc();goRender();
@@ -1070,6 +1079,10 @@ function stepSieges(dt){
     else if(!s.conq&&s.idx===0&&s.target===0)r.siege=null}
 }
 function applyReg(e,instant){
+  if(e.length===2){ // só as tropas mudaram (servidor manda [id,tropas])
+    const r=regions[e[0]],oldA=r.armies,arm=e[1];
+    if(!instant&&oldA>=0&&arm>=0&&arm<oldA-1&&visible(r))spark(r.cx,r.cy,'#ff5a4a',Math.min(14,(oldA-arm)*2),2.6,.6);
+    r.armies=arm;return}
   const[id,nat,arm,fl,so,fr,att]=e,r=regions[id],oldArm=r.armies,oldFl=(r.rail?1:0)|(r.fort?2:0)|(r.port?4:0)|(r.silo?8:0)|(r.aa?16:0)|(r.radar?32:0)|(r.air?64:0)|(r.fab?128:0)|(r.uni?256:0),oldNat=r.nat;
   if(!instant&&nat!==oldNat&&nations[nat]&&visible(r)){ring(r.cx,r.cy,nations[nat].color,Math.sqrt(r.cells.length)*.9+1);spark(r.cx,r.cy,nations[nat].color,16,3.2,.9)}
   if(!instant){if(nat!==oldNat){if(nat===humanNat)sfx('conquer');else if(oldNat===humanNat)sfx('lost')}else if(nat===humanNat&&(fl&~oldFl&511))sfx('build')}
@@ -1114,7 +1127,9 @@ const build=(r,type)=>{const L=selAll();if(L.length>1){let n=0;for(const x of L)
 const recruit=r=>{const L=selAll();for(const x of(L.length>1?L:[r]))send({t:'recruit',r:x.id,n:recSel});sfx('notify')};
 function showOverlay(id){document.body.classList.toggle('inmenu',id==='menu');if(id==='menu')setTimeout(staleReload,0);for(const o of['menuov','roomsov','rankov','loading','end','lost'])$('#'+o).style.display=(o===id||(id==='menu'&&o==='menuov'))?'flex':'none'}
 let curWl=0,curSc='',BAN=new Set();
-const SHIPIMG={};for(const k of['sail','modern','steamer','freighter']){const i=new Image();i.src='ship-'+k+'.png';SHIPIMG[k]=i} // navios (Kenney, CC0): veleiro (1799), vapor (1914), cargueiro de guerra (1939), moderno no resto
+const SHIPIMG={};for(const k of['sail','modern','steamer','freighter'])SHIPIMG[k]=new Image();
+// imagens do jogo (WebP) só são baixadas ao entrar numa partida: o menu abre mais leve
+let _sprL=false;function loadSprites(){if(_sprL)return;_sprL=true;TRPI.src='troops.png';FXI.src='fx.webp';for(const k in SHIPIMG)SHIPIMG[k].src='ship-'+k+'.webp'} // navios (Kenney, CC0): veleiro (1799), vapor (1914), cargueiro de guerra (1939), moderno no resto
 function drawShip(x,y,px,ang){const im=SHIPIMG[{nap:'sail',ww1:'steamer',ww2:'freighter'}[curSc]||'modern'];
   if(!im||!im.complete||!im.naturalWidth){drawIcon(ctx,'ship',x,y,px,ang);return}
   const w=px*1.25,h=w*im.naturalHeight/im.naturalWidth;ctx.save();ctx.translate(x,y);ctx.rotate(ang);ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=6;ctx.drawImage(im,-w/2,-h/2,w,h);ctx.restore()}
@@ -1247,7 +1262,7 @@ function showStats(st,target){
   <table class="stt"><tr><th>Nação</th><th>Final</th><th>Pico</th><th>Conquistas</th><th>Perdas</th><th>Baixas causadas</th><th>Ouro</th></tr>${st.map(r=>`<tr class="${r.id===humanNat?'me':''}"><td>${nm(r)}</td><td>${(r.share*100).toFixed(1)}%</td><td>${(r.peak*100).toFixed(1)}%</td><td>${r.conq}</td><td>${r.lost}</td><td>${r.kills}</td><td>${r.gold}</td></tr>`).join('')}</table>`;
   drawEndViz(el);
 }
-function startPlayUI(){
+function startPlayUI(){loadSprites();
   phase='play';updKeys();if(cfg&&SCN[cfg.sc])toast('📜 '+SCN[cfg.sc].name+' — '+SCN[cfg.sc].date);if(TUT&&TUT.auto){TUT.auto=0;tutShow(0)}setPaused(paused);document.body.classList.add('playing');$('#bbar').style.display='flex';$('#selbar').style.display='none';$('#hud').style.display='flex';$('#side').style.display='flex';
   if(humanNat&&nations[humanNat].secs.length)focusBox(natBox[humanNat]);
   inspectReg=humanNat?nations[humanNat].secs[0]:null;selReg=null;mapDirty=true;updHud();
@@ -1480,12 +1495,14 @@ let lastMsgT=Date.now();
 function wakeCheck(){if(!ws||!cfg||!cfg.id||phase==='menu')return;const s=ws;
   if(s.readyState>1){rcN=0;openSock(cfg.id,spectOnly,false);return}
   if(s.readyState===1){const t0=Date.now();try{s.send('{"t":"ping"}')}catch{}setTimeout(()=>{if(ws===s&&lastMsgT<t0){try{s.close()}catch{}}},3500)}}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)wakeCheck()});addEventListener('online',wakeCheck);addEventListener('pageshow',e=>{if(e.persisted)wakeCheck()});
+// aba oculta: avisa o servidor para parar de mandar atualizações (economiza dados e bateria); ao voltar ele manda um estado novo
+let visSent=true;function sendVis(){const v=!document.hidden;if(v===visSent||!ws||ws.readyState!==1||phase==='menu')return;visSent=v;try{ws.send(JSON.stringify({t:'vis',v:v?1:0}))}catch{}}
+document.addEventListener('visibilitychange',()=>{sendVis();if(!document.hidden)wakeCheck()});addEventListener('online',wakeCheck);addEventListener('pageshow',e=>{if(e.persisted)wakeCheck()});
 function openSock(id,spec,first){
   const name=($('#pname').value||'Jogador').trim().slice(0,16);let tok='';try{tok=localStorage.getItem('war_tok_'+id)||''}catch{}
   const url=(location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws/'+id+'?name='+encodeURIComponent(name)+(tok?'&tok='+encodeURIComponent(tok):'')+(spec?'&spec=1':'');
   const sock=new WebSocket(url);ws=sock;let opened=false;
-  sock.onopen=()=>{opened=true};
+  sock.onopen=()=>{opened=true;visSent=!document.hidden;try{sock.send(JSON.stringify({t:'vis',v:document.hidden?0:1}))}catch{}}; // também avisa o servidor que este cliente entende deltas compactos
   sock.onmessage=onMsg;
   sock.onclose=ev=>{if(ws!==sock)return;
     if(ev.code===4000){toMenu('Esta sala foi aberta em outra aba.');return}
