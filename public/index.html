@@ -153,7 +153,8 @@ input.tx{background:#0f2236;border:1px solid #2c425c;color:#fff;padding:8px;bord
 #ctxmenu .ct{font-weight:700;color:#fff;padding:2px 4px 4px;border-bottom:1px solid #1f3a58}
 #ctxmenu .ci{padding:6px 4px;color:#98aec6;font-size:12px}
 #tradeov{z-index:9}
-.tcard{width:min(680px,95vw);max-height:92vh}
+.tcard{width:min(680px,95vw);max-height:92vh;overflow:hidden}.tcard .tcols{overflow:auto;min-height:0;flex:1}
+@media (pointer:coarse),(max-width:760px),(max-height:520px){.tcard{max-height:calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));padding:12px 14px;gap:8px}.tcard h2{order:-2;font-size:15px;margin:0}.tcard .tbtn{order:-1}.tcard .tl{max-height:none;overflow:visible}.tcard .tbtn button{flex:1}}
 .tcard h2{color:#fff;font-size:18px}
 .tcols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .tcols h4{font-size:12px;letter-spacing:.12em;color:#98aec6;margin-bottom:6px}
@@ -565,6 +566,13 @@ body.tmv #mvbar.on{display:flex}
 
 /* celular: um botão Ações (gaveta com construir/recrutar), cartão do setor recolhido e avisos numa caixinha */
 body.tmv #bbuild{display:none!important}#actbtn,#ntf,#ntfp,#actdrawer{display:none}body.tmv #actbtn{display:inline-block}
+#sbp{display:none}body:not(.sbx) #sbbtn{display:none!important}
+#sbp{position:absolute;left:calc(10px + var(--sl));top:calc(70px + var(--st));width:min(300px,86vw);max-height:calc(100% - 150px - var(--st) - var(--sb));overflow:auto;z-index:13;flex-direction:column;gap:7px;padding:10px;font-size:12px}
+#sbp.on{display:flex}#sbp h4{margin:2px 0 0;font-size:11px;letter-spacing:.1em;color:#ffd84a}#sbp .sr{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#sbp button{padding:4px 8px;font-size:12px;min-height:0}#sbp button.on{background:#2e8b57;color:#fff}#sbp button.off{background:#8b2e2e;color:#fff}
+#sbl{max-height:170px;overflow:auto;display:flex;flex-direction:column;gap:3px}#sbl .sr{padding:2px 4px;border-radius:5px;background:rgba(255,255,255,.04)}
+#sbp input[type=number],#sbp select{width:100%;box-sizing:border-box;padding:4px;font-size:12px}
+body.sbt #map,body.sbt canvas{cursor:crosshair}
 #actdrawer{position:absolute;top:calc(8px + var(--st));bottom:calc(8px + var(--sb));right:calc(8px + var(--sr));width:min(300px,80vw);z-index:12;flex-direction:column;gap:6px;padding:8px}
 #actdrawer.on{display:flex}#actdrawer .ah{display:flex;align-items:center;justify-content:space-between;font-weight:700;color:#ffd84a;font-size:13px}
 #actlist{overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:6px;-webkit-overflow-scrolling:touch}
@@ -584,7 +592,7 @@ body.tmv #ntfp.on{display:flex;flex-direction:column;position:absolute;right:cal
 <div id="stage"><canvas id="c"></canvas></div>
 <div id="tip"></div>
 <canvas id="mini" width="360" height="174" title="Minimapa (clique ou arraste para mover)"></canvas>
-<div id="tools"><button id="btheme" class="alt" title="Tema claro/escuro (T)">☀</button><button id="bvm" class="alt" title="Tipo de mapa (M)">🗺</button><button id="bmt" class="alt" title="Estilo do mapa: Clássico / Histórico (clique para alternar)">🎨</button><button id="bplay" class="alt" title="Jogadores na partida (L)">👥</button><button id="bdip" class="alt" title="Acordos e relações com outros países (G)">🤝</button><button id="bchat" class="alt" title="Chat (Enter)" style="position:relative">💬<span id="chatbadge" style="display:none;position:absolute;top:-5px;right:-5px;background:#e04646;color:#fff;border-radius:9px;font-size:10px;padding:1px 5px"></span></button><button id="bgear" class="alt" title="Configurações (gráficos, áudio, minimapa)">⚙</button><button id="bfull" class="alt" title="Tela cheia">⛶</button><button id="bhelp" class="alt" title="Como jogar (H)">?</button><button id="bzin" class="alt" title="Aproximar (+)">+</button><button id="bzout" class="alt" title="Afastar (−)">−</button><button id="sidebtn" class="alt" title="Painel">☰</button></div>
+<div id="tools"><button id="sbbtn" class="alt" title="Sandbox (teste): controle bots, ouro, tropas e setores">🧪</button><button id="btheme" class="alt" title="Tema claro/escuro (T)">☀</button><button id="bvm" class="alt" title="Tipo de mapa (M)">🗺</button><button id="bmt" class="alt" title="Estilo do mapa: Clássico / Histórico (clique para alternar)">🎨</button><button id="bplay" class="alt" title="Jogadores na partida (L)">👥</button><button id="bdip" class="alt" title="Acordos e relações com outros países (G)">🤝</button><button id="bchat" class="alt" title="Chat (Enter)" style="position:relative">💬<span id="chatbadge" style="display:none;position:absolute;top:-5px;right:-5px;background:#e04646;color:#fff;border-radius:9px;font-size:10px;padding:1px 5px"></span></button><button id="bgear" class="alt" title="Configurações (gráficos, áudio, minimapa)">⚙</button><button id="bfull" class="alt" title="Tela cheia">⛶</button><button id="bhelp" class="alt" title="Como jogar (H)">?</button><button id="bzin" class="alt" title="Aproximar (+)">+</button><button id="bzout" class="alt" title="Afastar (−)">−</button><button id="sidebtn" class="alt" title="Painel">☰</button></div>
 
 <div id="chatbox" class="panel" style="display:none"><div style="display:flex;gap:4px;align-items:center"><div class="seg" id="chtabs"><button class="alt on" data-c="all">Sala</button><button class="alt" data-c="ally">Aliados</button><button class="alt" data-c="pm">Privado</button></div><select id="chto" style="display:none;max-width:110px"></select><button id="chx" class="alt" style="margin-left:auto;padding:2px 8px">✕</button></div>
   <div id="chlog"></div>
@@ -637,7 +645,7 @@ body.tmv #ntfp.on{display:flex;flex-direction:column;position:absolute;right:cal
     <div class="opt"><label>BOTS</label><div class="seg" id="botSeg"><button class="alt on" data-b="1">Completar nações</button><button class="alt" data-b="0">Nações neutras</button></div></div>
     <div class="opt"><label>DIFICULDADE DOS BOTS</label><div class="seg" id="diffSeg"><button class="alt" data-d="easy">Fácil</button><button class="alt on" data-d="med">Médio</button><button class="alt" data-d="hard">Difícil</button></div></div>
     <div class="opt"><label>CENÁRIO HISTÓRICO</label><select id="scSel"></select><div class="muted" id="scDesc" style="font-size:12px;margin-top:4px"></div></div>
-    <div class="opt"><label>MODO DE JOGO</label><div class="seg" id="modeSeg"><button class="alt on" data-m="0">Normal</button><button class="alt" data-m="1">Só bots (assistir até 100%)</button></div></div>
+    <div class="opt"><label>MODO DE JOGO</label><div class="seg" id="modeSeg"><button class="alt on" data-m="0">Normal</button><button class="alt" data-m="1">Só bots (assistir até 100%)</button><button class="alt" data-m="2" title="Modo de teste: ouro e tropas infinitos, você controla os bots, sem vitória">🧪 Sandbox (teste)</button></div></div>
     </div>
     <div class="opt"><label>META DE VITÓRIA: <span id="goalv">40</span>% DO MUNDO</label><input type="range" id="goal" min="25" max="80" value="40"></div>
     <button id="create" style="padding:12px;font-size:16px">Criar sala</button>
@@ -667,6 +675,14 @@ body.tmv #ntfp.on{display:flex;flex-direction:column;position:absolute;right:cal
 <div id="toasts"></div>
 <button id="ntf" class="panel alt">🔔 <b id="ntfn"></b></button>
 <div id="ntfp" class="panel"><div class="ah"><span>Avisos</span><span><button id="ntfclr" class="alt" style="padding:2px 8px;min-height:26px">Limpar</button> <button id="ntfx" class="alt" style="padding:2px 8px;min-height:26px">✕</button></span></div><div id="ntfl"></div></div>
+<div id="sbp" class="panel"><div class="sr"><b>🧪 Sandbox (teste)</b><button id="sbx" class="alt">✕</button></div>
+<h4>BOTS</h4><div class="sr"><span>Todos os bots atacam</span><button id="sbdef" class="alt"></button></div><div id="sbl"></div>
+<h4>RECURSOS E TEMPO</h4><div class="sr"><span>Ouro e tropas infinitos</span><button id="sbinf" class="alt"></button></div>
+<div class="sr"><span>Velocidade</span><span id="sbspd" style="display:flex;gap:3px"></span></div>
+<h4>FERRAMENTA DE MAPA (clique no setor)</h4>
+<div class="sr"><button id="sbt0" class="alt">Nenhuma</button><button id="sbt1" class="alt">Dar setor</button><button id="sbt2" class="alt">Definir tropas</button></div>
+<select id="sbnat"></select><input id="sbn" type="number" min="1" max="1000000" value="100" title="tropas a colocar no setor">
+<h4>OURO</h4><div class="sr"><input id="sbg" type="number" min="0" value="5000"><button id="sbgo" class="alt">Definir (meu país)</button></div></div>
 <div id="actdrawer" class="panel"><div class="ah"><span>Ações</span><button id="actx" class="alt" style="padding:2px 8px;min-height:26px">✕</button></div><div id="actlist"></div></div>
 <div id="instov" class="overlay" style="display:none"><div class="card" style="max-width:420px"><h2>📲 Instalar o WAR</h2><div id="insttxt" style="font-size:14px;line-height:1.55"></div><button id="instclose" style="margin-top:12px">Entendi</button></div></div>
 <div id="tut" style="display:none"><div id="tuttxt"></div><div class="tutbar"><span id="tutstep"></span><button id="tutskip" class="alt">Pular tutorial</button></div></div>

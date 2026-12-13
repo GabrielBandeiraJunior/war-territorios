@@ -47,7 +47,7 @@ export class Room extends DurableObject{
       if(this.cfg)return json({ok:1});
       const c=await req.json();
       const bo=!!c.botsOnly; // modo só bots: ninguém joga, os bots lutam sozinhos até um dominar 100% do mundo
-      this.cfg={id:clean(c.id,12),name:clean(c.name,24)||'Sala',bots:bo||!!c.bots,goal:bo?100:Math.max(SCN[c.sc]?SCN[c.sc].goal||0:0,25,Math.min(80,+c.goal||40)),sc:SCN[c.sc]?String(c.sc):'',style:'pixels',fog:bo?false:!!c.fog,botsOnly:bo,diff:['easy','med','hard'].includes(c.diff)?c.diff:'med',wl:2}; // wl: layout do mapa (2 = Rússia por sujeito federal); salas sem wl usam o layout antigo
+      this.cfg={id:clean(c.id,12),name:clean(c.name,24)||'Sala',bots:bo||!!c.sandbox||!!c.bots,sandbox:!bo&&!!c.sandbox,sb:!bo&&c.sandbox?{def:0,ov:{},inf:1,spd:1}:undefined,goal:bo?100:Math.max(SCN[c.sc]?SCN[c.sc].goal||0:0,25,Math.min(80,+c.goal||40)),sc:SCN[c.sc]?String(c.sc):'',style:'pixels',fog:bo?false:!!c.fog,botsOnly:bo,diff:['easy','med','hard'].includes(c.diff)?c.diff:'med',wl:2}; // wl: layout do mapa (2 = Rússia por sujeito federal); salas sem wl usam o layout antigo
       this.newGame();this.save();this.reportLobby();return json({ok:1});
     }
     if(u.pathname==='/check'){
@@ -144,6 +144,13 @@ export class Room extends DurableObject{
         // com a partida em andamento ninguém entra: quem chega depois (ou é eliminado) só assiste
         break}
       case 'start':if(p.host&&this.phase==='lobby'){if(this.cfg.botsOnly){for(const q of this.players.values())q.spec=true;this.beginMatch();break}this.phase='select';this.selT=SELECT_TIME;this.broadcastPl();this.reportLobby()}break;
+      case 'sb':if(p.host&&this.cfg.sandbox&&this.cfg.sb&&this.phase==='play'){const sb=this.cfg.sb,v=m.v?1:0;let ok=true;
+        switch(m.k){case 'def':sb.def=v;sb.ov={};break;case 'ai':if(N[m.nat|0]&&(m.nat|0)>0)sb.ov[m.nat|0]=v;break;case 'inf':sb.inf=v;break;case 'spd':sb.spd=[1,2,4,8].includes(m.v|0)?m.v|0:1;break;
+          case 'gold':if(N[m.nat|0]&&N[m.nat|0].alive){N[m.nat|0].gold=Math.max(0,Math.min(1e7,+m.n||0))}break;
+          case 'arm':{const r=R[m.r|0];if(r)r.armies=Math.max(1,Math.min(1e6,+m.n||1))}break;
+          case 'own':{const r=R[m.r|0],t=N[m.nat|0];if(r&&t&&t.alive&&r.nat!==t.id){g.setOwner(r,t.id);r.rev=0;r.rebel=false;r.sg=null;r.occ=0;r.prev=0}}break;
+          default:ok=false}
+        if(ok){g.refreshAI();this.all({t:'sb',sb});this.save()}}break;
       case 'skip':if(p.host&&this.phase==='select'){this.selT=0}break;
       case 'again':if(p.host&&this.phase==='over'){this.newGame();this.all({t:'init',seed:this.seed,cs:this.game.cs,cfg:this.cfg,you:0});
         for(const q of this.players.values())this.send(q,{t:'init',seed:this.seed,cs:this.game.cs,cfg:this.cfg,you:q.id});this.broadcastPl();this.reportLobby();this.save()}break;
@@ -199,7 +206,7 @@ export class Room extends DurableObject{
     // jogadores desconectados: bot assume depois de 20s
     for(const p of this.players.values())if(!p.on&&p.nat&&p.leftAt&&now-p.leftAt>20000){
       const n=g.nations[p.nat];if(n&&n.human===p.id){n.human=0;g.refreshAI()}p.leftAt=0;this.broadcastPl()}
-    const w=g.step(dt);this.pc++;if(this.pc%300===0)this.save();if(this.pc%100===0)this.reportLobby();
+    let w=g.step(dt);for(let i=1,sp=(this.cfg.sandbox&&this.cfg.sb?this.cfg.sb.spd:1)||1;i<sp&&!w;i++)w=g.step(dt);this.pc++;if(this.pc%300===0)this.save();if(this.pc%100===0)this.reportLobby();
     if(this.pc%3===0)this.broadcastDelta();
     if(w){this.phase='over';this.broadcastDelta();
       this.save();this.all({t:'end',win:w.win,lead:w.lead,pct:+w.pct.toFixed(3),names:w.win.map(i=>g.nations[i].name),stats:g.statsOut()});this.recordRank(w);this.broadcastPl();this.reportLobby()}

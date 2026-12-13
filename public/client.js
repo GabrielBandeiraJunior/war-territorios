@@ -1164,7 +1164,7 @@ function handle(m){
   switch(m.t){
     case 'pl':{
       players=m.players;selT=m.selT;setTimeout(renderPlayers,0);botSet=new Set(m.bots||[]);
-      const mine=players.find(p=>p.id===me.id);isHost=!!(mine&&mine.host);
+      const mine=players.find(p=>p.id===me.id);isHost=!!(mine&&mine.host);sbRender();
       for(let id=1;id<=NN;id++){nations[id].pl=null;nations[id].bot=botSet.has(id)}
       for(const p of players)if(p.nat)nations[p.nat].pl=p.name;
       humanNat=mine?mine.nat:0;if(mine)spectOnly=!!mine.spec;if(picking())selNat=humanNat;
@@ -1199,6 +1199,7 @@ function handle(m){
       break}
     case 'al':{const A=nations[m.a],B=nations[m.b];if(m.v){dropProp('al'+m.a);dropProp('al'+m.b);A.allies.add(m.b);B.allies.add(m.a);allyExp.set(akey(m.a,m.b),m.e);if(m.a===humanNat||m.b===humanNat)sfx('ally')}else{A.allies.delete(m.b);B.allies.delete(m.a);allyExp.delete(akey(m.a,m.b))}updRank();break}
     case 'pz':setPaused(m.v);break;
+    case 'sb':cfg.sb=m.sb;sbRender();break;
     case 'chat':chAdd(m);break;
     case 'chathist':chat.log=chat.log.filter(x=>x.c!=='all');for(const x of m.h)chat.log.unshift(x);chat.log.sort((a,b)=>a.ts-b.ts);if(chat.open)chRender();break;
     case 'ms':{if(regions[m.f]&&regions[m.f].nat===humanNat)sfx('launch');if(regions[m.to]&&regions[m.to].nat===humanNat&&m.nat!==humanNat&&m.k!=='s'){sfx('alarm');toast(`${m.k==='b'?'✈ Bombardeiro':'🚀 Míssil'} a caminho de <b>${rn(regions[m.to])}</b>!`)}missiles.push({k:m.k||'m',f:m.f,to:m.to,nat:m.nat,dur:m.dur,hit:m.hit,t0:performance.now()});if(m.nat===humanNat&&!m.k)regions[m.f].cd=gt+25;if(m.nat===humanNat)sfx('conquer');break}
@@ -1323,6 +1324,24 @@ function actFill(){const dr=$('#actdrawer');if(!dr.classList.contains('on'))retu
     b.innerHTML='<b>'+(x.querySelector('img')?x.querySelector('img').outerHTML+' ':'')+nm+'</b><small>'+tt.replace(/ — faltam.*/,'')+(fa?' · '+fa:'')+'</small>';b.onclick=()=>{x.click();$('#actdrawer').classList.remove('on')};L.appendChild(b)}}
 $('#actbtn').onclick=()=>{$('#actdrawer').classList.toggle('on');actFill()};$('#actx').onclick=()=>$('#actdrawer').classList.remove('on');
 setInterval(actFill,500);
+/* ===== sandbox (modo de teste): só o anfitrião controla ===== */
+const SBT={tool:0};
+function sbSend(o){send({t:'sb',...o})}
+function sbRender(){const on=!!(cfg&&cfg.sandbox);document.body.classList.toggle('sbx',on&&isHost);if(!on||!cfg.sb)return;const sb=cfg.sb,P=$('#sbp');if(!P)return;
+  const tg=(b,v,a,c)=>{b.textContent=v?a:c;b.className='alt '+(v?'on':'off')};
+  tg($('#sbdef'),sb.def,'🟢 sim','⛔ não');tg($('#sbinf'),sb.inf,'🟢 ligado','⛔ desligado');
+  $('#sbspd').innerHTML=[1,2,4,8].map(v=>`<button class="alt ${sb.spd===v?'on':''}" data-v="${v}">${v}×</button>`).join('');
+  [...$('#sbspd').children].forEach(b=>b.onclick=()=>sbSend({k:'spd',v:+b.dataset.v}));
+  const L=$('#sbl');if(!L.contains(document.activeElement)){L.innerHTML=nations.filter(n=>n&&n.alive&&!n.pl&&n.id!==humanNat&&!(n.human)).sort((a,b)=>b.cells-a.cells).map(n=>{const v=sb.ov[n.id]!==undefined?sb.ov[n.id]:sb.def;return `<div class="sr" data-n="${n.id}"><span style="display:flex;align-items:center;gap:5px;min-width:0">${flagImg(n.id)}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${n.name}</span></span><button class="alt ${v?'on':'off'}">${v?'ataca':'parado'}</button></div>`}).join('');
+    L.querySelectorAll('.sr').forEach(r=>r.querySelector('button').onclick=()=>{const id=+r.dataset.n,v=sb.ov[id]!==undefined?sb.ov[id]:sb.def;sbSend({k:'ai',nat:id,v:v?0:1})})}
+  const S=$('#sbnat');if(!S.dataset.f||S.dataset.f!==String(nations.length)){S.dataset.f=nations.length;S.innerHTML=nations.filter(n=>n&&n.alive).map(n=>`<option value="${n.id}">${n.name}</option>`).join('')}
+  [0,1,2].forEach(i=>$('#sbt'+i).classList.toggle('on',SBT.tool===i));document.body.classList.toggle('sbt',SBT.tool>0);
+  $('#sbnat').style.display=SBT.tool===1?'':'none';$('#sbn').style.display=SBT.tool===2?'':'none'}
+{const P=$('#sbp');$('#sbbtn').onclick=()=>{P.classList.toggle('on');sbRender()};$('#sbx').onclick=()=>{P.classList.remove('on');SBT.tool=0;sbRender()};
+  $('#sbdef').onclick=()=>sbSend({k:'def',v:cfg.sb&&cfg.sb.def?0:1});$('#sbinf').onclick=()=>sbSend({k:'inf',v:cfg.sb&&cfg.sb.inf?0:1});
+  [0,1,2].forEach(i=>$('#sbt'+i).onclick=()=>{SBT.tool=i;if(i===1&&humanNat)$('#sbnat').value=humanNat;sbRender()});
+  $('#sbgo').onclick=()=>{if(humanNat)sbSend({k:'gold',nat:humanNat,n:+$('#sbg').value||0})};
+  setInterval(()=>{if(P.classList.contains('on'))sbRender()},1500)}
 const MV={on:false,from:null,to:null};
 function mvReset(){MV.on=false;MV.from=null;MV.to=null}
 function updMv(){const t=TOUCH&&phase==='play'&&humanNat&&!spectOnly;
@@ -1433,7 +1452,7 @@ function openTrade(other,incoming){
   tdlg.innerHTML=`<div class="card tcard"><h2>${inc?'Proposta de '+ot.name:'Troca com '+ot.name}</h2>
   <div class="tcols"><div><h4>VOCÊ DÁ</h4><label>Ouro (você tem ${Math.floor(myGold)})<input id="tgg" class="tx" type="number" min="0" value="${inc?inc.get.g:0}" ${inc?'disabled':''}></label><div class="tl">${regList(me2,'g',mineSel)}</div></div>
   <div><h4>VOCÊ RECEBE</h4><label>Ouro${inc?'':''}<input id="tgr" class="tx" type="number" min="0" value="${inc?inc.give.g:0}" ${inc?'disabled':''}></label><div class="tl">${regList(ot,'r',theirSel)}</div></div></div>
-  <div style="display:flex;gap:8px;justify-content:flex-end">${inc?'<button id="tok">Aceitar</button><button id="tno" class="alt">Recusar</button>':'<button id="tok">Enviar proposta</button><button id="tno" class="alt">Cancelar</button>'}</div></div>`;
+  <div class="tbtn" style="display:flex;gap:8px;justify-content:flex-end">${inc?'<button id="tok">Aceitar</button><button id="tno" class="alt">Recusar</button>':'<button id="tok">Enviar proposta</button><button id="tno" class="alt">Cancelar</button>'}</div></div>`;
   tdlg.style.display='flex';
   if(inc){tdlg.querySelectorAll('input[type=checkbox]').forEach(i=>i.disabled=true);
     $('#tok').onclick=()=>{send({t:'tra',id:inc.id});dropProp('tr'+inc.id);tdlg.style.display='none'};$('#tno').onclick=()=>{send({t:'trn',id:inc.id});dropProp('tr'+inc.id);tdlg.style.display='none'};return}
@@ -1529,7 +1548,7 @@ async function join(id,spec){
   history.replaceState(null,'','/?r='+id);
 }
 async function createRoom(pre){
-  const body=pre?{style:'pixels',...pre}:{sc:$('#scSel').value,name:$('#roomName').value,style:'pixels',bots:document.querySelector('#botSeg .on').dataset.b==='1',goal:+$('#goal').value,fog:document.querySelector('#fogSeg .on').dataset.f==='1',botsOnly:document.querySelector('#modeSeg .on').dataset.m==='1',diff:document.querySelector('#diffSeg .on').dataset.d};
+  const body=pre?{style:'pixels',...pre}:{sc:$('#scSel').value,name:$('#roomName').value,style:'pixels',bots:document.querySelector('#botSeg .on').dataset.b==='1',goal:+$('#goal').value,fog:document.querySelector('#fogSeg .on').dataset.f==='1',botsOnly:document.querySelector('#modeSeg .on').dataset.m==='1',sandbox:document.querySelector('#modeSeg .on').dataset.m==='2',diff:document.querySelector('#diffSeg .on').dataset.d};
   $('#create').disabled=true;
   try{const rs=await fetch('/api/rooms',{method:'POST',body:JSON.stringify(body)});const r=await rs.json();if(!rs.ok||!r.id){toMenu(r.err||'Falha ao criar sala.');return}join(r.id)}catch{toMenu('Falha ao criar sala.')}
   $('#create').disabled=false;
@@ -1612,6 +1631,7 @@ cv.addEventListener('pointerup',e=>{
   if(picking()){if(!nations[r.nat].pl||nations[r.nat].pl&&players.find(p=>p.id===me.id&&p.nat===r.nat))send({t:'pick',nat:r.nat});return}
   if(phase!=='play')return;
   if(!humanNat){inspectReg=r;updSector();return} // espectador: só inspeciona
+  if(SBT.tool&&cfg.sandbox&&isHost){if(SBT.tool===1)sbSend({k:'own',r:r.id,nat:+$('#sbnat').value});else sbSend({k:'arm',r:r.id,n:+$('#sbn').value||1});return} // sandbox: ferramenta de mapa
   if(MV.on){if(r===MV.from)return;MV.to=r;inspectReg=r;selReg=MV.from;updSector();updMv();return} // celular: com "Mover" ativo, o toque escolhe o destino (aí aparece a barra de % e o Confirmar)
   const impasse=x=>x&&x.nat!==humanNat&&x.att>0&&x.siege&&!x.siege.conq&&x.siege.own===humanNat;
   if(selReg&&impasse(selReg)&&r.nat===humanNat){send({t:'retreat',r:selReg.id,d:r.id});toast('↩ Tropas recuando de '+rn(selReg)+' para '+rn(r));selReg=null;inspectReg=r;updSector();return} // recuar: selecione o setor em impasse e depois um setor seu
