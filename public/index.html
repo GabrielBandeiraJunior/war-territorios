@@ -500,6 +500,8 @@ body.light #terleg .tlh,body.tt-atlas #terleg .tlh{color:inherit}
 body.inmenu #bvm,body.inmenu #bmt,body.inmenu #bplay,body.inmenu #bdip,body.inmenu #bchat,body.inmenu #bzin,body.inmenu #bzout{display:none!important}
 @media (max-width:520px){#tools{gap:2px}#tools button:not(#sidebtn){min-width:0!important;flex:1 1 0;padding:6px 0}}
 @media (max-width:760px) and (min-height:521px){body.playing.selown #sendp{bottom:calc(72px + var(--sb))}body.playing.selown #tools{bottom:calc(154px + var(--sb))}body.playing.selown #mini{bottom:calc(200px + var(--sb))}}
+/* PC fraco (gráficos Baixo): sem desfoque de vidro, sombras, filtros e animações caras */
+body.lowfx :not(canvas){backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important;text-shadow:none!important;transition:none!important;animation:none!important}
 </style>
 </head>
 <body>

@@ -62,7 +62,7 @@ const bL=new Float32Array(W*H),BLW=new Float32Array(W*H),BI=new Float32Array(W*H
 const bL1=new Float32Array(W*H);
 /* ---------- qualidade gráfica ---------- */
 // S = pixels por célula do mapa (4 = pixels finíssimos); dpr = resolução máxima da tela; fps = limite (0 = livre); rr = intervalo mínimo de redesenho do mapa
-const GFX={alto:{S:6,dpr:2,fps:0,rr:90,minZ:.9,rel:true,fx:260},ultra:{S:6,dpr:2,fps:0,rr:110,minZ:.9,rel:true,fx:260},medio:{S:2,dpr:1.5,fps:45,rr:140,minZ:1.1,rel:true,fx:100},baixo:{S:1,dpr:1,fps:30,rr:300,minZ:2.2,rel:false,fx:0}}; // minZ: zoom mínimo (x o ajuste ao mundo); no Baixo o mundo todo não cabe na tela
+const GFX={alto:{S:6,dpr:2,fps:0,rr:90,minZ:.9,rel:true,fx:260},ultra:{S:6,dpr:2,fps:0,rr:110,minZ:.9,rel:true,fx:260},medio:{S:2,dpr:1.5,fps:45,rr:140,minZ:1.1,rel:true,fx:100},baixo:{S:2,dpr:1,fps:30,rr:300,minZ:2.2,rel:false,fx:0,idle:true}}; // minZ: zoom mínimo (x o ajuste ao mundo); no Baixo o mundo todo não cabe na tela
 function detectGfx(){
   const cores=navigator.hardwareConcurrency||2,mem=navigator.deviceMemory||0,mobile=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
   let gpu='';try{const cc=document.createElement('canvas'),gl=cc.getContext('webgl')||cc.getContext('experimental-webgl');const e=gl&&gl.getExtension('WEBGL_debug_renderer_info');gpu=e?String(gl.getParameter(e.UNMASKED_RENDERER_WEBGL)):''}catch{}
@@ -78,7 +78,7 @@ let gfx='alto',gfxAuto=true,waves=true;try{waves=localStorage.getItem('war_waves
 /* ---------- detalhes gráficos individuais (cada um liga/desliga; o padrão vem do nível escolhido) ---------- */
 // [chave, rótulo, grupo, padrão em [Baixo, Médio, Alto, Ultra]]
 const GOL=[
- ['sea','Textura e águas rasas do oceano','Mapa',[0,1,1,1]],['waves','Ondas animadas no oceano','Mapa',[1,1,1,1]],['prov','Divisas entre setores','Mapa',[1,1,1,1]],
+ ['sea','Textura e águas rasas do oceano','Mapa',[0,1,1,1]],['waves','Ondas animadas no oceano','Mapa',[0,1,1,1]],['prov','Divisas entre setores','Mapa',[1,1,1,1]],
  ['relief','Relevo sombreado (tema Terrenos)','Mapa',[1,1,1,1]],['stripes','Listras nos setores em impasse','Mapa',[1,1,1,1]],['stars','Estrelas das capitais','Mapa',[1,1,1,1]],
  ['bicons','Ícones das construções nos setores','Mapa',[1,1,1,1]],['labels','Nomes das nações','Mapa',[1,1,1,1]],['lblo','Contorno nos nomes (mais legível)','Mapa',[0,1,1,1]],
  ['hover','Realce ao passar o mouse','Realces',[1,1,1,1]],['pulse','Realces pulsantes (seleção e alvos)','Realces',[0,1,1,1]],['relb','Bordas de aliados e inimigos','Realces',[0,1,1,1]],['siegering','Anel pulsante nos impasses','Realces',[0,1,1,1]],
@@ -109,6 +109,7 @@ function goRender(){const el=document.querySelector('#golist');document.querySel
   el.innerHTML=h;el.querySelectorAll('[data-go]').forEach(c=>c.onchange=()=>setGO(c.dataset.go,c.checked))}
 goRecalc();
 try{const sv=localStorage.getItem('war_gfx');if(GFX[sv]){gfx=sv;gfxAuto=false}else gfx=detectGfx()}catch{gfx=detectGfx()}
+goRecalc();document.body.classList.toggle('lowfx',gfx==='baixo');
 const gfxS=()=>GFX[gfx].S;
 let FA,FLB,FR,nb1=null,nb2=null,vis=null,fLand=null;
 let fogOn=false,light=false,pixProv=2,fNat=null,fReg=null,fDisp=null,fineC=null,fCtx=null,fImg=null,f32=null,natRGB=[],pixBW=2,pixRow=0;const pixDirty=new Set();
@@ -628,9 +629,15 @@ let multi=new Set(); // seleção múltipla (Ctrl+arrastar / Shift+clique): ids 
 const selAll=()=>{if(multi.size>1)return[...multi].map(i=>regions[i]).filter(r=>r&&r.nat===humanNat);return selReg&&selReg.nat===humanNat?[selReg]:[]};
 const multiSet=(r,on)=>{if(!r||r.nat!==humanNat)return;if(on){if(!multi.size&&selReg&&selReg.nat===humanNat)multi.add(selReg.id);multi.add(r.id);selReg=r}else{multi.delete(r.id);if(selReg===r)selReg=multi.size?regions[[...multi].pop()]:null}};
 let hoverReg=-1,selReg=null,inspectReg=null,pct=.5,selNat=0,humanNat=0;
-let lastDrawT=0;
+let lastDrawT=0,inputT=0,lastSig='',lastFull=0;
+for(const ev of['pointermove','pointerdown','wheel','keydown','touchmove'])addEventListener(ev,()=>{inputT=performance.now()},{passive:true,capture:true});
 function draw(now){
-  const lim=GFX[gfx].fps;if(lim&&now-lastDrawT<1000/lim-3){requestAnimationFrame(draw);return}lastDrawT=now;drawMini(now);hiStep(now);
+  const lim=GFX[gfx].fps;if(lim&&now-lastDrawT<1000/lim-3){requestAnimationFrame(draw);return}lastDrawT=now;
+  if(GFX[gfx].idle&&worldReady&&(phase==='play'||phase==='over')){ // PC fraco: com o mapa parado, só avança o jogo e redesenha a cada ~0,45 s (ou na hora, se algo mudou/se mexe)
+    const sg=cam.x+'|'+cam.y+'|'+cam.k+'|'+hoverReg+'|'+(selReg?selReg.id:-1)+'|'+(inspectReg?inspectReg.id:-1)+'|'+multi.size+'|'+selNat+'|'+paused+'|'+focusNat+'|'+viewMode+'|'+cw+'|'+ch;
+    const busy=marches.length||fxp.length||missiles.length||scars.length||alertC.l.length||dirtyNat.size||mapDirty||pixDirty.size||pixRow<FH||now-inputT<400||GOV.pulse||GOV.fronts||GOV.trails;
+    if(!busy&&sg===lastSig&&now-lastFull<450){frame(now);requestAnimationFrame(draw);return}lastSig=sg;lastFull=now}
+  drawMini(now);hiStep(now);
   const t=now;
   {const gw=gfx==='ultra'&&style==='pixels'&&!!fReg&&phase!=='menu'&&cam.k/S>=1.6&&glInit();if(gw!==glOn){glOn=gw;mapDirty=true;lastRender=0}if(glOn)pixUpdate()}
   if(phase!=='menu'&&landPath){
@@ -866,6 +873,7 @@ function drawWorld(now){const atl=mapTheme==='atlas'||mapTheme==='terreno',CF=at
       if(viewMode==='build'){drawBuildIcons(r,k,CF);continue}
       if(viewMode==='terrain')continue; // visão de terrenos: sem números, para ver o mapa limpo
       const rr=Math.min(14,k*Math.sqrt(r.cells.length)*.32);if(rr<(gfx==='baixo'?8:6)||((gfx==='alto'||gfx==='ultra')&&k<fitK*1.3))continue; // no Alto, com a visão mais ampla (zoom mínimo) as quantidades de tropas somem e voltam com um pouco mais de zoom
+      if(gfx==='baixo'&&r.nat!==humanNat&&r!==selReg&&!multi.has(r.id)&&!fightAt.has(r.id)&&!(r.att>0)&&!(humanNat&&r.adj.some(i=>regions[i].nat===humanNat)))continue; // Baixo: sem números nos setores distantes
       const x=r.cx*k+cam.x,y=r.cy*k+cam.y;
       {const s=r.siege;if(s&&!s.conq&&r.att>0&&s.idx>0&&s.idx<s.order.length){ // impasse: atacantes no lado dominado, defensores no lado que resiste
         const tn=performance.now();if(!s.cc||tn-s.cc.t>450){let ax=0,ay=0,dx=0,dy=0,na=0,nd=0;const st=Math.max(1,Math.floor(s.order.length/300));
@@ -940,7 +948,7 @@ function labelFit(n){
   n._lf=res;return res}
 function applyGfx(level,manual){
   if(!GFX[level])return;gfx=level;if(manual){gfxAuto=false;GOO={};goSave();try{localStorage.setItem('war_gfx',level)}catch{}}goRecalc();goRender();
-  document.querySelectorAll('.gfxseg button').forEach(b=>b.classList.toggle('on',b.dataset.g===gfx));
+  document.body.classList.toggle('lowfx',gfx==='baixo');document.querySelectorAll('.gfxseg button').forEach(b=>b.classList.toggle('on',b.dataset.g===gfx));
   const gs=document.querySelector('#gfxauto');if(gs)gs.textContent=gfxAuto?'(automático para o seu dispositivo)':'';
   resize();if(worldReady){clampCam();camT=performance.now()}
   if(worldReady){setScale(gfxS());buildStatic();buildOcean();for(let id=1;id<=NN;id++)buildNat(id);snap=null;mapDirty=true}
@@ -1153,8 +1161,13 @@ const perf={t0:0,n:0,done:false};
 function frame(now){
   if(props.size&&now-propT>400){propT=now;tickProps()}
   const rdt=Math.min(.1,(now-last)/1000);last=now;
-  if(phase==='play'&&!perf.done){if(!perf.t0){perf.t0=now;perf.n=0}perf.n++;const el=(now-perf.t0)/1000;
-    if(el>7){perf.done=true;const fps=perf.n/el;if(fps<22&&gfx!=='baixo'){const nx=gfx==='ultra'?'alto':gfx==='alto'?'medio':'baixo';toast(`Desempenho baixo (${fps.toFixed(0)} fps). Usar gráficos ${nx==='alto'?'altos':nx==='medio'?'médios':'baixos'}?`,[['Sim',()=>applyGfx(nx,true)],['Não',()=>{}]])}}}
+  if(phase==='play'&&!perf.done&&!document.hidden){if(!perf.t0)perf.t0=now+2500; // ignora os 2,5 s iniciais (carregamento)
+    if(now>=perf.t0){if(!perf.s){perf.s=now;perf.n=0}perf.n++;const el=(now-perf.s)/1000;
+      if(el>(gfxAuto?4:7)){const fps=perf.n/el,nx=gfx==='ultra'?'alto':gfx==='alto'?'medio':'baixo',nm=nx==='alto'?'altos':nx==='medio'?'médios':'baixos';perf.s=0;
+        if(fps<(gfxAuto?20:22)&&gfx!=='baixo'){
+          if(gfxAuto){applyGfx(nx,false);perf.t0=performance.now()+2500;toast(`Seu PC estava a ${fps.toFixed(0)} fps: ajustei os gráficos para ${nm}. Mude em ⚙ se quiser.`)} // automático: já baixa sozinho e reavalia
+          else{perf.done=true;toast(`Desempenho baixo (${fps.toFixed(0)} fps). Usar gráficos ${nm}?`,[['Sim',()=>applyGfx(nx,true)],['Não',()=>{}]])}}
+        else perf.done=true}}}
   if(phase==='select'){selT=Math.max(0,selT-rdt);updRoomBar()}
   if(phase!=='play'&&phase!=='over')return;
   if(phase==='play'){alertScan(now);specTick(now)}
