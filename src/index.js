@@ -106,6 +106,7 @@ export class Room extends DurableObject{
     bots:this.phase==='play'||this.phase==='over'?g.botList():[]}}
   broadcastPl(){this.all(this.plMsg())}
   hello(p){
+    p.hid=false;
     // reconexão no meio da partida: devolve a nação (que o bot assumiu após 20s offline) ou, se outro já a tomou, vira espectador
     if((this.phase==='play'||this.phase==='over')&&p.nat){
       const n=this.game.nations[p.nat];p.leftAt=0;
@@ -135,6 +136,7 @@ export class Room extends DurableObject{
     const g=this.game,N=g.nations,R=g.regions,n=p.nat?N[p.nat]:null;
     switch(m.t){
       case 'ping':{this.send(p,{t:'pong'});break}
+      case 'vis':{p.c2=true;const hid=!m.v;if(!!p.hid!==hid){p.hid=hid;if(!hid&&(this.phase==='play'||this.phase==='over'))this.send(p,this.snapMsg(p))}break}
       case 'pause':{if(!p.host||this.phase!=='play')return;this.paused=!!m.v;this.all({t:'pz',v:this.paused});this.save();break}
       case 'spec':{p.spec=!!m.v;if(p.spec&&!n){}this.broadcastPl();break}
       case 'pick':{if(p.spec)return;const id=m.nat|0;if(!N[id]||!N[id].alive||N[id].human&&N[id].human!==p.id)return;
@@ -230,10 +232,12 @@ export class Room extends DurableObject{
     const g=this.game,fog=this.fogOn(),shared=fog?null:g.deltaRegs(null),mk=g.mk,ar=g.ar,cache=new Map();g.mk=[];g.ar=[];
     const pp=[...g.popD].map(id=>{const r=g.regions[id];r.popS=r.pop;return[id,Math.round(r.pop*100)]});g.popD.clear();
     for(const p of this.players.values()){
-      if(!p.on)continue;let regs=shared,mkp=mk;
+      if(!p.on)continue;
+      if(p.hid){if(this.pc%25===0)this.send(p,{t:'d',gt:+g.gt.toFixed(1)});continue} // aba oculta/tela apagada: sem deltas (só um sinal de vida); ao voltar, o cliente pede um snapshot novo
+      let regs=shared,mkp=mk;
       if(fog){const v=p.nat?(cache.get(p.nat)||(cache.set(p.nat,g.visFor(p.nat)),cache.get(p.nat))):null;
         if(!p.last)p.last=new Int32Array(g.regions.length*7).fill(-9);regs=g.deltaRegs(v,p.last);if(v)mkp=mk.filter(e=>v[e[1]]||v[e[2]])}
-      const base={t:'d',gt:+g.gt.toFixed(1)};if(regs.length)base.r=regs;if(mkp.length)base.mk=mkp;if(ar.length)base.ar=ar;
+      const base={t:'d',gt:+g.gt.toFixed(1)};if(regs.length)base.r=p.c2?regs.c:regs;if(mkp.length)base.mk=mkp;if(ar.length)base.ar=ar;
       if(pp.length)base.pp=pp;if(this.pc%30===0)base.techs=g.nations.map(n=>n&&n.tech?[n.tech.m,n.tech.r,n.tech.a]:0);
       const m=p.nat?{...base,g:Math.floor(g.nations[p.nat].gold),inc:+g.income(g.nations[p.nat]).toFixed(2),rp:Math.floor(g.nations[p.nat].rp||0),tk:g.nations[p.nat].tech}:base;
       this.send(p,m)}

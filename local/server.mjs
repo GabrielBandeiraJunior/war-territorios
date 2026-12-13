@@ -127,7 +127,7 @@ const csrfOk=req=>req.headers['x-war']==='1'&&(req.headers['sec-fetch-site']||'s
 const isLoop=req=>{const a=req.socket.remoteAddress||'';return/^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(a)&&/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.host||'')};
 
 /* ---- arquivos estáticos ---- */
-const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.png':'image/png','.ico':'image/x-icon','.webmanifest':'application/manifest+json','.woff2':'font/woff2'};
+const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.png':'image/png','.webp':'image/webp','.ico':'image/x-icon','.webmanifest':'application/manifest+json','.woff2':'font/woff2'};
 function asset(name){
   try{if(sea)return Buffer.from(sea.getRawAsset?sea.getRawAsset(name):sea.getAsset(name))}catch{}
   try{return fs.readFileSync(path.join(PUB,name))}catch{return null}}
@@ -138,7 +138,7 @@ if(LIVE){let t;try{fs.watch(PUB,{recursive:true},()=>{clearTimeout(t);t=setTimeo
 const LIVE_JS='<script>new EventSource("/__live").onmessage=()=>location.reload()</script>';
 function serveStatic(req,res){
   let p=new URL(req.url,'http://x').pathname;if(p==='/')p='/index.html';
-  const name=p.slice(1);if(!/^[\w.-]+\.(html|js|png|ico|webmanifest|woff2)$/.test(name))return false;
+  const name=p.slice(1);if(!/^[\w.-]+\.(html|js|png|webp|ico|webmanifest|woff2)$/.test(name))return false;
   let b=asset(name);if(!b)return false;if(LIVE&&name==='index.html')b=Buffer.from(b.toString().replace('</body>',LIVE_JS+'</body>'));
   res.writeHead(200,{'content-type':TYPES[path.extname(name)]||'application/octet-stream','cache-control':'no-cache','x-content-type-options':'nosniff'});res.end(b);return true}
 
