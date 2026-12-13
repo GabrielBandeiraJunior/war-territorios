@@ -1010,11 +1010,11 @@ let _gb=null,_gbK='';function geoBox(){const key=curSc+'|'+regions.length;if(key
 function drawGeo(k){if(k<.5)return;const B=geoBox();ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
   for(const[t,lo,la,nm,w,an]of GEO){const wx=(lo+180)*2,wy=(84-la)*2;if(t==='m'&&k<2.2||t==='r'&&k<3||t==='s'&&w<4&&k<1.1)continue;if(w>=4&&k>5)continue;
     if(B&&!(wx>=B[0]&&wx<=B[1]&&wy>=B[2]&&wy<=B[3]))continue;
-    const sz=Math.max(9,Math.min(t==='s'?(w>=4?24:14):16,w*k*(t==='s'?(w>=4?2:1.1):1.6)));
+    const sz=Math.max(8,Math.min(t==='s'?(w>=4?14:9):10,w*k*(t==='s'?(w>=4?.9:.6):.8)));
     for(const off of[-W,0,W]){const x=(wx+off)*k+cam.x,y=wy*k+cam.y;if(x<-160||x>cw+160||y<-40||y>ch+40)continue;
       ctx.save();ctx.translate(x,y);ctx.rotate(an*Math.PI/180);ctx.font=`${t==='s'?'italic 600':t==='m'?'700':'italic 500'} ${sz}px Georgia,serif`;
-      if(ctx.letterSpacing!==undefined)ctx.letterSpacing=(t==='s'?sz*.25:sz*.12)+'px';
-      ctx.lineWidth=3;ctx.strokeStyle='rgba(6,16,28,.55)';ctx.fillStyle=t==='s'?'rgba(170,205,235,.5)':t==='m'?'rgba(235,225,200,.75)':'rgba(120,195,235,.78)';
+      if(ctx.letterSpacing!==undefined)ctx.letterSpacing=(t==='s'?sz*.18:sz*.08)+'px';
+      ctx.lineWidth=2;ctx.strokeStyle='rgba(6,16,28,.45)';ctx.fillStyle=t==='s'?'rgba(170,205,235,.38)':t==='m'?'rgba(235,225,200,.6)':'rgba(120,195,235,.65)';
       const txt=t==='m'?'▲ '+nm:nm;ctx.strokeText(txt,0,0);ctx.fillText(txt,0,0);ctx.restore()}}
   ctx.restore()}
 function applyGfx(level,manual){
