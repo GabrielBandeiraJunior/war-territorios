@@ -1133,7 +1133,7 @@ function sampleHist(){if(!totalLand||gt-histT<10)return;histT=gt;hist.push([gt,n
 function drawEndViz(root){
   const mc=root.querySelector('.endmap'),lc=root.querySelector('.endchart');
   if(mc){mc.width=W;mc.height=H;const g=mc.getContext('2d'),img=g.createImageData(W,H),px=new Uint32Array(img.data.buffer),cols=nations.map(n=>{if(!n)return 0;const[r,gg,b]=cssRGB(n.color);return(0xff000000|(b<<16)|(gg<<8)|r)>>>0});
-    for(let i=0;i<W*H;i++)px[i]=LAND[i]?(cols[disp[i]]||0xff3a3a3a):0xff1a1208;g.putImageData(img,0,0)}
+    for(let i=0;i<W*H;i++){const rg=reg[i],rr=rg>=0?regions[rg]:null;px[i]=LAND[i]?(cols[rr?rr.nat:disp[i]]||0xff3a3a3a):0xff1a1208}g.putImageData(img,0,0)} // mapa final pelo dono real do setor (o dono 'exibido' pode estar defasado no fim)
   if(lc&&hist.length>1){const w=lc.width=640,h=lc.height=200,g=lc.getContext('2d'),last=hist[hist.length-1][1],ids=[];
     const top=nations.filter(n=>n).sort((a,b)=>(last[b.id]||0)-(last[a.id]||0)).slice(0,5).map(n=>n.id);if(humanNat&&!top.includes(humanNat))top.push(humanNat);
     let mx=.05;for(const[,v]of hist)for(const id of top)mx=Math.max(mx,v[id]||0);mx=Math.ceil(mx*20)/20;const t0=hist[0][0],t1=hist[hist.length-1][0]||1,X=t=>34+(t-t0)/Math.max(1,t1-t0)*(w-44),Y=v=>h-22-v/mx*(h-34);
