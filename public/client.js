@@ -1024,7 +1024,12 @@ const picking=()=>phase==='room'||phase==='select';
 const takenNats=()=>players.filter(p=>p.nat&&p.id!==me.id).map(p=>p.nat);
 const allied=(a,b)=>a===b||nations[a].allies.has(b);
 function log(t){logs.push(t);if(logs.length>6)logs.shift();const el=$('#log');if(el)el.innerHTML=logs.map(l=>`<div>${l}</div>`).join('')}
-function toast(msg,btns){const d=document.createElement('div');d.className='toast';d.innerHTML=`<span>${msg}</span>`;
+const NTF=[];let ntfU=0;
+function ntfRender(){const l=$('#ntfl');if(!l)return;l.innerHTML=NTF.length?NTF.map(n=>`<div><small>${n.t}</small>${n.m}</div>`).join(''):'<div class="muted">Sem avisos.</div>';
+  const b=$('#ntf');$('#ntfn').textContent=ntfU?ntfU:'';b.classList.toggle('new',ntfU>0)}
+function ntfAdd(m){const d=new Date();NTF.unshift({t:String(d.getMinutes()).padStart(2,'0')+':'+String(d.getSeconds()).padStart(2,'0'),m});if(NTF.length>40)NTF.pop();if(!$('#ntfp').classList.contains('on'))ntfU++;ntfRender()}
+function toast(msg,btns){if(!btns&&document.body.classList.contains('tmv')){ntfAdd(msg);return} // celular: avisos simples vão para a caixinha 🔔 (os que pedem resposta continuam na tela)
+  const d=document.createElement('div');d.className='toast';d.innerHTML=`<span>${msg}</span>`;
   for(const[t,f]of btns||[]){const b=document.createElement('button');b.textContent=t;b.onclick=()=>{f();d.remove()};d.appendChild(b)}
   $('#toasts').appendChild(d);setTimeout(()=>d.remove(),btns?30000:4500)}
 const paraOk=(a,b)=>!!(a.air&&!BAN.has('para')&&!b.coastal&&b.nat!==a.nat&&!a.adj.includes(b.id)&&Math.hypot(wdx(a.cx,b.cx),a.cy-b.cy)<=AIR.R); // paraquedistas: do aeroporto a setor INTERIOR inimigo ao alcance
@@ -1298,6 +1303,19 @@ function updHud(){
 }
 const terTxt=r=>{const t=TER[r.ter],p=[];if(t.def>1)p.push('defesa +'+Math.round((t.def-1)*100)+'%');if(t.mv<1)p.push('velocidade das tropas −'+Math.round((1-t.mv)*100)+'%');if(t.eco<1)p.push('ouro −'+Math.round((1-t.eco)*100)+'%');return t.ic+' '+t.n+(p.length?' · '+p.join(' · '):' · sem efeitos')};
 // ----- celular: Mover -> toque no destino -> escolhe % -> Confirmar -----
+$('#ntf').onclick=()=>{const p=$('#ntfp');p.classList.toggle('on');if(p.classList.contains('on'))ntfU=0;ntfRender()};$('#ntfx').onclick=()=>{$('#ntfp').classList.remove('on')};$('#ntfclr').onclick=()=>{NTF.length=0;ntfU=0;ntfRender()};
+$('#secinfo').onclick=e=>{if(document.body.classList.contains('tmv')&&!e.target.closest('button,select'))$('#secinfo').classList.toggle('open')};
+// gaveta de ações (celular): lista rolável de recrutar/construir, montada a partir dos botões do setor
+function actFill(){const dr=$('#actdrawer');if(!dr.classList.contains('on'))return;if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#actlist'))return;
+  const L=$('#actlist'),bb=$('#bbuild'),st0=L.scrollTop;L.innerHTML='';requestAnimationFrame(()=>{L.scrollTop=st0});const rc=bb.querySelector('[data-rc]'),bs=[...bb.querySelectorAll('[data-b]')];
+  if(!rc&&!bs.length){L.innerHTML='<div class="muted" style="font-size:12px">'+(bb.textContent.trim()||'Selecione um setor seu para construir ou recrutar')+'</div>';return}
+  const hd=bb.querySelector('.st');if(hd){const h=document.createElement('div');h.className='muted';h.style.fontSize='12px';h.textContent=hd.textContent;L.appendChild(h)}
+  if(rc){const row=document.createElement('div');row.className='rcrow';const sel=document.createElement('select'),o=bb.querySelector('#rcsel');if(o){sel.innerHTML=o.innerHTML;sel.value=o.value;sel.onchange=()=>{o.value=sel.value;o.onchange&&o.onchange()}}
+    const b=document.createElement('button');b.className='actit';b.disabled=rc.disabled;b.innerHTML='<b>👥 Recrutar</b><small>'+(rc.title||'').replace(/ — faltam.*/,'').split(/[;(]/)[0].trim()+(rc.classList.contains('poor')?' — '+(rc.title.match(/faltam.*/)||[''])[0]:'')+'</small>';b.onclick=()=>rc.click();row.appendChild(sel);row.appendChild(b);L.appendChild(row)}
+  for(const x of bs){const b=document.createElement('button');b.className='actit alt'+(x.classList.contains('poor')?' poor':'');b.disabled=x.disabled;const nm=x.textContent.replace(/\s+/g,' ').trim(),tt=(x.title||'').replace(/^[^:.—]*[:.]\s*/,''),fa=(x.title.match(/faltam \d+ de ouro/)||[''])[0];
+    b.innerHTML='<b>'+(x.querySelector('img')?x.querySelector('img').outerHTML+' ':'')+nm+'</b><small>'+tt.replace(/ — faltam.*/,'')+(fa?' · '+fa:'')+'</small>';b.onclick=()=>{x.click();$('#actdrawer').classList.remove('on')};L.appendChild(b)}}
+$('#actbtn').onclick=()=>{$('#actdrawer').classList.toggle('on');actFill()};$('#actx').onclick=()=>$('#actdrawer').classList.remove('on');
+setInterval(actFill,500);
 const MV={on:false,from:null,to:null};
 function mvReset(){MV.on=false;MV.from=null;MV.to=null}
 function updMv(){const t=TOUCH&&phase==='play'&&humanNat&&!spectOnly;

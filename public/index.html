@@ -562,6 +562,22 @@ body.tt-atlas #scSel{background-color:#1e1710;border-color:#7a6548;color:#f6ebcb
 body.tmv:not(.tmvc) #sendp{display:none!important}body.tmv.tmvc #sendp{display:flex!important}
 body.tmv #mvbar.on{display:flex}
 #mvc{display:none;gap:6px}body.tmvc #mvc{display:flex}#mvc button{min-height:30px;padding:3px 12px;font-size:13px;flex:1}
+
+/* celular: um botão Ações (gaveta com construir/recrutar), cartão do setor recolhido e avisos numa caixinha */
+body.tmv #bbuild{display:none!important}#actbtn,#ntf,#ntfp,#actdrawer{display:none}body.tmv #actbtn{display:inline-block}
+#actdrawer{position:absolute;top:calc(8px + var(--st));bottom:calc(8px + var(--sb));right:calc(8px + var(--sr));width:min(300px,80vw);z-index:12;flex-direction:column;gap:6px;padding:8px}
+#actdrawer.on{display:flex}#actdrawer .ah{display:flex;align-items:center;justify-content:space-between;font-weight:700;color:#ffd84a;font-size:13px}
+#actlist{overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:6px;-webkit-overflow-scrolling:touch}
+.actit{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:2px;padding:7px 10px;white-space:normal;min-height:0!important}
+.actit b{font-size:13px}.actit small{font-size:11px;color:#9db4cd;font-weight:400}.actit[disabled]{opacity:.5}.actit.poor small{color:#ffb86b}
+#actlist .rcrow{display:flex;gap:6px;align-items:center}#actlist .rcrow select{flex:0 0 78px}#actlist .rcrow button{flex:1}
+body.tmv #secinfo{max-height:34px!important;overflow:hidden!important;position:relative}body.tmv #secinfo.open{max-height:60vh!important;overflow:auto!important}
+body.tmv #secinfo:not(.open)::after{content:"▾";position:absolute;right:8px;top:2px;font-size:12px;color:#6f89a6}
+body.tmv #ntf{display:flex;position:absolute;right:calc(8px + var(--sr));bottom:calc(52px + var(--sb));z-index:6;align-items:center;gap:4px;padding:2px 8px;min-height:28px;font-size:13px}
+#ntf.new{border-color:#ffd84a;box-shadow:0 0 8px #ffd84a88}
+body.tmv #ntfp.on{display:flex;flex-direction:column;position:absolute;right:calc(8px + var(--sr));bottom:calc(86px + var(--sb));z-index:12;width:min(320px,88vw);max-height:48vh;padding:8px;gap:4px}
+#ntfp .ah{display:flex;align-items:center;justify-content:space-between;font-weight:700;color:#ffd84a;font-size:13px}#ntfl{overflow-y:auto;display:flex;flex-direction:column;gap:5px;font-size:12px}
+#ntfl div{padding:4px 6px;border-left:3px solid #2b6aa3;background:#0f2236}#ntfl small{color:#7c93ad;margin-right:6px}
 </style>
 </head>
 <body>
@@ -581,7 +597,7 @@ body.tmv #mvbar.on{display:flex}
 <div id="sendp" class="panel"><div class="seg" id="pcts"><button class="alt" data-p="10" title="Tecla 1">10%</button><button class="alt" data-p="20" title="Tecla 2">20%</button><button class="alt" data-p="30" title="Tecla 3">30%</button><button class="alt" data-p="40" title="Tecla 4">40%</button><button class="alt on" data-p="50" title="Tecla 5">50%</button><button class="alt" data-p="60" title="Tecla 6">60%</button><button class="alt" data-p="70" title="Tecla 7">70%</button><button class="alt" data-p="80" title="Tecla 8">80%</button><button class="alt" data-p="90" title="Tecla 9">90%</button><button class="alt" data-p="100" title="Tecla 0">100%</button></div><div id="sendq"><button class="alt" id="qmin" title="Mínimo">1</button><input type="range" id="sendr" min="1" max="2" value="1"><button class="alt" id="qhalf" title="Metade">½</button><button class="alt" id="qmax" title="Máximo">Máx</button></div><div id="sendn"></div><div id="mvc"><button id="mvok">✔ Confirmar</button><button id="mvx2" class="alt">✕ Cancelar</button></div></div>
 <div id="vmodes" class="panel"><button class="alt" data-vm="normal" title="Mapa normal (M alterna)">🗺 Normal</button><button class="alt" data-vm="terrain" title="Terrenos com legenda">⛰ Terrenos</button><button class="alt" data-vm="build" title="Construções">🏗 Construções</button><button class="alt" data-vm="troops" title="Crescimento das tropas">📈 Tropas</button></div>
 <div id="terleg"></div>
-<div id="bbar" class="panel"><span class="st">💰 <b id="hgold">0</b> <small id="hinc"></small></span><span class="st">⚔ <b id="htroops">0</b></span><button id="bres" class="alt" title="Pesquisa e tecnologia (Q)">🎓 Pesquisa</button><span class="bsep"></span><div id="bbuild"></div></div>
+<div id="bbar" class="panel"><span class="st">💰 <b id="hgold">0</b> <small id="hinc"></small></span><span class="st">⚔ <b id="htroops">0</b></span><button id="bres" class="alt" title="Pesquisa e tecnologia (Q)">🎓 Pesquisa</button><span class="bsep"></span><button id="actbtn" class="alt">⚙ Ações</button><div id="bbuild"></div></div>
 <div id="topstack"><div id="hud" class="panel">
   <span id="hnat"></span>
   <span class="st">Mundo <b id="hshare">0%</b> <small id="hgoal"></small></span>
@@ -649,6 +665,9 @@ body.tmv #mvbar.on{display:flex}
 <h4>DESEMPENHO</h4><p>Em PC fraco, use gráficos Baixo (menu ou botões B/M/A no topo).</p>
 <button id="closehelp">Fechar</button></div></div>
 <div id="toasts"></div>
+<button id="ntf" class="panel alt">🔔 <b id="ntfn"></b></button>
+<div id="ntfp" class="panel"><div class="ah"><span>Avisos</span><span><button id="ntfclr" class="alt" style="padding:2px 8px;min-height:26px">Limpar</button> <button id="ntfx" class="alt" style="padding:2px 8px;min-height:26px">✕</button></span></div><div id="ntfl"></div></div>
+<div id="actdrawer" class="panel"><div class="ah"><span>Ações</span><button id="actx" class="alt" style="padding:2px 8px;min-height:26px">✕</button></div><div id="actlist"></div></div>
 <div id="instov" class="overlay" style="display:none"><div class="card" style="max-width:420px"><h2>📲 Instalar o WAR</h2><div id="insttxt" style="font-size:14px;line-height:1.55"></div><button id="instclose" style="margin-top:12px">Entendi</button></div></div>
 <div id="tut" style="display:none"><div id="tuttxt"></div><div class="tutbar"><span id="tutstep"></span><button id="tutskip" class="alt">Pular tutorial</button></div></div>
 <div id="keyhint" style="display:none"><b>Q</b> pesquisa <i>·</i> <b>G</b> acordos <i>·</i> <b>M</b> mapa <i>·</i> <b>L</b> jogadores <i>·</i> <b>C</b> meu país <i>·</i> <b>1–0</b> % tropas <i>·</i> <b>R F P</b> construir <i>·</i> <b>Enter</b> chat <i>·</i> <b>H</b> ajuda <button id="keyx" class="alt" title="Esconder (reative em ⚙ Interface)">✕</button></div>
