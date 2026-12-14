@@ -2,10 +2,13 @@ import {BUILD,VER} from './build.js';
 import {LOG} from './changelog.js';
 import {terrainGrid} from './terrain.js';
 import {drawIcon,iconImg,li} from './icons.js';
+import {watchEmojis,drawEmoji} from './emoji.js';
 // botões de ferramentas e abas do mapa: ícones de traço no mesmo estilo (em vez de emojis coloridos)
 {const ic=(el,n)=>{if(!el)return;for(const x of[...el.childNodes])if(x.nodeType===3&&x.textContent.trim()!=='?'||x.nodeType===3)x.remove();el.insertAdjacentHTML('afterbegin',li(n,18))};
  for(const[id,n]of Object.entries({btheme:'sun',bvm:'map',bmt:'palette',bplay:'users',bdip:'scroll',bchat:'chat',bgear:'sliders',bfull:'full',bhelp:'help',bzin:'plus',bzout:'minus'}))ic(document.getElementById(id),n);
+ document.querySelectorAll('[data-ic]').forEach(el=>el.insertAdjacentHTML('afterbegin',li(el.dataset.ic,16)));
  for(const[v,n]of Object.entries({normal:'map',terrain:'mountain',build:'build',troops:'chart'})){const b=document.querySelector('#vmodes [data-vm='+v+']');if(b){const t=b.textContent.replace(/^[^\wÀ-ú]+/,'').trim();b.innerHTML=li(n,15)+' '+t}}}
+watchEmojis(); // emojis dos textos viram ícones de linha (depois dos botões acima, para não duplicar)
 import {SCN,SCN_LIST,scBan} from './scenarios.js';
 import {W,H,genWorld,fbm,fineNations,linkOk as _linkOk,seaLink,seaPath,seaPos,reach as _reach,wdx,pfOf,TER} from './world.js';
 /* ---------- áudio (sintetizado, sem arquivos) ---------- */
@@ -794,7 +797,7 @@ function drawAlerts(now,k){if(!GOV.alerts||!humanNat||!alertC.l.length||phase!==
     if(++n>7)break;const a=Math.atan2(y-cy0,x-cx0),ex=Math.max(pad,Math.min(cw-rightPad-pad,x)),ey=Math.max(pad+50,Math.min(ch-pad-50,y));
     ctx.save();ctx.translate(ex,ey);ctx.rotate(a);ctx.globalAlpha=.55+.45*pulse;ctx.fillStyle='#ff3b2f';ctx.strokeStyle='#fff';ctx.lineWidth=2;
     ctx.beginPath();ctx.moveTo(15,0);ctx.lineTo(-9,-12);ctx.lineTo(-4,0);ctx.lineTo(-9,12);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
-    ctx.globalAlpha=.9;ctx.fillStyle='#fff';ctx.font='700 11px system-ui';ctx.fillText('⚔',ex-Math.cos(a)*20,ey-Math.sin(a)*20)}
+    ctx.globalAlpha=.9;ctx.fillStyle='#fff';ctx.font='700 11px system-ui';drawEmoji(ctx,'⚔',ex-Math.cos(a)*20,ey-Math.sin(a)*20,13)}
   ctx.globalAlpha=1}
 // frentes de batalha, rotas animadas, cicatrizes de explosão (espaço do mundo)
 function drawWorld2(now,hl,px,k){
@@ -928,7 +931,7 @@ function drawWorld(now){const atl=mapTheme==='atlas'||mapTheme==='terreno',CF=at
       if(GOV.trails){const spr=FXI.complete&&FXI.naturalWidth;for(let j=1;j<=4;j++){const[tx,ty]=at(Math.max(0,f-.035*j));if(spr){const z=rr*(2.6-j*.35);ctx.save();ctx.globalAlpha=.5-j*.09;ctx.translate(tx,ty);ctx.rotate(j*2.1+(m.id|0));ctx.drawImage(FXI,((j+(m.id|0))%4)*128,256,128,128,-z/2,-z/2,z,z);ctx.restore()}else{ctx.beginPath();ctx.arc(tx,ty,rr*(1-j*.17),0,7);ctx.globalAlpha=.36-j*.07;ctx.fillStyle=nations[m.nat].color;ctx.fill()}}ctx.globalAlpha=1}
       if(GOV.trails&&(sp||Math.hypot(bx-ax,by-ay)>30)){ctx.save();ctx.translate(x,y);ctx.rotate(ang);ctx.beginPath();ctx.moveTo(rr+10,0);ctx.lineTo(rr+2,-5);ctx.lineTo(rr+2,5);ctx.closePath();ctx.fillStyle=mine?'#ffd84a':'rgba(255,255,255,.7)';ctx.fill();ctx.restore()} // seta: sentido da marcha
       ctx.beginPath();ctx.arc(x,y,rr,0,7);ctx.fillStyle=nations[m.nat].color;ctx.fill();ctx.lineWidth=mine?2.5:1.5;ctx.strokeStyle=mine?'#ffd84a':'#fff';ctx.stroke();
-      if(para){ctx.save();ctx.shadowColor='rgba(255,255,255,.9)';ctx.shadowBlur=10;drawIcon(ctx,'para',x,y-rr-14,Math.max(48,rr*4.4),ang);ctx.restore();ctx.fillStyle='#fff';ctx.font=`${Math.max(14,rr*1.5)}px system-ui`;ctx.fillText('🪂',x+rr+10,y-rr-2)} // paraquedistas: avião de transporte bem visível acima da tropa
+      if(para){ctx.save();ctx.shadowColor='rgba(255,255,255,.9)';ctx.shadowBlur=10;drawIcon(ctx,'para',x,y-rr-14,Math.max(48,rr*4.4),ang);ctx.restore();ctx.fillStyle='#fff';drawEmoji(ctx,'🪂',x+rr+10,y-rr-2,Math.max(14,rr*1.5))} // paraquedistas: avião de transporte bem visível acima da tropa
       if(!sp&&!para&&curSc&&TRPI.complete&&TRPI.naturalWidth){const ti={nap:0,ww1:1,ww2:2}[curSc];if(ti!==undefined){const ts=Math.max(26,Math.min(60,rr*3.4)),fl=Math.cos(ang)<-.2;ctx.save();ctx.imageSmoothingEnabled=false;ctx.translate(x,y-rr-ts*.38);if(fl)ctx.scale(-1,1);ctx.drawImage(TRPI,ti*16,0,16,16,-ts/2,-ts/2,ts,ts);ctx.restore()}} // soldado de época (mosquete / fuzil) ou tanque em 1938
       if(rr>=6){ctx.fillStyle='#fff';ctx.font=`700 ${rr}px system-ui`;ctx.fillText(m.n,x,y+.5)}}}
     {const sr=inspectReg||selReg;if(sr&&sr.nat===humanNat&&(sr.silo||sr.aa||sr.radar||sr.air)){ // alcance de CADA construção do setor (míssil, aeroporto, antiaéreo, radar), cada um com sua cor e rótulo
@@ -976,7 +979,7 @@ function drawWorld(now){const atl=mapTheme==='atlas'||mapTheme==='terreno',CF=at
       ctx.beginPath();ctx.arc(x,y,rb,0,7);ctx.fillStyle=CF;ctx.fill();ctx.lineWidth=hot?2:1.4;ctx.strokeStyle=focusNat&&r.nat!==focusNat?'#9aa4ad':r.nat===humanNat?(atl?'#b8860b':'#ffd84a'):nations[r.nat].color;ctx.stroke();
       {const sp=numSprite(String(Math.floor(r.armies)),rb*1.05,CT);ctx.drawImage(sp.c,x-sp.w/2,y-sp.h/2,sp.w,sp.h)}ctx.fillStyle=CT;ctx.globalAlpha=1;
       if(viewMode==='troops'&&rr>=8&&Math.abs(r.gr||0)>=.05){const g=r.gr;ctx.font=`700 ${Math.max(9,rr*.7)}px system-ui`;ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.75)';const tx=(g>0?'▲':'▼')+Math.abs(g).toFixed(1);ctx.strokeText(tx,x,y-rr-6);ctx.fillStyle=g>0?'#6dff9a':'#ff7a6e';ctx.fillText(tx,x,y-rr-6);ctx.fillStyle=CT}
-      if(GOV.bicons&&rr>=9&&(r.rail||r.fort||r.port||r.silo||r.aa||r.radar||r.air||r.fab||r.uni||r.dam||r.occ||r.rebel||r.revw||r.cerco)){const ks=BLD.filter(b=>r[b[0]]),isz=rr*.95,fl=(r.cerco?'⛓':'')+(r.rebel?'🔥':r.reva?'❗':r.revw?'⚠':'')+(r.occ?'🏴':'')+(r.dam?'💥':'');ctx.font=`${rr*.9}px system-ui`;let tw=ks.length*isz,x0=x-(tw+(fl?isz:0))/2;if(fl){ctx.fillText(fl,x0+isz/2,y+rr+7);x0+=isz}const gf=focusNat&&r.nat!==focusNat;if(gf)ctx.filter='grayscale(1) opacity(.7)';ks.forEach((b,i)=>drawIcon(ctx,b[0],x0+(i+.5)*isz,y+rr+7,isz,0,false));if(gf)ctx.filter='none'}}
+      if(GOV.bicons&&rr>=9&&(r.rail||r.fort||r.port||r.silo||r.aa||r.radar||r.air||r.fab||r.uni||r.dam||r.occ||r.rebel||r.revw||r.cerco)){const ks=BLD.filter(b=>r[b[0]]),isz=rr*.95,fl=[r.cerco?'⛓':'',r.rebel?'🔥':r.reva?'❗':r.revw?'⚠':'',r.occ?'🏴':'',r.dam?'💥':''].filter(Boolean);let tw=(ks.length+fl.length)*isz,x0=x-tw/2;for(const e of fl){drawEmoji(ctx,e,x0+isz/2,y+rr+7,isz);x0+=isz}const gf=focusNat&&r.nat!==focusNat;if(gf)ctx.filter='grayscale(1) opacity(.7)';ks.forEach((b,i)=>drawIcon(ctx,b[0],x0+(i+.5)*isz,y+rr+7,isz,0,false));if(gf)ctx.filter='none'}}
   }
   drawAlerts(now,k);
   if(ord){const k=cam.k,nc=wx=>{const s0=wx*k+cam.x;return s0+Math.round((ord.x-s0)/(W*k))*W*k},sx=nc(ord.src.cx),sy=ord.src.cy*k+cam.y,tr=regionAt({clientX:ord.x,clientY:ord.y}),ok=tr&&tr!==ord.src,ex=ok?nc(tr.cx):ord.x,ey=ok?tr.cy*k+cam.y:ord.y;
@@ -1009,7 +1012,7 @@ function drawWorld(now){const atl=mapTheme==='atlas'||mapTheme==='terreno',CF=at
       lf.lines.forEach((ln,i)=>{const yy=top+(i+.5)*lh,so=GOV.lblo&&now-camT>200,sp=txtSpr(ln,ctx.font,atl?'#3a2a1e':'#fff',so?(atl?'rgba(244,236,214,.9)':'rgba(5,13,24,.85)'):null,3,mapTheme==='atlas'?ctx.letterSpacing:'');
         ctx.drawImage(sp.c,x-sp.w/2,yy-sp.h/2,sp.w,sp.h)});
       if(mapTheme==='atlas')ctx.letterSpacing='0px';
-      if(n.pl&&sz>=10){const yp=top+lf.lines.length*lh+.4*sz;ctx.font=`600 ${Math.max(9,sz*.55)}px system-ui`;ctx.fillStyle=atl?'#7a1f1f':'#ffd84a';ctx.strokeText('👤 '+n.pl,x,yp);ctx.fillText('👤 '+n.pl,x,yp)}}
+      if(n.pl&&sz>=10){const yp=top+lf.lines.length*lh+.4*sz;ctx.font=`600 ${Math.max(9,sz*.55)}px system-ui`;ctx.fillStyle=atl?'#7a1f1f':'#ffd84a';{const fs=Math.max(9,sz*.55),ic=fs*1.1;ctx.strokeText(n.pl,x+ic/2,yp);ctx.fillText(n.pl,x+ic/2,yp);drawEmoji(ctx,'👤',x-ctx.measureText(n.pl).width/2-ic*.2,yp,ic,ctx.fillStyle)}}}
   }
 }
 /* ---------- rótulos dos países: o maior texto que cabe DENTRO do território (1 ou 2 linhas) ---------- */
@@ -1328,13 +1331,19 @@ function updRoomBar(){
   if(phase!=='room'&&phase!=='select'){$('#selbar').style.display='none';return}
   $('#selbar').style.display='flex';
   const n=humanNat?nations[humanNat]:null;
-  $('#selmsg').textContent=phase==='select'?`Escolha sua nação · ${Math.max(0,Math.ceil(selT))}s`:cfg.botsOnly?`${/^sala\b/i.test(cfg.name||'')?'':'Sala '}${cfg.name||''} · modo só bots`:`${/^sala\b/i.test(cfg.name||'')?'':'Sala '}${cfg.name||''} · aguardando`;
+  $('#selkick').textContent=`${cfg.name||'Sala'} · ${players.length} jogador${players.length===1?'':'es'}`;
+  {let h='';if(cfg.botsOnly)h='';else if(n){const sum=k=>n.secs.reduce((a,r)=>a+k(r),0),p=sum(r=>r.pop);
+    h=`<div class="seltop">${flagImg(humanNat)}<div><small>Sua nação</small><b>${n.name}</b></div></div><div class="seltiles"><div><small>Setores</small><b>${n.secs.length}</b></div><div><small>Tropas</small><b>${sum(r=>Math.floor(r.armies))}</b></div><div><small>População</small><b>${p>=1?p.toFixed(p<10?1:0)+' mi':Math.round(p*1000)+' mil'}</b></div></div>`}
+   else h='<div class="seltop"><div><small>Sua nação</small><b>Nenhuma ainda</b></div></div>';
+   if($('#selnat')._h!==h){$('#selnat')._h=h;$('#selnat').innerHTML=h}}
+  $('#selmsg').textContent=phase==='select'?`Escolha sua nação · ${Math.max(0,Math.ceil(selT))}s`:cfg.botsOnly?'Modo só bots':'Escolha sua nação';
   const list=players.map(p=>`<span style="color:${p.nat?'#ffd84a':'#9db4cd'}">${p.name}${p.nat?' → '+nations[p.nat].name:''}${p.host?' ★':''}</span>`).join(' · ');
-  $('#selsub').innerHTML=(cfg.botsOnly?'<b style="color:#ffd84a">Modo só bots:</b> os bots jogam sozinhos até um dominar 100% do mundo. Você assiste. ':n?`Sua nação: <b style="color:#fff">${n.name}</b> (${n.secs.length} setores). `:'Clique num país para escolher. ')+`<div style="margin-top:4px">${list}</div>`;
+  $('#selsub').innerHTML=(cfg.botsOnly?'<b style="color:#ffd84a">Modo só bots:</b> os bots jogam sozinhos até um dominar 100% do mundo. Você assiste. ':n?'':'Clique num país no mapa ou busque pelo nome. ')+`<div style="margin-top:4px">${list}</div>`;
   $('#selgo').style.display=isHost&&phase==='room'?'':'none';
   {const bo=!!cfg.botsOnly;$('#selpickbox').style.display=bo?'none':'';if(!bo){const q=($('#selq').value||'').toLowerCase();
-    $('#sellist').innerHTML=nations.filter(n=>n&&n.alive&&n.secs.length>=2&&!n.pl&&n.name.toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name)).map(n=>`<div data-pk="${n.id}"><span class="dot" style="background:${n.color}"></span> ${n.name} <small>${n.secs.length} setores</small></div>`).join('')||'<div style="cursor:default">Nenhum país livre</div>';
-    $('#sellist').querySelectorAll('[data-pk]').forEach(d=>d.onclick=()=>{send({t:'pick',nat:+d.dataset.pk});const n=nations[+d.dataset.pk];if(n&&n.secs.length)focusCore(n.id)})}}
+    const lh=nations.filter(n=>n&&n.alive&&n.secs.length>=2&&!n.pl&&n.name.toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name)).map(n=>`<div data-pk="${n.id}"><span class="dot" style="background:${n.color}"></span> ${n.name} <small>${n.secs.length} setores</small></div>`).join('')||'<div style="cursor:default">Nenhum país livre</div>';
+    if($('#sellist')._h!==lh){$('#sellist')._h=lh;$('#sellist').innerHTML=lh}
+    $('#sellist').querySelectorAll('[data-pk]').forEach(d=>d.onclick=()=>{send({t:'pick',nat:+d.dataset.pk});const n=nations[+d.dataset.pk];if(n&&n.secs.length)focusCore(n.id);d.blur();$('#sellist').blur();$('#selq').blur()})}}
   $('#selskip').style.display=isHost&&phase==='select'?'':'none';
   $('#selhint').textContent=phase==='room'?(isHost?(cfg.botsOnly?'Você é o anfitrião: inicie quando quiser (todos assistem).':'Você é o anfitrião: inicie quando todos entrarem.'):'Aguardando o anfitrião iniciar.'):'Quem não escolher recebe uma nação aleatória; o resto fica com bots.';
   $('#link').textContent=(hostBase||location.origin)+'/?r='+cfg.id;
@@ -1346,8 +1355,8 @@ function updHud(){
     $('#hgold').textContent=Math.floor(myGold);$('#hinc').textContent=`(+${income(n).toFixed(1)}/s)`;
     $('#htroops').textContent=n.secs.reduce((s,r)=>s+Math.floor(r.armies),0);
     let s=n.cells/totalLand;for(const a of n.allies)s+=nations[a].cells/totalLand;
-    $('#hshare').textContent=(n.cells/totalLand*100).toFixed(1)+'%'+(n.allies.size?` (+aliados ${(s*100).toFixed(1)}%)`:'')}
-  else{$('#hnat').innerHTML='<b>Espectador</b>';$('#hgold').textContent='–';$('#hinc').textContent='';$('#htroops').textContent='–';$('#hshare').textContent='–'}
+    $('#hshare').textContent=(n.cells/totalLand*100).toFixed(1)+'%'+(n.allies.size?` (+aliados ${(s*100).toFixed(1)}%)`:'');$('#hmeta i').style.width=Math.min(100,s*10000/cfg.goal)+'%'}
+  else{$('#hnat').innerHTML='<b>Espectador</b>';$('#hgold').textContent='–';$('#hinc').textContent='';$('#htroops').textContent='–';$('#hshare').textContent='–';$('#hmeta i').style.width='0'}
   $('#hgoal').textContent='meta '+cfg.goal+'%';
   $('#specbtn').style.display='none'; // sem "voltar a jogar": não se entra numa partida já iniciada
   const t=Math.floor(gt);$('#htime').textContent=`${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`;
@@ -1364,9 +1373,9 @@ function actFill(){const dr=$('#actdrawer');if(!dr.classList.contains('on'))retu
   if(!rc&&!bs.length){L.innerHTML='<div class="muted" style="font-size:12px">'+(bb.textContent.trim()||'Selecione um setor seu para construir ou recrutar')+'</div>';fin();return}
   const hd=bb.querySelector('.st');if(hd){const h=document.createElement('div');h.className='muted';h.style.fontSize='12px';h.textContent=hd.textContent;L.appendChild(h)}
   if(rc){const row=document.createElement('div');row.className='rcrow';const sel=document.createElement('select'),o=bb.querySelector('#rcsel');if(o){sel.innerHTML=o.innerHTML;sel.value=o.value;sel.onchange=()=>{o.value=sel.value;o.onchange&&o.onchange()}}
-    const b=document.createElement('button');b.className='actit';b.disabled=rc.disabled;b.innerHTML='<b>👥 Recrutar</b><small>'+(rc.title||'').replace(/ — faltam.*/,'').split(/[;(]/)[0].trim()+(rc.classList.contains('poor')?' — '+(rc.title.match(/faltam.*/)||[''])[0]:'')+'</small>';b.onclick=()=>rc.click();row.appendChild(sel);row.appendChild(b);L.appendChild(row)}
+    const b=document.createElement('button');b.className='actit';b.disabled=rc.disabled;b.innerHTML='<b>'+li('swords',15)+' Recrutar</b><small>'+(rc.title||'').replace(/ — faltam.*/,'').split(/[;(]/)[0].trim()+(rc.classList.contains('poor')?' — '+(rc.title.match(/faltam.*/)||[''])[0]:'')+'</small>';b.onclick=()=>rc.click();row.appendChild(sel);row.appendChild(b);L.appendChild(row)}
   for(const x of bs){const b=document.createElement('button');b.className='actit alt'+(x.classList.contains('poor')?' poor':'');b.disabled=x.disabled;const nm=x.textContent.replace(/\s+/g,' ').trim(),tt=(x.title||'').replace(/^[^:.—]*[:.]\s*/,''),fa=(x.title.match(/faltam \d+ de ouro/)||[''])[0];
-    b.innerHTML='<b>'+(x.querySelector('img')?x.querySelector('img').outerHTML+' ':'')+nm+'</b><small>'+tt.replace(/ — faltam.*/,'')+(fa?' · '+fa:'')+'</small>';b.onclick=()=>{x.click();$('#actdrawer').classList.remove('on')};L.appendChild(b)}fin()}
+    b.innerHTML='<b>'+(x.querySelector('.bi')?x.querySelector('.bi').outerHTML+' ':'')+nm+'</b><small>'+tt.replace(/ — faltam.*/,'')+(fa?' · '+fa:'')+'</small>';b.onclick=()=>{x.click();$('#actdrawer').classList.remove('on')};L.appendChild(b)}fin()}
 /* dica (hover) dos botões de construir: nome + preço + o que faz; funciona também nos botões desabilitados (sem ouro) */
 const bbTip=$('#bbtip');let bbCur='';
 function bbBtns(){return[...$('#bbuild').querySelectorAll('[data-b],[data-rc]')]}
@@ -1378,7 +1387,8 @@ function bbShow(b){
   bbTip.innerHTML=(nm?'<b>'+nm+'</b>':'')+ds+(need?'<span class="need">'+need+'</span>':'');bbCur=bbKey(b);
   bbTip.style.display='block';const r=b.getBoundingClientRect(),pr=$('#bbuild').getBoundingClientRect(),th=bbTip.offsetHeight;
   bbTip.style.top=Math.max(8,Math.min(innerHeight-th-8,r.top+r.height/2-th/2))+'px';
-  if(pr.left>innerWidth/2){bbTip.style.left='auto';bbTip.style.right=(innerWidth-pr.left+8)+'px'}else{bbTip.style.right='auto';bbTip.style.left=(pr.right+8)+'px'}}
+  if($('#bbuild').parentElement.id==='bbar'){bbTip.style.right='auto';bbTip.style.left=Math.max(8,Math.min(innerWidth-bbTip.offsetWidth-8,r.left+r.width/2-bbTip.offsetWidth/2))+'px';bbTip.style.top=Math.max(8,r.top-th-10)+'px'} // na barra: dica acima do botão
+  else if(pr.left>innerWidth/2){bbTip.style.left='auto';bbTip.style.right=(innerWidth-pr.left+8)+'px'}else{bbTip.style.right='auto';bbTip.style.left=(pr.right+8)+'px'}}
 function bbTipRefresh(){ // a lista é refeita a cada atualização: tira o title nativo dos novos botões e atualiza a dica aberta
   if(document.body.classList.contains('tmv'))return;
   const L=bbBtns();for(const b of L)if(b.title){b.dataset.tip=b.title;b.removeAttribute('title')}
@@ -1414,17 +1424,38 @@ function updMv(){const t=TOUCH&&phase==='play'&&humanNat&&!spectOnly;
   const show=t&&!MV.to&&(MV.on||own);bar.classList.toggle('on',!!show);
   if(show){$('#mvgo').style.display=MV.on?'none':'';$('#mvx').style.display=MV.on?'':'none';$('#mvtxt').textContent=MV.on?'Toque no setor de destino ('+rn(MV.from)+' →)':rn(selReg)}}
 setInterval(updMv,200);
+/* ===== disposição dos painéis: cartão do setor + barras (computador) e folha inferior (celular) ===== */
+$('#bdip2').onclick=()=>$('#bdip').click();
+// esconder o HUD para ver o mapa inteiro (tecla V ou botão do olho); vale só até o fim da partida
+function toggleHud(){document.body.classList.toggle('nohud')}
+$('#bhud').onclick=$('#showhud').onclick=toggleHud;
+$('#tmore').onclick=()=>$('#tmore').setAttribute('aria-expanded',$('#tools').classList.toggle('open'));
+$('#secinfo').addEventListener('click',e=>{if(e.target.closest('.secx')){inspectReg=null;updSector()}});
+const sheetMq=matchMedia('(max-width:760px) and (min-height:521px)'),artMq=matchMedia('(min-width:1100px) and (min-height:600px)');
+function artLayout(){const B=document.body,play=B.classList.contains('playing');
+  B.classList.toggle('picking',$('#selbar').style.display==='flex');
+  if(!play)B.classList.remove('nohud');
+  B.classList.toggle('art',play&&artMq.matches&&layout==='padrao');
+  {const bb=$('#bbuild'),dentro=bb.parentElement.id==='bbar',art=B.classList.contains('art');if(art&&!dentro)$('#bbar').insertBefore(bb,$('#bdip2'));else if(!art&&dentro)$('#bbar').after(bb)}
+  const sheet=play&&sheetMq.matches;B.classList.toggle('sheet',sheet);
+  let y=0;for(const id of['#bbar','#mvbar','#sendp','#secinfo']){const e=$(id);
+    if(!sheet){e.style.removeProperty('--y');continue}
+    e.style.setProperty('--y',y+'px');if(getComputedStyle(e).display!=='none')y+=e.offsetHeight}
+  B.style.setProperty('--sheet',y+'px')}
+setInterval(artLayout,200);addEventListener('resize',artLayout);
+
 $('#mvgo').onclick=()=>{if(selReg&&selReg.nat===humanNat){MV.on=true;MV.from=selReg;MV.to=null;updMv()}};
 $('#mvx').onclick=$('#mvx2').onclick=()=>{mvReset();updMv()};
 $('#mvok').onclick=()=>{if(MV.from&&MV.to)sendTroops(MV.from,MV.to,pct);const f=MV.from;mvReset();selReg=f;updSector();updMv()};
 function updSector(){
   if(document.activeElement&&document.activeElement.id==='rcsel')return; // não recria a barra com a lista aberta
-  const r=inspectReg,el=$('#secbody');if(!r){el._h=null;$('#bbuild')._h=null;el.innerHTML='<div class="muted">Nenhum setor selecionado. Clique num setor para ver os detalhes.</div>';$('#bbuild').innerHTML='<span class="hint">Selecione um setor seu para construir ou recrutar</span>';return}
+  const r=inspectReg,el=$('#secbody');$('#secinfo').classList.toggle('empty',!r);if(!r){el._h=null;$('#bbuild')._h=null;el.innerHTML='<div class="muted">Nenhum setor selecionado. Clique num setor para ver os detalhes.</div>';$('#bbuild').innerHTML='<span class="hint">Selecione um setor seu para construir ou recrutar</span>';return}
   let bh='';
   const n=nations[r.nat],mine=r.nat===humanNat;
-  let h=`<div class="t">${mine&&!r.rebel&&r.revp>0?(()=>{const rk=r.revp*5,c=rk>=80?'#ff5a4a':rk>=50?'#ffb03a':rk>=25?'#ffe27a':'#8fe3a0';return `<span class="stb" title="Estabilidade do setor (100% = sem agitação; em 0% o setor se revolta)" style="color:${c};border-color:${c}">🕊${100-rk}%</span>`})():''}<span class="dot" style="background:${n.color}"></span>${n.name} · ${rn(r)}${n.pl?` · 👤 ${n.pl}`:n.bot?' · 🤖':''}</div>
+  let h=`<button class="alt secx" aria-label="Fechar painel do setor" title="Fechar">✕</button><div class="t">${mine&&!r.rebel&&r.revp>0?(()=>{const rk=r.revp*5,c=rk>=80?'#ff5a4a':rk>=50?'#ffb03a':rk>=25?'#ffe27a':'#8fe3a0';return `<span class="stb" title="Estabilidade do setor (100% = sem agitação; em 0% o setor se revolta)" style="color:${c};border-color:${c}">🕊${100-rk}%</span>`})():''}<span class="dot" style="background:${n.color}"></span>${n.name} · ${rn(r)}${n.pl?` · 👤 ${n.pl}`:n.bot?' · 🤖':''}</div>
+  <div class="sectiles"><div><small>Tropas</small><b>${r.fg?'?':Math.floor(r.armies)}</b></div><div><small>População</small><b>${r.pop>=1?r.pop.toFixed(r.pop<10?1:0)+' mi':r.pop>=.01?Math.round(r.pop*1000)+' mil':'~0'}</b></div></div>
   ${r.cap?`<div style="color:#ffd84a">★ Capital${r.capName?' · '+r.capName:''} <small class="muted">(+ouro, +tropas; perdê-la custa 25% das tropas e metade do ouro)</small></div>`:''}
-  <div>👥 ~${r.pop>=1?r.pop.toFixed(r.pop<10?1:0):r.pop>=.01?Math.round(r.pop*1000)+' mil':'quase desabitado'}${r.pop>=1?' mi':''} · mobilização ${r.pf<.3?'muito lenta':r.pf<.7?'lenta':r.pf<1.3?'normal':'rápida'}${r.coastal?' · litoral':''}${r.fg?' · 🌫 fora de visão':''}</div>
+  <div><span class="poptxt">👥 ~${r.pop>=1?r.pop.toFixed(r.pop<10?1:0):r.pop>=.01?Math.round(r.pop*1000)+' mil':'quase desabitado'}${r.pop>=1?' mi':''} · </span>mobilização ${r.pf<.3?'muito lenta':r.pf<.7?'lenta':r.pf<1.3?'normal':'rápida'}${r.coastal?' · litoral':''}${r.fg?' · 🌫 fora de visão':''}</div>
   ${mine&&!r.rebel&&r.revp>0?(()=>{const rk=r.revp*5,st=100-rk,col=rk>=80?'#ff5a4a':rk>=50?'#ffb03a':rk>=25?'#ffe27a':'#8fe3a0';return `<div style="font-size:12px" title="A agitação sobe em setores conquistados e cai com o tempo, guarnição, fortaleza e pacificação. Em 100% o setor entra em revolta.">🕊 Estabilidade <b style="color:${col}">${st}%</b> · risco de revolta <b style="color:${col}">~${rk}%</b> <span style="display:inline-block;width:60px;height:6px;background:#1f3a58;border-radius:3px;vertical-align:middle"><i style="display:block;height:6px;width:${rk}%;background:${col};border-radius:3px"></i></span></div>`})():''}
   <div class="muted" style="font-size:12px">${r.rail?iconImg('rail',14)+' Trilho ':''}${r.fort?iconImg('fort',14)+' Fortaleza ':''}${r.port?iconImg('port',14)+' Porto ':''}${r.silo?iconImg('silo',14)+' Silo ':''}${r.aa?iconImg('aa',14)+' Antiaéreo ':''}${r.radar?iconImg('radar',14)+' Radar ':''}${r.air?iconImg('air',14)+' Aeroporto ':''}${r.fab?iconImg('fab',14)+' Fábrica estatal ':''}${r.uni?iconImg('uni',14)+' Universidade':''}${!r.rail&&!r.fort&&!r.port&&!r.silo&&!r.aa&&!r.radar&&!r.air&&!r.fab&&!r.uni?'Sem construções':''}</div>
   <div class="muted" style="font-size:12px">${terTxt(r)}</div>
@@ -1437,7 +1468,7 @@ function updSector(){
     h+=`<div class="row"><button data-ms ${!ok||!rd||Math.floor(myGold)<MISS.cost?'disabled':''} title="Destrói as construções do setor (antiaéreo inimigo pode abater). Alcance ${MISS.R}.">${iconImg('missile',15)} Lançar míssil ${MISS.cost}</button></div><div class="muted" style="font-size:11px">${ok?(rd?'Alvo dentro do alcance.':'Silo recarregando…'):'Fora do alcance do seu silo mais próximo ('+Math.round(dm)+' > '+MISS.R+').'}</div>`}}
   if(mine&&r.rebel)bh='<span class="hint">🔥 Setor em revolta: não é possível recrutar nem construir</span>';
   else if(mine){const g=Math.floor(myGold);
-    bh=`<span class="st" class="muted" style="font-size:12px">📍 ${rn(r)}</span><div class="row"><select id="rcsel" title="Quantas tropas recrutar por clique"><option value="0">Auto</option>${RECRUIT.opts.map(o=>`<option value="${o}" ${o===recSel?'selected':''}>+${o}</option>`).join('')}</select><button data-rc ${g<recG()?'disabled':''} title="Recrutar: compra tropas para este setor (${RECRUIT.gold} de ouro cada, sem limite por setor). Auto = depende da população do setor; ou escolha +10 a +2000 (limitado pelo seu ouro).">⚔<span class="n"> Recrutar</span> +${recN(r)} · ${Math.ceil(recN(r)*recG())}💰</button></div>`+
+    bh=`<span class="st" class="muted" style="font-size:12px">${li('pin',14)} ${rn(r)}</span><div class="row"><select id="rcsel" title="Quantas tropas recrutar por clique"><option value="0">Auto</option>${RECRUIT.opts.map(o=>`<option value="${o}" ${o===recSel?'selected':''}>+${o}</option>`).join('')}</select><button data-rc ${g<recG()?'disabled':''} title="Recrutar: compra tropas para este setor (${RECRUIT.gold} de ouro cada, sem limite por setor). Auto = depende da população do setor; ou escolha +10 a +2000 (limitado pelo seu ouro).">${li('swords',15)}<span class="n"> Recrutar</span> +${recN(r)} · ${Math.ceil(recN(r)*recG())} ${li('coin',14)}</button></div>`+
     `<div class="row">`+
       `<button data-b="rail" ${r.rail||g<COST.rail?'disabled':''} title="Trilho ${COST.rail}: +50% de tropas e envio instantâneo entre setores ligados">${iconImg('rail',15)}<span class="n"> Trilho</span> ${COST.rail}</button>`+
       `<button data-b="fort" ${r.fort||g<COST.fort?'disabled':''} title="Fortaleza ${COST.fort}: defesa +1 e mais tropas">${iconImg('fort',15)}<span class="n"> Fortaleza</span> ${COST.fort}</button>`+
@@ -1594,7 +1625,7 @@ $('#specsel').onchange=e=>{spec.follow=+e.target.value;spec.t=0};$('#specauto').
 $('#rplgo').onclick=()=>{if(rpl.p>=rpl.tEnd-.5)rplSeek(0);rpl.play=!rpl.play;$('#rplgo').textContent=rpl.play?'⏸':'▶';if(rpl.play)rpl.raf=requestAnimationFrame(rplFrame)};
 $('#rplbar').oninput=e=>{rpl.play=false;$('#rplgo').textContent='▶';rplSeek(e.target.value/1000)};
 /* ---------- pausa e partidas salvas ---------- */
-function setPaused(v){paused=!!v;document.body.classList.toggle('paused',paused&&phase==='play');$('#pausetag').style.display=paused&&phase==='play'?'block':'none';const b=$('#pausebtn');if(b){b.textContent=paused?'▶':'⏸';b.title=paused?'Continuar a partida':'Pausar (só quem criou a sala)'}}
+function setPaused(v){paused=!!v;document.body.classList.toggle('paused',paused&&phase==='play');$('#pausetag').style.display=paused&&phase==='play'?'block':'none';const b=$('#pausebtn');if(b){b.innerHTML=li(paused?'play':'pause',18);b.title=paused?'Continuar a partida':'Pausar (só quem criou a sala)'}}
 function pauseBtnUpd(){const b=$('#pausebtn');if(b)b.style.display=isHost&&phase==='play'&&!cfg.botsOnly?'':'none'}
 $('#pausebtn').onclick=()=>send({t:'pause',v:!paused});
 const SAVEK='war_saved';
@@ -1733,6 +1764,7 @@ addEventListener('keydown',e=>{
   if(k==='escape'){if(focusNat)setFocus(0);mvReset();selReg=null;multi.clear();inspectReg=null;updSector();hideMenu();tdlg.style.display='none';$('#helpov').style.display='none';$('#resov').style.display='none';$('#plov').style.display='none';$('#dipov').style.display='none';gearShow(false)}
   else if(k==='h'||k==='?'){toggleHelp()}
   else if(k==='t'){setTheme(!light)}
+  else if(k==='v'&&phase!=='menu'){toggleHud()}
   else if(k==='l'&&phase!=='menu'){togglePlayers()}
   else if(k==='q'&&play&&humanNat&&!BAN.has('tech')){$('#bres').click()}
   else if(k==='g'&&play&&humanNat){toggleDip()}
@@ -1771,6 +1803,9 @@ document.querySelectorAll('#modeSeg button').forEach(b=>b.onclick=()=>{document.
 document.querySelectorAll('#botSeg button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#botSeg button').forEach(x=>x.classList.toggle('on',x===b))});
 $('#goal').oninput=()=>$('#goalv').textContent=$('#goal').value;
 {const ss=$('#scSel');ss.innerHTML=SCN_LIST.map(([k,n])=>`<option value="${k}">${n}</option>`).join('');const sd=()=>{const s=SCN[ss.value];$('#scDesc').textContent=s?'📜 '+s.date+'. '+s.desc+' Dados históricos aproximados.':''};ss.onchange=()=>{sd();const s=SCN[ss.value];if(s&&s.goal&&+$('#goal').value<s.goal){$('#goal').value=s.goal;$('#goal').dispatchEvent(new Event('input'))}};sd()}
+// resumo das opções avançadas, visível mesmo com o bloco recolhido
+const advSum=()=>{const on=s=>$(s+' .on');$('#madvsum').textContent=[on('#fogSeg').dataset.f==='1'?'Névoa ligada':'Sem névoa',on('#botSeg').dataset.b==='1'?'Com bots':'Nações neutras','Bots: '+on('#diffSeg').textContent,$('#scSel').selectedOptions[0]?.textContent||''].join(' · ')};
+for(const ev of['click','change'])$('#madv').addEventListener(ev,advSum);advSum();
 $('#create').onclick=()=>createRoom();$('#selgo').onclick=()=>send({t:'start'});$('#selskip').onclick=()=>send({t:'skip'});
 $('#lostspec').onclick=()=>{$('#lost').style.display='none';toast('Você está espectando a partida.')};
 $('#lostrep').onclick=()=>{const s=$('#loststats');s.style.display=s.style.display==='none'?'flex':'none';$('#lostrep').textContent=s.style.display==='none'?'📊 Ver relatório':'📊 Ocultar relatório'};
@@ -1795,8 +1830,8 @@ $('#invite').onclick=async()=>{const link=$('#link').textContent,sc=SCN[cfg.sc],
   g.fillStyle='#ffd84a';g.font='700 64px Georgia,serif';g.fillText('WAR',210,125);g.fillStyle='#9db4cd';g.font='28px system-ui,sans-serif';g.fillText('conquista de territórios em tempo real',212,170);
   g.fillStyle='#fff';g.font='700 56px system-ui,sans-serif';g.fillText('Você foi convidado!',60,280);
   g.fillStyle='#ffd84a';g.font='700 46px system-ui,sans-serif';g.fillText((cfg.name||'Sala de guerra').slice(0,28),60,345);
-  g.fillStyle='#cfe0f2';g.font='28px system-ui,sans-serif';g.fillText((sc?'📜 '+sc.short+' · ':'')+'meta '+(cfg.goal|0)+'%'+(cfg.bots?' · com bots':'')+(cfg.fog?' · névoa':''),60,392);
-  if(names.length)g.fillText('👥 '+names.join(', ').slice(0,60),60,436);
+  g.fillStyle='#cfe0f2';g.font='28px system-ui,sans-serif';g.fillText((sc?sc.short+' · ':'')+'meta '+(cfg.goal|0)+'%'+(cfg.bots?' · com bots':'')+(cfg.fog?' · névoa':''),60,392);
+  if(names.length)g.fillText(names.join(', ').slice(0,60),60,436);
   g.fillStyle='#7fb8ee';g.font='700 30px system-ui,sans-serif';g.fillText(link.replace(/^https?:\/\//,'').slice(0,50),60,505);
   const text=`Vem jogar WAR comigo! Sala "${cfg.name||''}"${sc?' ('+sc.short+')':''}.`;
   try{const blob=await new Promise(r=>cv.toBlob(r,'image/png')),file=new File([blob],'convite-war.png',{type:'image/png'});

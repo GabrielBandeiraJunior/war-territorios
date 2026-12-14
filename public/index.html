@@ -120,8 +120,6 @@ body.playing #tools{bottom:66px}body.playing #mini{bottom:112px}body.playing #ch
 .opt{display:flex;flex-direction:column;gap:6px}.opt label{font-size:12px;letter-spacing:.1em;color:#98aec6;font-weight:700}
 .seg{display:flex;gap:6px}.seg button{flex:1}
 #pcts{flex-wrap:wrap}#pcts button{min-width:44px;padding:7px 4px}
-#selbar{position:absolute;left:50%;top:12px;transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:6px;text-align:center;z-index:4;min-width:340px}
-#selbar .big{font-size:22px;font-weight:800;color:#fff}
 #endmsg{font-size:48px;font-weight:800;color:#fff;letter-spacing:.12em}
 #loading{font-size:20px;color:#fff;letter-spacing:.2em}
 input[type=range]{width:100%}
@@ -199,7 +197,6 @@ body.light .helpcard p,body.light .helpcard li{color:#2a4058}body.light .helpcar
   #hud{max-width:calc(100% - 20px);gap:8px;font-size:12px}#hud .st{font-size:12px}
   #side{width:min(300px,82vw);transform:translateX(110%);transition:transform .2s;z-index:6}body.sideopen #side{transform:none}
   #sidebtn{display:inline-block}
-  #selbar{min-width:0;width:calc(100% - 20px)}
   .tcols{grid-template-columns:1fr}.awards{grid-template-columns:1fr 1fr}
   .card{padding:18px 16px}.card h1{font-size:28px}
   #tools{bottom:calc(10px + env(safe-area-inset-bottom))}
@@ -287,7 +284,6 @@ html,body{position:fixed;inset:0;width:100%;overscroll-behavior:none;-webkit-tap
   #props{top:calc(150px + var(--st));width:min(240px,42vw);max-height:calc(100% - 270px)}
   body.playing #chatbox,body.playing #gearbox{left:calc(10px + var(--sl));bottom:calc(52px + var(--sb))}
   #chlog{height:66px}#chquick{display:none}
-  #selbar{top:calc(6px + var(--st))}
   #side{width:min(300px,48vw)}
   #toasts{bottom:calc(100px + var(--sb))!important}
 }
@@ -442,7 +438,7 @@ input.tx,#selq,#rcsel{border-radius:8px;transition:border-color .15s,box-shadow 
 label,.opt label{font-size:12px}
 /* ranking: painel sólido (os nomes do mapa não vazam por baixo) */
 #rank{background:rgba(9,20,34,.95)!important;border:1px solid #1b3350!important;box-shadow:var(--sh)!important;backdrop-filter:blur(6px)}
-#rank{flex:0 1 auto!important}#selbar{background:#0b1a2bf8}
+#rank{flex:0 1 auto!important}
 #rank h3{background:none!important;padding:0 2px!important;text-shadow:none!important;letter-spacing:.14em;color:#ffd84a}
 #rank .rk{text-shadow:none!important;background:transparent}
 #rank .rk:hover,#rank .me{background:rgba(31,70,112,.55)!important}
@@ -451,10 +447,7 @@ body.tt-atlas #rank{background:rgba(40,30,23,.97)!important;border-color:#8a7556
 /* barra de topo alinhada */
 #vmodes{top:10px;height:54px;align-items:center;gap:6px;padding:0 8px}
 #secinfo{border-radius:10px}
-/* escolha de nação: painel lateral, mapa livre */
 @media(min-width:761px){
- #selbar{left:12px;top:12px;transform:none;width:360px;min-width:0;align-items:stretch;max-height:calc(100% - 140px);overflow:auto}
- #selpickbox{max-width:none!important}#sellist{max-height:calc(100vh - 430px)!important;min-height:120px}
  body.playing #toasts{left:auto;right:316px;bottom:76px;transform:none;align-items:flex-end;max-width:380px}
 }
 /* menu inicial */
@@ -479,7 +472,7 @@ body.tt-atlas #menuwrap h1::after{background:linear-gradient(90deg,transparent,#
 body.tt-atlas #menuwrap{background:#2b2218f2;border-color:#8a7556}
 body.tt-atlas #menuov::before{background-image:linear-gradient(#d9cfb614 1px,transparent 1px),linear-gradient(90deg,#d9cfb614 1px,transparent 1px)}
 body.tt-atlas #loading{background:radial-gradient(ellipse at 50% 40%,#4a3a28,#17100b)}body.tt-atlas #loadtxt::before{color:#f6ebcb;font-family:Georgia,serif}
-body.tt-atlas #selbar{background:rgba(40,30,23,.98)}body.tt-atlas #rank h3{color:#f1e3bd}
+body.tt-atlas :is(#selhead,#selcard,#sellist){background:rgba(40,30,23,.98)}body.tt-atlas #rank h3{color:#f1e3bd}
 body.tt-atlas #hostinfo{background:#352a1e;border-color:#6f5a40;color:#eadfc3}
 body.tt-atlas button.alt,body.tt-atlas #tools button{background:#3a2e21;border-color:#6f5a40;color:#eadfc3}body.tt-atlas button.on{background:#7a5c2e;border-color:#c9a45c}
 body.tt-atlas #rank .rk:hover,body.tt-atlas #rank .me{background:rgba(122,92,46,.6)!important}body.tt-atlas #rank .me *{color:#f6ebcb}
@@ -510,7 +503,7 @@ body.ui-mil #rank .me,body.ui-mil #rank .rk:hover{background:rgba(95,138,58,.45)
  body.lay-esp #side{right:auto;left:10px}body.lay-esp #topstack{left:310px;right:10px}body.lay-esp #bbar{left:310px;right:10px}
  body.lay-esp #tools{left:auto;right:10px}body.lay-esp #mini{inset:auto 10px 54px auto}body.lay-esp #chatbox,body.lay-esp #gearbox{left:auto;right:10px}
  body.lay-esp #props{left:auto;right:10px}body.lay-esp #vmodes{left:810px}
- body.lay-esp.playing #toasts{right:auto;left:316px;align-items:flex-start}body.lay-esp #selbar{left:auto;right:12px}
+ body.lay-esp.playing #toasts{right:auto;left:316px;align-items:flex-start}
  /* foco no mapa: ranking recolhido (botão Painel abre/fecha) */
  body.lay-foco #side{transform:translateX(110%);transition:transform .2s;z-index:6}body.lay-foco.sideopen #side{transform:none}
  body.lay-foco #sidebtn{display:flex}body.lay-foco #topstack{right:10px}body.lay-foco #bbar{right:236px}body.lay-foco.playing #toasts{right:12px}
@@ -602,13 +595,188 @@ body.light #secinfo [style*="ffd84a"]{color:#8a5a00!important}
 body.light #secinfo [style*="#9db4cd"],body.light #secinfo .muted{color:#3f5a76!important}
 body.light #sitever{color:#14263a;text-shadow:0 0 2px #fff,0 0 3px #fff;-webkit-text-stroke:0}
 @media (min-width:761px) and (min-height:521px){#mvbar{bottom:calc(58px + var(--sb))}}
+
+/* ===== HUD "mesa de guerra": vale só durante a partida e não mexe nos temas Militar, Carmim e Histórico ===== */
+body.playing:not(.ui-mil):not(.ui-car):not(.tt-atlas):not(.light){--btn:#1a2533;--btnb:#2c3b4e;--btnh:#253347;--alt:#1a2533;--altb:#2c3b4e;--on:#3a2f17;--onb:#f2b134;--pn:rgba(11,16,23,.94);--cd:#121a24;--bd:#1f2b39;color:#e6ebf2}
+body.playing:not(.ui-mil):not(.ui-car):not(.tt-atlas):not(.light) button.on,body.playing:not(.ui-mil):not(.ui-car):not(.tt-atlas):not(.light) #vmodes button.on{background:#3a2f17;border-color:#f2b134;color:#f2b134}
+body.playing:not(.ui-mil):not(.ui-car):not(.tt-atlas):not(.light) :is(#mvgo,#chsend){background:#f2b134;border-color:#f2b134;color:#0b1017}
+body.playing:not(.ui-mil):not(.ui-car):not(.tt-atlas):not(.light) #rank{background:rgba(18,26,36,.94)!important;border-color:#1f2b39!important}
+body.playing:not(.ui-mil):not(.ui-car):not(.tt-atlas):not(.light) #rank :is(.me,.rk:hover){background:#1a2533!important}
+body.playing:not(.ui-mil):not(.ui-car):not(.tt-atlas):not(.light) #rank .me :is(span,b){color:#f2b134}
+body.playing:not(.ui-mil):not(.ui-car):not(.tt-atlas):not(.light) :is(#rank h3,#allies h3){color:#8b97a9;text-transform:uppercase}
+body.playing:not(.ui-mil):not(.ui-car):not(.tt-atlas):not(.light) :is(#hud .st,#bbar .st,#hgoal,#hinc){color:#8b97a9}
+body.playing:not(.ui-mil):not(.ui-car):not(.tt-atlas):not(.light) :is(#hshare,#hgold){color:#f2b134}
+body.playing :is(#hud,#bbar,#sendp,#vmodes,#rank,#allies) :is(button,b,h3),body.playing #sendn{font-family:var(--ox)}
+body.playing :is(#hud,#bbar) b{font-variant-numeric:tabular-nums}
+body.playing:not(.light) #menu{background:transparent;border-color:#e5484d;color:#ff8a8e}body.playing.light #menu{background:transparent;border-color:#c03438;color:#a31d12}
+#hnat b{font-size:16px}#htime{font-size:20px;letter-spacing:.04em}#hgold,#htroops{font-size:20px;vertical-align:-2px}
+.lbl{font-size:10px;letter-spacing:.14em;text-transform:uppercase;margin-right:2px}
+#hworld{display:inline-flex;flex-direction:column;gap:3px;min-width:170px}
+#hmeta{display:block;height:6px;border-radius:3px;background:#1a2533;overflow:hidden}#hmeta i{display:block;height:100%;width:0;background:#f2b134;transition:width .6s}
+body.light #hmeta{background:#c9d9e8}body.light #hmeta i{background:#a86f00}
+@media (min-width:761px) and (min-height:521px){
+ body.playing #hud{padding:8px 14px;gap:18px;min-height:54px;flex-wrap:nowrap}
+ body.playing #bbar{padding:6px 14px;gap:10px}
+ body.playing:not(.lay-esp) #vmodes{left:auto;right:316px}
+ body.playing.lay-compacto:not(.lay-esp) #vmodes{right:252px}
+ body.playing.lay-foco:not(.lay-esp) #vmodes{right:10px}
+ body.playing #keyhint{left:auto;right:316px;top:auto;bottom:170px;transform:none}
+ body.playing.lay-esp #keyhint{right:auto;left:316px}
+ body.playing.lay-compacto:not(.lay-esp) #keyhint{right:252px}
+ body.playing.lay-foco #keyhint{right:12px}
+}
+@media (max-width:1500px){.lbl{display:none}}
+@media (min-width:761px) and (max-width:1500px){body.playing #hgold,body.playing #htroops{font-size:17px}body.playing #keyhint{max-width:calc(100% - 560px);flex-wrap:wrap;justify-content:center;border-radius:12px;white-space:normal}}
+@media (max-width:760px),(max-height:520px){#hworld{min-width:120px}#hgold,#htroops{font-size:15px}#htime{font-size:14px}#hnat b{font-size:13px}.lbl{display:none}}
+/* ===== menu "mesa de guerra": não mexe nos temas Militar, Carmim e Histórico ===== */
+#madv{border:1px solid var(--bd);border-radius:10px;padding:0 14px}
+#madv summary{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;font-weight:600;list-style:none}
+#madv summary::-webkit-details-marker{display:none}#madv summary::before{content:"▸";color:#8b97a9}#madv[open] summary::before{content:"▾"}
+#madvsum{margin-left:auto;text-align:right;font-weight:400;font-size:12px;color:#8b97a9}
+#madv .mopts{display:flex;flex-direction:column;gap:14px;padding:4px 0 14px}
+#menuwrap :is(h1,.mh,button,summary,#goalv){font-family:var(--ox)}
+#create,#mplay #showrooms{min-height:52px;font-size:17px;letter-spacing:.04em}
+body:not(.ui-mil):not(.ui-car):not(.tt-atlas):not(.light) #menuov{--btn:#1a2533;--btnb:#2c3b4e;--btnh:#253347;--alt:#1a2533;--altb:#2c3b4e;--bd:#1f2b39;color:#e6ebf2;background:#0b1017}
+body:not(.ui-mil):not(.ui-car):not(.tt-atlas):not(.light) #menuwrap{background:#0d131c;border-color:#1f2b39}
+body:not(.ui-mil):not(.ui-car):not(.tt-atlas):not(.light) #menuwrap h1{background:none;-webkit-text-fill-color:#e6ebf2;color:#e6ebf2;filter:none}
+body:not(.ui-mil):not(.ui-car):not(.tt-atlas):not(.light) #menuwrap :is(.mcol,#hostinfo){background:#121a24;border-color:#1f2b39}
+body:not(.ui-mil):not(.ui-car):not(.tt-atlas):not(.light) #menuwrap .mh{color:#e6ebf2;border-color:#1f2b39}
+body:not(.ui-mil):not(.ui-car):not(.tt-atlas):not(.light) #menuwrap :is(label,.sub,.muted){color:#8b97a9}
+body:not(.ui-mil):not(.ui-car):not(.tt-atlas):not(.light) #menuwrap :is(input.tx,#scSel){background-color:#0b1017;border-color:#2c3b4e;color:#e6ebf2}
+body:not(.ui-mil):not(.ui-car):not(.tt-atlas):not(.light) #menuwrap .seg button.on{background:#3a2f17;border-color:#f2b134;color:#f2b134}
+body:not(.ui-mil):not(.ui-car):not(.tt-atlas):not(.light) #menuwrap input[type=range]{accent-color:#f2b134}
+body:not(.ui-mil):not(.ui-car):not(.tt-atlas):not(.light) #goalv{color:#f2b134;font-size:20px}
+body:not(.ui-mil):not(.ui-car):not(.tt-atlas) #menuwrap :is(#create,#showrooms){background:#f2b134;border-color:#f2b134;color:#0b1017}
+body:not(.ui-mil):not(.ui-car):not(.tt-atlas) #menuwrap :is(#create,#showrooms):hover:not(:disabled){background:#ffc44d}
+body.light #madvsum,body.light #madv summary::before{color:#3f5a76}
+body.light:not(.ui-mil):not(.ui-car):not(.tt-atlas) :is(#menuwrap .seg,#sendp #pcts,#vmodes) button.on{background:#ffe7b0;border-color:#b87d00;color:#3d2a00}body.light #menuwrap input[type=range]{accent-color:#c48a00}
+/* ícones de linha e topo compacto no celular */
+[data-ic]>.li{margin-right:5px}[data-ic]:empty>.li,#sbbtn>.li,#pausebtn>.li,#ntf>.li{margin-right:0}
+i[data-ic]{font-style:normal}i[data-ic]>.li{margin-right:0}.ic-gold{color:#f2b134}body.light .ic-gold{color:#a86f00}
+@media (max-width:760px){
+ body.playing #hud{flex-wrap:nowrap!important;gap:8px!important;padding:5px 8px!important;width:100%}
+ #hud .hl,#hud .bt{display:none}
+ #hnat{display:flex;align-items:center;min-width:0;flex:0 1 auto}#hnat b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #hworld{flex:1;min-width:0!important;line-height:1.2}
+ #hud>span:last-child{margin-left:auto;flex:none}
+ #hud button{min-width:36px;padding:0 8px!important;display:inline-flex;align-items:center;justify-content:center}
+ #hud button>.li{margin:0}
+}
+.li.em{vertical-align:-.2em;pointer-events:none;stroke-width:2}button>.li,a>.li{pointer-events:none}
+/* ===== disposição do design: computador ===== */
+.secx,.sectiles,#bdip2,#arthint{display:none}
+body.playing.art #topstack{right:10px;gap:10px}
+body.playing.art #hud{width:100%;min-height:64px;padding:8px 16px;gap:22px}
+body.playing.art #hud>span:last-child{margin-left:auto}
+body.playing.art #vmodes{left:auto!important;right:190px;top:15px;height:54px;background:none;border:0;box-shadow:none;padding:0;z-index:6}
+body.playing.art #secinfo{position:relative;width:300px;max-height:calc(100vh - 440px);overflow:auto;padding:14px 16px}
+body.playing.art #secinfo.empty:not(:has(#terleg.on)){display:none}
+body.playing.art #secinfo.empty #secbody{display:none!important}
+body.playing.art #secbody{flex-direction:column;align-items:stretch;gap:9px}
+body.playing.art #secbody .t{font-size:17px;line-height:1.3;padding-right:34px;font-family:var(--ox)}
+body.playing.art .secx{display:block;position:absolute;top:8px;right:8px;width:32px;height:32px;padding:0;border:0;background:transparent}
+body.playing.art .sectiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sectiles>div{background:rgba(0,0,0,.28);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column}
+.sectiles small{font-size:11px;opacity:.7}.sectiles b{font:700 20px var(--ox);font-variant-numeric:tabular-nums}
+body.light .sectiles>div{background:#e3edf7}
+body.playing.art #props{left:320px!important;top:86px!important}
+body.playing.art #side{top:86px;bottom:112px;width:260px}
+body.playing.art #bbar{left:10px;right:10px;bottom:10px;min-height:84px;padding:8px 16px;gap:12px;overflow:visible;white-space:normal}
+body.playing.art #bbar .st{display:grid;grid-template-columns:auto auto;align-items:baseline;column-gap:6px;white-space:nowrap;flex:none}
+body.playing.art #bbar .st>i{display:none}
+body.playing.art #bbar .lbl{display:block;grid-column:1/-1;font-size:11px}
+body.playing.art #hgold,body.playing.art #htroops{font-size:26px;line-height:1.1}
+body.playing.art .bsep{display:none}
+body.playing.art #bbuild{flex:1;flex-wrap:wrap;justify-content:center;min-width:0;row-gap:6px}
+body.playing.art #bbuild button{min-height:34px}
+body.playing.art #bres{order:2}body.playing.art #bdip2{display:inline-block;order:3}
+body.playing.art #arthint{display:block;order:4;width:120px;font-size:12px;line-height:1.3;opacity:.65;flex:none}
+body.playing.art #sendp{left:50%;right:auto;bottom:104px;transform:translateX(-50%);padding:8px 14px;gap:12px;width:max-content;max-width:calc(100% - 520px)}
+body.playing.art #sendp::before{content:"ENVIAR";font-size:11px;letter-spacing:.14em;opacity:.65}
+body.playing.art #sendp #pcts button{min-width:42px;padding:7px 4px}
+body.playing.art #sendq{min-width:340px}
+body.playing.art #mini{inset:auto auto 104px 10px;width:220px;height:106px}
+body.playing.art #tools{left:10px;bottom:218px;width:276px;flex-wrap:wrap}
+body.playing.art #keyhint{left:50%;right:auto;bottom:164px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 580px)}
+body.playing.art #chatbox{left:auto;right:10px;bottom:104px;width:320px}
+body.playing.art #toasts{top:86px;bottom:auto;left:50%;right:auto;transform:translateX(-50%);align-items:center}
+
+/* ===== disposição do design: celular em pé (folha inferior) ===== */
+body.playing.sheet #bbar{left:0!important;right:0!important;bottom:0!important;border-radius:0;border-width:1px 0 0;padding:6px 10px calc(6px + var(--sb))!important;justify-content:space-between}
+body.playing.sheet #mvbar{left:0;right:0;bottom:var(--y)!important;border-radius:0;border-width:1px 0 0;justify-content:space-between}
+body.playing.sheet #sendp{left:0!important;right:0!important;bottom:var(--y)!important;border-radius:0;border-width:1px 0 0}
+body.playing.sheet #sendp #pcts{flex-wrap:wrap!important}body.playing.sheet #sendp #pcts button{flex:1 0 17%}
+body.playing.sheet #secinfo{position:fixed;left:0;right:0;bottom:var(--y);width:auto;border-radius:16px 16px 0 0;border-width:1px 0 0;padding:10px 14px!important;font-size:12px!important}
+body.playing.sheet #secinfo.empty:not(:has(#terleg.on)){display:none}
+body.playing.sheet.tmv #secinfo:not(.open){max-height:40px!important}
+body.playing.sheet.tmv #secinfo:not(.open) #secbody>:not(.t){display:none!important}
+body.playing.sheet.tmv #secinfo:not(.open)::after{content:"▴";top:11px;right:14px}
+body.playing.sheet.tmv #secinfo.open{max-height:46vh!important}
+body.playing.sheet.tmv #secinfo.open .sectiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+body.playing.sheet #tools{bottom:calc(var(--sheet) + 8px)!important}
+body.playing.sheet #mini{bottom:calc(var(--sheet) + 54px)!important}
+body.playing.sheet #ntf{bottom:calc(var(--sheet) + 52px)!important}
+/* ajustes da disposição: menos coisa sobre o mapa */
+#tools button#tmore{display:none}
+body.playing.art #keyhint{display:none!important}
+body.playing.art #sendp #sendn{display:none}
+body.playing.art #sendp{max-width:none}
+body.playing.art #tools{width:auto;max-width:276px}
+body.playing.art #tools button#tmore{display:flex}
+body.playing.art #tools.open{flex-wrap:wrap-reverse}
+body.playing.art #tools:not(.open)>:not(#tmore){display:none!important}
+body.playing.art #secinfo{max-height:calc(100vh - 380px)}
+body.playing.art .poptxt,body.playing.sheet #secinfo.open .poptxt{display:none}
+/* esconder o HUD: sobra o mapa, os avisos e um botão para voltar */
+#showhud{display:none}body:not(.playing) #tools button#bhud{display:none}
+body.playing.nohud :is(#topstack,#side,#bbar,#sendp,#tools,#mini,#keyhint,#vmodes,#mvbar,#actdrawer,#ntf,#chatbox,#props,#bbuild,#bbtip){display:none!important}
+body.playing.nohud button#showhud{display:flex;position:fixed;right:10px;bottom:calc(10px + var(--sb,0px));z-index:7;align-items:center;gap:6px;opacity:.75}
+/* ===== escolha de nação: barra no topo, cartão da sua nação embaixo, mapa livre ===== */
+#selbar{position:fixed;inset:0;display:none;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:10px;padding:10px;z-index:5;pointer-events:none}
+#selhead,#selcard{pointer-events:auto;box-sizing:border-box;position:relative}
+#selhead{width:100%;display:flex;align-items:center;gap:12px;padding:10px 14px;z-index:2}
+#seltitle{min-width:0;margin-right:auto}
+#selkick{font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.65;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#selbar .big{font-size:19px;font-weight:700;letter-spacing:.02em;color:#fff}body.light #selbar .big{color:#0b1a2b}
+#leave{width:44px;height:44px;flex:none;font-size:26px;line-height:1;padding:0}
+#selpickbox{position:relative;width:320px;max-width:100%}
+#selq{width:100%;height:44px;box-sizing:border-box;padding:0 14px;margin:0;border:1px solid #2C3B4E;background:#0B1017;color:#E6EBF2}body.light #selq{background:#fff;color:#0b1a2b;border-color:#a9c2db}
+#sellist{display:none;position:absolute;top:50px;left:0;right:0;max-height:min(360px,48vh);overflow:auto;text-align:left;padding:6px;outline:none}
+#selpickbox:focus-within #sellist{display:block}
+#selgo,#selskip{height:44px;flex:none}
+#selcard{width:380px;max-height:calc(100% - 96px);overflow:auto;padding:16px 18px;display:flex;flex-direction:column;gap:10px}
+.seltop{display:flex;align-items:center;gap:10px}.seltop b{font:700 22px var(--ox);line-height:1.15}.seltop small{display:block;font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.65}
+.seltiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.seltiles>div{background:rgba(0,0,0,.28);border-radius:8px;padding:8px 10px}body.light .seltiles>div{background:#e3edf7}
+.seltiles small{display:block;font-size:11px;opacity:.65}.seltiles b{font:700 18px var(--ox);font-variant-numeric:tabular-nums}
+#selsub{font-size:13px}#selhint{font-size:12px;opacity:.65}
+#selinvite{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#link{flex:1 0 100%;font-size:11px;word-break:break-all;opacity:.7}
+#selinvite button{padding:6px 10px;font-size:12px}
+body.picking #tools{left:auto!important;right:10px!important;bottom:10px!important;justify-content:flex-end}
+body.picking #mini{left:auto!important;top:auto!important;right:10px!important;bottom:62px!important}
+@media (max-width:760px),(max-height:520px){
+  #selbar{padding:0;gap:0}
+  #selhead{flex-wrap:wrap;gap:8px;border-radius:0 0 14px 14px;padding:calc(8px + var(--st,0px)) 10px 8px}
+  #seltitle{flex:1}#selbar .big{font-size:16px}
+  #selpickbox{order:9;width:100%}
+  #selgo,#selskip{font-size:13px;padding:0 12px}
+  #selcard{width:100%;max-height:44vh;border-radius:16px 16px 0 0;padding:12px 14px calc(12px + var(--sb,0px));gap:8px}
+  .seltop b{font-size:18px}.seltiles{margin-top:8px}
+  body.picking #tools,body.picking #mini{display:none!important}
+}
+/* botões de construir (vindos da main) dentro da barra inferior */
+body.playing.art #bbar #bbuild{position:static;display:flex;flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;flex:1;width:auto;min-width:0;max-height:none;overflow:visible;margin:0;padding:0;background:none;border:0;box-shadow:none}
+body.playing.art #bbar #bbuild .st{border:0;margin:0;padding:0}
+body.playing.art #bbar #bbuild button{width:auto;min-height:34px;gap:5px}
+body.playing.art #bbar #bbuild .n{display:none}
+body.playing.art #bbar #bbuild select{width:auto}
 </style>
 </head>
 <body>
 <div id="stage"><canvas id="c"></canvas></div>
 <div id="tip"></div>
 <canvas id="mini" width="360" height="174" title="Minimapa (clique ou arraste para mover)"></canvas>
-<div id="tools"><button id="sbbtn" class="alt" title="Sandbox (teste): controle bots, ouro, tropas e setores">🧪</button><button id="btheme" class="alt" title="Tema claro/escuro (T)">☀</button><button id="bvm" class="alt" title="Tipo de mapa (M)">🗺</button><button id="bmt" class="alt" title="Estilo do mapa: Clássico / Histórico (clique para alternar)">🎨</button><button id="bplay" class="alt" title="Jogadores na partida (L)">👥</button><button id="bdip" class="alt" title="Acordos e relações com outros países (G)">🤝</button><button id="bchat" class="alt" title="Chat (Enter)" style="position:relative">💬<span id="chatbadge" style="display:none;position:absolute;top:-5px;right:-5px;background:#e04646;color:#fff;border-radius:9px;font-size:10px;padding:1px 5px"></span></button><button id="bgear" class="alt" title="Configurações (gráficos, áudio, minimapa)">⚙</button><button id="bfull" class="alt" title="Tela cheia">⛶</button><button id="bhelp" class="alt" title="Como jogar (H)">?</button><button id="bzin" class="alt" title="Aproximar (+)">+</button><button id="bzout" class="alt" title="Afastar (−)">−</button><button id="sidebtn" class="alt" title="Painel">☰</button></div>
+<div id="tools"><button id="tmore" class="alt" title="Ferramentas do mapa" aria-expanded="false" data-ic="menu"></button><button id="bhud" class="alt" title="Esconder o HUD (V)" data-ic="eye"></button><button id="sbbtn" class="alt" title="Sandbox (teste): controle bots, ouro, tropas e setores" data-ic="flask"></button><button id="btheme" class="alt" title="Tema claro/escuro (T)">☀</button><button id="bvm" class="alt" title="Tipo de mapa (M)">🗺</button><button id="bmt" class="alt" title="Estilo do mapa: Clássico / Histórico (clique para alternar)">🎨</button><button id="bplay" class="alt" title="Jogadores na partida (L)">👥</button><button id="bdip" class="alt" title="Acordos e relações com outros países (G)">🤝</button><button id="bchat" class="alt" title="Chat (Enter)" style="position:relative">💬<span id="chatbadge" style="display:none;position:absolute;top:-5px;right:-5px;background:#e04646;color:#fff;border-radius:9px;font-size:10px;padding:1px 5px"></span></button><button id="bgear" class="alt" title="Configurações (gráficos, áudio, minimapa)">⚙</button><button id="bfull" class="alt" title="Tela cheia">⛶</button><button id="bhelp" class="alt" title="Como jogar (H)">?</button><button id="bzin" class="alt" title="Aproximar (+)">+</button><button id="bzout" class="alt" title="Afastar (−)">−</button><button id="sidebtn" class="alt" title="Painel">☰</button></div>
 
 <div id="chatbox" class="panel" style="display:none"><div style="display:flex;gap:4px;align-items:center"><div class="seg" id="chtabs"><button class="alt on" data-c="all">Sala</button><button class="alt" data-c="ally">Aliados</button><button class="alt" data-c="pm">Privado</button></div><select id="chto" style="display:none;max-width:110px"></select><button id="chx" class="alt" style="margin-left:auto;padding:2px 8px">✕</button></div>
   <div id="chlog"></div>
@@ -621,12 +789,12 @@ body.light #sitever{color:#14263a;text-shadow:0 0 2px #fff,0 0 3px #fff;-webkit-
 <div id="sendp" class="panel"><div class="seg" id="pcts"><button class="alt" data-p="10" title="Tecla 1">10%</button><button class="alt" data-p="20" title="Tecla 2">20%</button><button class="alt" data-p="30" title="Tecla 3">30%</button><button class="alt" data-p="40" title="Tecla 4">40%</button><button class="alt on" data-p="50" title="Tecla 5">50%</button><button class="alt" data-p="60" title="Tecla 6">60%</button><button class="alt" data-p="70" title="Tecla 7">70%</button><button class="alt" data-p="80" title="Tecla 8">80%</button><button class="alt" data-p="90" title="Tecla 9">90%</button><button class="alt" data-p="100" title="Tecla 0">100%</button></div><div id="sendq"><button class="alt" id="qmin" title="Mínimo">1</button><input type="range" id="sendr" min="1" max="2" value="1"><button class="alt" id="qhalf" title="Metade">½</button><button class="alt" id="qmax" title="Máximo">Máx</button></div><div id="sendn"></div><div id="mvc"><button id="mvok">✔ Confirmar</button><button id="mvx2" class="alt">✕ Cancelar</button></div></div>
 <div id="vmodes" class="panel"><button class="alt" data-vm="normal" title="Mapa normal (M alterna)">🗺 Normal</button><button class="alt" data-vm="terrain" title="Terrenos com legenda">⛰ Terrenos</button><button class="alt" data-vm="build" title="Construções">🏗 Construções</button><button class="alt" data-vm="troops" title="Crescimento das tropas">📈 Tropas</button><button class="alt" data-vm="war" title="Guerra: setas das tropas em marcha e combates">⚔ Guerra</button></div>
 <div id="terleg"></div>
-<div id="bbar" class="panel"><span class="st">💰 <b id="hgold">0</b> <small id="hinc"></small></span><span class="st">⚔ <b id="htroops">0</b></span><button id="bres" class="alt" title="Pesquisa e tecnologia (Q)">🎓 Pesquisa</button><span class="bsep"></span><button id="actbtn" class="alt">⚙ Ações</button></div><div id="bbuild" class="panel"></div><div id="bbtip" class="panel"></div>
+<div id="bbar" class="panel"><span class="st"><i data-ic="coin" class="ic-gold"></i> <span class="lbl">Ouro</span> <b id="hgold">0</b> <small id="hinc"></small></span><span class="st"><i data-ic="swords"></i> <span class="lbl">Tropas</span> <b id="htroops">0</b></span><button id="bres" class="alt" title="Pesquisa e tecnologia (Q)" data-ic="cap">Pesquisa</button><span class="bsep"></span><button id="actbtn" class="alt" data-ic="sliders">Ações</button><button id="bdip2" class="alt" title="Acordos e relações (G)" data-ic="scroll">Diplomacia</button><span id="arthint">Arraste de um setor seu até o destino</span></div><div id="bbuild" class="panel"></div><div id="bbtip" class="panel"></div>
 <div id="topstack"><div id="hud" class="panel">
   <span id="hnat"></span>
-  <span class="st">Mundo <b id="hshare">0%</b> <small id="hgoal"></small></span>
-  <span class="st">Tempo <b id="htime">0:00</b></span><span id="pausetag">⏸ PAUSADA</span>
-  <span style="display:flex;gap:4px"><button id="pausebtn" class="alt" style="display:none" title="Pausar / continuar (só quem criou a sala)">⏸</button><button id="specbtn" class="alt" style="display:none">Só assistir</button><button id="menu" class="alt">Sair</button></span>
+  <span class="st" id="hworld"><span><span class="hl">Mundo </span><b id="hshare">0%</b> <small id="hgoal"></small></span><span id="hmeta" title="Progresso até a meta de vitória"><i></i></span></span>
+  <span class="st"><span class="hl">Tempo </span><b id="htime">0:00</b></span><span id="pausetag">⏸ PAUSADA</span>
+  <span style="display:flex;gap:4px"><button id="pausebtn" class="alt" style="display:none" title="Pausar / continuar (só quem criou a sala)" data-ic="pause"></button><button id="specbtn" class="alt" style="display:none" data-ic="eye" title="Só assistir"><span class="bt">Só assistir</span></button><button id="menu" class="alt" data-ic="exit" aria-label="Sair" title="Sair"><span class="bt">Sair</span></button></span>
 </div>
 <div id="specbar" class="panel" style="display:none"><span>👁 Espectador</span><select id="specsel" class="tx"></select><label><input type="checkbox" id="specauto"> câmera automática</label></div>
 <div class="panel" id="secinfo"><h3>SETOR</h3><div id="secbody" style="color:#8aa2bd;font-size:13px">Clique num setor para ver detalhes. Para enviar tropas, segure o botão esquerdo num setor seu e arraste até o destino.</div></div></div>
@@ -636,13 +804,19 @@ body.light #sitever{color:#14263a;text-shadow:0 0 2px #fff,0 0 3px #fff;-webkit-
   <div class="panel" id="rank"><h3>NAÇÕES</h3><div id="rankbody"></div></div>
 </div>
 
-<div id="selbar" class="panel">
-  <div class="big" id="selmsg"></div>
-  <div id="selsub" style="color:#9db4cd;font-size:13px"></div>
-  <div id="selhint" style="color:#98aec6;font-size:12px"></div>
-  <div id="selpickbox" style="width:100%;max-width:340px"><input id="selq" placeholder="🔎 Buscar país na lista…" style="width:100%"><div id="sellist" style="max-height:150px;overflow:auto;text-align:left;margin-top:4px"></div></div>
-  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center"><span id="link"></span><button id="copy" class="alt" style="padding:2px 8px;font-size:11px">Copiar link</button><button id="invite" class="alt" style="padding:2px 8px;font-size:11px">📲 Convidar</button></div>
-  <div style="display:flex;gap:6px"><button id="selgo">Iniciar partida</button><button id="selskip" class="alt">Começar agora</button><button id="leave" class="alt">Sair da sala</button></div>
+<div id="selbar">
+  <header id="selhead" class="panel">
+    <button id="leave" class="alt" title="Sair da sala" aria-label="Sair da sala">‹</button>
+    <div id="seltitle"><div id="selkick"></div><div class="big" id="selmsg"></div></div>
+    <div id="selpickbox"><input id="selq" class="tx" placeholder="Buscar nação" aria-label="Buscar nação" autocomplete="off"><div id="sellist" tabindex="-1" class="panel"></div></div>
+    <button id="selskip" class="alt">Começar agora</button><button id="selgo">Iniciar partida</button>
+  </header>
+  <aside id="selcard" class="panel" aria-label="Sua nação">
+    <div id="selnat"></div>
+    <div id="selsub"></div>
+    <div id="selhint"></div>
+    <div id="selinvite"><span id="link"></span><button id="copy" class="alt">Copiar link</button><button id="invite" class="alt" data-ic="phone">Convidar</button></div>
+  </aside>
 </div>
 
 <div id="menuov" class="overlay">
@@ -656,17 +830,18 @@ body.light #sitever{color:#14263a;text-shadow:0 0 2px #fff,0 0 3px #fff;-webkit-
     <div class="opt"><label>ENTRAR POR CÓDIGO</label><div style="display:flex;gap:6px"><input id="code" class="tx" maxlength="12" placeholder="código da sala"><button id="joincode">Entrar</button></div></div>
   </div><div class="mcol" id="mcreate"><h3 class="mh">Criar sala</h3>
     <div class="opt"><label>NOME DA SALA</label><input id="roomName" class="tx" value="Sala de guerra" maxlength="24"></div>
+    <div class="opt"><label>MODO DE JOGO</label><div class="seg" id="modeSeg"><button class="alt on" data-m="0">Normal</button><button class="alt" data-m="1">Só bots (assistir até 100%)</button><button class="alt" data-m="2" title="Modo de teste: ouro e tropas infinitos, você controla os bots, sem vitória" data-ic="flask">Sandbox (teste)</button></div></div>
+    <div class="opt"><label>META DE VITÓRIA: <span id="goalv">40</span>% DO MUNDO</label><input type="range" id="goal" min="25" max="80" value="40"></div>
+    <button id="create" style="padding:12px;font-size:16px">Criar sala</button>
+    <details id="madv"><summary><span>Opções avançadas</span><small id="madvsum"></small></summary>
     <div class="mopts">
     <div class="opt"><label>NÉVOA DE GUERRA</label><div class="seg" id="fogSeg"><button class="alt on" data-f="0">Desligada</button><button class="alt" data-f="1">Ligada (tropas inimigas ocultas)</button></div></div>
     <div class="opt"><label>BOTS</label><div class="seg" id="botSeg"><button class="alt on" data-b="1">Completar nações</button><button class="alt" data-b="0">Nações neutras</button></div></div>
     <div class="opt"><label>DIFICULDADE DOS BOTS</label><div class="seg" id="diffSeg"><button class="alt" data-d="easy">Fácil</button><button class="alt on" data-d="med">Médio</button><button class="alt" data-d="hard">Difícil</button></div></div>
     <div class="opt"><label>CENÁRIO HISTÓRICO</label><select id="scSel"></select><div class="muted" id="scDesc" style="font-size:12px;margin-top:4px"></div></div>
-    <div class="opt"><label>MODO DE JOGO</label><div class="seg" id="modeSeg"><button class="alt on" data-m="0">Normal</button><button class="alt" data-m="1">Só bots (assistir até 100%)</button><button class="alt" data-m="2" title="Modo de teste: ouro e tropas infinitos, você controla os bots, sem vitória">🧪 Sandbox (teste)</button></div></div>
-    </div>
-    <div class="opt"><label>META DE VITÓRIA: <span id="goalv">40</span>% DO MUNDO</label><input type="range" id="goal" min="25" max="80" value="40"></div>
-    <button id="create" style="padding:12px;font-size:16px">Criar sala</button>
+    </div></details>
   </div></div>
-  <div class="seg" id="mextra"><button id="showinst" class="alt" style="display:none">📲 Instalar app</button><button id="showpc" class="alt" style="display:none" title="Baixa o instalador do WAR para Windows: ele permite hospedar salas no seu PC para os amigos">💻 Baixar para PC (hospedar salas)</button><button id="showtut" class="alt">🎓 Tutorial (3 min)</button><button id="showrank" class="alt">🏆 Ranking</button><button id="showhelp" class="alt">❓ Como jogar</button></div>
+  <div class="seg" id="mextra"><button id="showinst" class="alt" style="display:none" data-ic="phone">Instalar app</button><button id="showpc" class="alt" style="display:none" title="Baixa o instalador do WAR para Windows: ele permite hospedar salas no seu PC para os amigos" data-ic="download">Baixar para PC (hospedar salas)</button><button id="showtut" class="alt" data-ic="cap">Tutorial (3 min)</button><button id="showrank" class="alt" data-ic="trophy">Ranking</button><button id="showhelp" class="alt" data-ic="help">Como jogar</button></div>
   </div>
 </div>
 <button id="updbtn" style="display:none"></button>
@@ -681,15 +856,15 @@ body.light #sitever{color:#14263a;text-shadow:0 0 2px #fff,0 0 3px #fff;-webkit-
 <div id="lost" class="overlay"><div id="lostmsg" style="font-size:42px;font-weight:800;letter-spacing:.1em;color:#ff6b5a">VOCÊ PERDEU</div><div id="lostsub" style="color:#9db4cd;font-size:16px;text-align:center;max-width:520px">Todos os seus territórios foram dominados.</div><div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><button id="lostspec" style="padding:12px 20px;font-size:16px">👁 Espectar a partida</button><button id="lostrep" class="alt" style="padding:12px 20px;font-size:16px">📊 Ver relatório</button><button id="lostleave" class="alt" style="padding:12px 20px;font-size:16px">Sair da sala</button></div><div id="loststats" style="width:100%;display:none;flex-direction:column;align-items:center;gap:10px"></div></div>
 <div id="end" class="overlay"><div id="endmsg"></div><div id="endsub" style="color:#9db4cd;font-size:16px"></div><div id="podium"></div><div id="replaybox" style="display:none"><small>Replay da partida (desde que você entrou)</small><canvas id="rplcv"></canvas><div class="rplc"><button id="rplgo" class="alt">▶</button><input id="rplbar" type="range" min="0" max="1000" value="0"><span id="rpltm">0:00</span></div></div><div id="endstats" style="width:100%;display:flex;flex-direction:column;align-items:center;gap:10px"></div><button id="again" style="padding:12px 20px;font-size:16px">Nova partida (novo mapa)</button><div id="waithost" style="color:#98aec6">Aguardando o anfitrião iniciar outra partida…</div><button id="leave2" class="alt" onclick="document.getElementById('leave').click()">Sair da sala</button></div>
 <div id="helpov" class="overlay"><div class="card helpcard"><h2>Como jogar</h2><div id="helpera" style="display:none;margin:6px 0;padding:8px 10px;border:1px solid #ffd84a;border-radius:8px;font-size:13px"></div>
-<p>Opcional: consulte quando quiser (tecla <kbd>H</kbd>). Conquiste território até você (e seus aliados) dominarem a meta de % do mundo.</p>
+<p>Opcional: consulte quando quiser (tecla <kbd>H</kbd>). Para ver o mapa inteiro, esconda os painéis com a tecla <kbd>V</kbd>. Conquiste território até você (e seus aliados) dominarem a meta de % do mundo.</p>
 <h4>BÁSICO</h4><ul><li><b>Frente de ataque:</b> segure <kbd>Alt</kbd> e arraste de um setor seu até o alvo: todos os seus setores que fazem fronteira com o alvo enviam tropas de uma vez.</li><li><b>Vários setores:</b> segure <kbd>Ctrl</kbd> e arraste o botão esquerdo para desenhar um quadrado e selecionar todos os seus setores dentro dele; com <kbd>Shift</kbd> o quadrado soma à seleção, e <kbd>Shift</kbd>+clique marca/desmarca um setor. Depois arraste de um deles até o destino para enviar tropas de todos, ou use os botões de construir/recrutar para agir em todos juntos. <kbd>Esc</kbd> limpa.</li><li><b>Acordos:</b> o botão 🤝 (ou tecla <kbd>G</kbd>) lista suas alianças, cessar-fogos, pactos e embargos, com o tempo que falta para cada um.</li><li>Clique num setor seu para selecioná-lo e clique num setor vizinho para enviar tropas. <b>Pelo mar:</b> só saindo de um <b>porto</b> até um setor litorâneo; as tropas navegam pela rota real na água (sem cortar terra). <b>Paraquedistas:</b> de um setor com <b>aeroporto</b>, clique num setor inimigo <b>do interior</b> (sem mar) dentro do alcance do avião; o antiaéreo do alvo abate parte da tropa na descida. Escolha a porcentagem na barra (sempre visível) ou pelas teclas <kbd>1</kbd>–<kbd>9</kbd> (10% a 90%) e <kbd>0</kbd> (100%).</li><li>Setores ganham tropas sozinhos; seu território gera ouro. Gaste ouro em <b>Trilho</b> (<kbd>R</kbd>), <b>Fortaleza</b> (<kbd>F</kbd>) e <b>Porto</b> (<kbd>P</kbd>) no painel do setor.</li><li>★ <b>Capital</b>: rende mais ouro e tropas. Perdê-la custa 25% das tropas e metade do ouro, que vai para quem a capturou.</li></ul>
 <h4>DIPLOMACIA (botão direito numa nação · toque longo no celular)</h4><ul><li><b>Aliança</b> (10 min, não se quebra, aliados não se atacam e somam % para a vitória).</li><li><b>Cessar-fogo</b> (2 min sem ataques, não soma para vitória).</li><li><b>Ajuda militar</b>: peça reforços a um aliado.</li><li><b>Embargo</b> (80 de ouro): a nação alvo perde 30% da renda por 2 min e não pode trocar com você.</li><li><b>Troca</b> de setores e ouro.</li></ul>
 <h4>REVOLTAS</h4><ul><li>Setor conquistado tem <b>afinidade</b> com você: <b>natal</b> (nunca revolta), <b>vizinho</b> (risco médio) ou <b>distante/desembarque</b> (risco alto). O descontentamento aparece como ⚠ (50%), ❗ (80%) e 🔥 (revolta, 100%).</li><li>Reduza com guarnição (tropas no setor), fortaleza, aliança/trégua com a nação de origem, capital próxima ou o botão <b>☮ Pacificar</b> (custa ouro). Com o tempo o povo se assimila.</li><li>Setor em revolta não rende ouro nem recruta/constrói; <b>retome-o atacando</b> de um setor vizinho. Se ficar rebelde por 5 min, vira uma nação independente.</li></ul><h4>CONSTRUÇÕES E ARMAS</h4><ul><li><b>Silo</b>: lança mísseis que destroem construções. <b>Antiaéreo</b>: abate mísseis, aviões e paraquedistas em setores seus e aliados. <b>Radar</b>: revela setores num raio. <b>Aeroporto</b>: bombardeiros, aviões espiões e paraquedistas.</li><li><b>Fábrica estatal</b>: recrutar e armas ficam mais baratos. <b>Universidade</b>: gera pontos de pesquisa (tecla <kbd>Q</kbd>) para melhorar mísseis, radar e antiaéreo.</li></ul><h4>NÉVOA DE GUERRA (opcional da sala)</h4><p>Você só vê tropas e construções nos seus setores, nos de aliados e nos vizinhos deles. O resto aparece escurecido, com “?”.</p>
 <h4>CONTROLES</h4><ul><li><b>Mouse:</b> arrastar move o mapa, roda aproxima/afasta, botão direito abre o menu da nação.</li><li><b>Teclado:</b> <kbd>WASD</kbd>/setas movem, <kbd>+</kbd>/<kbd>−</kbd> zoom, <kbd>C</kbd> centraliza na sua nação, <kbd>M</kbd> alterna o tipo de mapa (normal, terrenos, construções, tropas), <kbd>Q</kbd> abre/fecha a pesquisa, <kbd>Esc</kbd> cancela, <kbd>T</kbd> tema claro/escuro, <kbd>H</kbd> esta ajuda.</li><li><b>Toque:</b> arraste para mover, pinça para zoom, toque longo para o menu da nação, ☰ abre o painel.</li></ul>
 <h4>DESEMPENHO</h4><p>Em PC fraco, use gráficos Baixo (menu ou botões B/M/A no topo).</p>
 <button id="closehelp">Fechar</button></div></div>
-<div id="toasts"></div>
-<button id="ntf" class="panel alt">🔔 <b id="ntfn"></b></button>
+<div id="toasts"></div><button id="showhud" class="alt" title="Mostrar o HUD (V)" data-ic="eye"><span>Mostrar HUD</span></button>
+<button id="ntf" class="panel alt" data-ic="bell" aria-label="Avisos"><b id="ntfn"></b></button>
 <div id="ntfp" class="panel"><div class="ah"><span>Avisos</span><span><button id="ntfclr" class="alt" style="padding:2px 8px;min-height:26px">Limpar</button> <button id="ntfx" class="alt" style="padding:2px 8px;min-height:26px">✕</button></span></div><div id="ntfl"></div></div>
 <div id="sbp" class="panel"><div class="sr"><b>🧪 Sandbox (teste)</b><button id="sbx" class="alt">✕</button></div>
 <h4>BOTS</h4><div class="sr"><span>Todos os bots atacam</span><button id="sbdef" class="alt"></button></div><div id="sbl"></div>
@@ -702,7 +877,7 @@ body.light #sitever{color:#14263a;text-shadow:0 0 2px #fff,0 0 3px #fff;-webkit-
 <div id="actdrawer" class="panel"><div class="ah"><span>Ações</span><button id="actx" class="alt" style="padding:2px 8px;min-height:26px">✕</button></div><div id="actlist"></div></div>
 <div id="instov" class="overlay" style="display:none"><div class="card" style="max-width:420px"><h2>📲 Instalar o WAR</h2><div id="insttxt" style="font-size:14px;line-height:1.55"></div><button id="instclose" style="margin-top:12px">Entendi</button></div></div>
 <div id="tut" style="display:none"><div id="tuttxt"></div><div class="tutbar"><span id="tutstep"></span><button id="tutskip" class="alt">Pular tutorial</button></div></div>
-<div id="keyhint" style="display:none"><b>Q</b> pesquisa <i>·</i> <b>G</b> acordos <i>·</i> <b>M</b> mapa <i>·</i> <b>L</b> jogadores <i>·</i> <b>C</b> meu país <i>·</i> <b>1–0</b> % tropas <i>·</i> <b>R F P</b> construir <i>·</i> <b>Enter</b> chat <i>·</i> <b>H</b> ajuda <button id="keyx" class="alt" title="Esconder (reative em ⚙ Interface)">✕</button></div>
+<div id="keyhint" style="display:none"><b>Q</b> pesquisa <i>·</i> <b>G</b> acordos <i>·</i> <b>M</b> mapa <i>·</i> <b>L</b> jogadores <i>·</i> <b>C</b> meu país <i>·</i> <b>1–0</b> % tropas <i>·</i> <b>R F P</b> construir <i>·</i> <b>Enter</b> chat <i>·</i> <b>V</b> esconder HUD <i>·</i> <b>H</b> ajuda <button id="keyx" class="alt" title="Esconder (reative em ⚙ Interface)">✕</button></div>
 <script>/* diagnóstico: mostra na tela se o script do jogo falhar (útil em PCs com navegador restrito/antivírus) */
 (function(){function box(t){var b=document.getElementById('diagbox');if(!b){b=document.createElement('div');b.id='diagbox';b.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;background:#7a1020;color:#fff;font:12px/1.4 monospace;padding:8px 10px;border-radius:6px;white-space:pre-wrap;user-select:text';document.body.appendChild(b)}b.textContent+=t+'\n'}
 window.addEventListener('error',function(e){box('ERRO: '+(e.message||'?')+(e.filename?' ('+e.filename.split('/').pop()+':'+e.lineno+')':''))});
