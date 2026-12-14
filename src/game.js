@@ -50,7 +50,7 @@ export class Game{
   rollPers(){const r=(a,b)=>a+Math.random()*(b-a);return{agg:r(.7,1.6),exp:r(.5,1.8),tempo:r(.8,1.3),eco:r(.92,1.12),amph:r(.4,1.6)}}
   pz(n){return n.pers||(n.pers={agg:1,exp:1,tempo:1,eco:1,amph:1})}
   refreshAI(){const S=this.settings,sb=S.sandbox&&S.sb;for(const n of this.nations){if(!n)continue;n.ai=!!(n.alive&&!n.human&&S.bots&&(!sb||(sb.ov[n.id]!==undefined?sb.ov[n.id]:sb.def)));n.bot=n.ai}} // sandbox: o anfitrião liga/desliga os bots (todos ou um a um)
-  sbTick(){const sb=this.settings.sb;if(!sb||!sb.inf)return;for(const n of this.nations){if(!n||!n.alive||!n.human)continue;if(n.gold<1e6)n.gold=1e6;for(const r of n.secs)if(r.armies<500)r.armies=500}} // ouro e tropas infinitos para os jogadores
+  sbTick(dt=.25){const sb=this.settings.sb;if(!sb||!sb.inf)return;for(const n of this.nations){if(!n||!n.alive||!n.human)continue;if(n.gold<1e6)n.gold=1e6;for(const r of n.secs)if(r.armies<500)r.armies=Math.min(500,r.armies+100*dt)}} // tropas "infinitas": cada setor se reabastece rápido (100/s até 500), mas as tropas enviadas saem de verdade // ouro e tropas infinitos para os jogadores
   // profundidade da invasão: quanto mais tropas atacando (em relação à defesa), mais fundo a frente avança dentro do setor
   frac(r){const s=r.sg;if(!s)return 0;s.D0=Math.max(s.D0,r.armies);const att=this.battles.reduce((x,b)=>b.to===r.id&&b.nat===s.own?x+b.n:x,0);
     return Math.max(0,Math.min(.97,Math.max(1-r.armies/s.D0,att>0?att/(att+r.armies):0)))}
@@ -491,7 +491,7 @@ export class Game{
     this.econAcc+=dt;if(this.econAcc>=.5){this.stepEcon(this.econAcc);this.researchTick(this.econAcc);this.econAcc=0}
     for(const[k,e]of this.pacts)if(e<=this.gt){this.pacts.delete(k);this.emit(null,{t:'pc',a:Math.floor(k/1000),b:k%1000,v:0})}
     for(const n of this.nations){if(!n||!n.ai||!n.alive)continue;n.aiT-=dt;if(n.aiT<=0){n.aiT=(1+Math.random()*1.4)*this.D.iv*this.pz(n).tempo*(this.settings.botsOnly?.12:1);this.aiAct(n)}}
-    this.sbTick();this.shares();
+    this.sbTick(dt);this.shares();
     this.winAcc+=dt;
     if(this.winAcc>1){this.winAcc=0;const w=this.checkWin();if(w){this.over=true;return w}}
     return null;
