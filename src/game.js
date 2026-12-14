@@ -10,7 +10,7 @@ export const UNI={rp:.6,max:4}; // universidades: pontos de pesquisa por segundo
 export const TECH={ // árvore de tecnologia (3 níveis por ramo): custo em pontos de pesquisa e efeito
   m:{name:'Mísseis',cost:[60,140,260],R:[60,72,86,100],cd:[25,21,17,13]},
   r:{name:'Radar',cost:[60,140,260],R:[35,45,58,72]},
-  a:{name:'Antiaéreo',cost:[60,140,260],R:[30,38,46,55],chance:[0,.05,.1,.15]}};
+  a:{name:'Antiaéreo',cost:[60,140,260],R:[45,57,69,83],chance:[0,.075,.15,.225]}}; // antiaéreo +50% (v1.19): alcance e bônus de abate por nível
 export const DAMG={bomb:.35,missile:.55,recover:.1,mul:.7,cost:60}; // dano por bombardeio: produção cai até -70%; recupera 10%/min sozinho; reconstruir custa ouro
 export const REF={round:.012,bomb:.03,missile:.08,conq:.1,keep:.6,flee:.7,min:.15,max:1.5}; // refugiados: fração da população que foge, mínimo/máximo em relação à população original
 export const REV={rate:[1/400,1/1100,0],assim:600,indep:600,warn:.5,alert:.8,garr:.45,garr3:.2,garr8:.08,garrHalf:.75,fort:.65,ally:.3,cap:[18,.6,35,.8],calm:90,pacCost:50,pacCut:.4,rebArmy:4,reb:.5,fk:.02}; // revoltas (branch futuro): descontentamento/s por afinidade [longe, vizinho, natal]; assimilação em 10 min; independência após 10 min de revolta; v1.17: revoltas muito mais raras (só setores recém-conquistados, sem guarnição e com temperamento alto chegam a 100%) e rebeldes mais fracos

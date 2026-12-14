@@ -81,7 +81,7 @@ setInterval(()=>{if(!AU.mus||!AU.ctx||document.hidden){MUS.nextT=0;return}const 
 addEventListener('pointerdown',()=>{if(AU.sfx||AU.mus)auCtx()},{once:true});
 let S=4,FW=W*S,FH=H*S,NF=FW*FH;
 const $=q=>document.querySelector(q),sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const COST={rail:40,fort:90,port:70,silo:120,aa:100,radar:80,air:110,fab:130,uni:150},TECH={m:{name:'Mísseis',ico:'🚀',cost:[60,140,260],R:[60,72,86,100],info:['alcance 60','alcance 72 · recarga menor','alcance 86 · recarga menor','alcance 100 · recarga mínima']},r:{name:'Radar',ico:'📻',cost:[60,140,260],R:[35,45,58,72]},a:{name:'Antiaéreo',ico:'📡',cost:[60,140,260],R:[30,38,46,55],chance:[0,.05,.1,.15]}},AIR={R:55,cost:{b:60,s:25},max:6},MISS={cost:40,R:60,AAR:30,radarR:35,max:4},missiles=[],RECRUIT={n:10,gold:3,opts:[10,50,100,500,1000,2000]},SZ=30,recN0=r=>Math.max(2,Math.round(RECRUIT.n*Math.min(1.5,Math.max(.2,r.pf))));
+const COST={rail:40,fort:90,port:70,silo:120,aa:100,radar:80,air:110,fab:130,uni:150},TECH={m:{name:'Mísseis',ico:'🚀',cost:[60,140,260],R:[60,72,86,100],info:['alcance 60','alcance 72 · recarga menor','alcance 86 · recarga menor','alcance 100 · recarga mínima']},r:{name:'Radar',ico:'📻',cost:[60,140,260],R:[35,45,58,72]},a:{name:'Antiaéreo',ico:'📡',cost:[60,140,260],R:[45,57,69,83],chance:[0,.075,.15,.225]}},AIR={R:55,cost:{b:60,s:25},max:6},MISS={cost:40,R:60,AAR:30,radarR:35,max:4},missiles=[],RECRUIT={n:10,gold:3,opts:[10,50,100,500,1000,2000]},SZ=30,recN0=r=>Math.max(2,Math.round(RECRUIT.n*Math.min(1.5,Math.max(.2,r.pf))));
 let recSel=0;try{recSel=+localStorage.getItem('war_recn')||0;if(!RECRUIT.opts.includes(recSel))recSel=0}catch{}
 const recN=r=>recSel?Math.max(1,Math.min(recSel,Math.floor(Math.floor(myGold)/recG()))):recN0(r);
 let NN=0,regions=[],nations=[],natBox=[],totalLand=0,style='pixels',spectOnly=false;
@@ -849,7 +849,7 @@ const BLD=[['fab','🏭','Fábrica'],['uni','🎓','Universidade'],['fort','🛡
 const pctS=v=>{const p=Math.round((v-1)*100);return p===0?'normal':(p>0?'+':'−')+Math.abs(p)+'%'};
 function legendHtml(){if(viewMode==='terrain'||(viewMode==='normal'&&mapTheme==='terreno'))return '<span class="tlh"><b>Cada cor é um tipo de terreno.</b> <b>Defesa</b> = vantagem de quem defende · <b>Velocidade das tropas</b> = rapidez do deslocamento · <b>Ouro</b> = produção do setor.</span>'+TER.map((t,i)=>{const ef=[t.def!==1?'defesa '+pctS(t.def):'',t.mv!==1?'marcha '+pctS(t.mv):'',t.eco!==1?'ouro '+pctS(t.eco):''].filter(Boolean).join(' · ')||'sem bônus nem penalidade';return `<span class="tli"><i style="background:rgb(${TERC[i].join(',')})"></i><b>${t.n}</b> ${ef}</span>`}).join('');
   if(viewMode==='build'){const mine=humanNat?nations[humanNat].secs:[];return BLD.map(([k,ic,nm])=>`<span>${iconImg(k,16)} ${nm}${humanNat?` <b>${mine.filter(r=>r[k]).length}</b>`:''}</span>`).join('')+'<span class="muted">· números = suas construções</span>'}
-  if(viewMode==='troops')return '<span>perdendo</span><span class="grad"></span><span>crescendo</span><span class="muted">· tropas por segundo em cada setor</span>';return ''}
+  if(viewMode==='troops')return '<span class="tlh" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span>perdendo</span><span class="grad"></span><span>crescendo</span><span class="muted">· tropas por segundo em cada setor</span></span>';return ''}
 function updLegend(){const el=$('#terleg'),h=legendHtml();if(el.parentNode!==$('#secinfo'))$('#secinfo').appendChild(el);el.innerHTML=h;el.classList.toggle('on',!!h);document.body.classList.toggle('vleg',!!h);requestAnimationFrame(()=>document.documentElement.style.setProperty('--vlh',(h?el.offsetHeight+8:30)+'px'))}
 addEventListener('resize',()=>{if(viewMode!=='normal'||mapTheme==='terreno')updLegend()});
 function setView(m){if(!VMS.includes(m))m='normal';viewMode=m;
@@ -919,12 +919,13 @@ function drawWorld(now){const atl=mapTheme==='atlas'||mapTheme==='terreno',CF=at
       if(!sp&&!para&&curSc&&TRPI.complete&&TRPI.naturalWidth){const ti={nap:0,ww1:1,ww2:2}[curSc];if(ti!==undefined){const ts=Math.max(26,Math.min(60,rr*3.4)),fl=Math.cos(ang)<-.2;ctx.save();ctx.imageSmoothingEnabled=false;ctx.translate(x,y-rr-ts*.38);if(fl)ctx.scale(-1,1);ctx.drawImage(TRPI,ti*16,0,16,16,-ts/2,-ts/2,ts,ts);ctx.restore()}} // soldado de época (mosquete / fuzil) ou tanque em 1938
       if(rr>=6){ctx.fillStyle='#fff';ctx.font=`700 ${rr}px system-ui`;ctx.fillText(m.n,x,y+.5)}}}
     {const sr=inspectReg||selReg;if(sr&&sr.nat===humanNat&&(sr.silo||sr.aa||sr.radar||sr.air)){const R0=sr.silo?tkR(humanNat,'m'):sr.air?AIR.R:sr.aa?tkR(humanNat,'a'):tkR(humanNat,'r');ctx.beginPath();ctx.arc(sr.cx*k+cam.x,sr.cy*k+cam.y,R0*k,0,7);ctx.setLineDash([8,6]);ctx.lineWidth=2;ctx.strokeStyle=sr.silo?'rgba(255,90,70,.8)':'rgba(80,190,255,.8)';ctx.stroke();ctx.setLineDash([]);ctx.fillStyle=sr.silo?'rgba(255,90,70,.07)':'rgba(80,190,255,.07)';ctx.fill()}}
-    const tnow=performance.now();for(let i=missiles.length-1;i>=0;i--){const q=missiles[i],a=regions[q.f],b=regions[q.to],f=(tnow-q.t0)/1000/q.dur;
+    const tnow=performance.now(),slotN=new Map();for(const q of missiles)slotN.set(q.f,(slotN.get(q.f)||0)+1);const slotI=new Map();for(let i=missiles.length-1;i>=0;i--){const q=missiles[i],a=regions[q.f],b=regions[q.to],f=(tnow-q.t0)/1000/q.dur;
       if(f>=1){const bx=(b.cx)*k+cam.x,by=b.cy*k+cam.y;ring(b.cx,b.cy,(q.hit&&q.k!=='s')?'#ff7a3a':'#5ad2ff',q.hit?(q.k?7:12):7);ring(b.cx,b.cy,'#ffd84a',5);spark(b.cx,b.cy,(q.hit&&q.k!=='s')?'#ffb03a':'#5ad2ff',q.hit?(q.k?20:60):30,q.hit?(q.k?3:6):4,1.3);if(q.hit&&!q.k)spark(b.cx,b.cy,'#777',30,2.5,1.6);if(humanNat&&(b.nat===humanNat||q.nat===humanNat))sfx(q.hit?'lost':'build');missiles.splice(i,1);continue}
       const dxw=wdx(a.cx,b.cx),ax=a.cx*k+cam.x,ay=a.cy*k+cam.y,bx=ax+dxw*k,by=b.cy*k+cam.y,x=ax+(bx-ax)*f,y=ay+(by-ay)*f-Math.sin(Math.PI*f)*Math.hypot(bx-ax,by-ay)*(q.k?.04:.18);
       ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.strokeStyle='rgba(255,120,60,.35)';ctx.lineWidth=1.5;ctx.setLineDash([3,5]);ctx.stroke();ctx.setLineDash([]);
       if(GOV.trails)for(let j=1;j<=7;j++){const fj=Math.max(0,f-.018*j),px=ax+(bx-ax)*fj,py=ay+(by-ay)*fj-Math.sin(Math.PI*fj)*Math.hypot(bx-ax,by-ay)*.18;ctx.beginPath();ctx.arc(px,py,3+j*1.4,0,7);ctx.fillStyle=`rgba(${j<3?'255,170,70':'190,190,190'},${.5-j*.06})`;ctx.fill()}
-      {const dd=Math.hypot(bx-ax,by-ay),hh=q.k?.04:.18,vy=(by-ay)-Math.cos(Math.PI*f)*Math.PI*dd*hh,ang=Math.atan2(vy,bx-ax),sz=q.k?30:34;drawIcon(ctx,q.k==='b'?'bomber':q.k==='s'?'spy':'missile',x,y,sz,ang)}}
+      {const dd=Math.hypot(bx-ax,by-ay),hh=q.k?.04:.18,vy=(by-ay)-Math.cos(Math.PI*f)*Math.PI*dd*hh,ang=Math.atan2(vy,bx-ax),sz=q.k?30:34,sn=slotN.get(q.f),si=slotI.get(q.f)||0;slotI.set(q.f,si+1);const lo=sn>1?(si-(sn-1)/2)*sz*.8*(1-f):0,ln=Math.hypot(bx-ax,by-ay)||1; // vários projéteis do mesmo setor abrem em leque (não se empilham na saída)
+        drawIcon(ctx,q.k==='b'?'bomber':q.k==='s'?'spy':'missile',x-(by-ay)/ln*lo,y+(bx-ax)/ln*lo,sz,ang)}}
   }
   if(phase==='play'||phase==='over'){
     if(GOV.bicons&&k>=1.2){ctx.save();ctx.lineCap='round'; // trilhos: linha entre setores vizinhos do mesmo dono que têm trilho (é isso que liga o envio instantâneo)
@@ -933,10 +934,11 @@ function drawWorld(now){const atl=mapTheme==='atlas'||mapTheme==='terreno',CF=at
         const w=Math.max(3,Math.min(9,k*.5));ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.setLineDash([]);ctx.strokeStyle='rgba(28,20,14,.9)';ctx.lineWidth=w;ctx.stroke();
         ctx.setLineDash([w*.5,w*.9]);ctx.strokeStyle='rgba(235,220,190,.95)';ctx.lineWidth=w*.55;ctx.stroke()}}
       ctx.restore()}
-    for(const r of regions){if(!visible(r))continue;
+    const flagR=[];for(const r of regions){if(!visible(r))continue;
       {const mg=Math.sqrt(r.cells.length)*k*.6+60,x0=r.cx*k+cam.x,y0=r.cy*k+cam.y;if(x0<-mg||y0<-mg||x0>cw+mg||y0>ch+mg)continue} // fora da tela: nem calcula
       if(GOV.flags&&r.cap&&k>=3.5&&nations[r.nat]){const fi=capFlag(r.nat);if(fi&&fi.complete&&fi.naturalWidth){const fw=Math.max(22,Math.min(46,k*3.4)),fh=fw*.66,x=r.cx*k+cam.x,y=r.cy*k+cam.y-Math.min(14,k*Math.sqrt(r.cells.length)*.32)-fh*.5;
-        ctx.save();ctx.strokeStyle='#e8e2d0';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-fw/2,y+fh*.9);ctx.lineTo(x-fw/2,y-fh*.5);ctx.stroke();ctx.shadowColor='rgba(0,0,0,.6)';ctx.shadowBlur=5;ctx.drawImage(fi,x-fw/2,y-fh*.5,fw,fh);ctx.shadowBlur=0;ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=1;ctx.strokeRect(x-fw/2,y-fh*.5,fw,fh);ctx.restore()}}
+        if(!flagR.some(o=>Math.abs(o[0]-x)<(o[2]+fw)/2+2&&Math.abs(o[1]-y)<(o[3]+fh)/2+2)){flagR.push([x,y,fw,fh]);
+        ctx.save();ctx.strokeStyle='#e8e2d0';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-fw/2,y+fh*.9);ctx.lineTo(x-fw/2,y-fh*.5);ctx.stroke();ctx.shadowColor='rgba(0,0,0,.6)';ctx.shadowBlur=5;ctx.drawImage(fi,x-fw/2,y-fh*.5,fw,fh);ctx.shadowBlur=0;ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=1;ctx.strokeRect(x-fw/2,y-fh*.5,fw,fh);ctx.restore()}}}
       else if(GOV.stars&&r.cap&&k>=1.5){const sz=Math.max(10,Math.min(20,k*1.7)),x=r.cx*k+cam.x,y=r.cy*k+cam.y-Math.min(14,k*Math.sqrt(r.cells.length)*.32)-sz*.45;ctx.drawImage(starImg(),x-sz*.7,y-sz*.7,sz*1.4,sz*1.4)}
       if(r.armies<0)continue;
       if(viewMode==='build'){drawBuildIcons(r,k,CF);continue}
