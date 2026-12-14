@@ -187,7 +187,7 @@ export class Game{
     if(!best)return false;
     n.gold-=this.wcost(n,MISS.cost);n.mq.push(this.gt);best.cd=this.gt+TECH.m.cd[this.tl(n,'m')];const def=to.nat;this.breakPact(nat,def);
     const sh=this.shieldAt(to,def);
-    const hit=!(sh>=0&&Math.random()<MISS.chance+sh),dur=Math.max(1,bd/MISS.spd);
+    const hit=!(sh>=0&&Math.random()<Math.min(.95,MISS.chance+sh)),dur=Math.max(1,bd/MISS.spd);
     this.missiles.push({to:toId,nat,def,t:0,dur,hit});
     this.emit(null,{t:'ms',f:best.id,to:toId,nat,dur:+dur.toFixed(2),hit});return true}
   /* ----- aviões: bombardeiro (mata parte das tropas) e espião (revela setores por um tempo); antiaéreo pode abater ----- */
@@ -198,7 +198,7 @@ export class Game{
     if(!best)return false;
     n.gold-=this.wcost(n,AIR.cost[k]);if(k==='b'){n.bq.push(this.gt);this.breakPact(nat,to.nat)}best.acd=this.gt+AIR.cd;const def=to.nat;
     const sh=this.shieldAt(to,def);
-    const hit=!(sh>=0&&Math.random()<AIR.chance+sh),dur=Math.max(1,bd/AIR.spd);
+    const hit=!(sh>=0&&Math.random()<Math.min(.95,AIR.chance+sh)),dur=Math.max(1,bd/AIR.spd);
     this.missiles.push({k,to:toId,nat,def,t:0,dur,hit});
     this.emit(null,{t:'ms',k,f:best.id,to:toId,nat,dur:+dur.toFixed(2),hit});return true}
   missileLand(ms){const r=this.regions[ms.to];if(!r)return;

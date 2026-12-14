@@ -115,7 +115,7 @@ sec('TRILHO, MAR e PARAQUEDISTAS (regras de alcance)');
    a.air=false;t('sem aeroporto não há paraquedistas',g.route(a,b,0)!=='air');const far=g.regions.find(x=>!x.coastal&&x.nat!==a.nat&&Math.hypot(wdx(a.cx,x.cx),a.cy-x.cy)>PARA.R+3);a.air=true;if(far)t('além do alcance (55) não há paraquedistas',g.route(a,far,0)!=='air');
    const cst=g.regions.find(x=>x.coastal&&x.nat!==a.nat&&!a.adj.includes(x.id)&&Math.hypot(wdx(a.cx,x.cx),a.cy-x.cy)<PARA.R-3);if(cst&&g.route(a,cst,0)==='air')t('paraquedistas não pousam em setor litorâneo',false);else t('paraquedistas não pousam em setor litorâneo',true);
    // antiaéreo abate parte
-   const B=g.nations[b.nat];b.aa=true;B.tech={m:0,r:0,a:3};const m0={k:'p',n:100,nat:a.nat,from:a.id,to:b.id};b.armies=1;g.battles=[];g.arrive(m0);const bt=g.battles.find(x=>x.to===b.id);t('antiaéreo nível 3 abate '+Math.round((PARA.aa+.15)*100)+'% dos paraquedistas',bt&&bt.n===100-Math.round(100*(PARA.aa+.15)),bt&&bt.n);
+   const B=g.nations[b.nat];b.aa=true;B.tech={m:0,r:0,a:3};const m0={k:'p',n:100,nat:a.nat,from:a.id,to:b.id};b.armies=1;g.battles=[];g.arrive(m0);const bt=g.battles.find(x=>x.to===b.id);t('antiaéreo nível 3 abate '+Math.round((PARA.aa+TECH.a.chance[3])*100)+'% dos paraquedistas',bt&&bt.n===100-Math.round(100*(PARA.aa+TECH.a.chance[3])),bt&&bt.n);
    b.aa=false;done=true;break}}if(done)break}t('testou paraquedistas',done)}
 
 sec('CONQUISTA, SAQUE, CAPITAL');
@@ -203,7 +203,7 @@ const near2=(g,a,maxd)=>g.regions.find(b=>b.nat!==a.nat&&Math.hypot(wdx(a.cx,b.c
  b.aa=false;t('sem antiaéreo não há cobertura',g.shieldAt(b,b.nat)===-1);
  // taxa de abate: míssil abatido com prob MISS.chance+bonus
  b.aa=true;B.tech={m:0,r:0,a:3};const A=g.nations[a.nat];a.silo=true;let hits=0,N=2000;for(let i=0;i<N;i++){A.gold=1e5;g.gt+=100;a.cd=0;A.mq=[];g.missiles=[];g.launchMissile(A.id,b.id);if(g.missiles[0]&&g.missiles[0].hit)hits++}
- t('míssil contra antiaéreo nível 3: acerta ~'+(100-(MISS.chance+.15)*100).toFixed(0)+'%',Math.abs(hits/N-(1-(MISS.chance+.15)))<.04,hits/N);
+ t('míssil contra antiaéreo nível 3: acerta ~'+(100-Math.min(.95,MISS.chance+TECH.a.chance[3])*100).toFixed(0)+'% (abate no máx. 95%)',Math.abs(hits/N-(1-Math.min(.95,MISS.chance+TECH.a.chance[3])))<.04,hits/N);
  b.aa=false;hits=0;for(let i=0;i<200;i++){A.gold=1e5;g.gt+=100;a.cd=0;A.mq=[];g.missiles=[];g.launchMissile(A.id,b.id);if(g.missiles[0]&&g.missiles[0].hit)hits++}t('sem antiaéreo: míssil sempre acerta',hits===200)}
 { // bombardeiro / espião / aeroporto
  const g=mk(),a=g.regions.find(r=>r.nat&&near2(g,r,35)),A=g.nations[a.nat],b=near2(g,a,35);A.gold=1e5;a.air=true;b.armies=60;
