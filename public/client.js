@@ -9,6 +9,13 @@ import {watchEmojis,drawEmoji} from './emoji.js';
  document.querySelectorAll('[data-ic]').forEach(el=>el.insertAdjacentHTML('afterbegin',li(el.dataset.ic,16)));
  for(const[v,n]of Object.entries({normal:'map',terrain:'mountain',build:'build',troops:'chart'})){const b=document.querySelector('#vmodes [data-vm='+v+']');if(b){const t=b.textContent.replace(/^[^\wÀ-ú]+/,'').trim();b.innerHTML=li(n,15)+' '+t}}}
 watchEmojis(); // emojis dos textos viram ícones de linha (depois dos botões acima, para não duplicar)
+
+// --- Status do servidor e botão de reinicialização ---
+let serverRunning=false;
+function checkServer(){fetch('http://localhost:8787/api/serverinfo',{cache:'no-store'}).then(r=>r.json()).then(j=>{serverRunning=!j.old&&j.local;const btn=document.querySelector('#serverRestartBtn');if(btn){btn.style.display=serverRunning?'none':'block';btn.textContent=serverRunning?'Servidor ativo':'Reiniciar servidor'}}).catch(()=>{serverRunning=false;const btn=document.querySelector('#serverRestartBtn');if(btn)btn.style.display='block'})}
+setInterval(checkServer,3000);
+const rbtn=document.createElement('button');rbtn.id='serverRestartBtn';rbtn.style.position='fixed';rbtn.style.bottom='20px';rbtn.style.right='20px';rbtn.style.zIndex='9999';rbtn.style.padding='10px 15px';rbtn.style.background='#ff6b6b';rbtn.style.color='white';rbtn.style.border='none';rbtn.style.borderRadius='5px';rbtn.style.fontSize='14px';rbtn.style.cursor='pointer';rbtn.title='Clique para reiniciar o servidor local';rbtn.onclick=()=>{if(serverRunning){alert('O servidor já está rodando. Feche esta mensagem e jogue normalmente.');return}alert('O servidor local será reiniciado.\n\nIsso fechará a partida atual e iniciará um novo servidor.\n\nApós o reinício, recarregue a página (F5) para jogar novamente.');if(confirm('Tem certeza que deseja reiniciar o servidor local?')){fetch('/api/quit',{method:'POST',headers:{'x-war':'1'},body:JSON.stringify({})}).then(()=>{window.location.href='.'})}};document.body.appendChild(rbtn);
+// ------------------------------------------------
 import {SCN,SCN_LIST,scBan} from './scenarios.js';
 import {W,H,genWorld,fbm,fineNations,linkOk as _linkOk,seaLink,seaPath,seaPos,reach as _reach,wdx,pfOf,TER} from './world.js';
 /* ---------- áudio (sintetizado, sem arquivos) ---------- */
