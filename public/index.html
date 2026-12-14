@@ -550,10 +550,10 @@ body.tt-atlas #scSel{background-color:#1e1710;border-color:#7a6548;color:#f6ebcb
 
 /* celular: botões e espaçamentos menores; fluxo de mover tropas (Mover -> destino -> % -> Confirmar) */
 @media (pointer:coarse){
- #tools{gap:2px!important}#tools button{min-height:30px!important;min-width:30px!important;padding:2px 3px!important;font-size:14px!important}
- #bbar{padding:2px 6px!important;gap:5px!important}#bbar button{min-height:28px!important;padding:2px 6px!important;font-size:12px!important}
- #sendp{padding:3px 6px!important;gap:3px!important}#sendp #pcts{gap:3px!important}#sendp #pcts button{min-height:26px!important;padding:3px 0!important;font-size:12px!important}
- #hud{padding:3px 8px!important;gap:2px 8px!important}#hud button{min-height:26px!important;padding:2px 10px!important}
+ #tools{gap:2px!important}#tools button{min-height:38px!important;min-width:30px!important;padding:2px 3px!important;font-size:14px!important}
+ #bbar{padding:2px 6px!important;gap:5px!important}#bbar button{min-height:34px!important;padding:2px 8px!important;font-size:12px!important}
+ #sendp{padding:3px 6px!important;gap:3px!important}#sendp #pcts{gap:3px!important}#sendp #pcts button{min-height:34px!important;padding:3px 0!important;font-size:12px!important}
+ #hud{padding:3px 8px!important;gap:2px 8px!important}#hud button{min-height:32px!important;padding:2px 12px!important}
  #secinfo{padding:2px 8px!important;font-size:11px!important;line-height:1.25!important;min-height:0!important}
  .panel{border-radius:8px}
 }
@@ -586,6 +586,22 @@ body.tmv #ntf{display:flex;position:absolute;right:calc(8px + var(--sr));bottom:
 body.tmv #ntfp.on{display:flex;flex-direction:column;position:absolute;right:calc(8px + var(--sr));bottom:calc(86px + var(--sb));z-index:12;width:min(320px,88vw);max-height:48vh;padding:8px;gap:4px}
 #ntfp .ah{display:flex;align-items:center;justify-content:space-between;font-weight:700;color:#ffd84a;font-size:13px}#ntfl{overflow-y:auto;display:flex;flex-direction:column;gap:5px;font-size:12px}
 #ntfl div{padding:4px 6px;border-left:3px solid #2b6aa3;background:#0f2236}#ntfl small{color:#7c93ad;margin-right:6px}
+/* ===== ajustes de usabilidade (toque, tema claro, painéis) ===== */
+@media (max-width:760px) and (min-height:521px){
+  body.tmv #ntf{min-height:36px}
+  body.playing #side{bottom:calc(112px + var(--sb))}
+  body.playing.selown #side{bottom:calc(194px + var(--sb))}
+  body.playing #sitever{display:none}
+}
+@media (max-height:520px){body.playing #side{bottom:calc(112px + var(--sb))}body.playing #sitever{display:none}}
+body.tmv #secinfo:not(.open){max-height:26px!important}
+#actlist .rcrow select,#sbp select,#specbar select{background:#0f2236;color:#e6eef8;border:1px solid #2b4a6c;border-radius:8px;padding:6px 4px}
+body.light #actlist .rcrow select,body.light #sbp select,body.light #specbar select{background:#fff;color:#0b1a2b;border-color:#b8c8dc}
+body.light #mvtxt,body.light #mvbar{color:#0b1a2b}
+body.light #secinfo [style*="ffd84a"]{color:#8a5a00!important}
+body.light #secinfo [style*="#9db4cd"],body.light #secinfo .muted{color:#3f5a76!important}
+body.light #sitever{color:#14263a;text-shadow:0 0 2px #fff,0 0 3px #fff;-webkit-text-stroke:0}
+@media (min-width:761px) and (min-height:521px){#mvbar{bottom:calc(58px + var(--sb))}}
 </style>
 </head>
 <body>
