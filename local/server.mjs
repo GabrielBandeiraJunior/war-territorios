@@ -78,7 +78,13 @@ async function checkUpdate(force){
   try{const r=await fetch(process.env.WAR_UPDATE_FEED||('https://api.github.com/repos/'+REPO+'/releases/latest'),{headers:{'user-agent':'WAR-Servidor','accept':'application/vnd.github+json'},signal:AbortSignal.timeout(8000)});
     if(!r.ok)throw new Error('http '+r.status);const j=await r.json(),ver=String(j.tag_name||'').replace(/^v/,''),as=(j.assets||[]).find(a=>a.name==='WAR-Servidor.exe');
     upd={at:Date.now(),asset:as||null,data:{err:'',cur:VERSION,latest:ver,newer:VERSION!=='dev'&&/^\d+\.\d+\.\d+$/.test(ver)&&cmpV(ver,VERSION)>0,canApply:!!sea&&!!as,page:j.html_url||('https://github.com/'+REPO+'/releases/latest')}}}
-  catch(e){const err=String(e&&e.message||e).slice(0,120);if(!upd.data)upd={at:Date.now()-90000,asset:null,data:{cur:VERSION,latest:VERSION,newer:false,canApply:false,err,page:'https://github.com/'+REPO+'/releases/latest'}};else{upd.at=Date.now()-90000;upd.data.err=err}}
+  catch(e){
+    if(!process.env.WAR_UPDATE_FEED){ // a API do GitHub limita 60 consultas/hora por IP: se estourou, descobre a última versão pelo redirecionamento da página (sem limite)
+      try{const r=await fetch('https://github.com/'+REPO+'/releases/latest',{redirect:'manual',headers:{'user-agent':'WAR-Servidor'},signal:AbortSignal.timeout(8000)});
+        const ver=String((r.headers.get('location')||'').split('/tag/')[1]||'').replace(/^v/,'');
+        if(/^\d+\.\d+\.\d+$/.test(ver)){const as={name:'WAR-Servidor.exe',browser_download_url:'https://github.com/'+REPO+'/releases/download/v'+ver+'/WAR-Servidor.exe'};
+          upd={at:Date.now(),asset:as,data:{err:'',cur:VERSION,latest:ver,newer:VERSION!=='dev'&&cmpV(ver,VERSION)>0,canApply:!!sea,page:'https://github.com/'+REPO+'/releases/tag/v'+ver}};return upd.data}}catch{}}
+    const err=String(e&&e.message||e).slice(0,120);if(!upd.data)upd={at:Date.now()-90000,asset:null,data:{cur:VERSION,latest:VERSION,newer:false,canApply:false,err,page:'https://github.com/'+REPO+'/releases/latest'}};else{upd.at=Date.now()-90000;upd.data.err=err}}
   return upd.data}
 /* ---- atualização SEM derrubar o servidor ----
    A versão antiga continua viva só para as salas que já existem (mesmas regras, mesmos jogadores conectados, sem queda).
