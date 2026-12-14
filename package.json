@@ -13,9 +13,11 @@
     "logic": "node scripts/logic.mjs",
     "rules": "node scripts/rules.mjs",
     "mp": "node scripts/mp.mjs",
-    "ux": "node scripts/ux.mjs"
+    "ux": "node scripts/ux.mjs",
+    "ui": "node scripts/ui.mjs"
   },
   "devDependencies": {
+    "playwright-core": "^1.66.0",
     "wrangler": "^4"
   }
 }

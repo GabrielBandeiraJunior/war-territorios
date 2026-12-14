@@ -91,7 +91,7 @@ const bL=new Float32Array(W*H),BLW=new Float32Array(W*H),BI=new Float32Array(W*H
 const bL1=new Float32Array(W*H);
 /* ---------- qualidade gráfica ---------- */
 // S = pixels por célula do mapa (4 = pixels finíssimos); dpr = resolução máxima da tela; fps = limite (0 = livre); rr = intervalo mínimo de redesenho do mapa
-const GFX={alto:{S:6,dpr:2,fps:0,rr:90,minZ:.9,rel:true,fx:260},ultra:{S:6,dpr:2,fps:0,rr:110,minZ:.9,rel:true,fx:260},medio:{S:2,dpr:1.5,fps:45,rr:140,minZ:1.1,rel:true,fx:100},baixo:{S:2,dpr:1,fps:30,rr:300,minZ:2.2,rel:false,fx:0,idle:true}}; // minZ: zoom mínimo (x o ajuste ao mundo); no Baixo o mundo todo não cabe na tela
+const GFX={alto:{S:6,dpr:2,fps:0,rr:90,minZ:.9,rel:true,fx:260},ultra:{S:6,dpr:2,fps:0,rr:110,minZ:.9,rel:true,fx:260},medio:{S:4,dpr:2,px:3.6e6,fps:45,rr:140,minZ:1.1,rel:true,fx:100},baixo:{S:2,dpr:1,fps:30,rr:300,minZ:2.2,rel:false,fx:0,idle:true}}; // minZ: zoom mínimo (x o ajuste ao mundo); no Baixo o mundo todo não cabe na tela
 function detectGfx(){
   const cores=navigator.hardwareConcurrency||2,mem=navigator.deviceMemory||0,mobile=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
   let gpu='';try{const cc=document.createElement('canvas'),gl=cc.getContext('webgl')||cc.getContext('experimental-webgl');const e=gl&&gl.getExtension('WEBGL_debug_renderer_info');gpu=e?String(gl.getParameter(e.UNMASKED_RENDERER_WEBGL)):''}catch{}
@@ -614,7 +614,8 @@ function flip(c,nid){const old=disp[c];if(old===nid)return;recFlip(c,nid);disp[c
 const cv=$('#c'),ctx=cv.getContext('2d'),mapC=document.createElement('canvas'),mctx=mapC.getContext('2d');
 let dpr=1,cw=0,ch=0,cam={x:0,y:0,k:1},snap=null,mapDirty=true,camT=0,lastRender=0,fitK=1;
 let lite=1;try{if(localStorage.getItem('war_lite')==='1')lite=.7}catch{} // modo leve automático: reduz a resolução quando nem o gráfico Baixo roda bem
-function resize(){cw=innerWidth;ch=innerHeight;dpr=(GOV.hires?Math.min(GFX[gfx].dpr,devicePixelRatio||1):1)*lite;
+function resize(){cw=innerWidth;ch=innerHeight;dpr=(GOV.hires?Math.max(1,Math.min(GFX[gfx].dpr,devicePixelRatio||1,GFX[gfx].px?Math.sqrt(GFX[gfx].px/(cw*ch)):9)):1)*lite; // Médio: até 2x (celular fica nítido), mas limitado a ~3,6 milhões de pixels para telas grandes não pesarem
+ 
   for(const c of[cv,mapC]){c.width=Math.round(cw*dpr);c.height=Math.round(ch*dpr)}cv.style.width=cw+'px';cv.style.height=ch+'px';
   fitK=Math.min(cw/W,ch/H);mapDirty=true;if(!snap)fitWorld()}
 const minK=()=>fitK*GFX[gfx].minZ;
@@ -918,7 +919,10 @@ function drawWorld(now){const atl=mapTheme==='atlas'||mapTheme==='terreno',CF=at
       if(para){ctx.save();ctx.shadowColor='rgba(255,255,255,.9)';ctx.shadowBlur=10;drawIcon(ctx,'para',x,y-rr-14,Math.max(48,rr*4.4),ang);ctx.restore();ctx.fillStyle='#fff';ctx.font=`${Math.max(14,rr*1.5)}px system-ui`;ctx.fillText('🪂',x+rr+10,y-rr-2)} // paraquedistas: avião de transporte bem visível acima da tropa
       if(!sp&&!para&&curSc&&TRPI.complete&&TRPI.naturalWidth){const ti={nap:0,ww1:1,ww2:2}[curSc];if(ti!==undefined){const ts=Math.max(26,Math.min(60,rr*3.4)),fl=Math.cos(ang)<-.2;ctx.save();ctx.imageSmoothingEnabled=false;ctx.translate(x,y-rr-ts*.38);if(fl)ctx.scale(-1,1);ctx.drawImage(TRPI,ti*16,0,16,16,-ts/2,-ts/2,ts,ts);ctx.restore()}} // soldado de época (mosquete / fuzil) ou tanque em 1938
       if(rr>=6){ctx.fillStyle='#fff';ctx.font=`700 ${rr}px system-ui`;ctx.fillText(m.n,x,y+.5)}}}
-    {const sr=inspectReg||selReg;if(sr&&sr.nat===humanNat&&(sr.silo||sr.aa||sr.radar||sr.air)){const R0=sr.silo?tkR(humanNat,'m'):sr.air?AIR.R:sr.aa?tkR(humanNat,'a'):tkR(humanNat,'r');ctx.beginPath();ctx.arc(sr.cx*k+cam.x,sr.cy*k+cam.y,R0*k,0,7);ctx.setLineDash([8,6]);ctx.lineWidth=2;ctx.strokeStyle=sr.silo?'rgba(255,90,70,.8)':'rgba(80,190,255,.8)';ctx.stroke();ctx.setLineDash([]);ctx.fillStyle=sr.silo?'rgba(255,90,70,.07)':'rgba(80,190,255,.07)';ctx.fill()}}
+    {const sr=inspectReg||selReg;if(sr&&sr.nat===humanNat&&(sr.silo||sr.aa||sr.radar||sr.air)){ // alcance de CADA construção do setor (míssil, aeroporto, antiaéreo, radar), cada um com sua cor e rótulo
+      const RG=[[sr.silo,tkR(humanNat,'m'),'255,90,70','míssil'],[sr.air,AIR.R,'255,170,60','aeroporto'],[sr.aa,tkR(humanNat,'a'),'80,190,255','antiaéreo'],[sr.radar,tkR(humanNat,'r'),'120,235,140','radar']].filter(x=>x[0]);
+      ctx.save();ctx.font='700 11px system-ui';ctx.textAlign='center';for(const[,R0,c,nm]of RG){const cx0=sr.cx*k+cam.x,cy0=sr.cy*k+cam.y;ctx.beginPath();ctx.arc(cx0,cy0,R0*k,0,7);ctx.setLineDash([8,6]);ctx.lineWidth=2;ctx.strokeStyle='rgba('+c+',.85)';ctx.stroke();ctx.setLineDash([]);ctx.fillStyle='rgba('+c+',.06)';ctx.fill();
+        ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.7)';const ty=cy0-R0*k-4;ctx.strokeText(nm+' · '+R0,cx0,ty);ctx.fillStyle='rgba('+c+',1)';ctx.fillText(nm+' · '+R0,cx0,ty)}ctx.restore()}}
     const tnow=performance.now(),slotN=new Map();for(const q of missiles)slotN.set(q.f,(slotN.get(q.f)||0)+1);const slotI=new Map();for(let i=missiles.length-1;i>=0;i--){const q=missiles[i],a=regions[q.f],b=regions[q.to],f=(tnow-q.t0)/1000/q.dur;
       if(f>=1){const bx=(b.cx)*k+cam.x,by=b.cy*k+cam.y;ring(b.cx,b.cy,(q.hit&&q.k!=='s')?'#ff7a3a':'#5ad2ff',q.hit?(q.k?7:12):7);ring(b.cx,b.cy,'#ffd84a',5);spark(b.cx,b.cy,(q.hit&&q.k!=='s')?'#ffb03a':'#5ad2ff',q.hit?(q.k?20:60):30,q.hit?(q.k?3:6):4,1.3);if(q.hit&&!q.k)spark(b.cx,b.cy,'#777',30,2.5,1.6);if(humanNat&&(b.nat===humanNat||q.nat===humanNat))sfx(q.hit?'lost':'build');missiles.splice(i,1);continue}
       const dxw=wdx(a.cx,b.cx),ax=a.cx*k+cam.x,ay=a.cy*k+cam.y,bx=ax+dxw*k,by=b.cy*k+cam.y,x=ax+(bx-ax)*f,y=ay+(by-ay)*f-Math.sin(Math.PI*f)*Math.hypot(bx-ax,by-ay)*(q.k?.04:.18);
@@ -964,13 +968,14 @@ function drawWorld(now){const atl=mapTheme==='atlas'||mapTheme==='terreno',CF=at
   }
   drawAlerts(now,k);
   if(ord){const k=cam.k,nc=wx=>{const s0=wx*k+cam.x;return s0+Math.round((ord.x-s0)/(W*k))*W*k},sx=nc(ord.src.cx),sy=ord.src.cy*k+cam.y,tr=regionAt({clientX:ord.x,clientY:ord.y}),ok=tr&&tr!==ord.src,ex=ok?nc(tr.cx):ord.x,ey=ok?tr.cy*k+cam.y:ord.y;
+    if(ord.front&&ok){ctx.save();ctx.lineWidth=2.5;ctx.setLineDash([6,6]);ctx.strokeStyle=tr.nat===humanNat?'rgba(110,231,160,.8)':'rgba(255,107,90,.85)';for(const x of frontOf(tr)){ctx.beginPath();ctx.moveTo(nc(x.cx),x.cy*k+cam.y);ctx.lineTo(ex,ey);ctx.stroke()}ctx.restore()}
     ctx.save();ctx.lineCap='round';ctx.strokeStyle=ok?(tr.nat===humanNat?'#6ee7a0':'#ff6b5a'):'rgba(255,255,255,.55)';ctx.fillStyle=ctx.strokeStyle;ctx.lineWidth=4;ctx.setLineDash([10,7]);ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(ex,ey);ctx.stroke();ctx.setLineDash([]);
     const an=Math.atan2(ey-sy,ex-sx);ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(ex-16*Math.cos(an-.45),ey-16*Math.sin(an-.45));ctx.lineTo(ex-16*Math.cos(an+.45),ey-16*Math.sin(an+.45));ctx.closePath();ctx.fill();
     ctx.beginPath();ctx.arc(sx,sy,7,0,7);ctx.fill();ctx.restore()}
   if(fxp.length){for(const p of fxp){const a=1-p.t/p.l,x=p.x*k+cam.x,y=p.y*k+cam.y;if(x<-40||y<-40||x>cw+40||y>ch+40)continue;ctx.globalAlpha=Math.max(0,a);
     if(p.ring){ctx.beginPath();ctx.arc(x,y,Math.max(2,p.ring*k*(1-a)),0,7);ctx.strokeStyle=p.c;ctx.lineWidth=3*a+.5;ctx.stroke()}
     else if(p.spr){if(!(FXI.complete&&FXI.naturalWidth))continue;const g=1-a,sz=Math.max(10,Math.min(p.kind===1?64:240,p.sz*k)),sc=p.kind===1?.55+g*.95:p.kind===2?.5+g*.9:.45+Math.min(1,g*3)*.75; // fumaça cresce e some; clarão estoura rápido; explosão cresce
-      ctx.globalAlpha=Math.max(0,p.kind===1?Math.min(1,a*1.6)*.3:p.kind===2?a*a:Math.pow(a,.7));ctx.save();ctx.translate(x,y);ctx.rotate(p.rot+g*p.vr);const w=sz*sc;ctx.drawImage(FXI,p.col*128,p.row*128,128,128,-w/2,-w/2,w,w);ctx.restore()}
+      ctx.globalAlpha=Math.max(0,p.kind===1?Math.min(1,a*1.6)*.45:p.kind===2?a*a:Math.pow(a,.7));ctx.save();if(p.kind===1)ctx.globalCompositeOperation='darken'; /* fumaça só escurece: linhas de fronteira (escuras) nunca são cobertas */ctx.translate(x,y);ctx.rotate(p.rot+g*p.vr);const w=sz*sc;ctx.drawImage(FXI,p.col*128,p.row*128,128,128,-w/2,-w/2,w,w);ctx.restore()}
     else if(p.sm){ctx.beginPath();ctx.arc(x,y,(p.r+(1-a)*9)*Math.max(.6,Math.min(1.8,k*.5)),0,7);ctx.globalAlpha=Math.max(0,a*.42);ctx.fillStyle=p.c;ctx.fill()}
     else{ctx.beginPath();ctx.arc(x,y,p.r*(.6+a*.6),0,7);ctx.fillStyle=p.c;ctx.fill()}}ctx.globalAlpha=1}
   if(GOV.geo)drawGeo(k);
@@ -1625,13 +1630,14 @@ function marqUpd(q,x,y){if(!marqEl){marqEl=document.createElement('div');marqEl.
   for(const r of regions){if(r.nat!==humanNat)continue;const px=rc.left+r.cx*cam.k+cam.x,py=rc.top+r.cy*cam.k+cam.y;if(px>=x0&&px<=x1&&py>=y0&&py<=y1){set.add(r.id);last=r}}
   const sig=set.size+':'+(last?last.id:-1);if(sig===q.n)return;q.n=sig;multi=set;selReg=last||(set.size?regions[[...set].pop()]:null);inspectReg=selReg;updSector()}
 let pointerLast={t:0,x:0,y:0};let drag=null;const ptrs=new Map();let pinch=null,lp=0;
+const frontOf=r=>regions.filter(x=>x.nat===humanNat&&x!==r&&x.adj.includes(r.id)&&x.armies>=2); // Alt+arrastar: todos os setores seus que fazem fronteira com o alvo
 function zoomAt(f,x,y){const k0=cam.k;cam.k=Math.max(minK(),Math.min(45,cam.k*f));const s=cam.k/k0;cam.x=x-(x-cam.x)*s;cam.y=y-(y-cam.y)*s;clampCam();camT=performance.now()}
 cv.addEventListener('pointerdown',e=>{hideMenu();try{cv.setPointerCapture(e.pointerId)}catch{};ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(ptrs.size===2){const[a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2};drag=null;ord=null;clearTimeout(lp);return}
   drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y,moved:false,btn:e.button,order:null};
   if(e.button===0&&(e.ctrlKey||e.shiftKey)&&e.pointerType==='mouse'&&phase==='play'&&humanNat&&!spectOnly){ // Ctrl/Shift+arrastar = quadrado de seleção (Ctrl substitui, Shift soma); Shift+clique = marca/desmarca um setor
     const base=new Set(e.shiftKey?(multi.size?multi:(selReg&&selReg.nat===humanNat?[selReg.id]:[])):[]);drag.marq={x:e.clientX,y:e.clientY,base,sh:e.shiftKey,n:-1};return}
-  if(e.button===0&&phase==='play'&&humanNat&&!spectOnly&&e.pointerType==='mouse'&&!TOUCH){const r0=regionAt(e);if(r0&&r0.nat===humanNat&&(e.pointerType==='mouse'||selReg===r0))drag.order=r0} // no toque: arrastar a partir do setor já selecionado = ordem; fora dele = mover o mapa
+  if(e.button===0&&phase==='play'&&humanNat&&!spectOnly&&e.pointerType==='mouse'&&!TOUCH){const r0=regionAt(e);if(r0&&r0.nat===humanNat&&(e.pointerType==='mouse'||selReg===r0)){drag.order=r0;drag.front=e.altKey}} // no toque: arrastar a partir do setor já selecionado = ordem; fora dele = mover o mapa
   if(e.pointerType==='touch'){const t=performance.now();if(pointerLast.t&&t-pointerLast.t<300&&Math.hypot(e.clientX-pointerLast.x,e.clientY-pointerLast.y)<30){zoomAt(1.8,e.clientX,e.clientY);drag=null;pointerLast.t=0;return}pointerLast={t,x:e.clientX,y:e.clientY}} // toque duplo = aproxima
   if(e.pointerType==='touch'&&phase==='play'){clearTimeout(lp);const px=e.clientX,py=e.clientY; // toque longo = menu da nação (equivale ao botão direito)
     lp=setTimeout(()=>{if(drag&&!drag.moved){drag.moved=true;const r=regionAt({clientX:px,clientY:py});if(r){selReg=null;showNatMenu(r.nat,px,py)}}},520)}});
@@ -1641,7 +1647,7 @@ cv.addEventListener('pointermove',e=>{
   if(pinch&&ptrs.size>=2){const[a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y)||1;const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;cam.x+=mx-pinch.cx;cam.y+=my-pinch.cy;zoomAt(d/pinch.d,mx,my);pinch.d=d;pinch.cx=mx;pinch.cy=my;return}
   if(drag&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>4)clearTimeout(lp);
   if(drag&&drag.marq){const q=drag.marq;if(!drag.moved&&Math.hypot(e.clientX-q.x,e.clientY-q.y)<=5)return;drag.moved=true;marqUpd(q,e.clientX,e.clientY);return}
-  if(drag&&drag.order){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>6){drag.moved=true;ord={src:drag.order,x:e.clientX,y:e.clientY};const t0=$('#tip');t0.style.display='none'}return}
+  if(drag&&drag.order){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>6){drag.moved=true;ord={src:drag.order,x:e.clientX,y:e.clientY,front:drag.front};const t0=$('#tip');t0.style.display='none'}return}
   if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.hypot(dx,dy)>4)drag.moved=true;if(drag.moved){cam.x=drag.cx+dx;cam.y=drag.cy+dy;clampCam();camT=performance.now();return}}
   const r=regionAt(e),t=$('#tip');hoverReg=r?r.id:-1;
   if(r&&phase!=='menu'&&natCard.style.display!=='block'){t.style.display='block';t.style.left=(e.clientX+14)+'px';t.style.top=(e.clientY+14)+'px';
@@ -1651,6 +1657,7 @@ cv.addEventListener('pointerup',e=>{
   const d=drag;drag=null;const od=ord;ord=null;
   if(d&&d.marq){marqHide();if(d.moved){updSector();if(multi.size>1)toast('✔ '+multi.size+' setores selecionados — arraste de um deles até o destino, recrute ou construa (Esc limpa)');return}
     if(!d.marq.sh){const r=regionAt(e);if(r&&r.nat===humanNat){multi.clear();selReg=r;inspectReg=r;updSector()}return}} // Ctrl+clique = seleciona só esse setor
+  if(d&&d.order&&d.moved&&d.front){const r=regionAt(e);if(r){hideMenu();const L=frontOf(r);let n=0;for(const x of L){sendTroops(x,r,pct);n++}if(n)toast('⚔ Frente: '+n+' setor(es) da fronteira enviaram tropas para '+rn(r));else toast('Nenhum setor seu faz fronteira com '+rn(r));selReg=null;inspectReg=r;updSector()}return}
   if(d&&d.order&&d.moved){const r=regionAt(e);if(r&&r!==d.order){hideMenu();const L=multi.size>1&&multi.has(d.order.id)?selAll():[d.order];let n=0;for(const x of L)if(x!==r&&(L.length===1||linkOk(x,r))){sendTroops(x,r,pct);n++}if(!n)toast('Nenhum dos setores selecionados alcança esse destino');selReg=multi.size>1?selReg:null;inspectReg=r;updSector()}return}
   if(!d||d.moved)return;
   if(d.btn===2){selReg=null;multi.clear();inspectReg=null;updSector();const r=phase==='play'?regionAt(e):null;if(r)showNatMenu(r.nat,e.clientX,e.clientY);return}if(d.btn!==0)return;hideMenu();
@@ -1935,8 +1942,9 @@ const ad=document.getElementById('actbtn');ad&&ad.addEventListener('click',()=>{
 
 // atualização automática (só no servidor local/executável): botão chamativo quando há versão nova
 {const btn=$('#updbtn');let busy=false;
-  const check=()=>fetch('/api/update/check').then(r=>r.ok?r.json():null).then(j=>{if(!j||busy)return;
+  const check=(force)=>fetch('/api/update/check'+(force===true?'?force=1':'')).then(r=>r.ok?r.json():null).then(j=>{if(!j||busy)return;
     btn.dataset.cur=j.cur||'';
+    if(j.newer&&j.latest!==btn.dataset.told){btn.dataset.told=j.latest;toast('⬇ Nova versão <b>v'+j.latest+'</b> disponível! Use o botão verde de atualizar.')} // avisa uma vez por versão
     if(j.newer&&j.canApply){btn.textContent='⬇ Nova versão v'+j.latest+' disponível — Atualizar agora';btn.dataset.page='';btn.style.display='block'}
     else if(j.newer){btn.textContent='⬇ Nova versão v'+j.latest+' — baixar';btn.dataset.page=j.page;btn.style.display='block'}
     else btn.style.display='none';
@@ -1955,7 +1963,7 @@ const ad=document.getElementById('actbtn');ad&&ad.addEventListener('click',()=>{
       else if(u.newer){if(u.canApply){btn.dataset.page='';btn.click()}else{toast('⬇ Versão v'+u.latest+' disponível, mas esta cópia não se atualiza sozinha: abrindo a página de download.');window.open(u.page,'_blank')}}
       else toast('✔ Você está na versão mais recente (v'+u.cur+')')}
     catch(e){delete ck.dataset.busy;ck.textContent=old;toast('⚠ Falha ao verificar: '+e.message)}}}
-  SINFO.then(j=>{if(j&&j.local){check();setInterval(check,60000);addEventListener('focus',check);document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
+  SINFO.then(j=>{if(j&&j.local){check(true);setInterval(check,60000);addEventListener('focus',check);document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
     const v=$('#vtag');if(v){v.style.cssText='opacity:.8;cursor:pointer;text-decoration:underline dotted';v.title='Clique para verificar atualizações';v.onclick=async()=>{v.textContent='verificando…';try{const r=await fetch('/api/update/check?force=1'),u=await r.json();window.__updInfo=u;check();
       toast(u.err?'⚠ Não consegui consultar o GitHub ('+u.err+'). Baixe a versão nova em: '+u.page:u.newer?'⬇ Versão v'+u.latest+' disponível — use o botão verde no topo':'✔ Você está na versão mais recente (v'+u.cur+')')}catch(e){toast('⚠ Falha ao verificar: '+e.message)}setTimeout(()=>{v.textContent='v'+((window.__updInfo&&window.__updInfo.cur)||'')},300)}}}}).catch(()=>{})}
 showOverlay('menu');refreshRooms();setInterval(()=>{if(phase==='menu'&&$('#roomsov').style.display==='flex')refreshRooms()},4000);

@@ -3,3 +3,5 @@ node_modules
 local/dist/
 local/*.zip
 local/ranking.json
+
+scripts/ui-out/

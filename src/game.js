@@ -464,7 +464,10 @@ export class Game{
     if(this.gt<10||this.settings.sandbox)return null;const goal=this.settings.goal/100; // sandbox: ninguém vence
     for(let id=1;id<=this.NN;id++){const n=this.nations[id];if(!n.alive)continue;
       let s=n.share;for(const a of n.allies)s+=this.nations[a].share;
-      if(s>=goal-1e-6)return{win:[id,...n.allies],lead:id,pct:s}}
+      if(s>=goal-1e-6)return{win:[id,...n.allies],lead:id,pct:s}
+      if(this.settings.botsOnly&&n.share>=.999){if(this.nearId!==id){this.nearId=id;this.nearT=this.gt}else if(this.gt-this.nearT>=600)return{win:[id,...n.allies],lead:id,pct:n.share}} // só bots: 99,9% por 10 min (restam só ilhas inalcançáveis) já vence
+    }
+    if(this.nearId&&!(this.nations[this.nearId]&&this.nations[this.nearId].share>=.999))this.nearId=0;
     return null;
   }
   step(dt){
