@@ -1608,7 +1608,7 @@ function drawMini(now){
   const x0=-cam.x/cam.k/W*360,y0=-cam.y/cam.k/H*174,w=cw/cam.k/W*360,h=ch/cam.k/H*174;
   for(const sx of[0,-360,360])for(const sy of[0,-174,174]){mg.strokeStyle='#fff';mg.lineWidth=2;mg.strokeRect(x0+sx,y0+sy,w,h);mg.strokeStyle='rgba(0,0,0,.6)';mg.lineWidth=1;mg.strokeRect(x0+sx-1.5,y0+sy-1.5,w+3,h+3)}}
 const miniGo=e=>{const r=mini.getBoundingClientRect(),wx=(e.clientX-r.left)/r.width*W,wy=(e.clientY-r.top)/r.height*H;cam.x=cw/2-wx*cam.k;cam.y=ch/2-wy*cam.k;clampCam();camT=performance.now()};
-mini.addEventListener('pointerdown',e=>{mini.setPointerCapture(e.pointerId);mdrag=true;miniGo(e);e.stopPropagation()});
+mini.addEventListener('pointerdown',e=>{try{mini.setPointerCapture(e.pointerId)}catch{};mdrag=true;miniGo(e);e.stopPropagation()});
 mini.addEventListener('pointermove',e=>{if(mdrag)miniGo(e)});mini.addEventListener('pointerup',()=>{mdrag=false});mini.addEventListener('pointercancel',()=>{mdrag=false});
 let ord=null; // ordem por arrasto: {src,x,y} (botão esquerdo, arrastar de um setor seu até outro)
 let marqEl=null;function marqHide(){if(marqEl)marqEl.style.display='none'}
@@ -1619,7 +1619,7 @@ function marqUpd(q,x,y){if(!marqEl){marqEl=document.createElement('div');marqEl.
   const sig=set.size+':'+(last?last.id:-1);if(sig===q.n)return;q.n=sig;multi=set;selReg=last||(set.size?regions[[...set].pop()]:null);inspectReg=selReg;updSector()}
 let pointerLast={t:0,x:0,y:0};let drag=null;const ptrs=new Map();let pinch=null,lp=0;
 function zoomAt(f,x,y){const k0=cam.k;cam.k=Math.max(minK(),Math.min(45,cam.k*f));const s=cam.k/k0;cam.x=x-(x-cam.x)*s;cam.y=y-(y-cam.y)*s;clampCam();camT=performance.now()}
-cv.addEventListener('pointerdown',e=>{hideMenu();cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+cv.addEventListener('pointerdown',e=>{hideMenu();try{cv.setPointerCapture(e.pointerId)}catch{};ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(ptrs.size===2){const[a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y)||1,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2};drag=null;ord=null;clearTimeout(lp);return}
   drag={x:e.clientX,y:e.clientY,cx:cam.x,cy:cam.y,moved:false,btn:e.button,order:null};
   if(e.button===0&&(e.ctrlKey||e.shiftKey)&&e.pointerType==='mouse'&&phase==='play'&&humanNat&&!spectOnly){ // Ctrl/Shift+arrastar = quadrado de seleção (Ctrl substitui, Shift soma); Shift+clique = marca/desmarca um setor
@@ -1678,7 +1678,7 @@ addEventListener('keydown',e=>{
   if(e.target.tagName==='INPUT'||e.ctrlKey||e.metaKey||e.altKey)return;
   const k=e.key.toLowerCase(),play=phase==='play';
   if(k==='enter'&&phase!=='menu'){chOpen(true);e.preventDefault();return}
-  if(k==='escape'){if(focusNat)setFocus(0);selReg=null;multi.clear();inspectReg=null;updSector();hideMenu();tdlg.style.display='none';$('#helpov').style.display='none';$('#resov').style.display='none';$('#plov').style.display='none';$('#dipov').style.display='none';gearShow(false)}
+  if(k==='escape'){if(focusNat)setFocus(0);mvReset();selReg=null;multi.clear();inspectReg=null;updSector();hideMenu();tdlg.style.display='none';$('#helpov').style.display='none';$('#resov').style.display='none';$('#plov').style.display='none';$('#dipov').style.display='none';gearShow(false)}
   else if(k==='h'||k==='?'){toggleHelp()}
   else if(k==='t'){setTheme(!light)}
   else if(k==='l'&&phase!=='menu'){togglePlayers()}
@@ -1764,7 +1764,7 @@ document.querySelectorAll('#mtheme button,.mtsel button').forEach(b=>b.onclick=(
 document.querySelectorAll('#terlay button').forEach(b=>{b.classList.toggle('on',(b.dataset.tl==='1')===terOn);b.onclick=()=>setTerOn(b.dataset.tl==='1')});document.body.classList.toggle('tt-atlas',mapTheme==='atlas');document.body.classList.toggle('tt-terreno',mapTheme==='terreno');document.querySelectorAll('#mtheme button,.mtsel button').forEach(b=>b.classList.toggle('on',b.dataset.mt===mapTheme));uiLock();
 function setTheme(l){light=!!l;document.body.classList.toggle('light',light);if(worldReady)buildOcean();try{localStorage.setItem('war_theme',light?'light':'dark')}catch{}$('#btheme').innerHTML=li(light?'moon':'sun',18);mapDirty=true}
 function toggleHelp(){const el=$('#helpov');{const e=$('#helpera'),s=SCN[cfg&&cfg.sc];if(e){e.style.display=s?'block':'none';if(s){const no=[BAN.has('rail')&&'ferrovias',BAN.has('silo')&&'silos e mísseis',BAN.has('air')&&'aviões e aeroportos',BAN.has('para')&&'paraquedistas',BAN.has('aa')&&'antiaéreo',BAN.has('radar')&&'radar',BAN.has('tech')&&'pesquisa e universidades',!BAN.has('tech')&&BAN.has('tech:m')&&'mísseis'].filter(Boolean);e.innerHTML='📜 <b>'+s.name+'</b> · '+s.date+'.<br>Nesta época <b>não existem</b>: '+(no.join(', ')||'nada proibido')+'. Os trechos abaixo sobre isso não valem neste cenário.'}}}el.style.display=el.style.display==='flex'?'none':'flex'}
-function toggleFull(){try{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen()}catch{}}
+function toggleFull(){try{if(document.fullscreenElement)document.exitFullscreen();else{const p=document.documentElement.requestFullscreen();p&&p.catch&&p.catch(()=>{})}}catch{}}
 async function showRanking(){showOverlay('rankov');$('#rankbox').textContent='Carregando…';
   try{const l=await (await fetch('/api/ranking')).json();
     $('#rankbox').innerHTML=l.length?'<table class="stt"><tr><th>#</th><th>Jogador</th><th>Vitórias</th><th>Partidas</th><th>Setores conquistados</th></tr>'+l.map((r,i)=>`<tr><td>${i+1}</td><td>${r.n}</td><td>${r.w}</td><td>${r.g}</td><td>${r.c}</td></tr>`).join('')+'</table>':'<div class="muted">Ninguém no ranking ainda. Só contam partidas com 2 ou mais jogadores.</div>'}
@@ -1846,9 +1846,10 @@ setInterval(()=>{if(!TUT||TUT.auto||phase!=='play')return;const i=TUT.step;if(i>
 $('#showtut').onclick=tutStart;$('#tutskip').onclick=tutEnd;
 /* servidor hospedado num PC (WAR-Servidor.exe): mostra IP e porta para os amigos conectarem, por exemplo pelo Radmin VPN */
 let hostBase='';
-function copyText(t){let ok=false;try{if(navigator.clipboard){navigator.clipboard.writeText(t);ok=true}}catch{}
-  if(!ok){const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();try{ok=document.execCommand('copy')}catch{}a.remove()}
-  toast(ok?'Copiado: '+t:'Copie manualmente: '+t)}
+function copyText(t){const done=ok=>toast(ok?'Copiado: '+t:'Copie manualmente: '+t);
+  const old=()=>{let ok=false;const a=document.createElement('textarea');a.value=t;a.style.cssText='position:fixed;opacity:0';document.body.appendChild(a);a.select();try{ok=document.execCommand('copy')}catch{}a.remove();return ok};
+  try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(()=>done(true),()=>done(old()));return}}catch{}
+  done(old())}
 let SRV=null;const SINFO=fetch('/api/serverinfo').then(r=>r.ok?r.json():null).catch(()=>null);SINFO.then(j=>{SRV=j}); // uma única consulta (404 no site online)
 if(VER){const sv=document.createElement('div');sv.id='sitever';sv.textContent='v'+VER;document.body.appendChild(sv);SINFO.then(j=>{if(j&&j.local)sv.remove()}).catch(()=>{})} // versão no canto (só no site; no .exe ela vai na barra de título)
 SINFO.then(j=>{if(!j||!j.local)return;
@@ -1921,6 +1922,11 @@ const togglePlayers=()=>{const o=$('#plov');if(o.style.display==='flex'){o.style
 $('#bplay').onclick=togglePlayers;$('#plclose').onclick=()=>{$('#plov').style.display='none'};
 $('#bres').onclick=()=>{const o=$('#resov');if(o.style.display==='flex'){o.style.display='none';return}renderRes();o.style.display='flex'};
 $('#resclose').onclick=()=>{$('#resov').style.display='none'};
+// só um painel por vez: abrir ajuda/pesquisa/jogadores/diplomacia/engrenagem/ações fecha os outros (evita janelas empilhadas)
+{const OV=['helpov','resov','plov','dipov','gearbox'];const ob=new MutationObserver(ms=>{for(const m of ms){const e=m.target;if(e.style.display!=='flex')continue;for(const id of OV)if(id!==e.id){const o=document.getElementById(id);if(o&&o.style.display==='flex'){if(id==='gearbox')gearShow(false);else o.style.display='none'}}if(e.id==='gearbox'||e.id==='helpov'||e.id==='resov'||e.id==='plov'||e.id==='dipov')document.getElementById('actdrawer').classList.remove('on')}});
+for(const id of OV){const o=document.getElementById(id);o&&ob.observe(o,{attributes:true,attributeFilter:['style']})}
+const ad=document.getElementById('actbtn');ad&&ad.addEventListener('click',()=>{if(document.getElementById('actdrawer').classList.contains('on')){for(const id of OV){const o=document.getElementById(id);if(o&&o.style.display==='flex'){if(id==='gearbox')gearShow(false);else o.style.display='none'}}}})}
+
 // atualização automática (só no servidor local/executável): botão chamativo quando há versão nova
 {const btn=$('#updbtn');let busy=false;
   const check=()=>fetch('/api/update/check').then(r=>r.ok?r.json():null).then(j=>{if(!j||busy)return;
