@@ -392,10 +392,12 @@ function pixColor(u,v){
   if(fE)return C_FOC;if(nat)return focusNat?C_FOCB:C_WHITE;if(prov)return darken(base,pixProv===1?.8:.6);
   if(r>=0&&regions[r].stripe&&((u+v)&3)<2)return darken(base,.68); // setor em impasse: listras diagonais no tom de cada lado (conquistado x a conquistar)
   return base}
+// copia só o retângulo para um ImageData pequeno e o grava inteiro: o putImageData com retângulo "sujo" (4 últimos argumentos) falha no Safari/iOS, e as mudanças de dono ficavam sem aparecer
+let _pr=null;function putRect(g,src,stride,x0,y0,w,h){if(w<=0||h<=0)return;if(!_pr||_pr.width!==w||_pr.height!==h)_pr=new ImageData(w,h);const d=new Uint32Array(_pr.data.buffer);for(let j=0;j<h;j++){const o=(y0+j)*stride+x0;d.set(src.subarray(o,o+w),j*w)}g.putImageData(_pr,x0,y0)}
 function paintPix(u0,v0,u1,v1){
   u0=Math.max(0,u0);v0=Math.max(0,v0);u1=Math.min(FW-1,u1);v1=Math.min(FH-1,v1);if(u1<u0||v1<v0)return;
   for(let v=v0;v<=v1;v++)for(let u=u0;u<=u1;u++)f32[v*FW+u]=pixColor(u,v);
-  fCtx.putImageData(fImg,0,0,u0,v0,u1-u0+1,v1-v0+1)}
+  putRect(fCtx,f32,FW,u0,v0,u1-u0+1,v1-v0+1)}
 function buildPix(){
   fReg=new Int16Array(NF).fill(-1);fDisp=new Int16Array(NF);
   for(let v=0;v<FH;v++)for(let u=0;u<FW;u++){const p=v*FW+u;if(fLand[p]){votePix(u,v);if(vr<0){fLand[p]=0;fNat[p]=0;continue}fReg[p]=vr;fDisp[p]=vd}}
@@ -569,7 +571,7 @@ function hiPaint(x0,y0,x1,y1){
     if(coast)col=C_COAST;else if(fE)col=C_FOC;else if(nat)col=focusNat?C_FOCB:C_WHITE;else if(prov)col=darken(base,pixProv===1?.8:.6);
     else if(r>=0&&regions[r].stripe&&((x+y)&7)<4)col=darken(base,.68);
     hi32[o]=col}
-  hiC.getContext('2d').putImageData(hiI,0,0,x0,y0,x1-x0+1,y1-y0+1)}
+  putRect(hiC.getContext('2d'),hi32,cw,x0,y0,x1-x0+1,y1-y0+1)}
 function hiStep(now){
   if(!hiWant()){hiOk=false;hiRow=-1;return}
   if(hiLast.x!==cam.x||hiLast.y!==cam.y||hiLast.k!==cam.k){hiLast={x:cam.x,y:cam.y,k:cam.k};hiAt=now;hiOk=false;hiRow=-1;return}
