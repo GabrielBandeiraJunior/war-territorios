@@ -434,16 +434,17 @@ void main(){
   float xc=gl_FragCoord.x/uDpr,yc=(uRes.y-gl_FragCoord.y)/uDpr,inv=uS/uK,fx=(xc-uCam.x)*inv-.5,fy=(yc-uCam.y)*inv-.5;
   int u0=int(floor(fx)),v0=int(floor(fy));
   int rid[36];int did[36];float wt[36];int n=0;float tot=0.,land=0.;
-  for(int ty=0;ty<6;ty++){int vv=v0-2+ty;float wy=max(0.,1.-abs(float(vv)-fy)/3.);if(wy==0.)continue;
-    for(int tx=0;tx<6;tx++){int uu=u0-2+tx;float w=wy*max(0.,1.-abs(float(uu)-fx)/3.);if(w==0.)continue;tot+=w;
+  for(int ty=0;ty<6;ty++){int vv=v0-2+ty;float wy=max(0.,1.-abs(float(vv)-fy)/1.5);if(wy==0.)continue;
+    for(int tx=0;tx<6;tx++){int uu=u0-2+tx;float w=wy*max(0.,1.-abs(float(uu)-fx)/1.5);if(w==0.)continue;tot+=w;
       ivec4 p=ft(uu,vv);int rg=p.r+p.g*256;if(rg==0)continue;land+=w;rid[n]=rg;did[n]=p.b;wt[n]=w;n++;}}
   // costa: interpolação bilinear do raster (preserva ilhas, canais e detalhes finos); o voto largo só suaviza as divisas entre setores
   {float wx=fx-float(u0),wy1=fy-float(v0);
     float bil=(ft(u0,v0).r+ft(u0,v0).g>0?(1.-wx)*(1.-wy1):0.)+(ft(u0+1,v0).r+ft(u0+1,v0).g>0?wx*(1.-wy1):0.)+(ft(u0,v0+1).r+ft(u0,v0+1).g>0?(1.-wx)*wy1:0.)+(ft(u0+1,v0+1).r+ft(u0+1,v0+1).g>0?wx*wy1:0.);
     if(bil<.5||n==0){o=uvec4(0u);return;}}
   int br=0,bd=0;float bwr=-1.,bwd=-1.;
-  for(int i=0;i<n;i++){float sr=0.,sd=0.;for(int j=0;j<n;j++){if(rid[j]==rid[i])sr+=wt[j];if(did[j]==did[i])sd+=wt[j];}
-    if(sr>bwr){bwr=sr;br=rid[i];}if(sd>bwd){bwd=sd;bd=did[i];}}
+  for(int i=0;i<n;i++){float sr=0.;for(int j=0;j<n;j++){if(rid[j]==rid[i])sr+=wt[j];}
+    if(sr>bwr){bwr=sr;br=rid[i];}}
+  for(int i=0;i<n;i++)if(rid[i]==br){float sd=0.;for(int j=0;j<n;j++)if(rid[j]==br&&did[j]==did[i])sd+=wt[j];if(sd>bwd){bwd=sd;bd=did[i];}} // a nação sai do MESMO setor vencedor: sem fatias soltas entre setores
   o=uvec4(uint(br&255),uint(br>>8),uint(bd),1u);
 }`;
 const GL_F2=`#version 300 es
