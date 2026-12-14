@@ -57,7 +57,7 @@ function stepFx(dt){
   for(const r of regions){const s=r.siege;if(!s||s.conq||s.idx<1||fxp.length>=fxMax()||!visible(r))continue;
     if(Math.random()<dt*9){const i=Math.max(0,s.idx-1-((Math.random()*8)|0)),cl=s.order[i],x=cl%W+.5,y=((cl/W)|0)+.5;spark(x,y,Math.random()<.35?'#fff':nations[s.own].color,1,1.6,.55)}}}
 const PENTA=[220,261.6,293.7,329.6,392,440,523.3];
-// música: sintetizada, uma por época (tambor e pífano em 1799, marcha de metais em 1914, cordas e tímpanos em 1939; o mundo atual mantém o clima ambiente)
+// música: sintetizada, uma por época (tambor e pífano em 1799, marcha de metais em 1914, cordas e tímpanos em 1938; o mundo atual mantém o clima ambiente)
 const MUS={nextT:0,bar:0};
 function musBar(t,era,tense){const bar=MUS.bar++;
   if(era==='nap'){const b=.6,D=[293.7,329.6,349.2,392,440,466.2,523.3,587.3],ph=[[0,2,4,2],[3,2,1,0],[2,4,5,4],[3,1,2,0]][bar%4],ph2=[[4,3,2,1],[0,2,3,4],[5,4,3,2],[1,0,1,0]][(bar>>2)%4],pp=bar&4?ph2:ph;
@@ -911,7 +911,7 @@ function drawWorld(now){const atl=mapTheme==='atlas'||mapTheme==='terreno',CF=at
       if(GOV.trails&&(sp||Math.hypot(bx-ax,by-ay)>30)){ctx.save();ctx.translate(x,y);ctx.rotate(ang);ctx.beginPath();ctx.moveTo(rr+10,0);ctx.lineTo(rr+2,-5);ctx.lineTo(rr+2,5);ctx.closePath();ctx.fillStyle=mine?'#ffd84a':'rgba(255,255,255,.7)';ctx.fill();ctx.restore()} // seta: sentido da marcha
       ctx.beginPath();ctx.arc(x,y,rr,0,7);ctx.fillStyle=nations[m.nat].color;ctx.fill();ctx.lineWidth=mine?2.5:1.5;ctx.strokeStyle=mine?'#ffd84a':'#fff';ctx.stroke();
       if(para){ctx.save();ctx.shadowColor='rgba(255,255,255,.9)';ctx.shadowBlur=10;drawIcon(ctx,'para',x,y-rr-14,Math.max(48,rr*4.4),ang);ctx.restore();ctx.fillStyle='#fff';ctx.font=`${Math.max(14,rr*1.5)}px system-ui`;ctx.fillText('🪂',x+rr+10,y-rr-2)} // paraquedistas: avião de transporte bem visível acima da tropa
-      if(!sp&&!para&&curSc&&TRPI.complete&&TRPI.naturalWidth){const ti={nap:0,ww1:1,ww2:2}[curSc];if(ti!==undefined){const ts=Math.max(26,Math.min(60,rr*3.4)),fl=Math.cos(ang)<-.2;ctx.save();ctx.imageSmoothingEnabled=false;ctx.translate(x,y-rr-ts*.38);if(fl)ctx.scale(-1,1);ctx.drawImage(TRPI,ti*16,0,16,16,-ts/2,-ts/2,ts,ts);ctx.restore()}} // soldado de época (mosquete / fuzil) ou tanque em 1939
+      if(!sp&&!para&&curSc&&TRPI.complete&&TRPI.naturalWidth){const ti={nap:0,ww1:1,ww2:2}[curSc];if(ti!==undefined){const ts=Math.max(26,Math.min(60,rr*3.4)),fl=Math.cos(ang)<-.2;ctx.save();ctx.imageSmoothingEnabled=false;ctx.translate(x,y-rr-ts*.38);if(fl)ctx.scale(-1,1);ctx.drawImage(TRPI,ti*16,0,16,16,-ts/2,-ts/2,ts,ts);ctx.restore()}} // soldado de época (mosquete / fuzil) ou tanque em 1938
       if(rr>=6){ctx.fillStyle='#fff';ctx.font=`700 ${rr}px system-ui`;ctx.fillText(m.n,x,y+.5)}}}
     {const sr=inspectReg||selReg;if(sr&&sr.nat===humanNat&&(sr.silo||sr.aa||sr.radar||sr.air)){const R0=sr.silo?tkR(humanNat,'m'):sr.air?AIR.R:sr.aa?tkR(humanNat,'a'):tkR(humanNat,'r');ctx.beginPath();ctx.arc(sr.cx*k+cam.x,sr.cy*k+cam.y,R0*k,0,7);ctx.setLineDash([8,6]);ctx.lineWidth=2;ctx.strokeStyle=sr.silo?'rgba(255,90,70,.8)':'rgba(80,190,255,.8)';ctx.stroke();ctx.setLineDash([]);ctx.fillStyle=sr.silo?'rgba(255,90,70,.07)':'rgba(80,190,255,.07)';ctx.fill()}}
     const tnow=performance.now();for(let i=missiles.length-1;i>=0;i--){const q=missiles[i],a=regions[q.f],b=regions[q.to],f=(tnow-q.t0)/1000/q.dur;
@@ -1131,7 +1131,7 @@ function showOverlay(id){document.body.classList.toggle('inmenu',id==='menu');if
 let curWl=0,curSc='',BAN=new Set();
 const SHIPIMG={};for(const k of['sail','modern','steamer','freighter'])SHIPIMG[k]=new Image();
 // imagens do jogo (WebP) só são baixadas ao entrar numa partida: o menu abre mais leve
-let _sprL=false;function loadSprites(){if(_sprL)return;_sprL=true;TRPI.src='troops.png';FXI.src='fx.webp';for(const k in SHIPIMG)SHIPIMG[k].src='ship-'+k+'.webp'} // navios (Kenney, CC0): veleiro (1799), vapor (1914), cargueiro de guerra (1939), moderno no resto
+let _sprL=false;function loadSprites(){if(_sprL)return;_sprL=true;TRPI.src='troops.png';FXI.src='fx.webp';for(const k in SHIPIMG)SHIPIMG[k].src='ship-'+k+'.webp'} // navios (Kenney, CC0): veleiro (1799), vapor (1914), cargueiro de guerra (1938), moderno no resto
 function drawShip(x,y,px,ang){const im=SHIPIMG[{nap:'sail',ww1:'steamer',ww2:'freighter'}[curSc]||'modern'];
   if(!im||!im.complete||!im.naturalWidth){drawIcon(ctx,'ship',x,y,px,ang);return}
   const w=px*1.25,h=w*im.naturalHeight/im.naturalWidth;ctx.save();ctx.translate(x,y);ctx.rotate(ang);ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=6;ctx.drawImage(im,-w/2,-h/2,w,h);ctx.restore()}

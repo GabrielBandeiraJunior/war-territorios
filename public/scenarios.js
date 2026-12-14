@@ -35,7 +35,7 @@ const WW1_P={'China':430,'Índia':190,'Paquistão':30,'Bangladesh':45,'Mianmar':
   'RD Congo':10,'Nigéria':17,'Etiópia':8,'Vietnã':16,'Tailândia':8,'Argentina':8,'Filipinas':8,'Mongólia':.6,'Cuba':2.5,'Chile':3.5,'Peru':4.5,'Colômbia':5.5,'Venezuela':2.8};
 const WW2_W={...C('Reino Unido','Índia','Paquistão','Bangladesh','Mianmar','Sri Lanka','Malásia','Nigéria','Gana','Serra Leoa','Sudão','Sudão do Sul','Uganda','Quênia','Tanzânia','Zâmbia','Zimbábue','Malaui','Botsuana','Lesoto','Somaliland','Guiana','Belize','Ilhas Salomão','Emirados Árabes Unidos'),
   ...C('França','Mali','Níger','Chade','Mauritânia','Senegal','Guiné','Costa do Marfim','Burkina Faso','Benim','Togo','Camarões','Rep. Centro-Africana','Gabão','Congo','Djibuti','Madagascar','Vietnã','Laos','Camboja','Nova Caledônia','Haiti'),
-  ...C('Itália','Eritreia','Somália','Etiópia','Albânia'),...C('Bélgica','RD Congo','Ruanda','Burundi'),...C('Espanha','Saara Ocidental','Guiné Equatorial'),...C('Portugal','Angola','Moçambique','Guiné-Bissau','Timor-Leste'),
+  ...C('Itália','Eritreia','Somália','Etiópia'),...C('Bélgica','RD Congo','Ruanda','Burundi'),...C('Espanha','Saara Ocidental','Guiné Equatorial'),...C('Portugal','Angola','Moçambique','Guiné-Bissau','Timor-Leste'),
   ...C('Japão','Coreia do Norte','Coreia do Sul','Taiwan'),...C('União Soviética','Armênia','Quirguistão','Tajiquistão'),
   'Suriname':'Países Baixos','Indonésia':'Países Baixos','Filipinas':'Estados Unidos','Gronelândia':'Dinamarca','Israel':'Reino Unido','Eslovênia':'Iugoslávia','Macedônia do Norte':'Iugoslávia','Kosovo':'Iugoslávia','Montenegro':'Iugoslávia','Papua Nova Guiné':'Austrália',
   'China':[[[40,54,118,136],'Manchukuo'],'China']};
@@ -145,20 +145,18 @@ export const SCN={
       'Romênia':/Prahova/,'Bulgária':/Lovech/,'Grécia':/Stere/,'Pérsia':/Mazandaran/,'Suíça':/Bern/,'Bélgica':/Hainaut/,'Albânia':/Berat/,'Montenegro':/Kolašin/},
   },
   ww2:{
-    name:'Segunda Guerra Mundial',date:'1º de setembro de 1939 (invasão da Polônia)',short:'2ª Guerra 1939',goal:40, // o maior (União Soviética) começa com ~21% do mundo
+    name:'Segunda Guerra Mundial',date:'1º de janeiro de 1938 (a Europa às vésperas da guerra)',short:'2ª Guerra 1938',goal:40, // o maior (União Soviética) começa com ~21% do mundo
     
-    desc:'O mundo inteiro em setembro de 1939: impérios coloniais, Japão na China e as potências do Eixo e dos Aliados. Há aviões, radar, antiaéreo e paraquedistas; ainda não existem mísseis.',
+    desc:'O mundo inteiro em janeiro de 1938: impérios coloniais, Japão na China, Tchecoslováquia e Áustria ainda independentes e as potências do Eixo e dos Aliados. Há aviões, radar, antiaéreo e paraquedistas; ainda não existem mísseis.',
     world:true,popf:.45,cut:[
       ['Polônia',/Pomeranian/,[54.0,54.9,18.2,18.9],'Danzig','Cidade Livre'], // Cidade Livre de Danzig: 2 setores (a cidade e o delta do Vístula)
       ['Polônia',/Pomeranian/,[54.0,54.9,18.9,19.7],'Danzig','Delta do Vístula'],
-      ['Ucrânia',null,[47.9,49.1,22.1,24.6],'Hungria','Rutênia Subcarpática'], // anexada pela Hungria em março de 1939
-      ['Eslováquia',null,[47.7,48.5,17.5,22.5],'Hungria','Eslováquia do Sul'], // Prêmio de Viena, 1938
+      ['Ucrânia',null,[47.9,49.1,22.1,24.6],'Tchéquia','Rutênia Subcarpática'], // parte da Tchecoslováquia até 1939
       ['Rússia',/Leningrad/,[60.4,61.2,28.0,30.0],'Finlândia','Istmo da Carélia'],
       ['Rússia',/Murmansk/,[69,70,29,31.5],'Finlândia','Petsamo'],
       ['Ucrânia',null,[47.7,48.6,25.1,27.5],'Romênia','Bucovina'],
       ['Croácia',null,[44.6,45.6,13.4,14.6],'Itália','Ístria'],
       ['Eslovênia',null,[45.5,46.2,13.4,14.0],'Itália','Gorizia e Trieste'],
-      ['Síria',null,[35.8,36.9,35.8,36.7],'Turquia','Hatay'], // Sandjak de Alexandreta, 1939
     ],
     ban:['silo','tech:m'],
     nat:{
@@ -166,16 +164,17 @@ export const SCN={
       'União Soviética':{host:'Rússia',fl:'Rússia'},
       'Iugoslávia':{host:'Sérvia',fl:'Sérvia'},
       'Tchéquia':{name:'Tchecoslováquia'},
+      'Albânia':{host:'Montenegro',fl:'Albânia'}, // reino independente até abril de 1939
       'Danzig':{name:'Cidade Livre de Danzig',host:'Croácia',fl:'Alemanha'}, // Estado Livre sob a Liga das Nações
       'Manchukuo':{name:'Manchukuo (Estado fantoche japonês)',host:'Coreia do Norte',fl:'Japão'},
     },
     own:{...WW2_W,
-      'Alemanha':'Alemanha','Áustria':[[/Bern|Ticino|Graub/,'Suíça'],'Áustria'],'Tchéquia':'Tchéquia','Eslováquia':'Eslováquia','Hungria':'Hungria',
-      'Croácia':'Iugoslávia','Bósnia':'Iugoslávia','Sérvia':[[/Dibër|Berat/,'Itália'],'Iugoslávia'],
+      'Alemanha':'Alemanha','Áustria':[[/Bern|Ticino|Graub/,'Suíça'],'Áustria'],'Tchéquia':'Tchéquia','Eslováquia':'Tchéquia','Hungria':'Hungria',
+      'Croácia':'Iugoslávia','Bósnia':'Iugoslávia','Sérvia':[[/Dibër|Berat/,'Albânia'],'Iugoslávia'],
       'Romênia':'Romênia','Moldávia':'Romênia','Bulgária':[[/Dobrich/,'Romênia'],'Bulgária'],'Grécia':'Grécia','Turquia':'Turquia',
       'Polônia':[[/Lower Silesian|West Pomeranian|Warmian/,'Alemanha'],'Polônia'],
       'Ucrânia':[[/L'viv|Volyn|Rivne/,'Polônia'],'União Soviética'],'Bielorrússia':[[/Grodno|Brest/,'Polônia'],'União Soviética'],
-      'Lituânia':[[/Klaipedos/,'Alemanha'],[/Vilniaus/,'Polônia'],'Lituânia'],'Rússia':[[/Kaliningrad/,'Alemanha'],'União Soviética'],
+      'Lituânia':[[/Vilniaus/,'Polônia'],'Lituânia'],'Rússia':[[/Kaliningrad/,'Alemanha'],'União Soviética'],
       'Estônia':'Estônia','Letônia':'Letônia','Finlândia':'Finlândia',
       'Geórgia':'União Soviética','Azerbaijão':'União Soviética','Cazaquistão':'União Soviética','Uzbequistão':'União Soviética','Turcomenistão':'União Soviética',
       'Reino Unido':'Reino Unido','Irlanda':'Irlanda','Jordânia':'Reino Unido','Kuwait':'Reino Unido',
@@ -189,7 +188,7 @@ export const SCN={
       'Reino Unido':47.6,'Irlanda':2.95,'Jordânia':1.8,'Kuwait':.1,'França':41.7,'Síria':3.4,'Argélia':7.2,'Tunísia':2.6,'Marrocos':7,'Países Baixos':17.7,'Itália':43.8,'Líbia':.9,'Espanha':25.5,
       'Portugal':7.7,'Suécia':6.3,'Noruega':2.9,'Dinamarca':3.8,'Islândia':.12,'Irã':14.5,'Iraque':3.7,'Egito':16.5,'Afeganistão':3.5,'Arábia Saudita':1},
     cap:{'Alemanha':/Brandenburg/,'Áustria':/Niederöst/,'Tchéquia':/Středočeský/,'União Soviética':/Moskva/,'Polônia':/Masovian/,'Itália':/Viterbo/,'Reino Unido':/Norfolk/,'França':/Somme/,'Iugoslávia':/Macvanski/,'Romênia':/Prahova/,'Hungria':/Pest/,
-      'Eslováquia':/Nitriansky/,'Bulgária':/Lovech/,'Grécia':/Stere/,'Bélgica':/Hainaut/,'Suíça':/Bern/},
+'Bulgária':/Lovech/,'Grécia':/Stere/,'Bélgica':/Hainaut/,'Suíça':/Bern/},
   },
 };
 export const SCN_LIST=[['','Mundo atual (sem cenário)'],...Object.entries(SCN).map(([k,v])=>[k,v.name+' ('+v.short.split(' ').pop()+')'])];
