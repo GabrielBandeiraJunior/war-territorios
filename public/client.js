@@ -1647,9 +1647,9 @@ cv.addEventListener('pointermove',e=>{
 cv.addEventListener('pointerup',e=>{
   clearTimeout(lp);ptrs.delete(e.pointerId);if(pinch){if(ptrs.size<2)pinch=null;drag=null;return}
   const d=drag;drag=null;const od=ord;ord=null;
-  if(d&&d.marq){marqHide();if(d.moved){updSector();if(multi.size>1)toast('✔ '+multi.size+' setores selecionados — clique no destino, recrute ou construa (Esc limpa)');return}
+  if(d&&d.marq){marqHide();if(d.moved){updSector();if(multi.size>1)toast('✔ '+multi.size+' setores selecionados — arraste de um deles até o destino, recrute ou construa (Esc limpa)');return}
     if(!d.marq.sh){const r=regionAt(e);if(r&&r.nat===humanNat){multi.clear();selReg=r;inspectReg=r;updSector()}return}} // Ctrl+clique = seleciona só esse setor
-  if(d&&d.order&&d.moved){const r=regionAt(e);if(r&&r!==d.order){hideMenu();selReg=null;inspectReg=r;sendTroops(d.order,r,pct);updSector()}return}
+  if(d&&d.order&&d.moved){const r=regionAt(e);if(r&&r!==d.order){hideMenu();const L=multi.size>1&&multi.has(d.order.id)?selAll():[d.order];let n=0;for(const x of L)if(x!==r&&(L.length===1||linkOk(x,r))){sendTroops(x,r,pct);n++}if(!n)toast('Nenhum dos setores selecionados alcança esse destino');selReg=multi.size>1?selReg:null;inspectReg=r;updSector()}return}
   if(!d||d.moved)return;
   if(d.btn===2){selReg=null;multi.clear();inspectReg=null;updSector();const r=phase==='play'?regionAt(e):null;if(r)showNatMenu(r.nat,e.clientX,e.clientY);return}if(d.btn!==0)return;hideMenu();
   const r=regionAt(e);if(!r)return;
@@ -1660,12 +1660,11 @@ cv.addEventListener('pointerup',e=>{
   if(MV.on){if(r===MV.from)return;MV.to=r;inspectReg=r;selReg=MV.from;updSector();updMv();return} // celular: com "Mover" ativo, o toque escolhe o destino (aí aparece a barra de % e o Confirmar)
   const impasse=x=>x&&x.nat!==humanNat&&x.att>0&&x.siege&&!x.siege.conq&&x.siege.own===humanNat;
   if(selReg&&impasse(selReg)&&r.nat===humanNat){send({t:'retreat',r:selReg.id,d:r.id});toast('↩ Tropas recuando de '+rn(selReg)+' para '+rn(r));selReg=null;inspectReg=r;updSector();return} // recuar: selecione o setor em impasse e depois um setor seu
-  if(e.shiftKey&&r.nat===humanNat){multiSet(r,!multi.has(r.id));if(multi.size===1){selReg=regions[[...multi][0]]}inspectReg=r;updSector();if(multi.size>1)toast(multi.size+' setores selecionados — clique no destino para enviar tropas');return}
-  if(multi.size>1){const L=selAll();if(L.length>1&&!multi.has(r.id)){let n=0;for(const x of L)if(x!==r&&linkOk(x,r)){sendTroops(x,r,pct);n++}if(!n)toast('Nenhum dos setores selecionados alcança esse destino');inspectReg=r;updSector();return}multi.clear();selReg=r;inspectReg=r;updSector();return}
+  if(e.shiftKey&&r.nat===humanNat){multiSet(r,!multi.has(r.id));if(multi.size===1){selReg=regions[[...multi][0]]}inspectReg=r;updSector();if(multi.size>1)toast(multi.size+' setores selecionados — arraste de um deles até o destino para enviar tropas');return}
+  if(multi.size>1){if(r.nat===humanNat){multi.clear();selReg=r}inspectReg=r;updSector();return}
   const again=inspectReg===r;inspectReg=r;
   if((!selReg||again)&&impasse(r)){selReg=r;toast('Setor em impasse selecionado: clique num setor seu para recuar as tropas para lá');updSector();return}
-  if(selReg&&r!==selReg&&selReg.nat===humanNat&&!TOUCH){ // no celular só se envia tropas pelo botão Mover
-    sendTroops(selReg,r,pct);updSector();return}
+  // PC: tropas só saem ARRASTANDO (de um setor seu até o destino); clicar em outro setor apenas o inspeciona. Celular: botão Mover.
   if(r.nat===humanNat){selReg=r;multi.clear()}
   updSector();
 });
