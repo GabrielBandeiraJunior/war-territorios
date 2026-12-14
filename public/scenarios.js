@@ -27,14 +27,14 @@ const NAP_N={'Havaí':{name:'Reino do Havaí',host:'Costa Rica',fl:'Estados Unid
   'China':{name:'China (Dinastia Qing)'},'Japão':{name:'Japão (Xogunato Tokugawa)'},'Coreia do Sul':{name:'Coreia (Joseon)'},'Austrália':{name:'Terras aborígenes'}};
 const NAP_P={'China':300,'Índia':170,'Japão':28,'Indonésia':16,'Estados Unidos':5.3,'México':6,'Brasil':3,'Canadá':.4,'Paquistão':20,'Bangladesh':18,'Austrália':.3,'Mianmar':4,'Vietnã':8,'Tailândia':4,'Coreia do Sul':8,'Coreia do Norte':6,'Taiwan':2,'Mongólia':1,'Nigéria':20,'Etiópia':5,'Peru':1.2,'Colômbia':1.5,'Argentina':.4,'Chile':.6,'Venezuela':.8,'Cuba':.4,'Filipinas':2.2,'África do Sul':.1};
 const WW1_W={...C('Reino Unido','Bangladesh','Mianmar','Sri Lanka','Paquistão','Índia','Malásia','Nigéria','Gana','Serra Leoa','Sudão','Sudão do Sul','Uganda','Quênia','Zâmbia','Zimbábue','Malaui','Botsuana','Lesoto','Somaliland','Guiana','Belize','Ilhas Salomão','Emirados Árabes Unidos'),
-  ...C('França','Mali','Níger','Chade','Mauritânia','Senegal','Guiné','Costa do Marfim','Burkina Faso','Benim','Rep. Centro-Africana','Gabão','Congo','Djibuti','Madagascar','Vietnã','Laos','Camboja','Nova Caledônia','Haiti'),
+  ...C('França','Mali','Níger','Chade','Mauritânia','Senegal','Guiné','Costa do Marfim','Burkina Faso','Benim','Rep. Centro-Africana','Gabão','Congo','Djibuti','Madagáscar','Vietnã','Laos','Camboja','Nova Caledônia'),
   ...C('Alemanha','Namíbia','Tanzânia','Togo','Camarões','Ruanda','Burundi'),...C('Espanha','Saara Ocidental','Guiné Equatorial'),...C('Portugal','Angola','Moçambique','Guiné-Bissau','Timor-Leste'),
   ...C('Itália','Eritreia','Somália'),'Gronelândia':'Dinamarca',...C('Japão','Coreia do Norte','Coreia do Sul','Taiwan'),...C('Império Russo','Armênia'),...C('Sérvia','Macedônia do Norte','Kosovo'),
   'RD Congo':'Bélgica','Suriname':'Países Baixos','Indonésia':'Países Baixos','Filipinas':'Estados Unidos','Israel':'Império Otomano','Eslovênia':'Áustria-Hungria','Papua Nova Guiné':[[[-12,-6.4,140,160],'Reino Unido'],'Alemanha']};
 const WW1_P={'China':430,'Índia':190,'Paquistão':30,'Bangladesh':45,'Mianmar':12,'Sri Lanka':4.5,'Japão':55,'Coreia do Norte':7,'Coreia do Sul':10,'Taiwan':3.5,'Indonésia':38,'Estados Unidos':99,'Brasil':24,'México':15,'Canadá':7.9,'Austrália':4.9,'Nova Zelândia':1.1,'África do Sul':6,
   'RD Congo':10,'Nigéria':17,'Etiópia':8,'Vietnã':16,'Tailândia':8,'Argentina':8,'Filipinas':8,'Mongólia':.6,'Cuba':2.5,'Chile':3.5,'Peru':4.5,'Colômbia':5.5,'Venezuela':2.8};
 const WW2_W={...C('Reino Unido','Índia','Paquistão','Bangladesh','Mianmar','Sri Lanka','Malásia','Nigéria','Gana','Serra Leoa','Sudão','Sudão do Sul','Uganda','Quênia','Tanzânia','Zâmbia','Zimbábue','Malaui','Botsuana','Lesoto','Somaliland','Guiana','Belize','Ilhas Salomão','Emirados Árabes Unidos'),
-  ...C('França','Mali','Níger','Chade','Mauritânia','Senegal','Guiné','Costa do Marfim','Burkina Faso','Benim','Togo','Camarões','Rep. Centro-Africana','Gabão','Congo','Djibuti','Madagascar','Vietnã','Laos','Camboja','Nova Caledônia','Haiti'),
+  ...C('França','Mali','Níger','Chade','Mauritânia','Senegal','Guiné','Costa do Marfim','Burkina Faso','Benim','Togo','Camarões','Rep. Centro-Africana','Gabão','Congo','Djibuti','Madagáscar','Vietnã','Laos','Camboja','Nova Caledônia'),
   ...C('Itália','Eritreia','Somália','Etiópia'),...C('Bélgica','RD Congo','Ruanda','Burundi'),...C('Espanha','Saara Ocidental','Guiné Equatorial'),...C('Portugal','Angola','Moçambique','Guiné-Bissau','Timor-Leste'),
   ...C('Japão','Coreia do Norte','Coreia do Sul','Taiwan'),...C('União Soviética','Armênia','Quirguistão','Tajiquistão'),
   'Suriname':'Países Baixos','Indonésia':'Países Baixos','Filipinas':'Estados Unidos','Gronelândia':'Dinamarca','Israel':'Reino Unido','Eslovênia':'Iugoslávia','Macedônia do Norte':'Iugoslávia','Kosovo':'Iugoslávia','Montenegro':'Iugoslávia','Papua Nova Guiné':'Austrália',
@@ -153,6 +153,7 @@ export const SCN={
       ['Polônia',/Pomeranian/,[54.0,54.9,18.9,19.7],'Danzig','Delta do Vístula'],
       ['Polônia',/^Pomeranian$/,[53.5,55.0,16.9,17.9],'Alemanha','Pomerânia Oriental'], // Stolp/Lauenburg eram alemães: o Corredor Polonês só começa a leste
       ['Polônia',/^Silesian$/,[49.5,51.0,17.5,18.7],'Alemanha','Alta Silésia'], // Oppeln/Gleiwitz/Ratibor eram alemães
+      ['Rússia',/Sakhalin/,[45.8,50.0,141.5,144.5],'Japão','Karafuto'], // metade sul de Sacalina era japonesa
       ['Áustria',/Tirol/,[47.0,47.5,9.5,10.0],'Liechtenstein','Liechtenstein'],
       ['Países Baixos',/Luxembourg/,[49.4,50.6,4.9,6.1],'Luxemburgo','Luxemburgo'],
       ['Ucrânia',null,[47.9,49.1,22.1,24.6],'Tchéquia','Rutênia Subcarpática'], // parte da Tchecoslováquia até 1939
@@ -177,7 +178,7 @@ export const SCN={
     own:{...WW2_W,
       'Alemanha':'Alemanha','Áustria':[[/Bern|Ticino|Graub/,'Suíça'],'Áustria'],'Tchéquia':'Tchéquia','Eslováquia':'Tchéquia','Hungria':'Hungria',
       'Croácia':'Iugoslávia','Bósnia':'Iugoslávia','Sérvia':[[/Dibër|Berat/,'Albânia'],'Iugoslávia'],
-      'Romênia':'Romênia','Moldávia':'Romênia','Bulgária':[[/Dobrich/,'Romênia'],'Bulgária'],'Grécia':'Grécia','Turquia':'Turquia',
+      'Romênia':'Romênia','Moldávia':'Romênia','Bulgária':[[/Dobrich/,'Romênia'],'Bulgária'],'Grécia':[[/Notio Aigaio/,'Itália'],'Grécia'],'Turquia':'Turquia','Namíbia':'África do Sul', // Dodecaneso italiano; Sudoeste Africano era mandato sul-africano
       'Polônia':[[/Lower Silesian|West Pomeranian|Warmian/,'Alemanha'],'Polônia'],
       'Ucrânia':[[/L'viv|Volyn|Rivne/,'Polônia'],'União Soviética'],'Bielorrússia':[[/Grodno|Brest/,'Polônia'],'União Soviética'],
       'Lituânia':[[/Vilniaus/,'Polônia'],'Lituânia'],'Rússia':[[/Kaliningrad/,'Alemanha'],'União Soviética'],
