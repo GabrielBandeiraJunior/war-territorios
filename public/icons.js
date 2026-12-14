@@ -1,5 +1,6 @@
 // Ícones vetoriais realistas (mísseis, aviões e construções), desenhados em caixa 64x64 e guardados em sprites.
 // Cada camada: {d: caminho SVG, f: preenchimento, s: contorno, w: espessura, t: [a,b,c,d,e,f] transformação opcional}
+import {G} from './emoji.js';
 const O='#2b3440'; // contorno escuro
 const L=(d,f,s=O,w=1.6,t)=>({d,f,s,w,t});
 const MISSILE=[
@@ -89,8 +90,9 @@ export function drawIcon(ctx,name,x,y,px,ang=0,shadow=true){
   const s=iconSprite(name,px);ctx.save();ctx.translate(x,y);if(ang)ctx.rotate(ang);if(shadow){ctx.shadowColor='rgba(0,0,0,.55)';ctx.shadowBlur=px*.14;ctx.shadowOffsetY=px*.06}
   ctx.drawImage(s,-px/2,-px/2,px,px);ctx.restore()}
 // <img> pronto para usar dentro de textos HTML (legendas, painéis)
-const urls=new Map();
-export function iconImg(name,px=16){let u=urls.get(name);if(!u){u=iconSprite(name,64).toDataURL();urls.set(name,u)}return `<img class="bi" src="${u}" width="${px}" height="${px}" alt="" style="vertical-align:-3px">`}
+// nos textos HTML (botões e painéis) as construções usam ícones de linha; o desenho detalhado continua só no mapa
+const BI={fab:'factory',uni:'cap',fort:'shield',port:'anchor',rail:'train',silo:'rocket',aa:'antenna',radar:'radio',air:'plane',bomber:'burst',spy:'eye',missile:'rocket'};
+export const iconImg=(name,px=16)=>`<svg class="li bi" viewBox="0 0 24 24" width="${px}" height="${px}" aria-hidden="true">${G[BI[name]]||''}</svg>`;
 // ícones de interface (traço, estilo único) — usados nos botões
 const LP={monitor:'<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',volume:'<path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>',gamepad:'<path d="M6 12h4M8 10v4"/><path d="M15 13h.01M18 11h.01"/><path d="M17.3 5H6.7a4 4 0 0 0-3.9 3.2L2 15.5a2.5 2.5 0 0 0 4.5 1.8L8 15h8l1.5 2.3a2.5 2.5 0 0 0 4.5-1.8l-.8-7.3A4 4 0 0 0 17.3 5z"/>',layout:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>',sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
  moon:'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',map:'<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/>',
@@ -100,5 +102,10 @@ const LP={monitor:'<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 
  chat:'<path d="M4 5h16v11H9l-5 4z"/>',sliders:'<path d="M4 6h8M18 6h2M4 12h2M12 12h8M4 18h10M20 18h0"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>',
  full:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 1-1 1.7M12 17h.01"/>',
  palette:'<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.6-.8 1.3-1.7-.3-.9.2-1.8 1.2-1.8H17a4 4 0 0 0 4-4c0-5-4-9-9-9z"/><circle cx="7.5" cy="11" r=".8"/><circle cx="10" cy="7" r=".8"/><circle cx="15" cy="7.5" r=".8"/>',
- plus:'<path d="M12 5v14M5 12h14"/>',minus:'<path d="M5 12h14"/>'};
+ coin:'<circle cx="12" cy="12" r="9"/><path d="M12 6v12M15 9h-4.5a1.5 1.5 0 0 0 0 3h3a1.5 1.5 0 0 1 0 3H9"/>',swords:'<path d="M4 4l11 11M20 4 9 15M5 15l4 4M19 15l-4 4M4 20l3-3M20 20l-3-3"/>',
+ cap:'<path d="M2 9l10-5 10 5-10 5zM6 11v5c3 3 9 3 12 0v-5M22 9v6"/>',bell:'<path d="M6 10a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 21h4"/>',flask:'<path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3M8 15h8"/>',
+ trophy:'<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v4M8 21h8M10 18h4"/>',download:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',phone:'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
+ pause:'<path d="M8 5v14M16 5v14"/>',play:'<path d="M7 4l12 8-12 8z"/>',eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',exit:'<path d="M14 4H5v16h9M10 12h11M17 8l4 4-4 4"/>',
+ pin:'<path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>',menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',minus:'<path d="M5 12h14"/>'};
 export const li=(n,px=18)=>`<svg class="li" viewBox="0 0 24 24" width="${px}" height="${px}" aria-hidden="true">${LP[n]||''}</svg>`;
