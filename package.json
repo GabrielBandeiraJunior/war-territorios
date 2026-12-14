@@ -11,7 +11,9 @@
     "live": "node local/live.mjs",
     "fuzz": "node scripts/fuzz.mjs 6 25",
     "logic": "node scripts/logic.mjs",
-    "mp": "node scripts/mp.mjs"
+    "rules": "node scripts/rules.mjs",
+    "mp": "node scripts/mp.mjs",
+    "ux": "node scripts/ux.mjs"
   },
   "devDependencies": {
     "wrangler": "^4"

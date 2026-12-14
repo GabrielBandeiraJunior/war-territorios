@@ -321,8 +321,9 @@ export class Game{
     this.executeTrade(o)}
   executeTrade(o){
     const F=this.nations[o.from],T=this.nations[o.to];
-    for(const id of o.give.r)this.setOwner(this.regions[id],o.to);
-    for(const id of o.get.r)this.setOwner(this.regions[id],o.from);
+    const own=(id,to)=>{const r=this.regions[id],prev=r.nat;this.setOwner(r,to);r.aff=this.affOf(r,to);r.prev=prev;r.rev=0;r.cAge=0;r.calm=0;r.warned=0;r.temper=.6+Math.random()}; // setor trocado: a afinidade é recalculada para o novo dono (não herda a do antigo)
+    for(const id of o.give.r)own(id,o.to);
+    for(const id of o.get.r)own(id,o.from);
     F.gold+=o.get.g-o.give.g;T.gold+=o.give.g-o.get.g;
     this.battles=this.battles.filter(b=>this.regions[b.to].nat!==b.nat);
     const desc=(s)=>[s.r.length?s.r.length+' setor(es)':'',s.g?s.g+' de ouro':''].filter(Boolean).join(' + ')||'nada';
@@ -454,7 +455,7 @@ export class Game{
       this.revStep(r,dt);const pm=this.prodMul(r);if(r.occ>0)r.occ=Math.max(0,r.occ-dt);if(r.dam>0)r.dam=Math.max(0,r.dam-dt*DAMG.recover/60);
       if(r.pop<r.pop0*.999)this.setPop(r,Math.min(r.pop0,r.pop+r.pop0*dt*.0002));else if(r.pop>r.pop0*1.001)this.setPop(r,Math.max(r.pop0,r.pop-r.pop0*dt*.0003)); // a população volta ao normal devagar
       if(r.armies<cap){r.acc+=dt*r.pf/6*(r.rail?1.5:1)*(r.cap?1.5:1)*bm*pm*(this.nations[r.nat].ai?this.D.prod*this.pz(this.nations[r.nat]).eco:1);if(r.acc>=1){r.acc-=1;r.armies+=1}}
-      const g=dt*(.28*f+(r.port?.9:0)+(r.cap?CAP_GOLD:0))*mul[r.nat]*bm*pm*(this.nations[r.nat].ai?this.D.prod*this.pz(this.nations[r.nat]).eco:1);this.nations[r.nat].gold+=g;this.st[r.nat].gold+=g}
+      const g=dt*(.28*f+(r.port?.9:0)+(r.cap?CAP_GOLD:0))*TER[r.ter].eco*mul[r.nat]*bm*pm*(this.nations[r.nat].ai?this.D.prod*this.pz(this.nations[r.nat]).eco:1);this.nations[r.nat].gold+=g;this.st[r.nat].gold+=g}
   }
   researchTick(dt){for(const n of this.nations){if(!n||!n.alive)continue;const k=this.uniK(n);if(k)n.rp=(n.rp||0)+dt*UNI.rp*k}}
   income(n){const m=this.incMul()[n.id];let s=0;for(const r of n.secs)s+=(.28*sizeF(r)+(r.port?.9:0)+(r.cap?CAP_GOLD:0))*this.prodMul(r)*TER[r.ter].eco;return s*m}
