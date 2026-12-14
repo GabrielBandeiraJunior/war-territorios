@@ -141,8 +141,8 @@ const revRate=(g,r,setup)=>{r.rev=0;r.calm=0;r.cAge=0;r.temper=1;r.rebel=false;r
  g.setOwner(b,a.nat);b.prev=B.id;b.aff=0;for(const c of g.nations[a.nat].secs)if(c.cap)c.cap=false;b.cap=false;b.fort=false;
  const gar=g.garrison(b);
  t('guarnição mínima = metade da capacidade (mín. 8)',gar===Math.max(8,Math.round(g.capOf(b)*.5)),gar);
- const base=revRate(g,b,r=>{r.armies=0;r.aff=0});t('longe (aff 0), sem tropas: 1/45 por segundo',near(base,1/45,.02),base);
- t('vizinho (aff 1): 1/130 por segundo',near(revRate(g,b,r=>{r.armies=0;r.aff=1}),1/130,.02));
+ const base=revRate(g,b,r=>{r.armies=0;r.aff=0});t('longe (aff 0), sem tropas: 1/400 por segundo',near(base,1/400,.02),base);
+ t('vizinho (aff 1): 1/1100 por segundo',near(revRate(g,b,r=>{r.armies=0;r.aff=1}),1/1100,.02));
  t('natal (aff 2): nunca revolta',revRate(g,b,r=>{r.armies=0;r.aff=2})===0);
  const rr=(arm,extra)=>revRate(g,b,r=>{r.aff=0;r.armies=arm;extra&&extra(r)});
  t('metade da guarnição: x0,75',near(rr(Math.ceil(gar/2)),base*REV.garrHalf,.02),rr(Math.ceil(gar/2)));
@@ -156,17 +156,17 @@ const revRate=(g,r,setup)=>{r.rev=0;r.calm=0;r.cAge=0;r.temper=1;r.rebel=false;r
  t('aliança com a nação de origem: x0,3',(()=>{g.ally(a.nat,B.id);const x=rr(0);g.breakAlly(a.nat,B.id,true);return near(x,base*REV.ally,.02)})());
  t('cessar-fogo com a nação de origem: x0,3',(()=>{g.truce(a.nat,B.id);const x=rr(0);g.truces.clear();return near(x,base*REV.ally,.02)})());
  t('"calm" (após pacificar) zera a agitação',rr(0,r=>{r.calm=50})===0);
- t('assimilação: com o tempo a taxa cai (cAge 900 = metade)',near(rr(0,r=>{r.cAge=900}),base*.5,.04),rr(0,r=>{r.cAge=900}));
- t('após 30 min (assimilado) a agitação só cai',(()=>{b.rev=.5;b.cAge=1900;b.aff=0;g.revStep(b,60);return b.rev<.5})());
+ t('assimilação: com o tempo a taxa cai (cAge 300 = metade)',near(rr(0,r=>{r.cAge=300}),base*.5,.04),rr(0,r=>{r.cAge=300}));
+ t('após 10 min (assimilado) a agitação só cai',(()=>{b.rev=.5;b.cAge=1000;b.aff=0;g.revStep(b,60);return b.rev<.5})());
  // capital próxima
  const capSec=g.nations[a.nat].secs.find(x=>x!==b&&x.adj.includes(b.id)||x.id!==b.id)||null;
  const cs=g.nations[a.nat].secs.find(x=>x!==b);cs.cap=true;const dm=Math.hypot(wdx(b.cx,cs.cx),b.cy-cs.cy);const x=rr(0);
  const exp=dm<=REV.cap[0]?REV.cap[1]:dm<=REV.cap[2]?REV.cap[3]:1;t('capital próxima (dist '+dm.toFixed(0)+'): fator '+exp,near(x,base*exp,.03),[x,base*exp]);cs.cap=false;
  // tempo até a revolta e independência
- b.aff=0;b.armies=0;b.temper=1;b.rev=0;b.calm=0;b.cAge=0;b.cap=false;for(const c of g.nations[a.nat].secs)c.cap=false;let tsec=0;while(!b.rebel&&tsec<300){g.revStep(b,1);tsec++}
- t('sem defesa e longe: revolta em ~45 s',b.rebel&&Math.abs(tsec-45)<=2,tsec);
- t('em revolta: perde construções de produção e não produz',!b.rail&&!b.silo&&!b.aa&&!b.radar&&!b.air&&!b.fab&&!b.uni&&!b.port&&g.prodMul(b)===0);
- let ts=0;while(b.nat===a.nat&&ts<400){g.revStep(b,1);ts++}t('revolta vira independência em 300 s',b.nat!==a.nat&&Math.abs(ts-REV.indep)<=3,ts);
+ b.aff=0;b.armies=0;b.temper=1.6;b.rev=0;b.calm=0;b.cAge=0;b.cap=false;for(const c of g.nations[a.nat].secs)c.cap=false;b.rail=b.silo=b.fab=true;let tsec=0;while(!b.rebel&&tsec<900){g.revStep(b,1);tsec++}
+ t('sem defesa e longe: revolta em ~355 s só com temperamento máximo (1,6) e sem defesa',b.rebel&&Math.abs(tsec-355)<=15,tsec);
+ t('em revolta: construções NÃO são destruídas, mas ficam paradas (sem produção nem míssil)',b.rail&&b.silo&&b.fab&&g.prodMul(b)===0&&!g.siloReady(b));
+ let ts=0;while(b.nat===a.nat&&ts<800){g.revStep(b,1);ts++}t('revolta vira independência em 600 s',b.nat!==a.nat&&Math.abs(ts-REV.indep)<=3,ts);
  t('independência cria nação nova com nome e bandeira próprios',g.nations[b.nat].fl===-1&&g.nations[b.nat].name!==B.name&&g.nations[b.nat].alive)}
 { // pacificar
  const g=mk(),[a,b]=pair(g);g.setOwner(b,a.nat);const n=g.nations[a.nat];b.rev=.8;n.gold=0;t('pacificar sem ouro falha',!g.pacify(n.id,b.id));

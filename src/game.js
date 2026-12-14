@@ -13,13 +13,13 @@ export const TECH={ // árvore de tecnologia (3 níveis por ramo): custo em pont
   a:{name:'Antiaéreo',cost:[60,140,260],R:[30,38,46,55],chance:[0,.05,.1,.15]}};
 export const DAMG={bomb:.35,missile:.55,recover:.1,mul:.7,cost:60}; // dano por bombardeio: produção cai até -70%; recupera 10%/min sozinho; reconstruir custa ouro
 export const REF={round:.012,bomb:.03,missile:.08,conq:.1,keep:.6,flee:.7,min:.15,max:1.5}; // refugiados: fração da população que foge, mínimo/máximo em relação à população original
-export const REV={rate:[1/45,1/130,0],assim:1800,indep:300,warn:.5,alert:.8,garr:.45,garr3:.2,garr8:.08,garrHalf:.75,fort:.65,ally:.3,cap:[18,.6,35,.8],calm:90,pacCost:50,pacCut:.4,rebArmy:8,fk:.03}; // revoltas (branch futuro): descontentamento/s por afinidade [longe, vizinho, natal]; assimilação em 30 min; independência após 5 min de revolta
+export const REV={rate:[1/400,1/1100,0],assim:600,indep:600,warn:.5,alert:.8,garr:.45,garr3:.2,garr8:.08,garrHalf:.75,fort:.65,ally:.3,cap:[18,.6,35,.8],calm:90,pacCost:50,pacCut:.4,rebArmy:4,reb:.5,fk:.02}; // revoltas (branch futuro): descontentamento/s por afinidade [longe, vizinho, natal]; assimilação em 10 min; independência após 10 min de revolta; v1.17: revoltas muito mais raras (só setores recém-conquistados, sem guarnição e com temperamento alto chegam a 100%) e rebeldes mais fracos
 export const PACT={t:360,bonus:.1,max:3}; // PRESENTE (antigo acordo comercial; só com aliado ou cessar-fogo, sem aceitar): +10% de ouro para cada lado (até 3 acordos), dura 6 min
 export const AIR={R:55,spd:40,cd:12,cost:{b:60,s:25},chance:.7,spyDur:25,spyR:14,kill:.4,maxKill:25,max:6}; // aeroporto lança bombardeiros (b) e aviões espiões (s)
 export const PARA={R:AIR.R,spd:30,aa:.35,max:.9}; // paraquedistas: saem de um aeroporto até um setor INTERIOR inimigo (alcance R); antiaéreo na região abate aa+nível das tropas (máx. 90%)
 export const MISS={cost:40,R:60,AAR:30,cd:25,spd:25,chance:.8,max:4,win:60,radarR:35}; // míssil: custo, alcance máx. (células), alcance do antiaéreo, recarga do silo (s), velocidade, chance de abate
 export const RECRUIT={n:10,gold:3,opts:[10,50,100,500,1000,2000]}; // recrutamento: até 10 tropas por clique, 3 de ouro cada (sem teto por setor)
-const ROUND=.6,SIEGE_MAX=150,ALLY_TIME=600,TRADE_TTL=40,MAX_TRADE_REGS=40,MAX_TRADE_GOLD=1000000,TRUCE_TIME=120,EMB_TIME=120,EMB_COST=80,AID_CD=90,CAP_GOLD=1.2; // alianças duram 10 min de jogo e não podem ser rompidas
+const ROUND=.6,BATTLE_SPEED_MAX=20,SIEGE_MAX=150,ALLY_TIME=600,TRADE_TTL=40,MAX_TRADE_REGS=40,MAX_TRADE_GOLD=1000000,TRUCE_TIME=120,EMB_TIME=120,EMB_COST=80,AID_CD=90,CAP_GOLD=1.2; // alianças duram 10 min de jogo e não podem ser rompidas
 const rn=r=>r.name||('setor '+r.idx);
 const sizeF=r=>Math.max(.6,Math.min(1.8,Math.sqrt(r.cells.length/SZ)));
 
@@ -176,9 +176,9 @@ export class Game{
     const u=this.recGold(n),amt=Math.min(RECRUIT.opts.includes(want)?want:this.recruitN(r),Math.floor(n.gold/u+1e-9)); // sem limite de tropas por setor ao recrutar
     if(amt<1)return false;n.gold-=amt*u;r.armies+=amt;return true}
   /* ----- mísseis: silo lança (alcance MISS.R), antiaéreo do alvo/aliados (alcance MISS.AAR) abate ----- */
-  siloReady(a){return a.silo&&(a.cd||0)<=this.gt}
+  siloReady(a){return a.silo&&!a.rebel&&(a.cd||0)<=this.gt}
   // antiaéreo de quem defende (ou aliado): devolve o bônus de chance de abate da melhor cobertura, ou -1 se não há cobertura
-  shieldAt(to,def){let b=-1;for(const a of this.regions){if(!a.aa||(a.nat!==def&&!this.allied(a.nat,def)))continue;const N=this.nations[a.nat],lv=this.tl(N,'a');
+  shieldAt(to,def){let b=-1;for(const a of this.regions){if(!a.aa||a.rebel||(a.nat!==def&&!this.allied(a.nat,def)))continue;const N=this.nations[a.nat],lv=this.tl(N,'a');
     if(Math.hypot(wdx(a.cx,to.cx),a.cy-to.cy)<=TECH.a.R[lv])b=Math.max(b,TECH.a.chance[lv])}return b}
   launchMissile(nat,toId){const R=this.regions,to=Number.isInteger(toId)?R[toId]:null,n=this.nations[nat];
     if(!to||!n||!n.alive||to.nat===nat||this.peace(to.nat,nat)||n.gold<this.wcost(n,MISS.cost))return false;
@@ -194,7 +194,7 @@ export class Game{
   launchAir(nat,toId,k){const R=this.regions,to=Number.isInteger(toId)?R[toId]:null,n=this.nations[nat];k=k==='s'?'s':'b';
     if(!to||!n||!n.alive||to.nat===nat||(k==='b'&&this.peace(to.nat,nat))||n.gold<this.wcost(n,AIR.cost[k]))return false;
     if(k==='b'){n.bq=(n.bq||[]).filter(t=>t>this.gt-60);if(n.bq.length>=AIR.max){this.emit([nat],{t:'lg',x:'✈ Limite de '+AIR.max+' bombardeiros por minuto atingido'});return false}}
-    let best=null,bd=1e9;for(const a of n.secs){if(!a.air||(a.acd||0)>this.gt)continue;const d=Math.hypot(wdx(a.cx,to.cx),a.cy-to.cy);if(d<=AIR.R&&d<bd){bd=d;best=a}}
+    let best=null,bd=1e9;for(const a of n.secs){if(!a.air||a.rebel||(a.acd||0)>this.gt)continue;const d=Math.hypot(wdx(a.cx,to.cx),a.cy-to.cy);if(d<=AIR.R&&d<bd){bd=d;best=a}}
     if(!best)return false;
     n.gold-=this.wcost(n,AIR.cost[k]);if(k==='b'){n.bq.push(this.gt);this.breakPact(nat,to.nat)}best.acd=this.gt+AIR.cd;const def=to.nat;
     const sh=this.shieldAt(to,def);
@@ -355,9 +355,9 @@ export class Game{
     if(r.rev>=REV.warn&&!r.warned){r.warned=1;this.emit([r.nat],{t:'lg',x:`⚠ Agitação em ${rn(r)}: o povo não aceita o domínio de ${n.name}. Reforce a guarnição, construa fortaleza ou pacifique (ouro).`})}
     else if(r.rev<REV.warn-.15)r.warned=0;
     if(r.rev>=1)this.startRevolt(r)}
-  startRevolt(r){const n=this.nations[r.nat];r.rebel=true;r.rebT=0;r.rev=1;r.rarm=Math.max(REV.rebArmy,Math.ceil(r.armies*.8));r.armies=Math.max(1,Math.floor(r.armies));r.acc=0;r.sg=null;
-    r.rail=r.silo=r.aa=r.radar=r.air=r.fab=r.uni=r.port=false;this.battles=this.battles.filter(x=>!(x.to===r.id&&x.nat===r.nat));this.rvs.rev++;
-    this.emit([r.nat],{t:'lg',x:`🔥 REVOLTA em ${rn(r)}! O setor se rebelou contra ${n.name}: sem ouro, sem recrutar e sem construir. Suas tropas ali lutam contra os rebeldes: reforce com tropas vizinhas (ou retire-as) antes que o setor se torne independente.`});this.emit([r.nat],{t:'rv',r:r.id});
+  startRevolt(r){const n=this.nations[r.nat];r.rebel=true;r.rebT=0;r.rev=1;r.rarm=Math.max(REV.rebArmy,Math.ceil(r.armies*REV.reb));r.armies=Math.max(1,Math.floor(r.armies));r.acc=0;r.sg=null;
+    this.battles=this.battles.filter(x=>!(x.to===r.id&&x.nat===r.nat));this.rvs.rev++;
+    this.emit([r.nat],{t:'lg',x:`🔥 REVOLTA em ${rn(r)}! O setor se rebelou contra ${n.name}: sem ouro, sem recrutar e sem construir (as construções ficam, mas paradas até o setor ser retomado). Suas tropas ali lutam contra os rebeldes: reforce com tropas vizinhas (ou retire-as) antes que o setor se torne independente.`});this.emit([r.nat],{t:'rv',r:r.id});
     if(r.prev&&r.prev!==r.nat&&this.nations[r.prev]&&this.nations[r.prev].alive)this.emit([r.prev],{t:'lg',x:`🔥 Revolta contra ${n.name} em ${rn(r)}`})}
   quell(r){r.rebel=false;r.rarm=0;r.rev=.4;r.cAge=0;r.calm=60;r.warned=0;r.acc=0;r.sg=null;r.occ=OCC.t;this.rvs.retake++;this.emit([r.nat],{t:'lg',x:`✔ Revolta sufocada em ${rn(r)}`})}
   retake(b,r){r.rebel=false;r.rarm=0;r.rev=.4;r.cAge=0;r.calm=60;r.warned=0;r.armies=Math.max(1,b.n);r.acc=0;r.sg=null;r.occ=OCC.t;this.rvs.retake++;
@@ -477,7 +477,8 @@ export class Game{
     if(this.missiles.length){for(const q of this.missiles)q.t+=dt;const done=this.missiles.filter(q=>q.t>=q.dur);if(done.length){this.missiles=this.missiles.filter(q=>q.t<q.dur);for(const q of done)this.missileLand(q)}}
     const arr=this.marches.filter(m=>m.t>=m.dur);
     if(arr.length){this.marches=this.marches.filter(m=>m.t<m.dur);for(const m of arr)this.arrive(m)}
-    for(const b of this.battles){b.timer+=dt;while(b.timer>=ROUND&&b.n>0){b.timer-=ROUND;this.resolveRound(b)}}
+    for(const b of this.battles){const t=this.regions[b.to],sp=t&&t.nat!==b.nat?Math.min(BATTLE_SPEED_MAX,Math.max(1,b.n/Math.max(1,t.armies))):1; // superioridade acelera o combate: velocidade = atacantes/defensores (55x55 = 1x; 60x10 = 6x)
+      b.timer+=dt*sp;while(b.timer>=ROUND&&b.n>0){b.timer-=ROUND;this.resolveRound(b)}}
     this.battles=this.battles.filter(b=>b.n>0);
     // cerco longo demais (exércitos gigantes se desgastando): decide pelo lado com mais tropas, para nunca travar
     for(const r of this.regions)if(r.sg){if(r.sg.t0===undefined)r.sg.t0=this.gt;if(this.gt-r.sg.t0>SIEGE_MAX)this.settleSiege(r)}

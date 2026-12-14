@@ -803,7 +803,7 @@ function drawWorld2(now,hl,px,k){
     hl(r,`rgba(255,${90+60*pulse|0},40,${(.07+.1*pulse)*f})`,col,1.4+2.6*f*pulse)}
   for(let i=scars.length-1;i>=0;i--){const s=scars[i],age=(now-s.t0)/1000;if(age>45){scars.splice(i,1);continue}
     if(!(s.x*k+cam.x>-60&&s.x*k+cam.x<cw+60&&s.y*k+cam.y>-60&&s.y*k+cam.y<ch+60))continue;
-    const a=Math.max(0,1-age/45)*.5,rad=s.big?3.4:2.2,gr=ctx.createRadialGradient(s.x,s.y,0,s.x,s.y,rad);gr.addColorStop(0,`rgba(20,10,5,${a})`);gr.addColorStop(.6,`rgba(40,20,10,${a*.6})`);gr.addColorStop(1,'rgba(40,20,10,0)');
+    const a=Math.max(0,1-age/45)*.28,rad=s.big?2.6:1.6,gr=ctx.createRadialGradient(s.x,s.y,0,s.x,s.y,rad);gr.addColorStop(0,`rgba(20,10,5,${a})`);gr.addColorStop(.6,`rgba(40,20,10,${a*.6})`);gr.addColorStop(1,'rgba(40,20,10,0)');
     ctx.fillStyle=gr;ctx.beginPath();ctx.arc(s.x,s.y,rad,0,7);ctx.fill()}
   if(!GOV.anim||k<1.6)return;
   // (removido: trens, navios e linhas de pacto comercial animados — a economia continua igual, só não é mais desenhada no mapa)
@@ -967,8 +967,8 @@ function drawWorld(now){const atl=mapTheme==='atlas'||mapTheme==='terreno',CF=at
     ctx.beginPath();ctx.arc(sx,sy,7,0,7);ctx.fill();ctx.restore()}
   if(fxp.length){for(const p of fxp){const a=1-p.t/p.l,x=p.x*k+cam.x,y=p.y*k+cam.y;if(x<-40||y<-40||x>cw+40||y>ch+40)continue;ctx.globalAlpha=Math.max(0,a);
     if(p.ring){ctx.beginPath();ctx.arc(x,y,Math.max(2,p.ring*k*(1-a)),0,7);ctx.strokeStyle=p.c;ctx.lineWidth=3*a+.5;ctx.stroke()}
-    else if(p.spr){if(!(FXI.complete&&FXI.naturalWidth))continue;const g=1-a,sz=Math.max(10,Math.min(240,p.sz*k)),sc=p.kind===1?.55+g*.95:p.kind===2?.5+g*.9:.45+Math.min(1,g*3)*.75; // fumaça cresce e some; clarão estoura rápido; explosão cresce
-      ctx.globalAlpha=Math.max(0,p.kind===1?Math.min(1,a*1.6)*.8:p.kind===2?a*a:Math.pow(a,.7));ctx.save();ctx.translate(x,y);ctx.rotate(p.rot+g*p.vr);const w=sz*sc;ctx.drawImage(FXI,p.col*128,p.row*128,128,128,-w/2,-w/2,w,w);ctx.restore()}
+    else if(p.spr){if(!(FXI.complete&&FXI.naturalWidth))continue;const g=1-a,sz=Math.max(10,Math.min(p.kind===1?64:240,p.sz*k)),sc=p.kind===1?.55+g*.95:p.kind===2?.5+g*.9:.45+Math.min(1,g*3)*.75; // fumaça cresce e some; clarão estoura rápido; explosão cresce
+      ctx.globalAlpha=Math.max(0,p.kind===1?Math.min(1,a*1.6)*.3:p.kind===2?a*a:Math.pow(a,.7));ctx.save();ctx.translate(x,y);ctx.rotate(p.rot+g*p.vr);const w=sz*sc;ctx.drawImage(FXI,p.col*128,p.row*128,128,128,-w/2,-w/2,w,w);ctx.restore()}
     else if(p.sm){ctx.beginPath();ctx.arc(x,y,(p.r+(1-a)*9)*Math.max(.6,Math.min(1.8,k*.5)),0,7);ctx.globalAlpha=Math.max(0,a*.42);ctx.fillStyle=p.c;ctx.fill()}
     else{ctx.beginPath();ctx.arc(x,y,p.r*(.6+a*.6),0,7);ctx.fillStyle=p.c;ctx.fill()}}ctx.globalAlpha=1}
   if(GOV.geo)drawGeo(k);
