@@ -149,7 +149,8 @@ export const SCN={
     
     desc:'O mundo inteiro em setembro de 1939: impérios coloniais, Japão na China e as potências do Eixo e dos Aliados. Há aviões, radar, antiaéreo e paraquedistas; ainda não existem mísseis.',
     world:true,popf:.45,cut:[
-      ['Polônia',/Pomeranian/,[54.2,54.8,18.2,19.0],'Danzig','Cidade Livre'], // Cidade Livre de Danzig
+      ['Polônia',/Pomeranian/,[54.0,54.9,18.2,18.9],'Danzig','Cidade Livre'], // Cidade Livre de Danzig: 2 setores (a cidade e o delta do Vístula)
+      ['Polônia',/Pomeranian/,[54.0,54.9,18.9,19.7],'Danzig','Delta do Vístula'],
       ['Ucrânia',null,[47.9,49.1,22.1,24.6],'Hungria','Rutênia Subcarpática'], // anexada pela Hungria em março de 1939
       ['Eslováquia',null,[47.7,48.5,17.5,22.5],'Hungria','Eslováquia do Sul'], // Prêmio de Viena, 1938
       ['Rússia',/Leningrad/,[60.4,61.2,28.0,30.0],'Finlândia','Istmo da Carélia'],
@@ -164,11 +165,12 @@ export const SCN={
       'Alemanha':{name:'Alemanha (Terceiro Reich)'},
       'União Soviética':{host:'Rússia',fl:'Rússia'},
       'Iugoslávia':{host:'Sérvia',fl:'Sérvia'},
+      'Tchéquia':{name:'Tchecoslováquia'},
       'Danzig':{name:'Cidade Livre de Danzig',host:'Croácia',fl:'Alemanha'}, // Estado Livre sob a Liga das Nações
       'Manchukuo':{name:'Manchukuo (Estado fantoche japonês)',host:'Coreia do Norte',fl:'Japão'},
     },
     own:{...WW2_W,
-      'Alemanha':'Alemanha','Áustria':[[/Bern|Ticino|Graub/,'Suíça'],'Áustria'],'Tchéquia':'Alemanha','Eslováquia':'Eslováquia','Hungria':'Hungria',
+      'Alemanha':'Alemanha','Áustria':[[/Bern|Ticino|Graub/,'Suíça'],'Áustria'],'Tchéquia':'Tchéquia','Eslováquia':'Eslováquia','Hungria':'Hungria',
       'Croácia':'Iugoslávia','Bósnia':'Iugoslávia','Sérvia':[[/Dibër|Berat/,'Itália'],'Iugoslávia'],
       'Romênia':'Romênia','Moldávia':'Romênia','Bulgária':[[/Dobrich/,'Romênia'],'Bulgária'],'Grécia':'Grécia','Turquia':'Turquia',
       'Polônia':[[/Lower Silesian|West Pomeranian|Warmian/,'Alemanha'],'Polônia'],
@@ -186,7 +188,7 @@ export const SCN={
       'Polônia':28.5,'Ucrânia':36,'Bielorrússia':8.5,'Lituânia':3.1,'Rússia':80,'Estônia':1.1,'Letônia':1.9,'Finlândia':3.7,'Geórgia':3.5,'Azerbaijão':4.8,'Cazaquistão':3,'Uzbequistão':1.5,'Turcomenistão':1.3,
       'Reino Unido':47.6,'Irlanda':2.95,'Jordânia':1.8,'Kuwait':.1,'França':41.7,'Síria':3.4,'Argélia':7.2,'Tunísia':2.6,'Marrocos':7,'Países Baixos':17.7,'Itália':43.8,'Líbia':.9,'Espanha':25.5,
       'Portugal':7.7,'Suécia':6.3,'Noruega':2.9,'Dinamarca':3.8,'Islândia':.12,'Irã':14.5,'Iraque':3.7,'Egito':16.5,'Afeganistão':3.5,'Arábia Saudita':1},
-    cap:{'Alemanha':/Brandenburg/,'Áustria':/Niederöst/,'União Soviética':/Moskva/,'Polônia':/Masovian/,'Itália':/Viterbo/,'Reino Unido':/Norfolk/,'França':/Somme/,'Iugoslávia':/Macvanski/,'Romênia':/Prahova/,'Hungria':/Pest/,
+    cap:{'Alemanha':/Brandenburg/,'Áustria':/Niederöst/,'Tchéquia':/Středočeský/,'União Soviética':/Moskva/,'Polônia':/Masovian/,'Itália':/Viterbo/,'Reino Unido':/Norfolk/,'França':/Somme/,'Iugoslávia':/Macvanski/,'Romênia':/Prahova/,'Hungria':/Pest/,
       'Eslováquia':/Nitriansky/,'Bulgária':/Lovech/,'Grécia':/Stere/,'Bélgica':/Hainaut/,'Suíça':/Bern/},
   },
 };
