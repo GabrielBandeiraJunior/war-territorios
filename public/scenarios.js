@@ -43,6 +43,22 @@ const WW2_W={...C('Reino Unido','Índia','Paquistão','Bangladesh','Mianmar','Sr
 const WW2_P={'China':450,'Índia':235,'Paquistão':35,'Bangladesh':55,'Mianmar':16,'Sri Lanka':6,'Japão':71,'Coreia do Norte':9,'Coreia do Sul':15,'Taiwan':6,'Indonésia':60,'Estados Unidos':131,'Brasil':41,'México':20,'Argentina':13,'Canadá':11,'Austrália':7,'Nova Zelândia':1.6,
   'Vietnã':19,'Tailândia':15,'Filipinas':16,'Nigéria':20,'Etiópia':10,'RD Congo':10,'África do Sul':10,'Chile':5,'Peru':7,'Colômbia':9,'Venezuela':3.7,'Cuba':4.2,'Mongólia':.8};
 export const SCN={
+  vaticano:{
+    name:'Vaticano',
+    date:'2026',
+    short:'Vaticano 2026',
+    goal:10,
+    desc:'Cenário focado no Vaticano - mar removido e setor centralizado',
+    world:false,
+    popf:.01,
+    cut:[
+      ['Europa',/./,[41,43,10,15],'Vaticano'] // Recorte: apenas setores cujo centro está entre lat 41-43 e lon 10-15 (área do Vaticano/Roma)
+    ],
+    ban:['rail','silo','aa','radar','air','uni','para','tech','mísseis'],
+    nat:{Vaticano:{name:'Cidade do Vaticano',host:'Itália',fl:'Itália'}},
+    own:{Vaticano:'Vaticano'},
+    cap:'Vaticano'
+  },
   nap:{
     name:'Guerras Napoleônicas',date:'9 de novembro de 1799 (18 Brumário: Napoleão assume o poder na França)',
     short:'Napoleônicas 1799',goal:40, // meta mínima: com o mundo inteiro o maior (Império Russo) começa com ~20%
