@@ -151,6 +151,10 @@ export const SCN={
     world:true,popf:.45,cut:[
       ['Polônia',/Pomeranian/,[54.0,54.9,18.2,18.9],'Danzig','Cidade Livre'], // Cidade Livre de Danzig: 2 setores (a cidade e o delta do Vístula)
       ['Polônia',/Pomeranian/,[54.0,54.9,18.9,19.7],'Danzig','Delta do Vístula'],
+      ['Polônia',/^Pomeranian$/,[53.5,55.0,16.9,17.9],'Alemanha','Pomerânia Oriental'], // Stolp/Lauenburg eram alemães: o Corredor Polonês só começa a leste
+      ['Polônia',/^Silesian$/,[49.5,51.0,17.5,18.7],'Alemanha','Alta Silésia'], // Oppeln/Gleiwitz/Ratibor eram alemães
+      ['Áustria',/Tirol/,[47.0,47.5,9.5,10.0],'Liechtenstein','Liechtenstein'],
+      ['Países Baixos',/Luxembourg/,[49.4,50.6,4.9,6.1],'Luxemburgo','Luxemburgo'],
       ['Ucrânia',null,[47.9,49.1,22.1,24.6],'Tchéquia','Rutênia Subcarpática'], // parte da Tchecoslováquia até 1939
       ['Rússia',/Leningrad/,[60.4,61.2,28.0,30.0],'Finlândia','Istmo da Carélia'],
       ['Rússia',/Murmansk/,[69,70,29,31.5],'Finlândia','Petsamo'],
@@ -164,6 +168,8 @@ export const SCN={
       'União Soviética':{host:'Rússia',fl:'Rússia'},
       'Iugoslávia':{host:'Sérvia',fl:'Sérvia'},
       'Tchéquia':{name:'Tchecoslováquia'},
+      'Liechtenstein':{host:'Kosovo',fl:'Suíça'},
+      'Luxemburgo':{name:'Luxemburgo',host:'Macedônia do Norte',fl:'Bélgica'},
       'Albânia':{host:'Montenegro',fl:'Albânia'}, // reino independente até abril de 1939
       'Danzig':{name:'Cidade Livre de Danzig',host:'Croácia',fl:'Alemanha'}, // Estado Livre sob a Liga das Nações
       'Manchukuo':{name:'Manchukuo (Estado fantoche japonês)',host:'Coreia do Norte',fl:'Japão'},
