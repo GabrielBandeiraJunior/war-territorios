@@ -14,7 +14,8 @@
     "rules": "node scripts/rules.mjs",
     "mp": "node scripts/mp.mjs",
     "ux": "node scripts/ux.mjs",
-    "ui": "node scripts/ui.mjs"
+    "ui": "node scripts/ui.mjs",
+    "scen": "node scripts/scen.mjs"
   },
   "devDependencies": {
     "playwright-core": "^1.66.0",
