@@ -47,13 +47,16 @@ function decRegs(s){const a=b64(s),B=new Int16Array(W*H);let p=0;for(let i=0;i<a
 function decodeBaked(){
   BREGS[2]=BREG=decRegs(RREG);
   BNAT=b64(RNAT);RAW=new Uint16Array(W*H);for(let i=0;i<W*H;i++)RAW[i]=BREG[i]>=0?BNAT[BREG[i]]:0} // a camada de nações é a mesma nos dois layouts
-let MERGE=null;
+let MERGE=null,MERGE0=null;
+// Mundo atual (layout novo, sem cenário): cada país é uma nação própria, sem fusões. Salas antigas (wl 1) e cenários históricos mantêm as fusões (as regras dos cenários foram escritas em cima delas).
+const mergeFor=(wl,sc)=>{if(wl===1||(sc&&SCN[sc]))return MERGE;if(!MERGE0)MERGE0={map:new Uint16Array(NAMES.length+1).map((_,i)=>i),names:new Map(),flag:new Map()};return MERGE0};
 /* Países em raster fino (FINE× a grade do jogo), já com as fusões de nações pequenas aplicadas. */
-export function fineNations(){
-  if(!RAW)decodeBaked();if(!MERGE)MERGE=mergePlan(RAW);
-  const a=b64(FRASTER),out=new Uint16Array(W*FINE*H*FINE);let p=0;for(let i=0;i<a.length;i+=2){const id=MERGE.map[a[i]],l=a[i+1];for(let k=0;k<l;k++)out[p++]=id}return out}
+export function fineNations(wl=2,sc=''){
+  if(!RAW)decodeBaked();if(!MERGE)MERGE=mergePlan(RAW);const MG=mergeFor(wl,sc);
+  const a=b64(FRASTER),out=new Uint16Array(W*FINE*H*FINE);let p=0;for(let i=0;i<a.length;i+=2){const id=MG.map[a[i]],l=a[i+1];for(let k=0;k<l;k++)out[p++]=id}return out}
 /* Nações minúsculas (< MERGE_TINY células) são fundidas com vizinhas pequenas para virarem territórios jogáveis.
    Determinístico: servidor e cliente chegam ao mesmo resultado a partir do mesmo raster. */
+const LANDLOCKED=new Set(['Vaticano','San Marino','Andorra','Liechtenstein','Luxemburgo','Essuatíni']); // sem acesso ao mar (a célula de 0,5° encosta no litoral, mas o país não)
 const MERGE_TINY=25,MERGE_PART=60,MERGE_CAP=75;
 function mergePlan(raw){
   const NN=NAMES.length,cnt=new Int32Array(NN+1),adj=new Map();
@@ -85,11 +88,11 @@ export function genWorld(seed,wl=2,sc=''){ // wl = layout dos setores: 1 = Rúss
   const LAND=new Uint16Array(W*H),reg=new Int16Array(W*H).fill(-1),disp=new Uint16Array(W*H);
   LAND.set(RAW);
   for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(x<2||y<2||x>W-3||y>H-3)LAND[y*W+x]=0;
-  for(let i=0;i<W*H;i++)if(LAND[i])LAND[i]=MERGE.map[LAND[i]];
+  const MG=mergeFor(wl,sc);for(let i=0;i<W*H;i++)if(LAND[i])LAND[i]=MG.map[LAND[i]];
   const N4=(c,f)=>{const x=c%W;if(x>0)f(c-1);if(x<W-1)f(c+1);if(c>=W)f(c-W);if(c<W*H-W)f(c+W)};
   const SCd=sc&&SCN[sc]?SCN[sc]:null;let SCP=null;
   const inBox=(c,lat,lon)=>lat>=c[0]&&lat<=c[1]&&lon>=c[2]&&lon<=c[3];
-  const modName=id=>MERGE.names.get(id)||NAMES[id-1],idOf=new Map();for(let id=1;id<=NAMES.length;id++)idOf.set(modName(id),id);
+  const modName=id=>MG.names.get(id)||NAMES[id-1],idOf=new Map();for(let id=1;id<=NAMES.length;id++)idOf.set(modName(id),id);
   if(SCd){ // cenário histórico: recorta o mapa e reatribui o dono de cada setor-base
     const nb=BNAT.length,cnt=new Int32Array(nb),sx=new Float64Array(nb),sy=new Float64Array(nb),mod=new Uint16Array(nb),nmAll=RN.split('|');
     for(let i=0;i<W*H;i++){const b=BREG[i];if(b<0||!LAND[i])continue;cnt[b]++;sx[b]+=i%W+.5;sy[b]+=((i/W)|0)+.5;mod[b]=LAND[i]}
@@ -139,7 +142,7 @@ export function genWorld(seed,wl=2,sc=''){ // wl = layout dos setores: 1 = Rúss
     if(i<W*H-W&&reg[i+W]>=0&&reg[i+W]!==r){adj[r].add(reg[i+W]);adj[reg[i+W]].add(r)}
     if(g_coast(i)){const g=regions[r];if(g.coast.length<400)g.coast.push(i)}}
   const per={};
-  for(const g of regions){g.adj=[...adj[g.id]].sort((a,b)=>a-b);g.coastal=g.coast.length>0;
+  for(const g of regions){g.adj=[...adj[g.id]].sort((a,b)=>a-b);g.coastal=g.coast.length>0&&!LANDLOCKED.has(NAMES[g.mod-1]);
     let sx=0,sy=0;for(const c of g.cells){sx+=c%W;sy+=(c/W)|0}sx/=g.cells.length;sy/=g.cells.length;let bd=1e9;
     for(const c of g.cells){const dx=c%W-sx,dy=((c/W)|0)-sy,d=dx*dx+dy*dy;if(d<bd){bd=d;g.cx=c%W+.5;g.cy=((c/W)|0)+.5}}
     const step=Math.max(1,Math.floor(g.coast.length/24));g.cs=g.coast.filter((_,i)=>i%step===0);
@@ -152,7 +155,7 @@ export function genWorld(seed,wl=2,sc=''){ // wl = layout dos setores: 1 = Rúss
       if(bd<=PORT_R){A.sea.push({to:b,d:bd,cell:cb});B.sea.push({to:a,d:bd,cell:ca})}}}
   for(let i=0;i<W*H;i++)disp[i]=reg[i]>=0?regions[reg[i]].nat:0;
   const nations=[null],natBox=[null];
-  for(let id=1;id<=NN;id++)nations.push({id,fl:MERGE.flag.get(id)||id,name:MERGE.names.get(id)||NAMES[id-1],secs:[],cells:0,gold:0,allies:new Set(),alive:false,ai:false,aiT:0,path:null,pix:null,cx:0,cy:0,share:0,color:natColor(id),lastAlly:0,human:0,pl:null,bot:false});
+  for(let id=1;id<=NN;id++)nations.push({id,fl:MG.flag.get(id)||id,name:MG.names.get(id)||NAMES[id-1],secs:[],cells:0,gold:0,allies:new Set(),alive:false,ai:false,aiT:0,path:null,pix:null,cx:0,cy:0,share:0,color:natColor(id),lastAlly:0,human:0,pl:null,bot:false});
   for(const g of regions){nations[g.nat].secs.push(g);nations[g.nat].cells+=g.wc}
   if(SCd)for(const[k,d]of Object.entries(SCd.nat)){const sl=idOf.get(d.host||k),n=sl&&nations[sl];if(!n)continue;n.name=d.name||k;if(d.fl){const f=NAMES.indexOf(d.fl)+1;if(f)n.fl=f}}
   { // cores: coloração de grafo em espaço perceptual (Lab): países próximos recebem cores bem distintas, mesmo sem fazer fronteira

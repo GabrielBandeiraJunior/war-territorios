@@ -294,7 +294,7 @@ function buildChains(eps){
 }
 function buildStatic(){
   // campo de terra
-  if(style==='pixels'){{const f=fineNations(),st=4/S|0;if(S>4){ // Ultra: mais pixels que o raster-fonte (4x) -> reamostra com votação bilinear para suavizar as bordas
+  if(style==='pixels'){{const f=fineNations(curWl,curSc),st=4/S|0;if(S>4){ // Ultra: mais pixels que o raster-fonte (4x) -> reamostra com votação bilinear para suavizar as bordas
       fNat=new Uint16Array(NF);const FWf=W*4,FHf=H*4,k=4/S;
       for(let v=0;v<FH;v++){const sy=(v+.5)*k-.5,y0=Math.floor(sy),fy=sy-y0;for(let u=0;u<FW;u++){const sx=(u+.5)*k-.5,x0=Math.floor(sx),fx=sx-x0;let land=0,bid=0,bw=0,i1=0,w1=0,i2=0,w2=0;
         for(let q=0;q<4;q++){const x=Math.min(FWf-1,Math.max(0,x0+(q&1))),y=Math.min(FHf-1,Math.max(0,y0+(q>>1))),id=f[y*FWf+x],wt=((q&1)?fx:1-fx)*((q>>1)?fy:1-fy);if(!id)continue;land+=wt;if(id===i1)w1+=wt;else if(id===i2)w2+=wt;else if(!i1){i1=id;w1=wt}else{i2=id;w2=wt}}
