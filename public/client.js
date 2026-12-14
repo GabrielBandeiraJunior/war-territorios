@@ -1027,7 +1027,7 @@ let _gb=null,_gbK='';function geoBox(){const key=curSc+'|'+regions.length;if(key
 function drawGeo(k){if(k<.5)return;const B=geoBox();ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
   for(const[t,lo,la,nm,w,an]of GEO){const wx=(lo+180)*2,wy=(84-la)*2;if(t==='m'&&k<2.2||t==='r'&&k<3||t==='s'&&w<4&&k<1.1)continue;if(w>=4&&k>5)continue;
     if(B&&!(wx>=B[0]&&wx<=B[1]&&wy>=B[2]&&wy<=B[3]))continue;
-    const sz=Math.round(Math.max(8,Math.min(t==='s'?(w>=4?14:9):10,w*k*(t==='s'?(w>=4?.9:.6):.8)))*2)/2;
+    const sz=Math.round(Math.min(t==='s'?(w>=4?14:9):10,w*k*(t==='s'?(w>=4?.45:.5):.7))*2)/2;if(sz<5.5)continue; // o texto acompanha o zoom (sem tamanho mínimo): afastando fica pequeno e some, só dá para ler aproximando
     for(const off of[-W,0,W]){const x=(wx+off)*k+cam.x,y=wy*k+cam.y;if(x<-160||x>cw+160||y<-40||y>ch+40)continue;
       const txt=t==='m'?'▲ '+nm:nm,sp=txtSpr(txt,`${t==='s'?'italic 600':t==='m'?'700':'italic 500'} ${sz}px Georgia,serif`,t==='s'?'rgba(170,205,235,.38)':t==='m'?'rgba(235,225,200,.6)':'rgba(120,195,235,.65)','rgba(6,16,28,.45)',2,(t==='s'?sz*.18:sz*.08)+'px');
       ctx.save();ctx.translate(x,y);ctx.rotate(an*Math.PI/180);ctx.drawImage(sp.c,-sp.w/2,-sp.h/2,sp.w,sp.h);ctx.restore()}}
