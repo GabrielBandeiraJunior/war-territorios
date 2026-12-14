@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.23.3","d":"2026-12-14","t":"versao e botao atualizacao"},
 {"v":"1.23.2","d":"2026-12-14","t":"hotfix: correcao botao reiniciar servidor"},
 {"v":"1.23.1","d":"2026-12-14","t":"iPhone/Safari: conquistas aparecem na cor do novo dono (pintura sem retângulo parcial do putImageData)"},
 {"v":"1.23.0","d":"2026-12-14","t":"Visual novo: painéis da partida, menu, escolha de nação e ícones; tecla V esconde o HUD"},
