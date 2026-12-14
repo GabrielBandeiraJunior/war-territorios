@@ -397,11 +397,13 @@ function buildPix(){
   for(let v=0;v<FH;v++)for(let u=0;u<FW;u++){const p=v*FW+u;if(fLand[p]){votePix(u,v);if(vr<0){fLand[p]=0;fNat[p]=0;continue}fReg[p]=vr;fDisp[p]=vd}}
   natRGB=nations.map(n=>n?packColor(n.color):0);
   fineC=document.createElement('canvas');fineC.width=FW;fineC.height=FH;fCtx=fineC.getContext('2d');
+  fineC.addEventListener('contextrestored',()=>{pixRow=0;hiRow=-1;mapDirty=true;lastRender=0}); // GPU reiniciou (suspensão, troca de monitor, driver): o raster base voltava em branco e só a área que mudava era repintada
   buildRelief();fImg=new ImageData(FW,FH);f32=new Uint32Array(fImg.data.buffer);pixDirty.clear();pixBW=cam.k<S?2:1;pixProv=provLvl();
   for(let v=0;v<FH;v++)for(let u=0;u<FW;u++)f32[v*FW+u]=pixColor(u,v);
   fCtx.putImageData(fImg,0,0);pixRow=FH;landPath=new Path2D();
 }
 // atualiza o que mudou (células que trocaram de dono e mudança de espessura das bordas com o zoom), com orçamento de tempo
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&fineC){pixRow=0;mapDirty=true;lastRender=0}}); // ao voltar para a janela, repinta o raster base (a GPU pode ter descartado o canvas)
 function pixUpdate(){
   if(!fineC)return;const t0=performance.now();
   const bw=cam.k<S?2:1,pv=provLvl();if(bw!==pixBW||pv!==pixProv){if(performance.now()-camT>350){pixBW=bw;pixProv=pv;pixRow=0}else mapDirty=true} // só repinta tudo quando o zoom assenta (evita travadas ao dar zoom)
@@ -480,6 +482,8 @@ void main(){
 function glInit(){
   if(glOK!==null)return glOK;glOK=false;
   try{glC=document.createElement('canvas');glC.width=glC.height=16;const g=glC.getContext('webgl2',{alpha:true,premultipliedAlpha:true,antialias:false,preserveDrawingBuffer:true});if(!g||NN>255)return false;glG=g;
+    glC.addEventListener('webglcontextlost',e=>{e.preventDefault();glOK=false;glOn=false;mapDirty=true;lastRender=0;console.warn('WebGL do mapa perdeu o contexto: voltando ao modo normal')}); // placa de vídeo reiniciou / hibernou: sem isso o mapa ficava em branco
+    glC.addEventListener('webglcontextrestored',()=>{glOK=null;glC=glG=glP1=glP2=glFbo=glSrc=null;glTex={};glSig='';glSz='';mapDirty=true});
     const mk=(fs)=>{const p=g.createProgram();for(const[t,s]of[[g.VERTEX_SHADER,GL_VS],[g.FRAGMENT_SHADER,fs]]){const sh=g.createShader(t);g.shaderSource(sh,s);g.compileShader(sh);if(!g.getShaderParameter(sh,g.COMPILE_STATUS))throw new Error(g.getShaderInfoLog(sh));g.attachShader(p,sh)}g.linkProgram(p);if(!g.getProgramParameter(p,g.LINK_STATUS))throw new Error(g.getProgramInfoLog(p));return p};
     glP1=mk(GL_F1);glP2=mk(GL_F2);glOK=true}catch(e){console.warn('WebGL do mapa indisponível:',e);glOK=false}
   return glOK}
@@ -683,7 +687,7 @@ function draw(now){
   const gr=ctx.createRadialGradient(cw/2,ch/2,0,cw/2,ch/2,Math.max(cw,ch)*.7);if(mapTheme==='atlas'){gr.addColorStop(0,'#c6d3cc');gr.addColorStop(1,'#a9bcb7')}else if(mapTheme==='terreno'){gr.addColorStop(0,'#cfe2ee');gr.addColorStop(1,'#a5c3d8')}else{gr.addColorStop(0,light?'#cfe6f8':'#10304f');gr.addColorStop(1,light?'#a8cbe8':'#06101c')}
   ctx.fillStyle=gr;ctx.fillRect(0,0,cw,ch);
   if(snap){const s=cam.k/snap.k;ctx.save();ctx.translate(cam.x,cam.y);ctx.scale(s,s);ctx.translate(-snap.x,-snap.y);ctx.drawImage(mapC,0,0,cw,ch);ctx.restore()}
-  if(glOn){try{glRender();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(glC,0,0,cv.width,cv.height)}catch(e){console.warn('GL falhou, voltando ao modo normal',e);glOK=false;glOn=false;mapDirty=true}}
+  if(glOn){try{if(glG.isContextLost())throw new Error('contexto WebGL perdido');glRender();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(glC,0,0,cv.width,cv.height)}catch(e){console.warn('GL falhou, voltando ao modo normal',e);glOK=false;glOn=false;mapDirty=true}}
   if(phase==='menu'||!landPath){requestAnimationFrame(draw);return}
   {const cx0=cam.x,cy0=cam.y,P=W*cam.k,Q=H*cam.k,cpy=copyIdy();let first=true;glHl=new Map();for(const ci of copyIdx())for(const cj of cpy){cam.x=cx0+ci*P;cam.y=cy0+cj*Q;hlRec=first;first=false;drawWorld(now)}cam.x=cx0;cam.y=cy0;hlRec=false;glHlCur=glHl}
   frame(now);
