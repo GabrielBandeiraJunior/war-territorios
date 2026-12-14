@@ -74,7 +74,7 @@ if(sea){try{const d=path.dirname(process.execPath),b=path.basename(process.execP
 const cmpV=(a,b)=>{const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0};
 let upd={at:0,data:null,asset:null},updating=false;
 async function checkUpdate(force){
-  if(!force&&upd.data&&Date.now()-upd.at<120000)return upd.data;
+  if(!force&&upd.data&&Date.now()-upd.at<45000)return upd.data;
   try{const r=await fetch(process.env.WAR_UPDATE_FEED||('https://api.github.com/repos/'+REPO+'/releases/latest'),{headers:{'user-agent':'WAR-Servidor','accept':'application/vnd.github+json'},signal:AbortSignal.timeout(8000)});
     if(!r.ok)throw new Error('http '+r.status);const j=await r.json(),ver=String(j.tag_name||'').replace(/^v/,''),as=(j.assets||[]).find(a=>a.name==='WAR-Servidor.exe');
     upd={at:Date.now(),asset:as||null,data:{err:'',cur:VERSION,latest:ver,newer:VERSION!=='dev'&&/^\d+\.\d+\.\d+$/.test(ver)&&cmpV(ver,VERSION)>0,canApply:!!sea&&!!as,page:j.html_url||('https://github.com/'+REPO+'/releases/latest')}}}

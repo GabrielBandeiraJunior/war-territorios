@@ -1,7 +1,7 @@
 // Troca os emojis da interface por ícones de linha (os mesmos de icons.js): na tela (DOM) e no mapa (canvas).
 // Os textos do jogo e do servidor continuam iguais; a troca é feita só na hora de mostrar.
 const P=(d)=>`<path d="${d}"/>`,C=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}"/>`;
-export const G={
+export const G={chain:'<path d="M10 14a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5M14 10a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5"/>',news:'<path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-3 2M7 9h7M7 12.5h7M7 16h4"/>',
  alert:P('M12 4l9 16H3zM12 10v4M12 17h.01'),urgent:C(12,12,9)+P('M12 7v6M12 16h.01'),user:C(12,8,4)+P('M4 21c0-4 4-6 8-6s8 2 8 6'),
  fire:P('M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 3-6 0 2 1 3 2 3 1-2 1-5 1-8z'),
  hands:P('M8 12l3-3 5 5a1.5 1.5 0 0 1-2 2M3 7l4-2 5 2 5-2 4 2v7l-3 1M3 7v7l6 6a1.5 1.5 0 0 0 2-2'),
@@ -43,7 +43,7 @@ export const MAP={'⚠':['alert','#ffb03a'],'❗':['urgent','#ff6a5a'],'👤':['
  '📊':['chart'],'📻':['radio'],'📡':['antenna'],'🤖':['robot'],'🪂':['chute'],'💥':['burst','#ff8a5a'],'✈':['plane'],'🔋':['battery'],'🎨':['palette'],'⛶':['select'],'☰':['menu'],'🔊':['volume'],'🔇':['mute'],
  '🏗':['build'],'📈':['trend'],'👁':['eye'],'📲':['phone'],'🏆':['trophy','#f2b134'],'☮':['peace'],'🏭':['factory'],'⚓':['anchor'],'🚆':['train'],'🟢':['dot','#2db89a'],'🎯':['target'],'🖥':['monitor'],
  '☀':['sun'],'💬':['chat'],'🔎':['search'],'🔍':['search'],'🧪':['flask'],'↻':['refresh'],'🥇':['medal','#f2b134'],'🥈':['medal','#c3cbd6'],'🥉':['medal','#c98a4b'],'🛫':['plane'],'🔔':['bell'],'💀':['skull'],
- '🌫':['fog'],'🛠':['tools'],'☁':['cloud'],'🎉':['party'],'⏻':['power'],'❓':['urgent'],'📍':['target'],'🕵':['search'],'💻':['monitor'],'🌾':['wheat'],'🌲':['tree'],'🏜':['dune'],'❄':['snow']};
+ '🌫':['fog'],'🛠':['tools'],'☁':['cloud'],'🎉':['party'],'⏻':['power'],'❓':['urgent'],'📍':['target'],'🕵':['search'],'💻':['monitor'],'⛓':['chain','#ffb03a'],'📰':['news'],'🌾':['wheat'],'🌲':['tree'],'🏜':['dune'],'❄':['snow']};
 const RE=new RegExp('('+Object.keys(MAP).join('|')+')\\uFE0F?','u'),REG=new RegExp(RE.source,'gu');
 export const noEmoji=s=>String(s).replace(REG,'').replace(/ {2,}/g,' ').trim();
 const svg=e=>{const[n,c]=MAP[e];return `<svg class="li em" viewBox="0 0 24 24" width="1.15em" height="1.15em" aria-hidden="true"${c?` style="color:${c}"`:''}>${G[n]}</svg>`};

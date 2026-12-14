@@ -1,5 +1,5 @@
 // Bateria profunda de REGRAS do jogo: confere números e comportamentos contra o que o jogo promete. Uso: node scripts/rules.mjs
-import {Game,COST,MISS,AIR,PARA,RECRUIT,OCC,TECH,PACT,DAMG,REV,FAB,UNI,ENC,REF} from '../src/game.js';
+import {Game,COST,MISS,AIR,PARA,RECRUIT,OCC,TECH,PACT,DAMG,REV,FAB,UNI,ENC,REF,SIEGE} from '../src/game.js';
 import {TER,wdx,SZ,seaPath} from '../public/world.js';
 let ok=0,bad=0;const fails=[];
 const t=(n,c,x)=>{if(c){ok++}else{bad++;fails.push(n);console.log('✘ FALHOU:',n,x===undefined?'':x)}};
@@ -115,7 +115,7 @@ sec('TRILHO, MAR e PARAQUEDISTAS (regras de alcance)');
    a.air=false;t('sem aeroporto não há paraquedistas',g.route(a,b,0)!=='air');const far=g.regions.find(x=>!x.coastal&&x.nat!==a.nat&&Math.hypot(wdx(a.cx,x.cx),a.cy-x.cy)>PARA.R+3);a.air=true;if(far)t('além do alcance (55) não há paraquedistas',g.route(a,far,0)!=='air');
    const cst=g.regions.find(x=>x.coastal&&x.nat!==a.nat&&!a.adj.includes(x.id)&&Math.hypot(wdx(a.cx,x.cx),a.cy-x.cy)<PARA.R-3);if(cst&&g.route(a,cst,0)==='air')t('paraquedistas não pousam em setor litorâneo',false);else t('paraquedistas não pousam em setor litorâneo',true);
    // antiaéreo abate parte
-   const B=g.nations[b.nat];b.aa=true;B.tech={m:0,r:0,a:3};const m0={k:'p',n:100,nat:a.nat,from:a.id,to:b.id};b.armies=1;g.battles=[];g.arrive(m0);const bt=g.battles.find(x=>x.to===b.id);t('antiaéreo nível 3 abate '+Math.round((PARA.aa+.15)*100)+'% dos paraquedistas',bt&&bt.n===100-Math.round(100*(PARA.aa+.15)),bt&&bt.n);
+   const B=g.nations[b.nat];b.aa=true;B.tech={m:0,r:0,a:3};const m0={k:'p',n:100,nat:a.nat,from:a.id,to:b.id};b.armies=1;g.battles=[];g.arrive(m0);const bt=g.battles.find(x=>x.to===b.id);t('antiaéreo nível 3 abate '+Math.round((PARA.aa+TECH.a.chance[3])*100)+'% dos paraquedistas',bt&&bt.n===100-Math.round(100*(PARA.aa+TECH.a.chance[3])),bt&&bt.n);
    b.aa=false;done=true;break}}if(done)break}t('testou paraquedistas',done)}
 
 sec('CONQUISTA, SAQUE, CAPITAL');
@@ -203,7 +203,7 @@ const near2=(g,a,maxd)=>g.regions.find(b=>b.nat!==a.nat&&Math.hypot(wdx(a.cx,b.c
  b.aa=false;t('sem antiaéreo não há cobertura',g.shieldAt(b,b.nat)===-1);
  // taxa de abate: míssil abatido com prob MISS.chance+bonus
  b.aa=true;B.tech={m:0,r:0,a:3};const A=g.nations[a.nat];a.silo=true;let hits=0,N=2000;for(let i=0;i<N;i++){A.gold=1e5;g.gt+=100;a.cd=0;A.mq=[];g.missiles=[];g.launchMissile(A.id,b.id);if(g.missiles[0]&&g.missiles[0].hit)hits++}
- t('míssil contra antiaéreo nível 3: acerta ~'+(100-(MISS.chance+.15)*100).toFixed(0)+'%',Math.abs(hits/N-(1-(MISS.chance+.15)))<.04,hits/N);
+ t('míssil contra antiaéreo nível 3: acerta ~'+(100-Math.min(.95,MISS.chance+TECH.a.chance[3])*100).toFixed(0)+'% (abate no máx. 95%)',Math.abs(hits/N-(1-Math.min(.95,MISS.chance+TECH.a.chance[3])))<.04,hits/N);
  b.aa=false;hits=0;for(let i=0;i<200;i++){A.gold=1e5;g.gt+=100;a.cd=0;A.mq=[];g.missiles=[];g.launchMissile(A.id,b.id);if(g.missiles[0]&&g.missiles[0].hit)hits++}t('sem antiaéreo: míssil sempre acerta',hits===200)}
 { // bombardeiro / espião / aeroporto
  const g=mk(),a=g.regions.find(r=>r.nat&&near2(g,r,35)),A=g.nations[a.nat],b=near2(g,a,35);A.gold=1e5;a.air=true;b.armies=60;
@@ -349,5 +349,15 @@ for(const seed of [3,17]){const g=mk({seed,bots:true,diff:'med'});for(const n of
   let cells=0;for(const n of g.nations)if(n)cells+=n.cells;if(Math.abs(cells-g.nations.reduce((s,n)=>s+(n?n.secs.reduce((q,r)=>q+r.wc,0):0),0))>1e-6){bad1=['cells não bate'];break}
   const own=new Set();for(const n of g.nations)if(n)for(const r of n.secs){if(r.nat!==n.id||own.has(r.id)){bad1=['setor duplicado/dono errado',r.id];break}own.add(r.id)}if(own.size!==g.regions.length)bad1=['setores perdidos',own.size,g.regions.length]}}
  t('simulação com bots (seed '+seed+'): invariantes de armies/ouro/população/posse',!bad1,bad1)}
+sec('CERCO (v1.22): setor sem porto rodeado por nações em guerra com ele rende 50% e perde tropas');
+{const g=mk({seed:11});const r=g.regions.find(x=>x.adj.length>=3&&x.nat);const dono=r.nat;const outro=g.nations.find(n=>n&&n.alive&&n.id!==dono&&!r.adj.some(j=>g.regions[j].nat===n.id));
+ isolate(g,r);for(const j of r.adj)g.setOwner(g.regions[j],outro.id);g.calcCerco();
+ t('setor rodeado por inimigos, sem porto: cercado',r.cerco===true);
+ const pm=g.prodMul(r);r.occ=0;t('cerco: produção cai para '+SIEGE.mul*100+'%',near(pm,SIEGE.mul,.02),pm);
+ r.armies=100;const a0=r.armies;for(let i=0;i<60;i++)g.stepEcon(1);t('cerco: tropas se esgotam devagar (0,3%/s)',r.armies<a0&&r.armies>a0*.7,r.armies);
+ r.armies=1.5;g.stepEcon(5);t('cerco: nunca abaixo do mínimo de tropas',r.armies>=1.5-1e-9);
+ r.port=true;g.calcCerco();t('com porto não há cerco',r.cerco===false);r.port=false;
+ g.ally(dono,outro.id);g.calcCerco();t('vizinhos aliados não cercam',r.cerco===false);
+ const g2=mk({seed:11});const q=g2.regions.find(x=>x.adj.length>=2&&x.nat&&x.adj.some(j=>g2.regions[j].nat===x.nat));g2.calcCerco();t('setor com vizinho próprio não é cercado',q.cerco===false)}
 console.log('\n=== regras: '+ok+' conferidas, '+bad+' falhas ===');
 if(bad){console.log('falhas:',fails.join(' | '));process.exitCode=1}
