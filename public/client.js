@@ -294,7 +294,7 @@ function buildChains(eps){
 }
 function buildStatic(){
   // campo de terra
-  if(style==='pixels'){{const f=fineNations(),st=4/S|0;if(S>4){ // Ultra: mais pixels que o raster-fonte (4x) -> reamostra com votação bilinear para suavizar as bordas
+  if(style==='pixels'){{const f=fineNations(curSc),st=4/S|0;if(S>4){ // Ultra: mais pixels que o raster-fonte (4x) -> reamostra com votação bilinear para suavizar as bordas
       fNat=new Uint16Array(NF);const FWf=W*4,FHf=H*4,k=4/S;
       for(let v=0;v<FH;v++){const sy=(v+.5)*k-.5,y0=Math.floor(sy),fy=sy-y0;for(let u=0;u<FW;u++){const sx=(u+.5)*k-.5,x0=Math.floor(sx),fx=sx-x0;let land=0,bid=0,bw=0,i1=0,w1=0,i2=0,w2=0;
         for(let q=0;q<4;q++){const x=Math.min(FWf-1,Math.max(0,x0+(q&1))),y=Math.min(FHf-1,Math.max(0,y0+(q>>1))),id=f[y*FWf+x],wt=((q&1)?fx:1-fx)*((q>>1)?fy:1-fy);if(!id)continue;land+=wt;if(id===i1)w1+=wt;else if(id===i2)w2+=wt;else if(!i1){i1=id;w1=wt}else{i2=id;w2=wt}}
@@ -1342,7 +1342,7 @@ function actFill(){const dr=$('#actdrawer');if(!dr.classList.contains('on'))retu
   if(!rc&&!bs.length){L.innerHTML='<div class="muted" style="font-size:12px">'+(bb.textContent.trim()||'Selecione um setor seu para construir ou recrutar')+'</div>';return}
   const hd=bb.querySelector('.st');if(hd){const h=document.createElement('div');h.className='muted';h.style.fontSize='12px';h.textContent=hd.textContent;L.appendChild(h)}
   if(rc){const row=document.createElement('div');row.className='rcrow';const sel=document.createElement('select'),o=bb.querySelector('#rcsel');if(o){sel.innerHTML=o.innerHTML;sel.value=o.value;sel.onchange=()=>{o.value=sel.value;o.onchange&&o.onchange()}}
-    const b=document.createElement('button');b.className='actit';b.disabled=rc.disabled;b.innerHTML='<b>👥 Recrutar</b><small>'+(rc.title||'').replace(/ — faltam.*/,'').split(/[;(]/)[0].trim()+(rc.classList.contains('poor')?' — '+(rc.title.match(/faltam.*/)||[''])[0]:'')+'</small>';b.onclick=()=>rc.click();row.appendChild(sel);row.appendChild(b);L.appendChild(row)}
+    const b=document.createElement('button');b.className='actit';b.disabled=rc.disabled;b.innerHTML='<b>👥 Recrutar '+rc.textContent.replace(/^[^+]*/,'').trim()+'</b><small>'+(rc.title||'').replace(/ — faltam.*/,'').split(/[;(]/)[0].trim()+(rc.classList.contains('poor')?' — '+(rc.title.match(/faltam.*/)||[''])[0]:'')+'</small>';b.onclick=()=>rc.click();row.appendChild(sel);row.appendChild(b);L.appendChild(row)}
   for(const x of bs){const b=document.createElement('button');b.className='actit alt'+(x.classList.contains('poor')?' poor':'');b.disabled=x.disabled;const nm=x.textContent.replace(/\s+/g,' ').trim(),tt=(x.title||'').replace(/^[^:.—]*[:.]\s*/,''),fa=(x.title.match(/faltam \d+ de ouro/)||[''])[0];
     b.innerHTML='<b>'+(x.querySelector('img')?x.querySelector('img').outerHTML+' ':'')+nm+'</b><small>'+tt.replace(/ — faltam.*/,'')+(fa?' · '+fa:'')+'</small>';b.onclick=()=>{x.click();$('#actdrawer').classList.remove('on')};L.appendChild(b)}}
 $('#actbtn').onclick=()=>{$('#actdrawer').classList.toggle('on');actFill()};$('#actx').onclick=()=>$('#actdrawer').classList.remove('on');

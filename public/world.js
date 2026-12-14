@@ -1,5 +1,5 @@
 // Gerador de mundo determinístico — usado igual pelo servidor e pelo navegador.
-import {NAMES,FRASTER,RREG,RNAT,RNAME,RCAP,RCN,RREG1,RNAME1,RCAP1} from './data.js';
+import {NAMES,FRASTER,RREG,RNAT,RNAME,RCAP,RCN,RREG1,RNAME1,RCAP1,NPAR,NORG} from './data.js';
 import {terrainGrid} from './terrain.js';
 import {SCN} from './scenarios.js';
 export const W=720,H=348,SZ=30,BASE_R=6,PORT_R=24,FINE=4;
@@ -49,13 +49,16 @@ function decodeBaked(){
   BNAT=b64(RNAT);RAW=new Uint16Array(W*H);for(let i=0;i<W*H;i++)RAW[i]=BREG[i]>=0?BNAT[BREG[i]]:0} // a camada de nações é a mesma nos dois layouts
 let MERGE=null;
 /* Países em raster fino (FINE× a grade do jogo), já com as fusões de nações pequenas aplicadas. */
-export function fineNations(){
-  if(!RAW)decodeBaked();if(!MERGE)MERGE=mergePlan(RAW);
-  const a=b64(FRASTER),out=new Uint16Array(W*FINE*H*FINE);let p=0;for(let i=0;i<a.length;i+=2){const id=MERGE.map[a[i]],l=a[i+1];for(let k=0;k<l;k++)out[p++]=id}return out}
-/* Nações minúsculas (< MERGE_TINY células) são fundidas com vizinhas pequenas para virarem territórios jogáveis.
-   Determinístico: servidor e cliente chegam ao mesmo resultado a partir do mesmo raster. */
+export function fineNations(sc){ // sc vazio (mundo atual): cada país é ele mesmo; nos cenários, as nações pequenas continuam fundidas como antes
+  if(!RAW)decodeBaked();if(!MERGE)MERGE=mergePlan(RAW);const M=sc&&SCN[sc]?MERGE.map:null;
+  const a=b64(FRASTER),out=new Uint16Array(W*FINE*H*FINE);let p=0;for(let i=0;i<a.length;i+=2){const id=M?M[a[i]]:a[i],l=a[i+1];for(let k=0;k<l;k++)out[p++]=id}return out}
+/* Nos CENÁRIOS históricos, nações minúsculas (< MERGE_TINY células) continuam fundidas com vizinhas pequenas (os "hosts" dos cenários dependem disso).
+   No mundo atual (sem cenário) nada é fundido: todo país é independente. As nações acrescentadas depois (id > 160) com mãe (NPAR) voltam para a mãe
+   nos cenários e não entram na conta; as ilhas novas (sem mãe) ficam de fora da fusão. Determinístico: servidor e cliente chegam ao mesmo resultado. */
 const MERGE_TINY=25,MERGE_PART=60,MERGE_CAP=75;
-function mergePlan(raw){
+const ORIG=160; // nações do mapa original; as seguintes (NPAR) foram acrescentadas depois
+function mergePlan(raw0){
+  const raw=raw0.map(v=>v>ORIG?NPAR[v]||0:v); // conta como era antes das nações novas: o setor de uma nação nova com mãe conta para a mãe
   const NN=NAMES.length,cnt=new Int32Array(NN+1),adj=new Map();
   for(let i=0;i<W*H;i++)if(raw[i])cnt[raw[i]]++;
   const add=(x,y)=>{if(!x||!y||x===y)return;const k=Math.min(x,y)*1000+Math.max(x,y);adj.set(k,(adj.get(k)||0)+1)};
@@ -77,22 +80,25 @@ function mergePlan(raw){
   for(const[rep,m]of mem){if(m.length<2)continue;
     const ms=[...m].sort((x,y)=>cnt[y]-cnt[x]);for(const i of ms)map[i]=rep;
     names.set(rep,NAMES[ms[0]-1]);flag.set(rep,ms[0])} // o território fundido leva o nome e a bandeira do maior país (os menores deixam o nome)
+  for(let i=ORIG+1;i<=NN;i++)if(NPAR[i])map[i]=map[NPAR[i]]; // nação nova com mãe: no cenário é da mãe
   return{map,names,flag};
 }
 export function genWorld(seed,wl=2,sc=''){ // wl = layout dos setores: 1 = Rússia antiga (95 setores, salas criadas antes da v1.1.0), 2 = atual
   const NN=NAMES.length;if(!RAW)decodeBaked();if(wl!==1)wl=2;if(!BREGS[wl])BREGS[wl]=decRegs(RREG1);BREG=BREGS[wl];const RN=wl===1?RNAME1:RNAME,RC=wl===1?RCAP1:RCAP;if(!MERGE)MERGE=mergePlan(RAW);
+  const MG=sc&&SCN[sc]?MERGE:{map:Uint16Array.from({length:NN+1},(_,i)=>i),names:new Map(),flag:new Map()}; // mundo atual: nenhuma nação fundida
   const R=rng(seed),nz=(R()*1000)|0;
   const LAND=new Uint16Array(W*H),reg=new Int16Array(W*H).fill(-1),disp=new Uint16Array(W*H);
   LAND.set(RAW);
   for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(x<2||y<2||x>W-3||y>H-3)LAND[y*W+x]=0;
-  for(let i=0;i<W*H;i++)if(LAND[i])LAND[i]=MERGE.map[LAND[i]];
+  for(let i=0;i<W*H;i++)if(LAND[i])LAND[i]=MG.map[LAND[i]];
   const N4=(c,f)=>{const x=c%W;if(x>0)f(c-1);if(x<W-1)f(c+1);if(c>=W)f(c-W);if(c<W*H-W)f(c+W)};
   const SCd=sc&&SCN[sc]?SCN[sc]:null;let SCP=null;
+  let BRG=BREG;if(SCd){BRG=BREG.slice();for(let k=0;k<NORG.length;k+=2)BRG[NORG[k]]=NORG[k+1]} // cenário: as células de nações novas que têm mãe voltam ao setor de onde saíram (ou ao mar)
   const inBox=(c,lat,lon)=>lat>=c[0]&&lat<=c[1]&&lon>=c[2]&&lon<=c[3];
-  const modName=id=>MERGE.names.get(id)||NAMES[id-1],idOf=new Map();for(let id=1;id<=NAMES.length;id++)idOf.set(modName(id),id);
+  const modName=id=>MG.names.get(id)||NAMES[id-1],idOf=new Map();for(let id=1;id<=NAMES.length;id++)idOf.set(modName(id),id);
   if(SCd){ // cenário histórico: recorta o mapa e reatribui o dono de cada setor-base
     const nb=BNAT.length,cnt=new Int32Array(nb),sx=new Float64Array(nb),sy=new Float64Array(nb),mod=new Uint16Array(nb),nmAll=RN.split('|');
-    for(let i=0;i<W*H;i++){const b=BREG[i];if(b<0||!LAND[i])continue;cnt[b]++;sx[b]+=i%W+.5;sy[b]+=((i/W)|0)+.5;mod[b]=LAND[i]}
+    for(let i=0;i<W*H;i++){const b=BRG[i];if(b<0||!LAND[i])continue;cnt[b]++;sx[b]+=i%W+.5;sy[b]+=((i/W)|0)+.5;mod[b]=LAND[i]}
     SCP={slot:new Int32Array(nb),mod,key:new Array(nb).fill(null)};
     for(let b=0;b<nb;b++){if(!cnt[b])continue;let rule=SCd.own[modName(mod[b])];
       const lat=84-sy[b]/cnt[b]*.5,lon=sx[b]/cnt[b]*.5-180;
@@ -103,7 +109,7 @@ export function genWorld(seed,wl=2,sc=''){ // wl = layout dos setores: 1 = Rúss
       const d=SCd.nat[key],hn=d&&d.host||key,sl=idOf.get(hn);if(!sl)throw new Error('cenário '+sc+': sem casa para '+key);
       SCP.slot[b]=sl;SCP.key[b]=key}}
   const secNat=[],secMod=[],secKey=[],remap=new Int32Array(BNAT.length).fill(-1);
-  for(let i=0;i<W*H;i++){const b=BREG[i];if(b<0||!LAND[i])continue;if(SCP&&!SCP.slot[b])continue;if(remap[b]<0){remap[b]=secNat.length;secNat.push(SCP?SCP.slot[b]:LAND[i]);secMod.push(SCP?SCP.mod[b]:LAND[i]);secKey.push(SCP?SCP.key[b]:null)}reg[i]=remap[b]}
+  for(let i=0;i<W*H;i++){const b=BRG[i];if(b<0||!LAND[i])continue;if(SCP&&!SCP.slot[b])continue;if(remap[b]<0){remap[b]=secNat.length;secNat.push(SCP?SCP.slot[b]:LAND[i]);secMod.push(SCP?SCP.mod[b]:LAND[i]);secKey.push(SCP?SCP.key[b]:null)}reg[i]=remap[b]}
   const secName=[]; // nomes dos setores extras criados pelos cortes históricos
   if(SCP&&SCd.cut){ // cortes históricos: uma fronteira da época que passa DENTRO de um setor atual cria um setor extra (polígono [lat,lon]...)
     const inPoly=(poly,lat,lon)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a[1]>lon)!==(b[1]>lon)&&lat<(b[0]-a[0])*(lon-a[1])/(b[1]-a[1])+a[0])c=!c}return c};
@@ -123,7 +129,7 @@ export function genWorld(seed,wl=2,sc=''){ // wl = layout dos setores: 1 = Rúss
   {const nm=RN.split('|'),ca=b64(RC),cn=RCN.split('|');
     for(let b=0;b<remap.length;b++)if(remap[b]>=0)regions[remap[b]].name=nm[b]||'';
     secName.forEach((n,i)=>{if(n&&regions[i])regions[i].name=n});
-    for(let c=1;c<=NN;c++){const bi=((ca[c*2]<<8)|ca[c*2+1])-1;if(bi>=0&&remap[bi]>=0){const g=regions[remap[bi]];g.cap=true;g.capName=cn[c]||''}}}
+    for(let c=1;c<=NN;c++){if(SCd&&c>ORIG)continue;const bi=((ca[c*2]<<8)|ca[c*2+1])-1;if(bi>=0&&remap[bi]>=0){const g=regions[remap[bi]];g.cap=true;g.capName=cn[c]||''}}}
   if(SCd){ // capitais do cenário: uma por dono
     const by=new Map();for(const g of regions){g.cap0=g.cap;g.cap=false;(by.get(g.nat)||by.set(g.nat,[]).get(g.nat)).push(g)}
     for(const L of by.values()){const k=L[0].key,rx=SCd.cap&&SCd.cap[k];let c=rx&&L.find(g=>rx.test(g.name))||L.find(g=>g.cap0)||L[0];c.cap=true;if(!c.cap0)c.capName=''}}
@@ -152,7 +158,7 @@ export function genWorld(seed,wl=2,sc=''){ // wl = layout dos setores: 1 = Rúss
       if(bd<=PORT_R){A.sea.push({to:b,d:bd,cell:cb});B.sea.push({to:a,d:bd,cell:ca})}}}
   for(let i=0;i<W*H;i++)disp[i]=reg[i]>=0?regions[reg[i]].nat:0;
   const nations=[null],natBox=[null];
-  for(let id=1;id<=NN;id++)nations.push({id,fl:MERGE.flag.get(id)||id,name:MERGE.names.get(id)||NAMES[id-1],secs:[],cells:0,gold:0,allies:new Set(),alive:false,ai:false,aiT:0,path:null,pix:null,cx:0,cy:0,share:0,color:natColor(id),lastAlly:0,human:0,pl:null,bot:false});
+  for(let id=1;id<=NN;id++)nations.push({id,fl:MG.flag.get(id)||id,name:MG.names.get(id)||NAMES[id-1],secs:[],cells:0,gold:0,allies:new Set(),alive:false,ai:false,aiT:0,path:null,pix:null,cx:0,cy:0,share:0,color:natColor(id),lastAlly:0,human:0,pl:null,bot:false});
   for(const g of regions){nations[g.nat].secs.push(g);nations[g.nat].cells+=g.wc}
   if(SCd)for(const[k,d]of Object.entries(SCd.nat)){const sl=idOf.get(d.host||k),n=sl&&nations[sl];if(!n)continue;n.name=d.name||k;if(d.fl){const f=NAMES.indexOf(d.fl)+1;if(f)n.fl=f}}
   { // cores: coloração de grafo em espaço perceptual (Lab): países próximos recebem cores bem distintas, mesmo sem fazer fronteira
@@ -182,7 +188,8 @@ export function genWorld(seed,wl=2,sc=''){ // wl = layout dos setores: 1 = Rúss
       if(g.mod===3){if(lon>60)d*=.3;if(lon>105)d*=.45}
       if(g.mod===5&&lat>52)d*=.3; if(g.mod===8&&lat>-30&&lat<-12&&lon>128&&lon<142)d*=.5;
       if(g.coastal)d*=1.35;if(g.cap)d*=3;return d};
-    const P={160:.005,1:335,2:5.2,3:144,4:68,5:39,6:29,7:1410,8:26,9:19.5,10:215,11:.057,12:5.5,13:1420,14:275,15:46,16:19.5,17:128,18:60,19:124,20:45,21:48,22:6,23:3.4,24:36,25:89,26:22,27:10.3,28:34,29:37,30:46,31:6.8,32:235,33:52,34:26,35:10.5,36:33,37:123,38:18,39:35,40:54,41:2.6,42:12,43:28,44:10,45:4.7,46:115,47:35,48:17,49:41,50:38,51:34,52:59,53:71,54:85,55:65,56:112,57:20,58:224,59:5.6,60:5.5,61:99,62:6.5,63:67,64:18,65:30,66:11,67:28,68:2.6,69:55,70:44,71:34,72:4.6,73:84,74:6.8,75:102,76:7.5,77:.7,78:10.4,79:38,80:.6,81:16,82:9.2,83:23,84:7,85:19,86:14,87:28,88:4.5,89:.8,90:2.4,91:11,92:.38,93:10,94:26,95:22,96:30,97:48,98:.29,99:12,100:34,101:18,102:52,103:172,104:3.4,105:20,106:6,107:17,108:6,109:16,110:5.9,111:18,112:13,113:11.7,114:9.6,115:21,116:6.5,117:19,118:1.9,119:5.3,120:5.1,121:.6,122:3.7,123:9.4,124:10.5,125:18,126:14,127:2.8,128:4.4,129:1.4,130:23.5,131:2.6,132:4,134:5.4,136:8.4,138:22,139:22,140:1.7,145:.78,146:2.1,148:2.3,150:1.3,154:25,157:4.3};
+    const P={160:.005,1:335,2:5.2,3:144,4:68,5:39,6:29,7:1410,8:26,9:19.5,10:215,11:.057,12:5.5,13:1420,14:275,15:46,16:19.5,17:128,18:60,19:124,20:45,21:48,22:6,23:3.4,24:36,25:89,26:22,27:10.3,28:34,29:37,30:46,31:6.8,32:235,33:52,34:26,35:10.5,36:33,37:123,38:18,39:35,40:54,41:2.6,42:12,43:28,44:10,45:4.7,46:115,47:35,48:17,49:41,50:38,51:34,52:59,53:71,54:85,55:65,56:112,57:20,58:224,59:5.6,60:5.5,61:99,62:6.5,63:67,64:18,65:30,66:11,67:28,68:2.6,69:55,70:44,71:34,72:4.6,73:84,74:6.8,75:102,76:7.5,77:.7,78:10.4,79:38,80:.6,81:16,82:9.2,83:23,84:7,85:19,86:14,87:28,88:4.5,89:.8,90:2.4,91:11,92:.38,93:10,94:26,95:22,96:30,97:48,98:.29,99:12,100:34,101:18,102:52,103:172,104:3.4,105:20,106:6,107:17,108:6,109:16,110:5.9,111:18,112:13,113:11.7,114:9.6,115:21,116:6.5,117:19,118:1.9,119:5.3,120:5.1,121:.6,122:3.7,123:9.4,124:10.5,125:18,126:14,127:2.8,128:4.4,129:1.4,130:23.5,131:2.6,132:4,134:5.4,136:8.4,138:22,139:22,140:1.7,145:.78,146:2.1,148:2.3,150:1.3,154:25,157:4.3,161:1.26,162:0.4,163:0.54,164:0.67,165:0.04,166:0.034,167:0.039,168:0.08,169:0.001,170:5.4,171:2.9,172:1.5,173:5.4,174:0.45,175:5.9,176:0.52,177:2.7,178:1.2,179:1.26,180:0.85,181:0.1,182:0.23,183:0.6,184:0.41,185:2.8,186:1.5,187:0.12,188:0.1,189:0.28,190:0.18,191:0.07,192:0.1,193:0.05,194:0.93,195:0.13,196:0.04,197:0.1,198:0.22,199:0.011,200:0.012,201:0.115,202:0.33,203:0.018};
+    if(!SCd)Object.assign(P,{6:17.5,142:11.5,111:9.1,137:8.9,106:3.9,149:2.1,126:6.9,159:1.8,147:2.9,151:2.4,132:3.4,155:.6,112:10,141:3,117:10,143:9,139:11,144:11,125:17.6,153:.4,88:3.5,158:1,109:10,156:6,113:6.6,133:5.1,115:12.6,135:8.4,154:12.6,152:12.4}); // mundo atual: as nações antes fundidas ganham a população própria (a soma de cada par/grupo continua igual à de antes)
     if(SCd&&SCd.popf)for(const id of Object.keys(P))P[id]*=SCd.popf; // mundo inteiro: países sem população própria usam a atual reduzida pelo fator da época
     if(SCd)for(const[nm,v]of Object.entries(SCd.pop)){const id=idOf.get(nm);if(id)P[id]=v}
     const tot=new Map(),dd=new Map();for(const g of regions){const w=g.cells.length*dens(g);dd.set(g,w);tot.set(g.mod,(tot.get(g.mod)||0)+w)}
