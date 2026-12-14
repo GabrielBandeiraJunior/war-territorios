@@ -18,7 +18,7 @@ const NAP_W={...C('Espanha','México','Guatemala','Honduras','Nicarágua','Costa
   ...C('Império Otomano','Albânia','Macedônia do Norte','Montenegro','Kosovo','Israel'),...C('Canatos da Ásia Central','Quirguistão','Tajiquistão'),
   'Haiti':'França','Senegal':'França','Suriname':'República Batava','Gronelândia':'Dinamarca-Noruega','Eslovênia':'Áustria','Armênia':'Pérsia','Eritreia':'Etiópia',
   'Estados Unidos':[[[54,90,-180,-130],'Império Russo'],[[18,23,-161,-154],'Havaí'],[[17,19,-68,-64],'Espanha'],[[24,31.5,-88,-79],'Espanha'],[[0,90,-90,-60],'Estados Unidos'],'Espanha'],
-  'Austrália':[[[-36,-28,148,155],'Reino Unido'],'Austrália'],
+  'Austrália':[[[-37,-28,146.5,155],'Reino Unido'],'Austrália'],
   'Índia':[[/West Bengal|Bihar|Odisha|Jharkhand|Tamil Nadu|Andhra|Andaman/,'Reino Unido'],[/Karnataka/,'Mysore'],[/Maharashtra|Madhya|Gujarat|Rajasthan|Chhattisgarh|Telangana/,'Confederação Maratha'],'Império Mogol'],
   'Paquistão':[[/Punjab/,'Reino Sikh'],'Império Durrani'],
   'China':'China','Mongólia':'China','Taiwan':'China','Coreia do Norte':'Coreia do Sul','Indonésia':[[[-9,-5,105,115],'República Batava'],'Indonésia'],

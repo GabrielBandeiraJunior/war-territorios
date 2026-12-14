@@ -171,8 +171,8 @@ export function genWorld(seed,wl=2,sc=''){ // wl = layout dos setores: 1 = Rúss
       const A=cen[x],B=cen[y];if(!A[2]||!B[2])return 0;const d=Math.hypot(wdx(A[0]/A[2],B[0]/B[2]),A[1]/A[2]-B[1]/B[2]);return Math.max(0,.55*(1-d/220))};
     const order=[];for(let id=1;id<=NN;id++)if(cen[id][2])order.push(id);order.sort((x,y)=>nb[y].size-nb[x].size||cen[y][2]-cen[x][2]||x-y);
     const col=new Array(NN+1).fill(-1),use=new Array(PAL.length).fill(0),done=[];
-    for(const id of order){let best=0,bs=-1e9;
-      for(let k=0;k<PAL.length;k++){let m=1e9;for(const o of done){const w=prox(id,o);if(w<=0)continue;const d=dE(PAL[k].lab,PAL[col[o]].lab)/w;if(d<m)m=d}
+    for(const id of order){let best=0,bs=-1e9;const nbc=new Set();for(const o of done)if(nb[id].has(o))nbc.add(col[o]); // vizinhos diretos nunca repetem a cor
+      for(let k=0;k<PAL.length;k++){if(nbc.has(k))continue;let m=1e9;for(const o of done){const w=prox(id,o);if(w<=0)continue;const d=dE(PAL[k].lab,PAL[col[o]].lab)/w;if(d<m)m=d}
         const sc=Math.min(m,400)-use[k]*3;if(sc>bs){bs=sc;best=k}}
       col[id]=best;use[best]++;done.push(id);const p=PAL[best];nations[id].color=`hsl(${p.h},${p.sa}%,${p.l}%)`}
     {} // Antártica: gelo neutro (não compete em cor com o resto do mapa)

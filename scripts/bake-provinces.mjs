@@ -1,11 +1,12 @@
-// Refaz os setores de alguns países para que haja EXATAMENTE uma divisão real (estado/província/região) por setor.
-// Uso: node scripts/bake-provinces.mjs <ne_10m_admin_1_states_provinces.geojson>   (Natural Earth, domínio público)
+﻿// Refaz os setores de alguns países para que haja EXATAMENTE uma divisão real (estado/província/região) por setor.
+// Uso: node scripts/bake-provinces.mjs <ne_10m_admin_1_states_provinces.geojson> [país ...]   (Natural Earth, domínio público)
 // Só mexe na atribuição célula -> setor (RREG/RNAT/RNAME/RCAP em public/data.js) dos países listados; as células de cada país não mudam.
 // Unidades sem nenhuma célula (cidades minúsculas) tomam a célula mais próxima de um setor vizinho que tenha 2 ou mais.
 import fs from 'node:fs';
 const W=720,H=348;
 // [país no jogo, admin do Natural Earth, capital lat, capital lon]
-const LIST=[['Gronelândia','Greenland',64.18,-51.72],['Cazaquistão','Kazakhstan',51.17,71.43],['Rússia','Russia',55.75,37.62],['Bolívia','Bolivia',-16.5,-68.15],['Turcomenistão','Turkmenistan',37.95,58.38],['Argentina','Argentina',-34.6,-58.4],['Zâmbia','Zambia',-15.4,28.3]];
+const LIST=[['Gronelândia','Greenland',64.18,-51.72],['Cazaquistão','Kazakhstan',51.17,71.43],['Rússia','Russia',55.75,37.62],['Bolívia','Bolivia',-16.5,-68.15],['Turcomenistão','Turkmenistan',37.95,58.38],['Argentina','Argentina',-34.6,-58.4],['Zâmbia','Zambia',-15.4,28.3,'Lusaka'],['Canadá','Canada',45.42,-75.7],['Austrália','Australia',-35.28,149.13,'Australian Capital Territory'],['Níger','Niger',13.51,2.11],['Arábia Saudita','Saudi Arabia',24.71,46.68],['Mali','Mali',12.65,-8.0,'Bamako']];
+const ONLY=process.argv.slice(3);if(ONLY.length)for(let i=LIST.length-1;i>=0;i--)if(!ONLY.includes(LIST[i][0]))LIST.splice(i,1); // opcional: só os países citados na linha de comando
 const dataPath=new URL('../public/data.js',import.meta.url);
 const raw=fs.readFileSync(dataPath,'utf8'),crlf=raw.includes('\r\n');let data=raw.replace(/\r\n/g,'\n');
 const getC=n=>{const m=data.match(new RegExp('export const '+n+'=(.*);\\n'));if(!m)throw new Error(n);return JSON.parse(m[1])};
@@ -18,7 +19,7 @@ const gj=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
 const inRing=(r,x,y)=>{let c=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const[xi,yi]=r[i],[xj,yj]=r[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c};
 const inPoly=(p,x,y)=>{if(!inRing(p[0],x,y))return false;for(let k=1;k<p.length;k++)if(inRing(p[k],x,y))return false;return true};
 const distSeg=(px,py,ax,ay,bx,by,c)=>{const dx=(bx-ax)*c,dy=by-ay,ex=(px-ax)*c,ey=py-ay,l=dx*dx+dy*dy,t=l?Math.max(0,Math.min(1,(ex*dx+ey*dy)/l)):0;return Math.hypot(ex-t*dx,ey-t*dy)};
-for(const[pt,admin,clat,clon]of LIST){
+for(const[pt,admin,clat,clon,capUnit]of LIST){
   const nat=NAMES.indexOf(pt)+1;if(!nat)throw new Error(pt);
   const feats=gj.features.filter(f=>f.properties.admin===admin).map(f=>{const polys=f.geometry.type==='Polygon'?[f.geometry.coordinates]:f.geometry.coordinates;
     let b=[1e9,1e9,-1e9,-1e9];for(const p of polys)for(const[x,y]of p[0]){b=[Math.min(b[0],x),Math.min(b[1],y),Math.max(b[2],x),Math.max(b[3],y)]}
@@ -29,6 +30,7 @@ for(const[pt,admin,clat,clon]of LIST){
     for(let k=0;k<feats.length&&f<0;k++){const F=feats[k];if(lon<F.box[0]||lon>F.box[2]||lat<F.box[1]||lat>F.box[3])continue;for(const p of F.polys)if(inPoly(p,lon,lat)){f=k;break}}
     if(f<0){let bd=1e9;const c=Math.cos(lat*Math.PI/180);for(let k=0;k<feats.length;k++){const F=feats[k];if(lon<F.box[0]-6||lon>F.box[2]+6||lat<F.box[1]-6||lat>F.box[3]+6)continue;
       for(const p of F.polys)for(const r of p){for(let q=0;q<r.length-1;q++){const d=distSeg(lon,lat,r[q][0],r[q][1],r[q+1][0],r[q+1][1],c);if(d<bd){bd=d;f=k}}}}}
+    if(f<0){let bd=1e9;const c=Math.cos(lat*Math.PI/180);for(let k=0;k<feats.length;k++)for(const p of feats[k].polys)for(const r of p)for(let q=0;q<r.length-1;q+=1){const d=distSeg(lon,lat,r[q][0],r[q][1],r[q+1][0],r[q+1][1],c);if(d<bd){bd=d;f=k}}} // ilha longe de tudo (ex.: Heard): feição mais próxima
     own.set(i,f)}
   const cnt=new Map();for(const[,f]of own)cnt.set(f,(cnt.get(f)||0)+1);
   // unidades sem célula: ponto representativo = média dos vértices do maior polígono
@@ -45,7 +47,7 @@ for(const[pt,admin,clat,clon]of LIST){
   for(const f of used)RNAME[slot.get(f)]=feats[f].name;
   for(const i of cells)BREG[i]=slot.get(own.get(i));
   // capital: unidade que contém o ponto
-  {const x=Math.floor((clon+180)*2),y=Math.floor((84-clat)*2);let b=BREG[y*W+x];if(b<0||BNAT[b]!==nat){let bd=1e9;for(const i of cells){const d=((i%W)-x)**2+((i/W|0)-y)**2;if(d<bd){bd=d;b=BREG[i]}}}
+  {const cu=capUnit&&used.find(f=>feats[f].name===capUnit);const x=Math.floor((clon+180)*2),y=Math.floor((84-clat)*2);let b=cu!==undefined?slot.get(cu):BREG[y*W+x];if(cu===undefined&&(b<0||BNAT[b]!==nat)){let bd=1e9;for(const i of cells){const d=((i%W)-x)**2+((i/W|0)-y)**2;if(d<bd){bd=d;b=BREG[i]}}}
     cap[nat*2]=(b+1)>>8;cap[nat*2+1]=(b+1)&255}
   console.log(pt+': '+used.length+' setores (divisões reais no NE: '+feats.length+'); capital em '+RNAME[(cap[nat*2]<<8|cap[nat*2+1])-1])}
 setC('RNAT',enc(BNAT));setC('RNAME',RNAME.join('|'));setC('RCAP',enc(cap));
