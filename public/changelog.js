@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.22.1","d":"2026-12-14","t":"Celular: botões não perdem mais o toque (listas só são refeitas quando mudam)"},
 {"v":"1.22.0","d":"2026-12-14","t":"Cerco: setor sem porto rodeado por inimigos rende metade e perde tropas; modo mapa Guerra; novidades na tela; testes de celular e de cenarios"},
 {"v":"1.21.0","d":"2026-12-14","t":"Construções em coluna no canto inferior direito, com preço e dica ao passar o mouse"},
 {"v":"1.20.1","d":"2026-12-14","t":"Gráfico médio: mapa em resolução original (mais nítido) e resolução limitada por pixels da tela"},

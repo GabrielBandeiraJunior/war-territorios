@@ -1096,12 +1096,14 @@ function buildSiege(r,own){
 }
 function revertSiege(r){const s=r.siege;if(!s)return;for(let i=0;i<s.idx;i++)flip(s.order[i],r.nat);r.siege=null}
 function finishSiege(r){const s=r.siege;if(!s)return;for(let i=s.idx;i<s.order.length;i++)flip(s.order[i],s.own);r.siege=null}
+// garantia de repintura: ao terminar a conquista de um setor, refaz todas as células dele (se algum pixel ficou com a cor do antigo dono, volta para a do novo)
+function repaintReg(r){for(const c of r.cells){if(disp[c]!==r.nat)flip(c,r.nat);else if(fDisp){pixDirty.add(c);if(hiOk)hiDirty.add(c)}}markNat(r.nat);mapDirty=true;lastRender=0}
 function stepSieges(dt){
   for(const r of regions){const s=r.siege;if(!s)continue;
     const rate=Math.max(10,Math.abs(s.target-s.idx)*3)*dt*(s.conq?2:1);let mv=Math.max(1,Math.round(rate));
     if(s.idx<s.target){while(mv-->0&&s.idx<s.target)flip(s.order[s.idx++],s.own)}
     else if(s.idx>s.target){while(mv-->0&&s.idx>s.target)flip(s.order[--s.idx],r.nat)}
-    if(s.conq&&s.idx>=s.order.length)r.siege=null;
+    if(s.conq&&s.idx>=s.order.length){r.siege=null;repaintReg(r)}
     else if(!s.conq&&s.idx===0&&s.target===0)r.siege=null}
 }
 function applyReg(e,instant){
@@ -1122,7 +1124,7 @@ function applyReg(e,instant){
   r.cerco=!!(fl&(1<<30));r.att=att||0;r.armies=arm;r.rail=!!(fl&1);r.fort=!!(fl&2);r.port=!!(fl&4);r.silo=!!(fl&8);r.aa=!!(fl&16);r.radar=!!(fl&32);r.air=!!(fl&64);r.fab=!!(fl&128);r.uni=!!(fl&256);r.dam=fl&1024?2:fl&512?1:0;r.occ=!!(fl&2048);r.revw=!!(fl&4096);r.revp=(fl>>15)&31;r.reva=!!(fl&8192);r.rebel=!!(fl&16384);r.rarm=(fl>>20)&1023;
   {const fg=arm<0;if(fg!==!!r.fg){r.fg=fg;if(fogOn&&fDisp){pixRow=0;mapDirty=true}}}
   if(nat!==r.nat){
-    if(instant){r.siege=null;setOwner(r,nat);for(const c of r.cells)flip(c,nat);return}
+    if(instant){r.siege=null;setOwner(r,nat);for(const c of r.cells)flip(c,nat);repaintReg(r);return}
     if(r.siege&&r.siege.own!==nat)revertSiege(r);
     if(!r.siege)r.siege=buildSiege(r,nat);
     r.siege.conq=true;r.siege.target=r.siege.order.length;
@@ -1357,13 +1359,14 @@ $('#ntf').onclick=()=>{const p=$('#ntfp');p.classList.toggle('on');if(p.classLis
 $('#secinfo').onclick=e=>{if(document.body.classList.contains('tmv')&&!e.target.closest('button,select'))$('#secinfo').classList.toggle('open')};
 // gaveta de ações (celular): lista rolável de recrutar/construir, montada a partir dos botões do setor
 function actFill(){const dr=$('#actdrawer');if(!dr.classList.contains('on'))return;if(document.activeElement&&document.activeElement.closest&&document.activeElement.closest('#actlist'))return;
-  const L=$('#actlist'),bb=$('#bbuild'),st0=L.scrollTop;L.innerHTML='';requestAnimationFrame(()=>{L.scrollTop=st0});const rc=bb.querySelector('[data-rc]'),bs=[...bb.querySelectorAll('[data-b]')];
-  if(!rc&&!bs.length){L.innerHTML='<div class="muted" style="font-size:12px">'+(bb.textContent.trim()||'Selecione um setor seu para construir ou recrutar')+'</div>';return}
+  const L0=$('#actlist'),L=document.createElement('div'),bb=$('#bbuild'),st0=L0.scrollTop,fin=()=>{const sg=(inspectReg?inspectReg.id:'')+'|'+((bb.querySelector('#rcsel')||{}).value)+'|'+L.innerHTML;if(L0._h===sg)return;L0._h=sg;L0.replaceChildren(...L.childNodes);requestAnimationFrame(()=>{L0.scrollTop=st0})}; // só troca a lista se mudou (recriar a cada 0,5 s perdia o toque)
+  const rc=bb.querySelector('[data-rc]'),bs=[...bb.querySelectorAll('[data-b]')];
+  if(!rc&&!bs.length){L.innerHTML='<div class="muted" style="font-size:12px">'+(bb.textContent.trim()||'Selecione um setor seu para construir ou recrutar')+'</div>';fin();return}
   const hd=bb.querySelector('.st');if(hd){const h=document.createElement('div');h.className='muted';h.style.fontSize='12px';h.textContent=hd.textContent;L.appendChild(h)}
   if(rc){const row=document.createElement('div');row.className='rcrow';const sel=document.createElement('select'),o=bb.querySelector('#rcsel');if(o){sel.innerHTML=o.innerHTML;sel.value=o.value;sel.onchange=()=>{o.value=sel.value;o.onchange&&o.onchange()}}
     const b=document.createElement('button');b.className='actit';b.disabled=rc.disabled;b.innerHTML='<b>👥 Recrutar</b><small>'+(rc.title||'').replace(/ — faltam.*/,'').split(/[;(]/)[0].trim()+(rc.classList.contains('poor')?' — '+(rc.title.match(/faltam.*/)||[''])[0]:'')+'</small>';b.onclick=()=>rc.click();row.appendChild(sel);row.appendChild(b);L.appendChild(row)}
   for(const x of bs){const b=document.createElement('button');b.className='actit alt'+(x.classList.contains('poor')?' poor':'');b.disabled=x.disabled;const nm=x.textContent.replace(/\s+/g,' ').trim(),tt=(x.title||'').replace(/^[^:.—]*[:.]\s*/,''),fa=(x.title.match(/faltam \d+ de ouro/)||[''])[0];
-    b.innerHTML='<b>'+(x.querySelector('img')?x.querySelector('img').outerHTML+' ':'')+nm+'</b><small>'+tt.replace(/ — faltam.*/,'')+(fa?' · '+fa:'')+'</small>';b.onclick=()=>{x.click();$('#actdrawer').classList.remove('on')};L.appendChild(b)}}
+    b.innerHTML='<b>'+(x.querySelector('img')?x.querySelector('img').outerHTML+' ':'')+nm+'</b><small>'+tt.replace(/ — faltam.*/,'')+(fa?' · '+fa:'')+'</small>';b.onclick=()=>{x.click();$('#actdrawer').classList.remove('on')};L.appendChild(b)}fin()}
 /* dica (hover) dos botões de construir: nome + preço + o que faz; funciona também nos botões desabilitados (sem ouro) */
 const bbTip=$('#bbtip');let bbCur='';
 function bbBtns(){return[...$('#bbuild').querySelectorAll('[data-b],[data-rc]')]}
@@ -1416,7 +1419,7 @@ $('#mvx').onclick=$('#mvx2').onclick=()=>{mvReset();updMv()};
 $('#mvok').onclick=()=>{if(MV.from&&MV.to)sendTroops(MV.from,MV.to,pct);const f=MV.from;mvReset();selReg=f;updSector();updMv()};
 function updSector(){
   if(document.activeElement&&document.activeElement.id==='rcsel')return; // não recria a barra com a lista aberta
-  const r=inspectReg,el=$('#secbody');if(!r){el.innerHTML='<div class="muted">Nenhum setor selecionado. Clique num setor para ver os detalhes.</div>';$('#bbuild').innerHTML='<span class="hint">Selecione um setor seu para construir ou recrutar</span>';return}
+  const r=inspectReg,el=$('#secbody');if(!r){el._h=null;$('#bbuild')._h=null;el.innerHTML='<div class="muted">Nenhum setor selecionado. Clique num setor para ver os detalhes.</div>';$('#bbuild').innerHTML='<span class="hint">Selecione um setor seu para construir ou recrutar</span>';return}
   let bh='';
   const n=nations[r.nat],mine=r.nat===humanNat;
   let h=`<div class="t">${mine&&!r.rebel&&r.revp>0?(()=>{const rk=r.revp*5,c=rk>=80?'#ff5a4a':rk>=50?'#ffb03a':rk>=25?'#ffe27a':'#8fe3a0';return `<span class="stb" title="Estabilidade do setor (100% = sem agitação; em 0% o setor se revolta)" style="color:${c};border-color:${c}">🕊${100-rk}%</span>`})():''}<span class="dot" style="background:${n.color}"></span>${n.name} · ${rn(r)}${n.pl?` · 👤 ${n.pl}`:n.bot?' · 🤖':''}</div>
@@ -1442,33 +1445,37 @@ function updSector(){
     <div class="row"><button data-b="silo" ${r.silo||g<COST.silo?'disabled':''} title="Silo ${COST.silo}. Lança mísseis que destroem construções (alcance ${tkR(humanNat,'m')})">${iconImg('silo',15)}<span class="n"> Silo</span> ${COST.silo}</button>${myTk.a>0||r.aa?`<button data-b="aa" ${r.aa||g<COST.aa?'disabled':''} title="Antiaéreo ${COST.aa}. Abate mísseis contra setores seus e aliados num raio de ${tkR(humanNat,'a')}">${iconImg('aa',15)}<span class="n"> Antiaéreo</span> ${COST.aa}</button>`:''}${myTk.r>0||r.radar?`<button data-b="radar" ${r.radar||g<COST.radar?'disabled':''} title="Radar ${COST.radar}. Revela setores inimigos num raio de ${tkR(humanNat,'r')} (útil com névoa de guerra)">${iconImg('radar',15)}<span class="n"> Radar</span> ${COST.radar}</button>`:''}<button data-b="air" ${r.air||g<COST.air?'disabled':''} title="Aeroporto ${COST.air}. Lança bombardeiros e aviões espiões (alcance ${AIR.R})">${iconImg('air',15)}<span class="n"> Aeroporto</span> ${COST.air}</button></div>
     <div class="row"><button data-b="fab" ${r.fab||g<COST.fab?'disabled':''} title="Fábrica estatal ${COST.fab}: -15% no custo de recrutar e -12% nos mísseis/aviões (até 3 fábricas). Alvo prioritário de bombas!">${iconImg('fab',15)}<span class="n"> Fábrica</span> ${COST.fab}</button><button data-b="uni" ${r.uni||g<COST.uni?'disabled':''} title="Universidade ${COST.uni}: gera pontos de pesquisa para a árvore de tecnologia (🎓 no canto)">${iconImg('uni',15)}<span class="n"> Universidade</span> ${COST.uni}</button></div>
     <div style="font-size:11px;color:#7c93ad;margin-top:6px">Trilho: +50% tropas e envio instantâneo entre setores ligados. Fortaleza: defesa +1 e mais tropas. Porto: ouro e alcance marítimo.</div>`}
-  el.innerHTML=h;
-  const bb=$('#bbuild');bb.innerHTML=bh?(selAll().length>1?`<span class="hint" style="color:#9fd0ff">⛶ ${selAll().length} setores · </span>`+bh:bh):'<span class="hint">Selecione um setor seu para construir ou recrutar</span>';
-  if(BAN.size){bb.querySelectorAll('[data-b]').forEach(b=>{if(BAN.has(b.dataset.b))b.remove()});bb.querySelectorAll('.row').forEach(x=>{if(!x.children.length)x.remove()});eraText(bb)}
-  if(mine){const gg=Math.floor(myGold);bb.querySelectorAll('[data-b],[data-rc]').forEach(b=>{const c=b.dataset.b?COST[b.dataset.b]:Math.ceil(recN(r)*recG());if(!b.disabled||gg>=c)return;const done=b.textContent.includes('✔');b.classList.add('poor');b.style.setProperty('--p',Math.max(0,Math.min(100,gg/c*100))+'%');b.title+=` — faltam ${c-gg} de ouro`})}
-  bb.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>build(r,b.dataset.b));
+  // só refaz o DOM quando algo mudou: recriar os botões a cada 0,25 s fazia o toque/clique se perder (no celular era preciso tocar várias vezes)
+  const bbHtml=bh?(selAll().length>1?`<span class="hint" style="color:#9fd0ff">⛶ ${selAll().length} setores · </span>`+bh:bh):'<span class="hint">Selecione um setor seu para construir ou recrutar</span>',sigS=r.id+'|'+h,sigB=r.id+'|'+bbHtml+'|'+BAN.size+'|'+curSc,bb=$('#bbuild');
+  if(el._h!==sigS){el._h=sigS;el.innerHTML=h;
+    el.querySelectorAll('[data-pac]').forEach(b=>b.onclick=()=>send({t:'pacify',r:r.id}));
+    el.querySelectorAll('[data-recon]').forEach(b=>b.onclick=()=>send({t:'recon',r:r.id}));
+    el.querySelectorAll('[data-ms]').forEach(b=>b.onclick=()=>send({t:'missile',r:r.id}));
+    el.querySelectorAll('[data-air]').forEach(b=>b.onclick=()=>send({t:'air',r:r.id,k:b.dataset.air}));
+    el.querySelectorAll('[data-take]').forEach(b=>b.onclick=()=>send({t:'pick',nat:+b.dataset.take}))}
+  if(bb._h!==sigB){bb._h=sigB;bb.innerHTML=bbHtml;
+    if(BAN.size){bb.querySelectorAll('[data-b]').forEach(b=>{if(BAN.has(b.dataset.b))b.remove()});bb.querySelectorAll('.row').forEach(x=>{if(!x.children.length)x.remove()});eraText(bb)}
+    bb.querySelectorAll('[data-b],[data-rc]').forEach(b=>b.dataset.t0=b.title||'');
+    bb.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>build(r,b.dataset.b));
+    bb.querySelectorAll('[data-rc]').forEach(b=>b.onclick=()=>recruit(r));const rs=bb.querySelector('#rcsel');if(rs)rs.onchange=()=>{recSel=+rs.value;try{localStorage.setItem('war_recn',recSel)}catch{}rs.blur();updSector()}}
+  if(mine){const gg=Math.floor(myGold);bb.querySelectorAll('[data-b],[data-rc]').forEach(b=>{const c=b.dataset.b?COST[b.dataset.b]:Math.ceil(recN(r)*recG()),poor=b.disabled&&gg<c;b.classList.toggle('poor',poor);if(poor){b.style.setProperty('--p',Math.max(0,Math.min(100,gg/c*100))+'%');b.title=(b.dataset.t0||'')+` — faltam ${c-gg} de ouro`}else{b.style.removeProperty('--p');b.title=b.dataset.t0||''}})}
   bbTipRefresh();
-  bb.querySelectorAll('[data-rc]').forEach(b=>b.onclick=()=>recruit(r));const rs=bb.querySelector('#rcsel');if(rs)rs.onchange=()=>{recSel=+rs.value;try{localStorage.setItem('war_recn',recSel)}catch{}rs.blur();updSector()};
-  el.querySelectorAll('[data-pac]').forEach(b=>b.onclick=()=>send({t:'pacify',r:r.id}));
-  el.querySelectorAll('[data-recon]').forEach(b=>b.onclick=()=>send({t:'recon',r:r.id}));
-  el.querySelectorAll('[data-ms]').forEach(b=>b.onclick=()=>send({t:'missile',r:r.id}));
-  el.querySelectorAll('[data-air]').forEach(b=>b.onclick=()=>send({t:'air',r:r.id,k:b.dataset.air}));
-  el.querySelectorAll('[data-take]').forEach(b=>b.onclick=()=>send({t:'pick',nat:+b.dataset.take}));
 }
 const allyWarn=new Set();
 function updRank(){sampleHist();renderPlayers();specUpd();
   {const me=humanNat?nations[humanNat]:null,al=me?nations.filter(n=>n&&n.id!==humanNat&&allied(n.id,humanNat)&&n.secs.length).sort((x,y)=>y.cells-x.cells):[];
     $('#allies').style.display=al.length?'':'none';
-    $('#allybody').innerHTML=al.map(n=>{const left=Math.max(0,Math.ceil((allyExp.get(akey(n.id,humanNat))||0)-gt));const pc=Math.min(100,left/600*100),low=left<60;if(low&&!allyWarn.has(n.id)){allyWarn.add(n.id);toast(`⏳ Aliança com <b>${n.name}</b> termina em menos de 1 minuto`)}if(!low)allyWarn.delete(n.id);return `<div class="rk al ${low?'low':''}" data-n="${n.id}"><i style="background:${n.color}"></i><span>${n.name}${n.pl?` 👤${n.pl}`:''} 🤝</span><b>${(n.cells/totalLand*100).toFixed(1)}%</b><small>${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}</small><u style="width:${pc}%"></u></div>`}).join('');
-    $('#allybody').querySelectorAll('.rk').forEach(d=>d.onclick=()=>{const n=nations[+d.dataset.n];if(n.secs.length)focusCore(n.id)})}
+    const alH=al.map(n=>{const left=Math.max(0,Math.ceil((allyExp.get(akey(n.id,humanNat))||0)-gt));const pc=Math.min(100,left/600*100),low=left<60;if(low&&!allyWarn.has(n.id)){allyWarn.add(n.id);toast(`⏳ Aliança com <b>${n.name}</b> termina em menos de 1 minuto`)}if(!low)allyWarn.delete(n.id);return `<div class="rk al ${low?'low':''}" data-n="${n.id}"><i style="background:${n.color}"></i><span>${n.name}${n.pl?` 👤${n.pl}`:''} 🤝</span><b>${(n.cells/totalLand*100).toFixed(1)}%</b><small>${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}</small><u style="width:${pc}%"></u></div>`}).join('');const alB=$('#allybody');if(alB._h!==alH){alB._h=alH;alB.innerHTML=alH;
+    alB.querySelectorAll('.rk').forEach(d=>d.onclick=()=>{const n=nations[+d.dataset.n];if(n.secs.length)focusCore(n.id)})}}
   const list=nations.filter(n=>n&&n.secs.length).sort((a,b)=>b.cells-a.cells);
   const top=list.slice(0,9);const me2=humanNat?nations[humanNat]:null;if(me2&&me2.secs.length&&!top.includes(me2))top.push(me2);
-  $('#rankbody').innerHTML=top.map(n=>{const al=humanNat&&allied(n.id,humanNat)&&n.id!==humanNat;
+  const rkH=top.map(n=>{const al=humanNat&&allied(n.id,humanNat)&&n.id!==humanNat;
     const left=al?Math.max(0,Math.ceil((allyExp.get(akey(n.id,humanNat))||0)-gt)):0,mm=String(Math.floor(left/60)),ss=String(left%60).padStart(2,'0');
     const btn=humanNat&&n.id!==humanNat?(al?`<button class="alt" disabled title="Aliança não pode ser rompida">${mm}:${ss}</button>`:`<button class="alt" data-a="${n.id}">Aliar</button>`):'';
-    return `<div class="rk ${n.id===humanNat?'me':''}" data-n="${n.id}">${flagImg(n.id)}<span>${n.name}${n.pl?` 👤${n.pl}`:''}${al?' 🤝':humanNat&&n.id!==humanNat&&peaceC(n.id,humanNat)?' 🕊':''}</span><b>${(n.cells/totalLand*100).toFixed(1)}%</b>${btn}</div>`}).join('');
-  $('#rankbody').querySelectorAll('.rk').forEach(d=>d.onclick=e=>{if(e.target.dataset.a)return;const n=nations[+d.dataset.n];if(n.secs.length)focusCore(n.id)});
-  $('#rankbody').querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const id=+b.dataset.a;if(!allied(id,humanNat))send({t:'prop',to:id})});
+    return `<div class="rk ${n.id===humanNat?'me':''}" data-n="${n.id}">${flagImg(n.id)}<span>${n.name}${n.pl?` 👤${n.pl}`:''}${al?' 🤝':humanNat&&n.id!==humanNat&&peaceC(n.id,humanNat)?' 🕊':''}</span><b>${(n.cells/totalLand*100).toFixed(1)}%</b>${btn}</div>`}).join(''),rkB=$('#rankbody');
+  if(rkB._h!==rkH){rkB._h=rkH;rkB.innerHTML=rkH; // sem recriar a cada 0,25 s (o toque no botão Aliar se perdia)
+  rkB.querySelectorAll('.rk').forEach(d=>d.onclick=e=>{if(e.target.dataset.a)return;const n=nations[+d.dataset.n];if(n.secs.length)focusCore(n.id)});
+  rkB.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const id=+b.dataset.a;if(!allied(id,humanNat))send({t:'prop',to:id})})}
 }
 /* ---------- menu de nação (botão direito) e trocas ---------- */
 const cmenu=document.createElement('div');cmenu.id='ctxmenu';document.body.appendChild(cmenu);
