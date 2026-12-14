@@ -1352,6 +1352,24 @@ function actFill(){const dr=$('#actdrawer');if(!dr.classList.contains('on'))retu
     const b=document.createElement('button');b.className='actit';b.disabled=rc.disabled;b.innerHTML='<b>👥 Recrutar</b><small>'+(rc.title||'').replace(/ — faltam.*/,'').split(/[;(]/)[0].trim()+(rc.classList.contains('poor')?' — '+(rc.title.match(/faltam.*/)||[''])[0]:'')+'</small>';b.onclick=()=>rc.click();row.appendChild(sel);row.appendChild(b);L.appendChild(row)}
   for(const x of bs){const b=document.createElement('button');b.className='actit alt'+(x.classList.contains('poor')?' poor':'');b.disabled=x.disabled;const nm=x.textContent.replace(/\s+/g,' ').trim(),tt=(x.title||'').replace(/^[^:.—]*[:.]\s*/,''),fa=(x.title.match(/faltam \d+ de ouro/)||[''])[0];
     b.innerHTML='<b>'+(x.querySelector('img')?x.querySelector('img').outerHTML+' ':'')+nm+'</b><small>'+tt.replace(/ — faltam.*/,'')+(fa?' · '+fa:'')+'</small>';b.onclick=()=>{x.click();$('#actdrawer').classList.remove('on')};L.appendChild(b)}}
+/* dica (hover) dos botões de construir: nome + preço + o que faz; funciona também nos botões desabilitados (sem ouro) */
+const bbTip=$('#bbtip');let bbCur='';
+function bbBtns(){return[...$('#bbuild').querySelectorAll('[data-b],[data-rc]')]}
+function bbKey(b){return b.dataset.b||'rc'}
+function bbShow(b){
+  if(!b||document.body.classList.contains('tmv')){bbTip.style.display='none';bbCur='';return}
+  if(b.title){b.dataset.tip=b.title;b.removeAttribute('title')}
+  const t=b.dataset.tip||'',m=t.match(/^(.*?)( — faltam [^]*)?$/),main=m?m[1]:t,need=m&&m[2]?m[2].replace(/^ — /,''):'',h=main.match(/^([^:.]*?)[:.]\s+([^]*)$/),nm=h?h[1]:'',ds=h?h[2]:main;
+  bbTip.innerHTML=(nm?'<b>'+nm+'</b>':'')+ds+(need?'<span class="need">'+need+'</span>':'');bbCur=bbKey(b);
+  bbTip.style.display='block';const r=b.getBoundingClientRect(),pr=$('#bbuild').getBoundingClientRect(),th=bbTip.offsetHeight;
+  bbTip.style.top=Math.max(8,Math.min(innerHeight-th-8,r.top+r.height/2-th/2))+'px';
+  if(pr.left>innerWidth/2){bbTip.style.left='auto';bbTip.style.right=(innerWidth-pr.left+8)+'px'}else{bbTip.style.right='auto';bbTip.style.left=(pr.right+8)+'px'}}
+function bbTipRefresh(){ // a lista é refeita a cada atualização: tira o title nativo dos novos botões e atualiza a dica aberta
+  if(document.body.classList.contains('tmv'))return;
+  const L=bbBtns();for(const b of L)if(b.title){b.dataset.tip=b.title;b.removeAttribute('title')}
+  if(bbCur&&bbTip.style.display==='block'){const b=L.find(x=>bbKey(x)===bbCur);b?bbShow(b):bbShow(null)}}
+$('#bbuild').addEventListener('mousemove',e=>{const b=bbBtns().find(x=>{const r=x.getBoundingClientRect();return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom});bbShow(b||null)});
+$('#bbuild').addEventListener('mouseleave',()=>bbShow(null));
 $('#actbtn').onclick=()=>{$('#actdrawer').classList.toggle('on');actFill()};$('#actx').onclick=()=>$('#actdrawer').classList.remove('on');
 setInterval(actFill,500);
 /* ===== sandbox (modo de teste): só o anfitrião controla ===== */
@@ -1416,6 +1434,7 @@ function updSector(){
   if(BAN.size){bb.querySelectorAll('[data-b]').forEach(b=>{if(BAN.has(b.dataset.b))b.remove()});bb.querySelectorAll('.row').forEach(x=>{if(!x.children.length)x.remove()});eraText(bb)}
   if(mine){const gg=Math.floor(myGold);bb.querySelectorAll('[data-b],[data-rc]').forEach(b=>{const c=b.dataset.b?COST[b.dataset.b]:Math.ceil(recN(r)*recG());if(!b.disabled||gg>=c)return;const done=b.textContent.includes('✔');b.classList.add('poor');b.style.setProperty('--p',Math.max(0,Math.min(100,gg/c*100))+'%');b.title+=` — faltam ${c-gg} de ouro`})}
   bb.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>build(r,b.dataset.b));
+  bbTipRefresh();
   bb.querySelectorAll('[data-rc]').forEach(b=>b.onclick=()=>recruit(r));const rs=bb.querySelector('#rcsel');if(rs)rs.onchange=()=>{recSel=+rs.value;try{localStorage.setItem('war_recn',recSel)}catch{}rs.blur();updSector()};
   el.querySelectorAll('[data-pac]').forEach(b=>b.onclick=()=>send({t:'pacify',r:r.id}));
   el.querySelectorAll('[data-recon]').forEach(b=>b.onclick=()=>send({t:'recon',r:r.id}));

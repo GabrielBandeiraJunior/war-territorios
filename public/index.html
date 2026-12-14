@@ -64,8 +64,8 @@ body.tt-atlas.playing #atlasframe{display:block}
 body.tt-atlas .panel{background:rgba(40,30,23,.97);border-color:#8a7556}body.tt-atlas #hud b,body.tt-atlas #bbar b{color:#f1e3bd}
 #bbar{position:absolute;left:10px;right:310px;bottom:10px;display:none;align-items:center;gap:8px;z-index:6;padding:7px 10px;overflow-x:auto;white-space:nowrap}
 #bbar .st{font-size:14px;color:#9db4cd;flex:none}#bbar b{color:#fff}#bbar button{padding:5px 7px;font-size:12.5px;flex:none}
-.bsep{width:1px;align-self:stretch;background:#2b4a6c;flex:none}
-#bbuild{display:flex;gap:6px;align-items:center}#bbuild .row{display:contents}#bbuild div[style*="font-size:11px"]{display:none}#bbuild .hint{display:inline;color:#98aec6;font-size:12px}
+.bsep{width:1px;align-self:stretch;background:#2b4a6c;flex:none}body:not(.tmv) .bsep{display:none}
+#bbuild{position:absolute;right:10px;bottom:10px;z-index:6;display:none;flex-direction:column;align-items:stretch;gap:5px;width:216px;max-height:calc(100vh - 400px);overflow-y:auto;padding:8px 8px 9px;white-space:nowrap}body.playing #bbuild{display:flex}#bbuild .row{display:contents}#bbuild .st{font-size:12.5px;color:#9db4cd;padding:0 2px 3px;border-bottom:1px solid #2b4a6c;margin-bottom:1px}#bbuild button{display:flex;align-items:center;gap:7px;width:100%;text-align:left;padding:6px 9px;font-size:13px;min-height:32px}#bbuild button .n{display:inline;flex:1;min-width:0}#bbuild button:disabled{pointer-events:none}#bbuild select{width:100%;font-size:12.5px}#bbuild .hint{white-space:normal;line-height:1.3}#bbtip{position:fixed;z-index:40;display:none;max-width:270px;padding:8px 11px;border-radius:9px;font-size:12.5px;line-height:1.38;color:#dbe8f6;pointer-events:none;white-space:normal}#bbtip b{color:#ffd84a;display:block;margin-bottom:2px;font-size:13px}#bbtip .need{display:block;margin-top:4px;color:#ff9a8a}body.lay-esp #bbuild{right:auto;left:10px}#bbuild div[style*="font-size:11px"]{display:none}#bbuild .hint{display:inline;color:#98aec6;font-size:12px}
 body.playing #tools{bottom:66px}body.playing #mini{bottom:112px}body.playing #chatbox,body.playing #gearbox{bottom:112px}body.playing #toasts{bottom:70px}
 @media(max-width:760px){#bbar{right:10px;bottom:calc(10px + env(safe-area-inset-bottom))}body.playing #tools{bottom:calc(66px + env(safe-area-inset-bottom))}
  body.playing #toasts{top:calc(60px + env(safe-area-inset-top))!important;bottom:auto!important}} /* avisos no topo: não cobrem a barra de botões */
@@ -513,7 +513,7 @@ body.ui-mil #rank .me,body.ui-mil #rank .rk:hover{background:rgba(95,138,58,.45)
  body.lay-esp.playing #toasts{right:auto;left:316px;align-items:flex-start}body.lay-esp #selbar{left:auto;right:12px}
  /* foco no mapa: ranking recolhido (botão Painel abre/fecha) */
  body.lay-foco #side{transform:translateX(110%);transition:transform .2s;z-index:6}body.lay-foco.sideopen #side{transform:none}
- body.lay-foco #sidebtn{display:flex}body.lay-foco #topstack{right:10px}body.lay-foco #bbar{right:10px}body.lay-foco.playing #toasts{right:12px}
+ body.lay-foco #sidebtn{display:flex}body.lay-foco #topstack{right:10px}body.lay-foco #bbar{right:236px}body.lay-foco.playing #toasts{right:12px}
 }
 
 #terleg.on{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:4px 16px;font-size:12px;align-items:center}
@@ -621,7 +621,7 @@ body.light #sitever{color:#14263a;text-shadow:0 0 2px #fff,0 0 3px #fff;-webkit-
 <div id="sendp" class="panel"><div class="seg" id="pcts"><button class="alt" data-p="10" title="Tecla 1">10%</button><button class="alt" data-p="20" title="Tecla 2">20%</button><button class="alt" data-p="30" title="Tecla 3">30%</button><button class="alt" data-p="40" title="Tecla 4">40%</button><button class="alt on" data-p="50" title="Tecla 5">50%</button><button class="alt" data-p="60" title="Tecla 6">60%</button><button class="alt" data-p="70" title="Tecla 7">70%</button><button class="alt" data-p="80" title="Tecla 8">80%</button><button class="alt" data-p="90" title="Tecla 9">90%</button><button class="alt" data-p="100" title="Tecla 0">100%</button></div><div id="sendq"><button class="alt" id="qmin" title="Mínimo">1</button><input type="range" id="sendr" min="1" max="2" value="1"><button class="alt" id="qhalf" title="Metade">½</button><button class="alt" id="qmax" title="Máximo">Máx</button></div><div id="sendn"></div><div id="mvc"><button id="mvok">✔ Confirmar</button><button id="mvx2" class="alt">✕ Cancelar</button></div></div>
 <div id="vmodes" class="panel"><button class="alt" data-vm="normal" title="Mapa normal (M alterna)">🗺 Normal</button><button class="alt" data-vm="terrain" title="Terrenos com legenda">⛰ Terrenos</button><button class="alt" data-vm="build" title="Construções">🏗 Construções</button><button class="alt" data-vm="troops" title="Crescimento das tropas">📈 Tropas</button></div>
 <div id="terleg"></div>
-<div id="bbar" class="panel"><span class="st">💰 <b id="hgold">0</b> <small id="hinc"></small></span><span class="st">⚔ <b id="htroops">0</b></span><button id="bres" class="alt" title="Pesquisa e tecnologia (Q)">🎓 Pesquisa</button><span class="bsep"></span><button id="actbtn" class="alt">⚙ Ações</button><div id="bbuild"></div></div>
+<div id="bbar" class="panel"><span class="st">💰 <b id="hgold">0</b> <small id="hinc"></small></span><span class="st">⚔ <b id="htroops">0</b></span><button id="bres" class="alt" title="Pesquisa e tecnologia (Q)">🎓 Pesquisa</button><span class="bsep"></span><button id="actbtn" class="alt">⚙ Ações</button></div><div id="bbuild" class="panel"></div><div id="bbtip" class="panel"></div>
 <div id="topstack"><div id="hud" class="panel">
   <span id="hnat"></span>
   <span class="st">Mundo <b id="hshare">0%</b> <small id="hgoal"></small></span>
