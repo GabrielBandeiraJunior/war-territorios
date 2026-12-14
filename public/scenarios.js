@@ -12,8 +12,8 @@
 // Mundo inteiro nos cenários: o país atual que não tem regra própria continua como ele mesmo (povos locais / estados independentes da época);
 // as colônias vão para a metrópole da data. Cortes ("cut") criam setores extras quando uma fronteira da época passa DENTRO de um setor atual.
 const C=(o,...cs)=>Object.fromEntries(cs.map(c=>[c,o]));
-const NAP_W={...C('Espanha','México','Guatemala','Honduras','Nicarágua','Costa Rica','El Salvador','Panamá','Belize','Cuba','Rep. Dominicana','Colômbia','Venezuela','Equador','Peru','Bolívia','Chile','Argentina','Paraguai','Uruguai','Filipinas'),
-  ...C('Portugal','Brasil','Angola','Moçambique','Guiné-Bissau','Timor-Leste'),...C('Reino Unido','Canadá','Guiana','Bangladesh','Sri Lanka','Serra Leoa'),
+const NAP_W={...C('Espanha','México','Guatemala','Honduras','Nicarágua','Costa Rica','El Salvador','Panamá','Cuba','Rep. Dominicana','Colômbia','Venezuela','Equador','Peru','Bolívia','Chile','Argentina','Paraguai','Uruguai','Filipinas'),
+  ...C('Portugal','Brasil','Angola','Moçambique','Guiné-Bissau','Timor-Leste'),...C('Reino Unido','Canadá','Guiana','Belize','Bangladesh','Sri Lanka','Serra Leoa'),
   ...C('Império Otomano','Albânia','Macedônia do Norte','Montenegro','Kosovo','Israel'),...C('Canatos da Ásia Central','Quirguistão','Tajiquistão'),
   'Haiti':'França','Senegal':'França','Suriname':'República Batava','Gronelândia':'Dinamarca-Noruega','Eslovênia':'Áustria','Armênia':'Pérsia','Eritreia':'Etiópia',
   'Estados Unidos':[[[54,90,-180,-130],'Império Russo'],[[18,23,-161,-154],'Havaí'],[[24,31.5,-88,-79],'Espanha'],[[0,90,-90,-60],'Estados Unidos'],'Espanha'],
@@ -38,7 +38,7 @@ const WW2_W={...C('Reino Unido','Índia','Paquistão','Bangladesh','Mianmar','Sr
   ...C('Itália','Eritreia','Somália','Etiópia'),...C('Bélgica','RD Congo','Ruanda','Burundi'),...C('Espanha','Saara Ocidental','Guiné Equatorial'),...C('Portugal','Angola','Moçambique','Guiné-Bissau','Timor-Leste'),
   ...C('Japão','Coreia do Norte','Coreia do Sul','Taiwan'),...C('União Soviética','Armênia','Quirguistão','Tajiquistão'),
   'Suriname':'Países Baixos','Indonésia':'Países Baixos','Filipinas':'Estados Unidos','Gronelândia':'Dinamarca','Israel':'Reino Unido','Eslovênia':'Iugoslávia','Macedônia do Norte':'Iugoslávia','Kosovo':'Iugoslávia','Montenegro':'Iugoslávia','Papua Nova Guiné':'Austrália',
-  'China':[[[40,54,118,136],'Manchukuo'],'China']};
+  'China':[[[40,54,118,136],'Manchukuo'],[/Xizang/,'Tibete'],[/^(Hebei|Jiangsu)$/,'Japão'],'China']}; // jan/1938: o Japão já ocupava Pequim-Tianjin (Hebei) e Xangai-Nanquim (Jiangsu)
 const WW2_P={'China':450,'Índia':235,'Paquistão':35,'Bangladesh':55,'Mianmar':16,'Sri Lanka':6,'Japão':71,'Coreia do Norte':9,'Coreia do Sul':15,'Taiwan':6,'Indonésia':60,'Estados Unidos':131,'Brasil':41,'México':20,'Argentina':13,'Canadá':11,'Austrália':7,'Nova Zelândia':1.6,
   'Vietnã':19,'Tailândia':15,'Filipinas':16,'Nigéria':20,'Etiópia':10,'RD Congo':10,'África do Sul':10,'Chile':5,'Peru':7,'Colômbia':9,'Venezuela':3.7,'Cuba':4.2,'Mongólia':.8};
 export const SCN={
@@ -86,7 +86,7 @@ export const SCN={
       'Lituânia':[[/Klaipedos/,'Prússia'],'Império Russo'],'Letônia':'Império Russo','Estônia':'Império Russo','Bielorrússia':'Império Russo',
       'Ucrânia':[[/L'viv/,'Áustria'],'Império Russo'],'Rússia':[[/Kaliningrad/,'Prússia'],'Império Russo'],
       'Moldávia':'Império Otomano','Romênia':[[/Bihor|Cluj|Harghita|Timis|Suceava/,'Áustria'],'Império Otomano'],
-      'Sérvia':'Império Otomano','Bósnia':'Império Otomano','Bulgária':'Império Otomano','Grécia':'Império Otomano','Turquia':'Império Otomano',
+      'Sérvia':[[/Južno/,'Áustria'],'Império Otomano'],'Bósnia':'Império Otomano','Bulgária':'Império Otomano','Grécia':'Império Otomano','Turquia':'Império Otomano',
       'Síria':'Império Otomano','Iraque':'Império Otomano','Jordânia':'Império Otomano','Kuwait':'Império Otomano',
       'Egito':'França', // o Exército do Oriente de Napoleão ocupava o Egito
       'Líbia':'Regência de Trípoli','Argélia':'Regência de Argel','Tunísia':'Regência de Túnis','Marrocos':'Marrocos',
@@ -117,6 +117,7 @@ export const SCN={
       'Império Russo':{host:'Rússia',fl:'Rússia'},
       'Império Otomano':{host:'Turquia',fl:'Turquia'},
       'Pérsia':{host:'Irã',fl:'Irã'},
+      'Tibete':{name:'Tibete',host:'Bangladesh',fl:'Butão'}, // independente de fato desde 1913
     },
     own:{...WW1_W,
       'Reino Unido':'Reino Unido','Irlanda':'Reino Unido','Egito':'Reino Unido','Kuwait':'Reino Unido',
@@ -129,7 +130,8 @@ export const SCN={
       'Bósnia':[[/Kolašin/,'Montenegro'],'Áustria-Hungria'],
       'Sérvia':[[/Južno/,'Áustria-Hungria'],[/Dibër|Berat/,'Albânia'],'Sérvia'],
       'Itália':[[/Trento/,'Áustria-Hungria'],'Itália'],
-      'Romênia':[[/Bihor|Cluj|Harghita|Timis|Suceava/,'Áustria-Hungria'],'Romênia'],'Bulgária':[[/Dobrich/,'Romênia'],'Bulgária'],'Grécia':'Grécia',
+      'Romênia':[[/Bihor|Cluj|Harghita|Timis|Suceava/,'Áustria-Hungria'],'Romênia'],'Bulgária':[[/Dobrich/,'Romênia'],'Bulgária'],'Grécia':[[/Notio Aigaio/,'Itália'],'Grécia'], // Dodecaneso italiano desde 1912
+      'China':[[/Xizang/,'Tibete'],'China'],'Quirguistão':'Império Russo','Tajiquistão':'Império Russo',
       'Turquia':'Império Otomano','Síria':'Império Otomano','Iraque':'Império Otomano','Jordânia':'Império Otomano','Arábia Saudita':'Império Otomano',
       'Rússia':[[/Kaliningrad/,'Alemanha'],'Império Russo'],'Finlândia':'Império Russo','Estônia':'Império Russo','Letônia':'Império Russo','Bielorrússia':'Império Russo','Moldávia':'Império Russo',
       'Lituânia':[[/Klaipedos/,'Alemanha'],'Império Russo'],'Ucrânia':[[/L'viv/,'Áustria-Hungria'],'Império Russo'],
@@ -173,6 +175,7 @@ export const SCN={
       'Luxemburgo':{name:'Luxemburgo',host:'Macedônia do Norte',fl:'Bélgica'},
       'Albânia':{host:'Montenegro',fl:'Albânia'}, // reino independente até abril de 1939
       'Danzig':{name:'Cidade Livre de Danzig',host:'Croácia',fl:'Alemanha'}, // Estado Livre sob a Liga das Nações
+      'Tibete':{name:'Tibete',host:'Bangladesh',fl:'Butão'}, // independente de fato (1913-1950)
       'Manchukuo':{name:'Manchukuo (Estado fantoche japonês)',host:'Coreia do Norte',fl:'Japão'},
     },
     own:{...WW2_W,
