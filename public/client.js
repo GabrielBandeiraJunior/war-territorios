@@ -6799,20 +6799,21 @@ function setPaused(v) {
 const VOTE = {el: null, mine: 0, hide: 0};
 {
   const st = document.createElement('style');
-  st.textContent = `#csvote{position:fixed;left:0;top:34%;z-index:99999;width:min(300px,80vw);padding:7px 10px 8px 12px;color:#fff;font:500 14px 'Segoe UI',Arial,sans-serif;background:rgba(32,33,36,.86);transform:translateX(-105%);transition:transform .3s ease-out;user-select:none;-webkit-user-select:none}
+  st.textContent = `#csvote{position:fixed;left:0;top:34%;z-index:99999;width:min(250px,74vw);aspect-ratio:487/328;display:flex;flex-direction:column;box-sizing:border-box;color:#eceef0;font:400 13px Stratum2,Oxanium,'Segoe UI',Arial,sans-serif;background:radial-gradient(rgba(255,255,255,.05) 1px,transparent 1.4px) 0 0/4px 4px,linear-gradient(172deg,#53565a 0%,#44474c 22%,#2b2e33 62%,#2c2f34 80%,#34373c 100%);border-radius:2px;overflow:hidden;box-shadow:0 0 0 1px rgba(20,22,25,.7);transform:translateX(-105%);transition:transform .3s ease-out;user-select:none;-webkit-user-select:none}
 #csvote.in{transform:translateX(0)}
-#csvote .h{font-size:12.5px;color:#9a9da3;margin-bottom:6px;display:flex;align-items:center;gap:6px}
-#csvote .h svg{width:14px;height:14px;fill:#9a9da3}
-#csvote .m{display:flex;justify-content:space-between;align-items:center;gap:10px}
-#csvote .q{font-size:15px;line-height:1.25;color:#e8e8ea}
-#csvote .v{display:flex;flex-direction:column;gap:5px;flex:none}
-#csvote .b{display:flex;align-items:center;gap:7px;cursor:pointer}
-#csvote .b i{width:22px;height:22px;display:grid;place-items:center;font-style:normal;font-weight:700;font-size:15px;line-height:1;border-radius:3px;border:2px solid;background:rgba(0,0,0,.25)}
-#csvote .b.y i{color:#53c653;border-color:#53c653}
-#csvote .b.n i{color:#e0453a;border-color:#e0453a}
-#csvote .b em{font-style:normal;min-width:14px;color:#cfd0d3;font-size:14px}
-#csvote .f{margin-top:8px;font-size:12.5px;color:#9a9da3}
-#csvote .f b{font-weight:600}`;
+#csvote .h{flex:0 0 17%;box-sizing:border-box;font-size:14px;color:#f1f2f3;padding:8px 10px;border-bottom:1px solid rgba(255,255,255,.07);box-shadow:0 1px 0 rgba(0,0,0,.35);display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(0,0,0,.12))}
+#csvote .h svg{width:22px;height:22px;fill:#f4f5f6;flex:none}
+#csvote .m{flex:1;display:flex;justify-content:space-between;align-items:center;gap:6px;padding:0 10px 0 14px}
+#csvote .q{font-size:14.5px;line-height:1.3;color:#f4f5f6;max-width:120px}
+#csvote .v{display:flex;flex-direction:column;gap:9px;flex:none}
+#csvote .b{display:flex;align-items:center;justify-content:flex-end;gap:7px;cursor:pointer}
+#csvote .b i{width:28px;height:28px;display:grid;place-items:center;font-style:normal;font-weight:900;font-size:19px;line-height:1;color:#3a3f43}
+#csvote .b.y i{background:#5f9b50;border-radius:4px}
+#csvote .b.n i{background:#e5534b;border-radius:50%}
+#csvote .b em{font-style:normal;min-width:16px;font-size:22px;font-weight:600}
+#csvote .b.y em{color:#6cc04a}#csvote .b.n em{color:#ef5a52}
+#csvote .f{font-size:13px;display:flex;justify-content:flex-end;padding:0 12px 10px;color:#c9ccd0;white-space:pre}
+#csvote .f b{font-weight:500}#csvote .f .g{color:#6cc04a}#csvote .f .r{color:#ef5a52}`;
   document.head.appendChild(st);
 }
 function csVoteShow(m) {
@@ -6820,7 +6821,7 @@ function csVoteShow(m) {
   if (!e) {
     e = VOTE.el = document.createElement('div');
     e.id = 'csvote';
-    e.innerHTML = `<div class="h"><svg viewBox="0 0 16 16"><path d="M2 6h3l5-3v10l-5-3H2zM12 5.5a3.5 3.5 0 0 1 0 5z"/></svg><span class="by"></span></div><div class="m"><div class="q">Pausar a partida?</div><div class="v"><div class="b y" data-k="1"><i>✔</i><em class="n1">0</em></div><div class="b n" data-k="0"><i>✖</i><em class="n2">0</em></div></div></div><div class="f"></div>`;
+    e.innerHTML = `<div class="h"><svg viewBox="0 0 24 24"><circle cx="8" cy="7" r="3.6"/><path d="M1.5 20c0-4.2 2.9-7 6.5-7s6.5 2.8 6.5 7z"/><path d="M14 4.5l7-3v8.5l-7-2.5zM16 11.2l1.5.5-.8 3.2-1.6-.5z"/></svg><span class="by"></span></div><div class="m"><div class="q">Pausar a partida?</div><div class="v"><div class="b y" data-k="1"><i>✔</i><em class="n1">0</em></div><div class="b n" data-k="0"><i>✖</i><em class="n2">0</em></div></div></div><div class="f"></div>`;
     e.querySelectorAll('.b').forEach((b) => (b.onclick = () => csVoteCast(+b.dataset.k)));
     document.body.appendChild(e);
     VOTE.mine = -1;
@@ -6828,7 +6829,7 @@ function csVoteShow(m) {
     requestAnimationFrame(() => requestAnimationFrame(() => e.classList.add('in')));
   }
   clearTimeout(VOTE.hide);
-  e.querySelector('.by').textContent = 'Iniciada por: ' + m.by;
+  e.querySelector('.by').textContent = 'Votação de: ' + m.by;
   e.querySelector('.n1').textContent = m.yes;
   e.querySelector('.n2').textContent = m.no;
   if (m.voted) {
@@ -6837,24 +6838,26 @@ function csVoteShow(m) {
   }
   const f = e.querySelector('.f');
   if (m.done) {
-    f.innerHTML = m.pass ? '<b style="color:#53c653">Votação aprovada</b>' : '<b style="color:#e0453a">Votação reprovada</b>';
-    if (m.pass) sfx('votepass');
     VOTE.hide = setTimeout(() => {
       e.classList.remove('in');
       setTimeout(() => e.remove(), 400);
       if (VOTE.el === e) VOTE.el = null;
-    }, 3000);
-  } else if (VOTE.mine >= 0) f.innerHTML = 'Você votou: <b style="color:' + (VOTE.mine ? '#53c653' : '#e0453a') + '">' + (VOTE.mine ? 'SIM' : 'NÃO') + '</b>';
-  else f.textContent = humanNat ? 'F1 Sim · F2 Não (ou toque)' : 'Só jogadores votam';
+    }, 2500);
+    f.innerHTML = m.pass ? '<b class="g">Votação aprovada</b>' : '<b class="r">Votação reprovada</b>';
+    if (m.pass) sfx('votepass');
+  } else if (VOTE.mine >= 0) f.innerHTML = 'Você votou: <b class="' + (VOTE.mine ? 'g' : 'r') + '">' + (VOTE.mine ? 'SIM' : 'NÃO') + '</b>';
+  else f.innerHTML = humanNat ? '<b class="g">Y</b> SIM · <b class="r">N</b> NÃO' : 'Só jogadores votam';
 }
 function csVoteCast(k) {
   if (!VOTE.el || !humanNat || spectOnly) return;
   send({t: 'pvote', v: k});
 }
 addEventListener('keydown', (e) => {
-  if (!VOTE.el || (e.key !== 'F1' && e.key !== 'F2')) return;
+  if (!VOTE.el || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName)) return;
+  const k = e.key.toLowerCase();
+  if (k !== 'y' && k !== 'n') return;
   e.preventDefault();
-  csVoteCast(e.key === 'F1' ? 1 : 0);
+  csVoteCast(k === 'y' ? 1 : 0);
 });
 function pauseBtnUpd() {
   const b = $('#pausebtn');
