@@ -266,7 +266,7 @@ if (!QUICK)
     const m0 = g.marches.length,
       ok = g.sendTroops(a, b, 1);
     const imm = g.marches.length === m0 && g.battles.length === 1;
-    g.step(0.7);
+    g.step(0.35);
     return {ok, imm, d: g.frac(b)};
   };
   const lo = run(3),

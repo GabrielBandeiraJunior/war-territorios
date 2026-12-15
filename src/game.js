@@ -1754,7 +1754,7 @@ export class Game {
     for (const b of this.battles) {
       const t = this.regions[b.to],
         sp = t && t.nat !== b.nat ? Math.min(BATTLE_SPEED_MAX, Math.max(1, b.n / Math.max(1, t.armies)) * (b.n > t.armies ? 2 : 1)) : 1; // superioridade acelera o combate: velocidade = atacantes/defensores (55x55 = 1x; 60x10 = 6x)
-      b.timer += dt * sp;
+      b.timer += dt * sp * 2; // todas as batalhas rodam em dobro da velocidade
       while (b.timer >= ROUND && b.n > 0) {
         b.timer -= ROUND;
         this.resolveRound(b);
