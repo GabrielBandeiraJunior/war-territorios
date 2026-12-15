@@ -52,7 +52,7 @@ export const SCN={
     world:false,
     popf:.01,
     cut:[
-      ['Europa',/./,[41,43,10,15],'Vaticano'] // Recorte: apenas setores cujo centro está entre lat 41-43 e lon 10-15 (área do Vaticano/Roma)
+      ['Europa',/./,[41.5,42.5,12.5,13],'Vaticano'] // Recorte: apenas setores cujo centro está entre lat 41-43 e lon 10-15 (área do Vaticano/Roma)
     ],
     ban:['rail','silo','aa','radar','air','uni','para','tech','mísseis'],
     nat:{Vaticano:{name:'Cidade do Vaticano',host:'Itália',fl:'Itália'}},
