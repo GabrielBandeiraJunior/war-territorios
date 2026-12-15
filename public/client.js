@@ -6521,6 +6521,29 @@ function renderRooms() {
     $('#rooms').innerHTML = l.length
       ? '<div class="rhead"><div>Sala</div><div>Jogadores</div><div>Bots: nível</div><div>Bots</div><div>Névoa</div><div>Dispositivo</div><div></div></div>' + l.map(row).join('')
       : `<div class="muted" style="font-size:13px">${all.length ? 'Nenhuma sala com esses filtros.' : 'Nenhuma sala aberta. Crie a primeira!'}</div>`;
+    // partidas em que este aparelho jogou e que não estão na lista (ex.: o servidor reiniciou): botão para voltar direto pelo código
+    const mine = savesGet().filter((x) => Date.now() - x.at < 7 * 864e5 && !all.some((r) => r.id === x.id));
+    if (mine.length)
+      $('#rooms').insertAdjacentHTML(
+        'beforeend',
+        '<div class="muted" style="font-size:12px;margin:10px 0 4px">Suas partidas neste aparelho que não estão na lista (o servidor pode ter reiniciado):</div>' +
+          mine
+            .map(
+              (x) =>
+                '<div class="room"><div class="tt"><b>' +
+                chEsc(x.name || 'Sala') +
+                '</b><small>' +
+                chEsc(x.id) +
+                ' · ' +
+                chEsc(x.nat || '') +
+                ' · meta ' +
+                (x.goal | 0) +
+                '%</small></div><div></div><div></div><div></div><div></div><div></div><div><button data-sv="' +
+                chEsc(x.id) +
+                '">Voltar</button></div></div>',
+            )
+            .join(''),
+      );
     const go = (id, u, spec) => {
       if (u && /^http:\/\/\d{1,3}(\.\d{1,3}){3}:\d{2,5}$/.test(u)) {
         let nm = '';
@@ -6543,6 +6566,23 @@ function renderRooms() {
             if (!ok) toast('Não foi possível fechar esta sala (talvez ela rode em uma versão antiga do servidor: reinicie o WAR-Servidor).');
             saveDrop(b.dataset.x);
             refreshRooms();
+          }),
+      );
+    $('#rooms')
+      .querySelectorAll('[data-sv]')
+      .forEach(
+        (b) =>
+          (b.onclick = async () => {
+            const id = b.dataset.sv;
+            try {
+              const nm = ($('#pname').value || 'Jogador').trim().slice(0, 16);
+              if ((await fetch('/api/check/' + id + '?name=' + encodeURIComponent(nm), {signal: AbortSignal.timeout(6000)})).status === 404) {
+                saveDrop(id);
+                toast('Essa sala não existe mais.');
+                return void renderRooms();
+              }
+            } catch {}
+            join(id, false);
           }),
       );
     $('#rooms')

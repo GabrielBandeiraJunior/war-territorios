@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.24.4","d":"2026-12-15","t":"botão Voltar para partidas salvas neste aparelho"},
 {"v":"1.24.3","d":"2026-12-14","t":"lista de salas sobrevive ao deploy; reconexão com prazo"},
 {"v":"1.24.2","d":"2026-12-14","t":"bandeira por território, reconstruir em massa, sem menu do navegador, mapa se reconfere"},
 {"v":"1.24.1","d":"2026-12-14","t":"Espaço recruta tropas; versão sempre visível; testes não abrem janelas"},
