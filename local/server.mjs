@@ -105,10 +105,12 @@ function proxyWs(req,socket,head){pipes++;let done=false;const fin=()=>{if(!done
 setInterval(async()=>{await legacyRefresh();if(retired&&!env.ROOM.count()&&!pipes&&!(legacy&&legacy.ids.size)&&!wss.clients.size)process.exit(0)},10000).unref();
 if(legacy)legacyRefresh();
 const relaunch=args=>sea?[process.execPath,args]:[process.execPath,[process.argv[1],...args]];
-async function handoff(){ // põe esta instância em modo "só salas antigas" e sobe a nova no lugar
+async function retire(){ // esta instância deixa a porta pública e fica só com as salas que já existem (numa porta interna, só deste PC)
   const inner=http.createServer(handler);inner.on('upgrade',onUpgrade);
   await new Promise((ok,no)=>{inner.once('error',no);inner.listen(0,'127.0.0.1',ok)});const ip=inner.address().port;
-  server.close();retired=true;server.closeIdleConnections();
+  server.close();retired=true;server.closeIdleConnections();return{ip,inner}}
+async function handoff(){ // põe esta instância em modo "só salas antigas" e sobe a nova no lugar
+  const{ip,inner}=await retire();
   const args=process.argv.slice(2).filter(x=>x.startsWith('--')&&!['--no-open','--retry'].includes(x)&&!x.startsWith('--takeover=')),[cmd,a]=relaunch([...args,'--no-open','--retry','--takeover='+ip]);
   const ch=spawn(cmd,a,{detached:true,stdio:'ignore',cwd:path.dirname(process.execPath)});ch.unref();let dead=false;ch.on('exit',()=>{dead=true});
   for(let i=0;i<40;i++){await new Promise(r=>setTimeout(r,500));try{const r=await fetch('http://127.0.0.1:'+PORT+'/api/serverinfo',{signal:AbortSignal.timeout(1500)});const j=await r.json();if(j&&j.pid&&j.pid!==process.pid)return{ok:true,port:ip}}catch{}if(dead)break}
@@ -162,6 +164,12 @@ const handler=async(req,res)=>{
       if(!ok&&isLoop(req)&&csrfOk(req)&&/^[a-z0-9]{3,12}$/.test(id)&&legacyOwns(id)){try{ok=(await fetch('http://127.0.0.1:'+legacy.port+'/api/room/close?id='+id,{method:'POST',headers:{'x-war':'1','x-war-internal':'1'},signal:AbortSignal.timeout(5000)})).ok}catch{}} // sala que ainda roda no servidor da versão anterior (após atualização)
       res.writeHead(ok?200:403,{'content-type':'application/json'});res.end(JSON.stringify({ok:!!ok}));return} // só o anfitrião (navegador neste PC) fecha salas
     if(u.pathname==='/api/quit'&&req.method==='POST'){if(!isLoop(req)||!csrfOk(req)){res.writeHead(403);res.end('{}');return}res.writeHead(200,{'content-type':'application/json'});res.end('{"ok":true}');setTimeout(toStandby,200);return}
+    if(u.pathname==='/api/retire'&&req.method==='POST'){ // um servidor novo está abrindo: este sai da porta, mas as salas abertas continuam aqui até acabarem (depois ele se encerra sozinho)
+      if(!isLoop(req)||!csrfOk(req)||retired){res.writeHead(retired?409:403);res.end('{}');return}
+      const{ip,inner}=await retire();res.writeHead(200,{'content-type':'application/json',connection:'close'});res.end(JSON.stringify({ok:true,port:ip}));
+      setTimeout(async()=>{if(!retired)return;try{const r=await fetch('http://127.0.0.1:'+PORT+'/api/serverinfo',{signal:AbortSignal.timeout(2000)}),j=await r.json();if(j&&j.pid&&j.pid!==process.pid&&!j.old)return}catch{}
+        retired=false;try{inner.close()}catch{}server.listen(PORT,'0.0.0.0')},45000); // rede de segurança: se o novo não assumiu a porta, esta volta a atender
+      return}
     if(u.pathname==='/api/update/check'){const d=await checkUpdate(u.searchParams.get('force')==='1'&&isLoop(req));res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify({...d,updating}));return}
     if(u.pathname==='/api/update/apply'&&req.method==='POST'){const ok=isLoop(req)&&csrfOk(req)?await applyUpdate():{ok:false,error:'só o anfitrião pode atualizar'};res.writeHead(ok.ok?200:403,{'content-type':'application/json'});res.end(JSON.stringify(ok));return}
     if(LIVE&&u.pathname==='/__live'){res.writeHead(200,{'content-type':'text/event-stream','cache-control':'no-store',connection:'keep-alive'});res.write('retry: 1000\n\n');liveClients.add(res);req.on('close',()=>liveClients.delete(res));return}
@@ -215,9 +223,17 @@ async function onUpgrade(req,socket,head){
   }catch(e){console.error(e);try{socket.destroy()}catch{}}
 }
 if(!STANDBY)server.on('upgrade',onUpgrade);
+async function replaceOld(){ // true = o servidor anterior saiu da porta (e, se tinha salas, elas continuam nele)
+  try{const base='http://127.0.0.1:'+PORT,H={'x-war':'1'},j=await(await fetch(base+'/api/serverinfo',{signal:AbortSignal.timeout(2500)})).json();if(!j||!j.local||j.pid===process.pid)return false;
+    if(j.standby){await fetch(base+'/api/quit',{method:'POST',headers:H,signal:AbortSignal.timeout(3000)});return true}
+    if(j.old)return false;
+    const r=await fetch(base+'/api/retire',{method:'POST',headers:H,signal:AbortSignal.timeout(8000)}),d=await r.json();if(!d||!d.ok)return false;
+    legacy={port:d.port,ids:new Set()};legacyRefresh();return true}catch{return false}}
 server.on('error',e=>{
-  if(e.code==='EADDRINUSE'&&process.argv.includes('--retry')&&(globalThis.__retry=(globalThis.__retry||0)+1)<40){setTimeout(()=>server.listen(PORT,'0.0.0.0'),500);return}
-  if(e.code==='EADDRINUSE'&&!process.argv.includes('--no-open')){fetch('http://localhost:'+PORT+'/api/serverinfo').then(r=>r.json()).then(j=>{if(j&&j.local){openApp();setTimeout(()=>process.exit(0),800)}else throw 0}).catch(()=>console.error('A porta '+PORT+' já está em uso.'));return}
+  if(e.code==='EADDRINUSE'&&(process.argv.includes('--retry')||globalThis.__replacing)&&(globalThis.__retry=(globalThis.__retry||0)+1)<40){setTimeout(()=>server.listen(PORT,'0.0.0.0'),500);return}
+  if(e.code==='EADDRINUSE'&&process.argv.includes('--standby')){setTimeout(()=>process.exit(1),500);return}
+  if(e.code==='EADDRINUSE'&&!globalThis.__replacing){globalThis.__replacing=true; // já há um servidor do WAR nesta porta: ele passa as salas abertas para trás e este assume
+    replaceOld().then(ok=>{if(ok)setTimeout(()=>server.listen(PORT,'0.0.0.0'),400);else if(!process.argv.includes('--no-open'))fetch('http://localhost:'+PORT+'/api/serverinfo').then(r=>r.json()).then(j=>{if(j&&j.local){openApp();setTimeout(()=>process.exit(0),800)}else throw 0}).catch(()=>console.error('A porta '+PORT+' já está em uso.'));else console.error('A porta '+PORT+' já está em uso.')});return}
   if(e.code==='EADDRINUSE')console.error(`\n  A porta ${PORT} já está em uso. Feche o outro servidor ou rode com:  WAR-Servidor.exe --port=8800\n`);
   else console.error(e);
   setTimeout(()=>process.exit(1),8000)});
