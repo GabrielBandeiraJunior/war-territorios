@@ -46,7 +46,7 @@ export const PARA = {R: AIR.R, spd: 30, aa: 0.35, max: 0.9}; // paraquedistas: s
 export const MISS = {cost: 40, R: 60, AAR: 30, cd: 25, spd: 25, chance: 0.8, max: 4, win: 60, radarR: 35}; // míssil: custo, alcance máx. (células), alcance do antiaéreo, recarga do silo (s), velocidade, chance de abate
 export const RECRUIT = {n: 10, gold: 3, opts: [10, 50, 100, 500, 1000, 2000]}; // recrutamento: até 10 tropas por clique, 3 de ouro cada (sem teto por setor)
 const ROUND = 0.6,
-  BATTLE_SPEED_MAX = 20,
+  BATTLE_SPEED_MAX = 40,
   SIEGE_MAX = 150,
   ALLY_TIME = 600,
   TRADE_TTL = 40,
@@ -1753,7 +1753,7 @@ export class Game {
     }
     for (const b of this.battles) {
       const t = this.regions[b.to],
-        sp = t && t.nat !== b.nat ? Math.min(BATTLE_SPEED_MAX, Math.max(1, b.n / Math.max(1, t.armies))) : 1; // superioridade acelera o combate: velocidade = atacantes/defensores (55x55 = 1x; 60x10 = 6x)
+        sp = t && t.nat !== b.nat ? Math.min(BATTLE_SPEED_MAX, Math.max(1, b.n / Math.max(1, t.armies)) * (b.n > t.armies ? 2 : 1)) : 1; // superioridade acelera o combate: velocidade = atacantes/defensores (55x55 = 1x; 60x10 = 6x)
       b.timer += dt * sp;
       while (b.timer >= ROUND && b.n > 0) {
         b.timer -= ROUND;

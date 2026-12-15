@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.24.6","d":"2026-12-15","t":"Corrige cliques perdidos e cor de setor, batalhas desiguais 2x, votacao de pausa (piada)"},
 {"v":"1.24.5","d":"2026-12-15","t":"salva a sala comprimida (evita perder a partida no deploy)"},
 {"v":"1.24.4","d":"2026-12-15","t":"botão Voltar para partidas salvas neste aparelho"},
 {"v":"1.24.3","d":"2026-12-14","t":"lista de salas sobrevive ao deploy; reconexão com prazo"},

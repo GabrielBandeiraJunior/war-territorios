@@ -113,6 +113,14 @@ export const SFX = {
     tone(62, t + 0.32, 0.3, 'sine', 0.3, 38);
     [0, 0.2, 0.4].forEach((d) => tone(740, t + 0.5 + d, 0.12, 'square', 0.07));
   },
+  vote: (t) => {
+    tone(1318, t, 0.09, 'sine', 0.2);
+    tone(1760, t + 0.1, 0.16, 'sine', 0.2);
+  }, // PIADA: abertura da votação
+  votepass: (t) => {
+    tone(880, t, 0.08, 'sine', 0.18);
+    tone(1175, t + 0.09, 0.14, 'sine', 0.18);
+  },
 }; // multidão + tambores + alerta
 export function sfx(n) {
   if (!AU.sfx) return;

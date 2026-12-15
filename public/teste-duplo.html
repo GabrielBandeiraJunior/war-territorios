@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>WAR — Teste Duplo (2 jogadores, mesma sala, bots neutros)</title>
+<style>
+* { box-sizing: border-box; margin: 0; }
+body { font: 16px/1.5 system-ui, Segoe UI, Roboto, sans-serif; background: #06101c; color: #d7e2ef; padding: 24px; }
+h1 { color: #ffd84a; margin-bottom: 16px; }
+.card { background: #0b1a2bee; border: 1px solid #1b3350; border-radius: 10px; padding: 22px 28px; max-width: 700px; }
+button { background: #2b6aa3; border: 1px solid #7fb8ee; color: #fff; padding: 10px 16px; border-radius: 6px; cursor: pointer; font: inherit; font-weight: 600; margin-top: 12px; }
+button:hover:not(:disabled) { background: #1f5d93; }
+button:disabled { opacity: .35; cursor: default; }
+button.alt { background: #1a2a3d; border-color: #2c425c; }
+.row { margin-top: 14px; gap: 10px; display: flex; flex-wrap: wrap; align-items: center; }
+label { font-size: 13px; color: #98aec6; margin-right: 8px; }
+input { background: #0f2236; border: 1px solid #2c425c; color: #fff; padding: 6px 8px; border-radius: 6px; font: inherit; }
+#log { margin-top: 16px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 13px; background: #030a14; border: 1px solid #1b3350; border-radius: 8px; padding: 10px 12px; max-height: 300px; overflow: auto; white-space: pre-wrap; }
+.ok { color: #5be38a; }
+.err { color: #ff9a8a; }
+.info { color: #7fb8ee; }
+</style>
+</head>
+<body>
+<h1>⚔️ WAR — Teste Duplo</h1>
+<div class="card">
+  <div style="font-size:13px;color:#98aec6;margin-bottom:14px">
+    Cria uma sala com <b>bots neutros</b> (<i>botsOnly</i>) e abre <b>duas instâncias do cliente na mesma sala</b>, uma para cada "jogador".
+  </div>
+
+  <div class="row">
+    <label>Nome sala:</label><input id="sname" value="Teste Duplo" maxlength="24">
+    <label>Meta (% mundo):</label><input id="goal" type="number" value="40" min="25" max="80" maxlength="3" style="width:70px">
+    <label>Dificuldade:</label>
+    <select id="diff" style="background:#0f2236;color:#fff;border:1px solid #2c425c;padding:6px 8px;border-radius:6px">
+      <option>easy</option><option selected>med</option><option>hard</option>
+    </select>
+  </div>
+
+  <div class="row">
+    <label>Jogador 1:</label><input id="n1" value="Jogador A" maxlength="16">
+    <label>Jogador 2:</label><input id="n2" value="Jogador B" maxlength="16">
+  </div>
+
+  <button id="go" class="">Criar sala + abrir 2 janelas</button>
+  <button id="only" class="alt">Apenas criar sala (mostrar link)</button>
+
+  <div id="log"></div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const log = (s, cls = '') => { const d = document.createElement('div'); d.textContent = new Date().toLocaleTimeString() + '  ' + s; if (cls) d.className = cls; $('log').appendChild(d); $('log').scrollTop = $('log').scrollHeight; };
+const BASE = location.origin;
+
+async function criarSala() {
+  const body = {
+    id: 't' + Math.random().toString(36).slice(2, 8),
+    name: $('sname').value,
+    botsOnly: true,        // modo só bots: bots neutros lutam sozinhos até um dominar 100%
+    goal: +$('goal').value || 40,
+    diff: $('diff').value,
+    fog: false,
+  };
+  const r = await fetch(BASE + '/api/rooms', { method: 'POST', body: JSON.stringify(body) });
+  if (!r.ok) throw new Error('Falha ao criar sala: ' + r.status);
+  const j = await r.json();
+  return j.id;
+}
+
+async function abrirDuplo() {
+  $('go').disabled = true;
+  try {
+    const id = await criarSala();
+    log('Sala criada: <b>' + id + '</b> (bots neutros, meta ' + ($('goal').value || 40) + '%)', 'ok');
+    const u1 = BASE + '/?r=' + encodeURIComponent(id) + '&nm=' + encodeURIComponent($('n1').value || 'Jogador A');
+    const u2 = BASE + '/?r=' + encodeURIComponent(id) + '&nm=' + encodeURIComponent($('n2').value || 'Jogador B');
+    log('Abrindo janela 1: ' + $('n1').value, 'info');
+    const w1 = window.open(u1, '_blank');
+    if (!w1) throw new Error('Bloqueador de pop-ups impediu a janela 1. Permita pop-ups neste site e tente novamente.');
+    await new Promise(res => setTimeout(res, 700));
+    log('Abrindo janela 2: ' + $('n2').value, 'info');
+    const w2 = window.open(u2, '_blank');
+    if (!w2) throw new Error('Bloqueador de pop-ups impediu a janela 2.');
+    log('✔ Duas instâncias abertas na mesma sala. Cada uma controla uma nação contra os bots neutros.', 'ok');
+  } catch (e) {
+    log('Erro: ' + e.message, 'err');
+    $('go').disabled = false;
+  }
+}
+
+async function apenasCriar() {
+  $('only').disabled = true;
+  try {
+    const id = await criarSala();
+    const url = BASE + '/?r=' + encodeURIComponent(id);
+    log('Sala criada: <b>' + id + '</b>', 'ok');
+    log('Abra este link em duas abas/janelas:', 'info');
+    log(url, 'info');
+    const a = document.createElement('a'); a.href = url; a.textContent = 'Abrir sala (1ª janela)'; a.style.color = '#7dffb0'; a.target = '_blank';
+    const div = document.createElement('div'); div.style.marginTop = '8px'; div.appendChild(a); $('log').appendChild(div);
+  } catch (e) {
+    log('Erro: ' + e.message, 'err');
+    $('only').disabled = false;
+  }
+}
+
+$('go').onclick = abrirDuplo;
+$('only').onclick = apenasCriar;
+</script>
+</body>
+</html>

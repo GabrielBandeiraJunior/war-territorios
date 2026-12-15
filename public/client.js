@@ -4677,7 +4677,21 @@ function repaintReg(r) {
   mapDirty = true;
   lastRender = 0;
 }
+let sweepI = 0;
+// rede de segurança: setor sem cerco ativo nunca fica com pixels da cor do dono antigo (varre alguns setores por quadro)
+function sweepColors() {
+  for (let k = 0; k < 6; k++) {
+    const r = regions[sweepI++ % regions.length];
+    if (!r || r.siege) continue;
+    for (const c of r.cells)
+      if (disp[c] !== r.nat) {
+        repaintReg(r);
+        break;
+      }
+  }
+}
 function stepSieges(dt) {
+  sweepColors();
   for (const r of regions) {
     const s = r.siege;
     if (!s) continue;
@@ -5224,6 +5238,7 @@ function handle(m) {
       break;
     }
     case 'pz':
+      if (m.v && !paused && phase === 'play') csVote();
       setPaused(m.v);
       break;
     case 'nn':
@@ -6063,6 +6078,28 @@ $('#mvok').onclick = () => {
   updSector();
   updMv();
 };
+// o painel é recriado quando ouro/tropas mudam: se isso acontece entre apertar e soltar o botão, o clique se perdia (precisava clicar 2x). Aqui o soltar aciona o botão equivalente do painel novo.
+function keepClicks(box) {
+  let pd = null;
+  const key = (b) =>
+    [...b.attributes]
+      .filter((a) => a.name.startsWith('data-'))
+      .map((a) => a.name + '=' + a.value)
+      .join(',');
+  box.addEventListener('pointerdown', (e) => {
+    const b = e.target.closest && e.target.closest('button');
+    pd = b ? {b, k: key(b)} : null;
+  });
+  box.addEventListener('pointerup', (e) => {
+    const p = pd;
+    pd = null;
+    if (!p || p.b.isConnected) return;
+    const nb = document.elementFromPoint(e.clientX, e.clientY)?.closest('button');
+    if (nb && box.contains(nb) && !nb.disabled && key(nb) === p.k) nb.click();
+  });
+}
+keepClicks($('#bbuild'));
+keepClicks($('#secbody'));
 function updSector() {
   if (document.activeElement && document.activeElement.id === 'rcsel') return; // não recria a barra com a lista aberta
   const r = inspectReg,
@@ -6756,6 +6793,78 @@ function setPaused(v) {
     b.title = paused ? 'Continuar a partida' : 'Pausar (só quem criou a sala)';
   }
 }
+/* ===== PIADA (remover depois): caixa de votação estilo CS2 ao pausar — só visual, a pausa vale na hora ===== */
+const VOTE = {el: null, tm: 0, yes: 1, no: 0, mine: 0, t0: 0};
+{
+  const st = document.createElement('style');
+  st.textContent = `#csvote{position:fixed;left:0;top:180px;z-index:99999;width:300px;padding:10px 14px 10px 14px;color:#fff;font:600 15px 'Stratum2','Segoe UI',Arial,sans-serif;background:linear-gradient(90deg,rgba(18,22,28,.82),rgba(18,22,28,.62));border-left:4px solid #5aa9e6;transform:translateX(-110%);transition:transform .35s cubic-bezier(.2,.9,.25,1);pointer-events:none;text-shadow:0 1px 2px #000}
+#csvote.in{transform:translateX(0)}
+#csvote small{display:block;font-size:12px;font-weight:500;color:#aab4bf;letter-spacing:.3px}
+#csvote .q{font-size:19px;margin:2px 0 8px}
+#csvote .o{display:flex;justify-content:space-between;padding:2px 0;color:#d8dee5}
+#csvote .o.sel{color:#fff}
+#csvote .o b{display:inline-block;min-width:26px;margin-right:8px;color:#5aa9e6}
+#csvote .bar{height:3px;margin-top:8px;background:rgba(255,255,255,.15)}
+#csvote .bar i{display:block;height:3px;width:100%;background:#5aa9e6}
+#csvote.ok{border-left-color:#7dd36f}#csvote.ok .bar i{background:#7dd36f}`;
+  document.head.appendChild(st);
+}
+function csVoteEnd(pass) {
+  const e = VOTE.el;
+  if (!e) return;
+  clearInterval(VOTE.tm);
+  VOTE.tm = 0;
+  e.classList.add('ok');
+  e.querySelector('.q').textContent = pass ? 'Votação aprovada' : 'Votação encerrada';
+  e.querySelector('.os').style.display = 'none';
+  e.querySelector('small').textContent = 'Pausar a partida';
+  sfx('votepass');
+  setTimeout(() => e.classList.remove('in'), 1800);
+  setTimeout(() => e.remove(), 2300);
+  VOTE.el = null;
+}
+function csVote() {
+  if (VOTE.el) VOTE.el.remove();
+  clearInterval(VOTE.tm);
+  const by = (players.find((x) => x.host) || {}).name || 'Anfitrião';
+  const e = document.createElement('div');
+  e.id = 'csvote';
+  VOTE.el = e;
+  VOTE.yes = 1;
+  VOTE.no = 0;
+  VOTE.mine = 0;
+  VOTE.t0 = performance.now();
+  const total = Math.max(2, players.length || 2);
+  e.innerHTML = `<small>Votação iniciada por ${by.replace(/[<>&]/g, '')}</small><div class="q">Pausar a partida?</div><div class="os"><div class="o" data-k="1"><span><b>F1</b>Sim</span><span class="n1">1</span></div><div class="o" data-k="2"><span><b>F2</b>Não</span><span class="n2">0</span></div></div><div class="bar"><i></i></div>`;
+  document.body.appendChild(e);
+  requestAnimationFrame(() => requestAnimationFrame(() => e.classList.add('in')));
+  sfx('vote');
+  const upd = () => {
+    e.querySelector('.n1').textContent = VOTE.yes;
+    e.querySelector('.n2').textContent = VOTE.no;
+    e.querySelectorAll('.o').forEach((o) => o.classList.toggle('sel', +o.dataset.k === VOTE.mine));
+  };
+  VOTE.tm = setInterval(() => {
+    const el = (performance.now() - VOTE.t0) / 1000;
+    e.querySelector('.bar i').style.width = Math.max(0, 100 - (el / 6) * 100) + '%';
+    if (VOTE.yes < total && Math.random() < 0.5) {
+      VOTE.yes++;
+      upd();
+    }
+    if (el >= 6 || VOTE.yes >= total) csVoteEnd(true);
+  }, 400);
+  upd();
+}
+addEventListener('keydown', (e) => {
+  if (!VOTE.el || VOTE.mine || (e.key !== 'F1' && e.key !== 'F2')) return;
+  e.preventDefault();
+  VOTE.mine = e.key === 'F1' ? 1 : 2;
+  if (VOTE.mine === 1) VOTE.yes++;
+  else VOTE.no++;
+  VOTE.el.querySelector('.n1').textContent = VOTE.yes;
+  VOTE.el.querySelector('.n2').textContent = VOTE.no;
+  VOTE.el.querySelectorAll('.o').forEach((o) => o.classList.toggle('sel', +o.dataset.k === VOTE.mine));
+});
 function pauseBtnUpd() {
   const b = $('#pausebtn');
   if (b) b.style.display = isHost && phase === 'play' && !cfg.botsOnly ? '' : 'none';
