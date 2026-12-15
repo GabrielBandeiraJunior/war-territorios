@@ -113,6 +113,7 @@ const phase = (c) => c.last.pl?.phase;
   t('W3 segunda aba não derruba tudo', !A.closed);
   // pausa pelo host e ações durante pausa
   A.send({t: 'pause', v: true});
+  for (const c of [B, B2, B3]) if (c && !c.closed) c.send({t: 'pvote', v: 1});
   await w(300);
   t('W3 pausa chega para todos', A.last.pz?.v === true && B3.last.pz?.v === true, JSON.stringify([A.last.pz, B3.last.pz, B2.closed]));
   const g1 = A.msgs.filter((m) => m.t === 'd').length;

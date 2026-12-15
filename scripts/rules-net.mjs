@@ -70,10 +70,10 @@ const gold = (c) => {
   t('anfitrião inicia e pula a escolha', A.last.pl.phase === 'play', A.last.pl.phase);
   B.send({t: 'pause', v: 1});
   await w(400);
-  t('não-anfitrião não pausa', !A.last.pz || A.last.pz.v !== true);
-  A.send({t: 'pause', v: 1});
+  t('1 voto de 2 (50%) não pausa', !A.last.pz || A.last.pz.v !== true);
+  A.send({t: 'pvote', v: 1});
   await w(500);
-  t('anfitrião pausa', A.last.pz && A.last.pz.v === true);
+  t('votação com 51% pausa', A.last.pz && A.last.pz.v === true);
   A.send({t: 'pause', v: 0});
   await w(400);
   const mineA = A.last.snap.regs.filter((e) => e[1] === 5),

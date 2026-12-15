@@ -37,7 +37,7 @@ B.send({t: 'pause', v: true});
 await w(500);
 t('não-host não pausa', !B.pz && !A.pz);
 const d0 = A.msgs.filter((m) => m.t === 'd').length;
-A.send({t: 'pause', v: true});
+A.send({t: 'pvote', v: 1});
 await w(600);
 t('host pausa, todos recebem', A.pz && A.pz.v === true && B.pz && B.pz.v === true);
 const gt0 = (A.msgs.filter((m) => m.gt !== undefined).pop() || {}).gt;
@@ -56,6 +56,7 @@ await w(3000);
 const gt2 = (A.msgs.filter((m) => m.gt !== undefined).pop() || {}).gt;
 t('tempo volta a correr', gt2 > gt1, gt1 + ' ' + gt2);
 A.send({t: 'pause', v: true});
+B.send({t: 'pvote', v: 1});
 await w(400);
 // todos saem pausado; reentra: sala restaurada continua pausada e com a partida
 A.ws.close();

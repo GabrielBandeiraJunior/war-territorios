@@ -423,10 +423,27 @@ export class Room extends DurableObject {
         break;
       }
       case 'pause': {
-        if (!p.host || this.phase !== 'play') return;
-        this.paused = !!m.v;
-        this.all({t: 'pz', v: this.paused});
-        this.save();
+        if (this.phase !== 'play') return;
+        if (!m.v) {
+          // continuar: só o anfitrião, na hora
+          if (!p.host) return;
+          this.paused = false;
+          this.all({t: 'pz', v: false});
+          this.save();
+          break;
+        }
+        // pausar: votação — precisa de pelo menos 51% dos jogadores a favor
+        if (this.paused || this.pv || !this.canVote(p) || Date.now() < (this.pvCd || 0)) return;
+        this.pv = {by: p.id, name: p.name, yes: new Set([p.id]), no: new Set(), end: Date.now() + 15000};
+        this.pvCheck(true);
+        break;
+      }
+      case 'pvote': {
+        if (!this.pv || !this.canVote(p)) return;
+        this.pv.yes.delete(p.id);
+        this.pv.no.delete(p.id);
+        (m.v ? this.pv.yes : this.pv.no).add(p.id);
+        this.pvCheck(true);
         break;
       }
       case 'spec': {
@@ -673,6 +690,32 @@ export class Room extends DurableObject {
       this.ctx.storage.delete('room');
     } catch {}
   }
+  canVote(p) {
+    return !!(p && p.on && p.nat && !p.spec);
+  }
+  // votação de pausa: aprova com >= 51% dos jogadores; reprova se ficou impossível ou o tempo acabou
+  pvCheck(send) {
+    const v = this.pv;
+    if (!v) return;
+    const el = [...this.players.values()].filter((q) => this.canVote(q)),
+      total = Math.max(1, el.length),
+      yes = el.filter((q) => v.yes.has(q.id)).length,
+      no = el.filter((q) => v.no.has(q.id)).length;
+    const pass = yes / total >= 0.51,
+      fail = !pass && (no / total > 0.49 || Date.now() > v.end);
+    if (pass || fail) {
+      this.pv = null;
+      if (pass) this.paused = true;
+      else this.pvCd = Date.now() + 20000;
+      this.all({t: 'pv', done: 1, pass, yes, no, total, by: v.name});
+      if (pass) {
+        this.all({t: 'pz', v: true});
+        this.save();
+      }
+      return;
+    }
+    if (send) this.all({t: 'pv', by: v.name, yes, no, total, left: Math.max(0, Math.ceil((v.end - Date.now()) / 1000)), voted: {y: [...v.yes], n: [...v.no]}});
+  }
   tick() {
     const now = Date.now(),
       dt = Math.min(0.25, (now - this.lastT) / 1000);
@@ -688,6 +731,7 @@ export class Room extends DurableObject {
       return;
     }
     this.idleAt = 0;
+    if (this.pv) this.pvCheck(false);
     if (this.phase === 'select') {
       if (this.pc++ % 100 === 0) this.save();
       const before = Math.ceil(this.selT);
