@@ -22,6 +22,9 @@ const clean = (s, n) =>
     .trim()
     .slice(0, n);
 
+const zip = async (txt) => new Uint8Array(await new Response(new Blob([txt]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+const unzip = async (u8) => new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+
 /* ---------------- Lobby: lista de salas ---------------- */
 export class Lobby extends DurableObject {
   rooms = new Map();
@@ -113,7 +116,8 @@ export class Room extends DurableObject {
     super(ctx, env);
     ctx.blockConcurrencyWhile(async () => {
       try {
-        const s = await ctx.storage.get('room');
+        let s = await ctx.storage.get('room');
+        if (s && s.z) s = JSON.parse(await unzip(s.d)); // formato novo: JSON comprimido
         if (s) this.restore(s);
       } catch (e) {
         console.log('restore falhou', e && e.message);
@@ -133,7 +137,18 @@ export class Room extends DurableObject {
       players: [...this.players.values()].map((p) => ({id: p.id, tok: p.tok, name: p.name, nat: p.nat, host: p.host, spec: !!p.spec})),
     };
     if (this.phase === 'play' || this.phase === 'over') o.game = this.game.dump();
-    this.ctx.waitUntil(this.ctx.storage.put('room', o).catch(() => {}));
+    this.ctx.waitUntil(this.persist(o));
+  }
+  // a partida já passa de 125 KB em JSON puro, perto do limite de 128 KB por valor do armazenamento; comprimida fica em ~35 KB e a gravação não falha mais em silêncio
+  async persist(o) {
+    const n = (this.saveSeq = (this.saveSeq || 0) + 1);
+    try {
+      const d = await zip(JSON.stringify(o));
+      if (n !== this.saveSeq) return; // chegou um estado mais novo enquanto comprimia
+      await this.ctx.storage.put('room', {z: 1, d});
+    } catch (e) {
+      console.log('salvar sala falhou', e && e.message);
+    }
   }
   restore(s) {
     this.cfg = s.cfg;
