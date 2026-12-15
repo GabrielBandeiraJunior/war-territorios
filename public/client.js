@@ -1417,6 +1417,34 @@ document.addEventListener('visibilitychange', () => {
     lastRender = 0;
   }
 }); // ao voltar para a janela, repinta o raster base (a GPU pode ter descartado o canvas)
+let sweepP = 0;
+function pixSweep() {
+  // rede de segurança: com a fila vazia, reconfere aos poucos todos os pixels finos (voto atual x cor guardada). Se algum ficou com a cor do antigo dono
+  // (ponta de costa, ilhota, setor conquistado por inteiro), corrige. Um passe completo leva alguns segundos e custa ~3 ms a cada 100 ms.
+  if (fLand && fDisp && !pixDirty.size && !document.hidden) {
+    const sweepEnd = performance.now() + 3;
+    let fixed = 0;
+    while (performance.now() < sweepEnd) {
+      for (let k = 0; k < 600; k++) {
+        const p = sweepP++;
+        if (sweepP >= NF) sweepP = 0;
+        if (!fLand[p]) continue;
+        const u = p % FW,
+          v = (p / FW) | 0;
+        votePix(u, v);
+        if (vr >= 0 && vd !== fDisp[p]) {
+          fDisp[p] = vd;
+          glCell(u - 1, v - 1, u + 1, v + 1);
+          paintPix(u - 2, v - 2, u + 2, v + 2);
+          if (hiOk) hiDirty.add(((v / S) | 0) * W + ((u / S) | 0));
+          fixed++;
+        }
+      }
+    }
+    if (fixed) mapDirty = true;
+  }
+}
+setInterval(pixSweep, 100); // roda sozinha, mesmo com o mapa parado (o renderMap só roda quando algo muda)
 function pixUpdate() {
   if (!fineC) return;
   const t0 = performance.now();
@@ -3504,6 +3532,37 @@ function drawBuildIcons(r, k, CF) {
   ctx.stroke();
   L.forEach((b, i) => drawIcon(ctx, b[0], x - w / 2 + 3 + ((i % per) + 0.5) * sz * 1.05, y - h / 2 + 2 + (Math.floor(i / per) + 0.5) * sz * 1.1 + 1, sz * 1.02));
 }
+// Bandeiras: uma por território contínuo de cada nação (setores ligados por terra). Separado por outra nação ou por água = outra bandeira.
+// Fica no setor da capital, se o território tiver uma; senão, no maior setor. Recalcula no máximo a cada meio segundo.
+let _fa = new Set(),
+  _faAt = 0;
+function flagAnchors() {
+  const now = performance.now();
+  if (now - _faAt < 500) return _fa;
+  _faAt = now;
+  const out = new Set(),
+    seen = new Uint8Array(regions.length);
+  for (const r0 of regions) {
+    if (seen[r0.id] || !r0.nat) continue;
+    let best = r0,
+      stack = [r0];
+    seen[r0.id] = 1;
+    while (stack.length) {
+      const r = stack.pop();
+      if (r.cap && !best.cap) best = r;
+      else if (!!r.cap === !!best.cap && r.cells.length > best.cells.length) best = r;
+      for (const a of r.adj) {
+        const q = regions[a];
+        if (q && !seen[a] && q.nat === r0.nat) {
+          seen[a] = 1;
+          stack.push(q);
+        }
+      }
+    }
+    out.add(best.id);
+  }
+  return (_fa = out);
+}
 function drawWorld(now) {
   const atl = mapTheme === 'atlas' || mapTheme === 'terreno',
     CF = atl ? 'rgba(242,232,206,.93)' : 'rgba(8,16,28,.82)',
@@ -3922,7 +3981,8 @@ function drawWorld(now) {
       }
       ctx.restore();
     }
-    const flagR = [];
+    const flagR = [],
+      anch = flagAnchors();
     for (const r of regions) {
       if (!visible(r)) continue;
       {
@@ -3931,7 +3991,7 @@ function drawWorld(now) {
           y0 = r.cy * k + cam.y;
         if (x0 < -mg || y0 < -mg || x0 > cw + mg || y0 > ch + mg) continue;
       } // fora da tela: nem calcula
-      if (GOV.flags && r.cap && k >= 3.5 && nations[r.nat]) {
+      if (GOV.flags && anch.has(r.id) && k >= 3.5 && nations[r.nat]) {
         const fi = capFlag(r.nat);
         if (fi && fi.complete && fi.naturalWidth) {
           const fw = Math.max(22, Math.min(46, k * 3.4)),
@@ -4823,6 +4883,13 @@ const build = (r, type) => {
     }
     toast('Construindo em ' + n + ' setores selecionados');
   } else send({t: 'build', r: r.id, b: type});
+};
+// reconstrói os setores danificados da seleção (ou só o indicado, sem seleção múltipla)
+const reconAll = (r) => {
+  const L = selAll().filter((x) => x.dam > 0.03);
+  const T = L.length > 1 ? L : [r];
+  for (const x of T) send({t: 'recon', r: x.id});
+  if (T.length > 1) toast('Reconstruindo ' + T.length + ' setores danificados');
 };
 const recruit = (r) => {
   const L = selAll();
@@ -6061,7 +6128,12 @@ function updSector() {
   else if (mine) {
     const g = Math.floor(myGold);
     bh =
-      `<span class="st" class="muted" style="font-size:12px">${li('pin', 14)} ${rn(r)}</span><div class="row"><select id="rcsel" title="Quantas tropas recrutar por clique"><option value="0">Auto</option>${RECRUIT.opts.map((o) => `<option value="${o}" ${o === recSel ? 'selected' : ''}>+${o}</option>`).join('')}</select><button data-rc ${g < recG() ? 'disabled' : ''} title="Recrutar: compra tropas para este setor (${RECRUIT.gold} de ouro cada, sem limite por setor). Auto = depende da população do setor; ou escolha +10 a +2000 (limitado pelo seu ouro).">${li('swords', 15)}<span class="n"> Recrutar</span> +${recN(r)} · ${Math.ceil(recN(r) * recG())} ${li('coin', 14)}</button></div>` +
+      `<span class="st" class="muted" style="font-size:12px">${li('pin', 14)} ${rn(r)}</span><div class="row"><select id="rcsel" title="Quantas tropas recrutar por clique"><option value="0">Auto</option>${RECRUIT.opts.map((o) => `<option value="${o}" ${o === recSel ? 'selected' : ''}>+${o}</option>`).join('')}</select><button data-rc ${g < recG() ? 'disabled' : ''} title="Recrutar: compra tropas para este setor (${RECRUIT.gold} de ouro cada, sem limite por setor). Auto = depende da população do setor; ou escolha +10 a +2000 (limitado pelo seu ouro).">${li('swords', 15)}<span class="n"> Recrutar</span> +${recN(r)} · ${Math.ceil(recN(r) * recG())} ${li('coin', 14)}</button></div>${(() => {
+        const dm = multi.size > 1 ? selAll().filter((x) => x.dam > 0.03) : [];
+        return dm.length
+          ? `<div class="row"><button class="alt" data-recall title="Reconstrói de uma vez todos os setores danificados da seleção (cada um custa ouro)">🛠 Reconstruir ${dm.length} danificados</button></div>`
+          : '';
+      })()}` +
       `<div class="row">` +
       `<button data-b="rail" ${r.rail || g < COST.rail ? 'disabled' : ''} title="Trilho ${COST.rail}: +50% de tropas e envio instantâneo entre setores ligados">${iconImg('rail', 15)}<span class="n"> Trilho</span> ${COST.rail}</button>` +
       `<button data-b="fort" ${r.fort || g < COST.fort ? 'disabled' : ''} title="Fortaleza ${COST.fort}: defesa +1 e mais tropas">${iconImg('fort', 15)}<span class="n"> Fortaleza</span> ${COST.fort}</button>` +
@@ -6083,7 +6155,7 @@ function updSector() {
     el._h = sigS;
     el.innerHTML = h;
     el.querySelectorAll('[data-pac]').forEach((b) => (b.onclick = () => send({t: 'pacify', r: r.id})));
-    el.querySelectorAll('[data-recon]').forEach((b) => (b.onclick = () => send({t: 'recon', r: r.id})));
+    el.querySelectorAll('[data-recon]').forEach((b) => (b.onclick = () => reconAll(r)));
     el.querySelectorAll('[data-ms]').forEach((b) => (b.onclick = () => send({t: 'missile', r: r.id})));
     el.querySelectorAll('[data-air]').forEach((b) => (b.onclick = () => send({t: 'air', r: r.id, k: b.dataset.air})));
     el.querySelectorAll('[data-take]').forEach((b) => (b.onclick = () => send({t: 'pick', nat: +b.dataset.take})));
@@ -6103,6 +6175,7 @@ function updSector() {
     bb.querySelectorAll('[data-b],[data-rc]').forEach((b) => (b.dataset.t0 = b.title || ''));
     bb.querySelectorAll('[data-b]').forEach((b) => (b.onclick = () => build(r, b.dataset.b)));
     bb.querySelectorAll('[data-rc]').forEach((b) => (b.onclick = () => recruit(r)));
+    bb.querySelectorAll('[data-recall]').forEach((b) => (b.onclick = () => reconAll(r)));
     const rs = bb.querySelector('#rcsel');
     if (rs)
       rs.onchange = () => {
@@ -7206,7 +7279,10 @@ cv.addEventListener('pointerup', (e) => {
   }
   updSector();
 });
-cv.addEventListener('contextmenu', (e) => e.preventDefault());
+// o menu do navegador nunca aparece no jogo (o botão direito é do menu da nação); só campos de texto mantêm colar/copiar
+document.addEventListener('contextmenu', (e) => {
+  if (!['INPUT', 'TEXTAREA'].includes(e.target.tagName)) e.preventDefault();
+});
 cv.addEventListener('mouseleave', () => {
   hoverReg = -1;
   $('#tip').style.display = 'none';

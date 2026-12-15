@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.24.2","d":"2026-12-14","t":"bandeira por território, reconstruir em massa, sem menu do navegador, mapa se reconfere"},
 {"v":"1.24.1","d":"2026-12-14","t":"Espaço recruta tropas; versão sempre visível; testes não abrem janelas"},
 {"v":"1.24.0","d":"2026-12-14","t":"servidor em módulos, status/reiniciar/aviso, log, semmar, CI, Prettier"},
 {"v":"1.23.10","d":"2026-12-14","t":"novo servidor substitui o anterior sem fechar salas abertas"},

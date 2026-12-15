@@ -148,6 +148,33 @@ try {
     pb = await pos(info.b);
   // topo: o setor destino precisa estar visível; se cair fora da tela, aproxima da metade
   console.log('\n== Mover tropas no PC ==');
+  // 0) seleção múltipla (Shift+clique): botão de reconstruir vários setores danificados de uma vez
+  {
+    const ids = await pg.evaluate(() => {
+      const d = window.__dbg,
+        me = d.humanNat;
+      return d.regions
+        .filter((x) => x.nat === me)
+        .slice(0, 3)
+        .map((x) => x.id);
+    });
+    await pg.evaluate((ids) => {
+      for (const i of ids) window.__dbg.regions[i].dam = 0.5;
+    }, ids);
+    for (const i of ids) {
+      await mid(i, i, 6);
+      const p = await pos(i);
+      await pg.keyboard.down('Shift');
+      await pg.mouse.click(p.x, p.y);
+      await pg.keyboard.up('Shift');
+      await sleep(250);
+    }
+    const n = await pg.evaluate(() => window.__dbg.multi.size);
+    const txt = await pg.evaluate(() => (document.querySelector('[data-recall]') || {}).textContent || '');
+    t('Shift+clique seleciona vários setores e oferece reconstruir todos', n >= 2 && /Reconstruir \d+ danificados/.test(txt), 'selecionados ' + n + ' botão: ' + txt);
+    await pg.keyboard.press('Escape');
+    await sleep(200);
+  }
   // 1) clique em A e clique em B NÃO envia
   await pg.mouse.click(pa.x, pa.y);
   await sleep(200);
