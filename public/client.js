@@ -6638,6 +6638,9 @@ function openSock(id, spec, first) {
     } catch {}
   }; // também avisa o servidor que este cliente entende deltas compactos
   sock.onmessage = onMsg;
+  setTimeout(() => {
+    if (!opened && ws === sock && sock.readyState === 0) sock.close(); // conexão que não completa (servidor trocando de versão): fecha para tentar de novo
+  }, 8000);
   sock.onclose = (ev) => {
     if (ws !== sock) return;
     if (ev.code === 4000) {
@@ -6653,7 +6656,7 @@ function openSock(id, spec, first) {
       toMenu('Não foi possível entrar (sala cheia, inexistente ou nome em uso).');
       return;
     }
-    if (rcN >= 30) {
+    if (rcN >= 60) {
       toMenu('Conexão perdida.');
       return;
     }
@@ -6663,7 +6666,7 @@ function openSock(id, spec, first) {
       async () => {
         if (ws !== sock) return;
         try {
-          const r = await fetch('/api/check/' + id + '?name=' + encodeURIComponent(name) + '&tok=' + encodeURIComponent(tok));
+          const r = await fetch('/api/check/' + id + '?name=' + encodeURIComponent(name) + '&tok=' + encodeURIComponent(tok), {signal: AbortSignal.timeout(6000)}); // sem prazo, um deploy no meio deixava a tela em "reconectando" para sempre
           if (r.status === 404) {
             toMenu('A sala não existe mais.');
             return;

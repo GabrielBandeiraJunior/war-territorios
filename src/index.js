@@ -25,6 +25,24 @@ const clean = (s, n) =>
 /* ---------------- Lobby: lista de salas ---------------- */
 export class Lobby extends DurableObject {
   rooms = new Map();
+  saveAt = 0;
+  constructor(ctx, env) {
+    super(ctx, env);
+    // a lista de salas sobrevive a deploy/reinício: salas guardadas voltam como "sem ninguém" (ficam listadas por 30 min) até a própria sala reportar de novo
+    ctx.blockConcurrencyWhile(async () => {
+      try {
+        const saved = (await ctx.storage.get('rooms')) || [];
+        for (const r of saved) this.rooms.set(r.id, {...r, players: 0, idle: 1, t: Date.now()});
+      } catch (e) {
+        console.log('lobby restore falhou', e && e.message);
+      }
+    });
+  }
+  persist(now) {
+    if (now - this.saveAt < 5000) return;
+    this.saveAt = now;
+    this.ctx.waitUntil(this.ctx.storage.put('rooms', [...this.rooms.values()]).catch(() => {}));
+  }
   async score(rows) {
     const lb = (await this.ctx.storage.get('lb')) || {};
     for (const r of Array.isArray(rows) ? rows.slice(0, 20) : []) {
@@ -66,6 +84,8 @@ export class Lobby extends DurableObject {
       const r = await req.json();
       if (r.del) this.rooms.delete(r.id);
       else this.rooms.set(r.id, {...r, t: now});
+      if (r.del || !this.rooms.has(r.id) || r.idle) this.saveAt = 0; // criar/fechar/ficar vazia: grava na hora; o resto, no máx. a cada 5 s
+      this.persist(now);
       return json({ok: 1});
     }
     for (const [k, v] of this.rooms) if (now - v.t > (v.idle ? 1800000 : 90000)) this.rooms.delete(k); // sala vazia (sem ninguém conectado) continua listada por 30 min
