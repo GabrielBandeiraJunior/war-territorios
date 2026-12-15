@@ -1,0 +1,8 @@
+{
+  "singleQuote": true,
+  "bracketSpacing": false,
+  "printWidth": 180,
+  "trailingComma": "all",
+  "arrowParens": "always",
+  "endOfLine": "crlf"
+}

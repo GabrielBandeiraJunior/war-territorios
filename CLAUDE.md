@@ -11,9 +11,15 @@ Jogo de conquista de territórios em tempo real (Cloudflare Worker + Durable Obj
 Usamos `MAJOR.MINOR.PATCH`. **Leia `VERSIONING.md` antes de publicar** e escolha o nível: correção/ajuste pequeno = patch (padrão), recurso novo = `--minor`, mudança grande/incompatível = `--major`.
 
 ## Testes
-`node scripts/test.mjs` (lento, ~3 min; o teste "modo só bots tem vencedor" usa aleatoriedade e pode falhar raramente), `node scripts/logic.mjs`, `npm run fuzz`.
+- `npm run test:quick` (~10 s, o que rodar sempre), `npm test` (completo, ~3 min; as simulações longas de bots usam semente fixa), `node scripts/logic.mjs`, `node scripts/scen.mjs` (cenários, ~4 min), `npm run fuzz`.
+- `npm run lifecycle`: ciclo de vida do servidor local com processos reais (assumir a porta sem fechar salas, encerrar/religar, reiniciar, avisos, log). `npm run semmar`: confere a lista de países sem mar.
+- `node scripts/ui.mjs` abre o jogo no Edge/Chrome (precisa do Edge ou Chrome); é um pouco instável (sala aleatória: os testes de arrastar e o do celular falham de vez em quando).
+- O CI (`.github/workflows/ci.yml`) roda sintaxe, Prettier, semmar, logic, test:quick e lifecycle a cada push; o completo (test + scen) só na main.
 
 ## Notas técnicas
+- Formatação: Prettier (`npm run format` / `npm run format:check`, config em `.prettierrc.json`, CRLF). Ficam de fora `data.js`, `flags.js`, `terrain.js`, `build.js`, `changelog.js`, `index.html` e `scripts/bake-*.mjs` (gerados ou reescritos por script).
+- `local/` é dividido em módulos: `config` (porta, pastas, argumentos, cabeçalhos), `log` (servidor.log com data/hora e rotação), `lan`, `static`, `update`, `lifecycle` (assumir a porta, standby, reiniciar, avisos) e `server` (rotas). `public/host.js` é o painel do servidor no navegador; `audio.js` e `news.js` saíram do `client.js`.
+- Países sem mar: `public/semmar.js` (lista de nomes; o Cáspio é exceção em `CASPIO`).
 - Os arquivos usam CRLF; edite com cuidado para manter as quebras de linha.
 - A pasta `public/` é servida inteira; arquivos novos precisam de extensão aceita em `local/build.mjs` e `local/server.mjs`.
 - Opções pessoais (gráficos, tema, layout, estilo do mapa) ficam só na engrenagem ⚙, nunca no menu inicial; o menu tem apenas o que vale para a sala/partida.

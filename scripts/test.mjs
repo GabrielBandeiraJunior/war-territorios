@@ -1,112 +1,534 @@
 // Testes automáticos do servidor/jogo: npm test
-import {Game,COST,MISS,AIR,RECRUIT,OCC,TECH,PACT,DAMG} from '../src/game.js';
-import {genWorld,wdx,TER} from '../public/world.js';
-let ok=0,bad=0;const t=(n,c)=>{if(c){ok++}else{bad++;console.log('✘ FALHOU:',n)}};
-const mk=(o={})=>{const ev=[];const g=new Game(+o.seed||11,{bots:true,goal:40,...o},{emit:(n,m)=>ev.push(m),elim:()=>{}});g.start();g.ev=ev;return g};
-const pair=g=>{const R=g.regions;for(const a of R)for(const i of a.adj)if(R[i].nat!==a.nat)return[a,R[i]]};
-const dist=(a,b)=>Math.hypot(wdx(a.cx,b.cx),a.cy-b.cy);
+import {Game, COST, MISS, AIR, RECRUIT, OCC, TECH, PACT, DAMG} from '../src/game.js';
+import {genWorld, wdx, TER} from '../public/world.js';
+// --quick: pula as simulações longas de bots (o resto roda igual); as longas usam sorteio com semente fixa (resultado repetível)
+const QUICK = process.argv.includes('--quick'),
+  T0 = Date.now();
+const seeded = (seed, fn) => {
+  let a = seed >>> 0;
+  const ro = Math.random;
+  Math.random = () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  try {
+    return fn();
+  } finally {
+    Math.random = ro;
+  }
+};
+let ok = 0,
+  bad = 0;
+const t = (n, c) => {
+  if (c) {
+    ok++;
+  } else {
+    bad++;
+    console.log('✘ FALHOU:', n);
+  }
+};
+const mk = (o = {}) => {
+  const ev = [];
+  const g = new Game(+o.seed || 11, {bots: true, goal: 40, ...o}, {emit: (n, m) => ev.push(m), elim: () => {}});
+  g.start();
+  g.ev = ev;
+  return g;
+};
+const pair = (g) => {
+  const R = g.regions;
+  for (const a of R) for (const i of a.adj) if (R[i].nat !== a.nat) return [a, R[i]];
+};
+const dist = (a, b) => Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy);
 
 // mundo
-{const w=genWorld(5),w2=genWorld(5);t('mundo determinístico',w.cs===w2.cs&&w.nations[3].color===w2.nations[3].color);
- let par=0;for(const r of w.regions)for(const i of r.adj){const o=w.regions[i].nat;if(o!==r.nat&&w.nations[o].color===w.nations[r.nat].color)par++}t('vizinhos com cores diferentes',par===0)}
+{
+  const w = genWorld(5),
+    w2 = genWorld(5);
+  t('mundo determinístico', w.cs === w2.cs && w.nations[3].color === w2.nations[3].color);
+  let par = 0;
+  for (const r of w.regions)
+    for (const i of r.adj) {
+      const o = w.regions[i].nat;
+      if (o !== r.nat && w.nations[o].color === w.nations[r.nat].color) par++;
+    }
+  t('vizinhos com cores diferentes', par === 0);
+}
 // construções, recrutar
-{const g=mk(),[a]=pair(g),n=g.nations[a.nat];n.gold=1000;
- t('antiaéreo/radar exigem pesquisa',!g.build(a,'aa')&&!g.build(a,'radar'));n.tech={m:0,r:1,a:1};
- for(const k of['rail','fort','silo','aa','radar'])t('construir '+k,g.build(a,k)&&a[k]===true);
- t('ouro cobrado',n.gold===1000-COST.rail-COST.fort-COST.silo-COST.aa-COST.radar);
- t('não constrói 2x',!g.build(a,'silo'));
- const f=g.regEntry(a)[3];t('flags silo/aa/radar',(f&8)&&(f&16)&&(f&32));
- const d=g.dump(),g2=mk();g2.load(d);t('persistência das construções',g2.regions[a.id].silo&&g2.regions[a.id].aa&&g2.regions[a.id].radar);
- const b=g.regions.find(r=>r.nat===a.nat&&r!==a);n.gold=100;const a0=b.armies;g.recruit(b);const rn=g.recruitN(b);t('recrutar proporcional à população',b.armies===a0+rn&&Math.round(n.gold)===100-rn*RECRUIT.gold)
- {const b=g.regions.find(r=>r.nat===a.nat&&r!==a);n.gold=1e5;let a0=b.armies;g.recruit(b,500);t('recrutar em lote +500 compra 500 tropas',b.armies===a0+500&&Math.round(n.gold)===1e5-500*RECRUIT.gold);
-  n.gold=60;a0=b.armies;g.recruit(b,1000);t('lote limitado pelo ouro',b.armies===a0+20&&n.gold<1);
-  n.gold=1e5;a0=b.armies;g.recruit(b,7777);t('quantidade invalida cai no automatico',b.armies===a0+g.recruitN(b))}}
+{
+  const g = mk(),
+    [a] = pair(g),
+    n = g.nations[a.nat];
+  n.gold = 1000;
+  t('antiaéreo/radar exigem pesquisa', !g.build(a, 'aa') && !g.build(a, 'radar'));
+  n.tech = {m: 0, r: 1, a: 1};
+  for (const k of ['rail', 'fort', 'silo', 'aa', 'radar']) t('construir ' + k, g.build(a, k) && a[k] === true);
+  t('ouro cobrado', n.gold === 1000 - COST.rail - COST.fort - COST.silo - COST.aa - COST.radar);
+  t('não constrói 2x', !g.build(a, 'silo'));
+  const f = g.regEntry(a)[3];
+  t('flags silo/aa/radar', f & 8 && f & 16 && f & 32);
+  const d = g.dump(),
+    g2 = mk();
+  g2.load(d);
+  t('persistência das construções', g2.regions[a.id].silo && g2.regions[a.id].aa && g2.regions[a.id].radar);
+  const b = g.regions.find((r) => r.nat === a.nat && r !== a);
+  n.gold = 100;
+  const a0 = b.armies;
+  g.recruit(b);
+  const rn = g.recruitN(b);
+  t('recrutar proporcional à população', b.armies === a0 + rn && Math.round(n.gold) === 100 - rn * RECRUIT.gold);
+  {
+    const b = g.regions.find((r) => r.nat === a.nat && r !== a);
+    n.gold = 1e5;
+    let a0 = b.armies;
+    g.recruit(b, 500);
+    t('recrutar em lote +500 compra 500 tropas', b.armies === a0 + 500 && Math.round(n.gold) === 1e5 - 500 * RECRUIT.gold);
+    n.gold = 60;
+    a0 = b.armies;
+    g.recruit(b, 1000);
+    t('lote limitado pelo ouro', b.armies === a0 + 20 && n.gold < 1);
+    n.gold = 1e5;
+    a0 = b.armies;
+    g.recruit(b, 7777);
+    t('quantidade invalida cai no automatico', b.armies === a0 + g.recruitN(b));
+  }
+}
 // envio por quantidade exata
-{const g=mk(),[a,b]=pair(g);a.armies=20;const n0=g.battles.length;g.sendTroops(a,b,1,7);t('envio por quantidade tira exatamente N',Math.floor(a.armies)===13);
- a.armies=5;const ok=g.sendTroops(a,b,1,50);t('quantidade acima do disponivel e limitada (deixa 1)',Math.floor(a.armies)===1);t('quantidade invalida nao envia',g.sendTroops(a,b,1,0)===false)}
+{
+  const g = mk(),
+    [a, b] = pair(g);
+  a.armies = 20;
+  const n0 = g.battles.length;
+  g.sendTroops(a, b, 1, 7);
+  t('envio por quantidade tira exatamente N', Math.floor(a.armies) === 13);
+  a.armies = 5;
+  const ok = g.sendTroops(a, b, 1, 50);
+  t('quantidade acima do disponivel e limitada (deixa 1)', Math.floor(a.armies) === 1);
+  t('quantidade invalida nao envia', g.sendTroops(a, b, 1, 0) === false);
+}
 // mísseis
-{const g=mk({bots:false}),[a,b]=pair(g),A=g.nations[a.nat],B=g.nations[b.nat];A.gold=5000;a.silo=true;
- b.fort=b.port=b.rail=true;
- t('míssil dentro do alcance',dist(a,b)<=MISS.R&&g.launchMissile(a.nat,b.id));
- t('recarga do silo',!g.launchMissile(a.nat,b.id));
- g.gt+=MISS.cd+1;g.step(30);t('míssil destrói construções',!b.fort&&!b.port&&!b.rail);
- // antiaéreo
- const ro=Math.random;Math.random=()=>0;b.fort=true;const c=g.regions.find(r=>r.nat===b.nat&&r!==b&&dist(r,b)<=MISS.AAR)||b;c.aa=true;
- g.gt+=MISS.cd+1;g.launchMissile(a.nat,b.id);g.step(30);Math.random=ro;t('antiaéreo abate míssil',b.fort===true);
- // alcance
- const far=g.regions.find(r=>r.nat!==a.nat&&dist(a,r)>MISS.R);g.gt+=100;t('fora do alcance é recusado',!far||!g.launchMissile(a.nat,far.id));
- // limite por minuto
- const g3=mk({bots:false}),[a3,b3]=pair(g3);g3.nations[a3.nat].gold=1e6;a3.silo=true;let sent=0;for(let i=0;i<8;i++){g3.gt+=1;a3.cd=0;if(g3.launchMissile(a3.nat,b3.id))sent++}
- t('limite de '+MISS.max+' mísseis/min (enviados '+sent+')',sent===MISS.max)}
+{
+  const g = mk({bots: false}),
+    [a, b] = pair(g),
+    A = g.nations[a.nat],
+    B = g.nations[b.nat];
+  A.gold = 5000;
+  a.silo = true;
+  b.fort = b.port = b.rail = true;
+  t('míssil dentro do alcance', dist(a, b) <= MISS.R && g.launchMissile(a.nat, b.id));
+  t('recarga do silo', !g.launchMissile(a.nat, b.id));
+  g.gt += MISS.cd + 1;
+  g.step(30);
+  t('míssil destrói construções', !b.fort && !b.port && !b.rail);
+  // antiaéreo
+  const ro = Math.random;
+  Math.random = () => 0;
+  b.fort = true;
+  const c = g.regions.find((r) => r.nat === b.nat && r !== b && dist(r, b) <= MISS.AAR) || b;
+  c.aa = true;
+  g.gt += MISS.cd + 1;
+  g.launchMissile(a.nat, b.id);
+  g.step(30);
+  Math.random = ro;
+  t('antiaéreo abate míssil', b.fort === true);
+  // alcance
+  const far = g.regions.find((r) => r.nat !== a.nat && dist(a, r) > MISS.R);
+  g.gt += 100;
+  t('fora do alcance é recusado', !far || !g.launchMissile(a.nat, far.id));
+  // limite por minuto
+  const g3 = mk({bots: false}),
+    [a3, b3] = pair(g3);
+  g3.nations[a3.nat].gold = 1e6;
+  a3.silo = true;
+  let sent = 0;
+  for (let i = 0; i < 8; i++) {
+    g3.gt += 1;
+    a3.cd = 0;
+    if (g3.launchMissile(a3.nat, b3.id)) sent++;
+  }
+  t('limite de ' + MISS.max + ' mísseis/min (enviados ' + sent + ')', sent === MISS.max);
+}
 // névoa de guerra: combate revela os dois lados
-{const g=mk({bots:false}),[a,b]=pair(g);const far=g.regions.find(r=>r.nat!==a.nat&&!g.visFor(a.nat)[r.id]&&!g.visFor(r.nat)[a.id]);
- if(far){const src=a,B=far;g.marches.push({id:9999,from:src.id,to:B.id,n:5,nat:src.nat,t:0,dur:20});t('névoa: atacante vê o setor atacado',g.visFor(src.nat)[B.id]===1);t('névoa: atacado vê de onde vem o ataque',g.visFor(B.nat)[src.id]===1);g.marches.pop();t('névoa: sem ataque continua oculto',!g.visFor(src.nat)[B.id])}}
+{
+  const g = mk({bots: false}),
+    [a, b] = pair(g);
+  const far = g.regions.find((r) => r.nat !== a.nat && !g.visFor(a.nat)[r.id] && !g.visFor(r.nat)[a.id]);
+  if (far) {
+    const src = a,
+      B = far;
+    g.marches.push({id: 9999, from: src.id, to: B.id, n: 5, nat: src.nat, t: 0, dur: 20});
+    t('névoa: atacante vê o setor atacado', g.visFor(src.nat)[B.id] === 1);
+    t('névoa: atacado vê de onde vem o ataque', g.visFor(B.nat)[src.id] === 1);
+    g.marches.pop();
+    t('névoa: sem ataque continua oculto', !g.visFor(src.nat)[B.id]);
+  }
+}
 // aviões
-{const g=mk({bots:false}),[a,b]=pair(g),A=g.nations[a.nat];A.gold=5000;t('construir aeroporto',g.build(a,'air')&&(g.regEntry(a)[3]&64)===64);
- b.armies=40;t('bombardeiro lançado',dist(a,b)<=AIR.R&&g.launchAir(a.nat,b.id,'b'));g.step(2.5);t('bombardeio mata tropas',b.armies<40&&b.armies>=24);
- const ro=Math.random;Math.random=()=>0;b.armies=40;const c=g.regions.find(r=>r.nat===b.nat&&dist(r,b)<=MISS.AAR)||b;c.aa=true;a.acd=0;g.launchAir(a.nat,b.id,'b');g.step(2.5);Math.random=ro;t('antiaéreo abate bombardeiro',b.armies===40);
- c.aa=false;a.acd=0;const fogV=g.visFor(a.nat);const far=g.regions.find(r=>r.nat!==a.nat&&!fogV[r.id]&&dist(a,r)<AIR.R&&dist(a,r)>20);
- if(far){const ok=g.launchAir(a.nat,far.id,'s');g.step(2.5);t('espião revela setores',ok&&g.visFor(a.nat)[far.id]===1);g.gt+=60;t('espionagem expira',g.visFor(a.nat)[far.id]!==1||fogV[far.id])}
- const g4=mk({bots:false}),[a4,b4]=pair(g4);g4.nations[a4.nat].gold=1e6;a4.air=true;let n4=0;for(let i=0;i<9;i++){g4.gt+=1;a4.acd=0;if(g4.launchAir(a4.nat,b4.id,'b'))n4++}t('limite de bombardeiros/min',n4===AIR.max)}
+{
+  const g = mk({bots: false}),
+    [a, b] = pair(g),
+    A = g.nations[a.nat];
+  A.gold = 5000;
+  t('construir aeroporto', g.build(a, 'air') && (g.regEntry(a)[3] & 64) === 64);
+  b.armies = 40;
+  t('bombardeiro lançado', dist(a, b) <= AIR.R && g.launchAir(a.nat, b.id, 'b'));
+  g.step(2.5);
+  t('bombardeio mata tropas', b.armies < 40 && b.armies >= 24);
+  const ro = Math.random;
+  Math.random = () => 0;
+  b.armies = 40;
+  const c = g.regions.find((r) => r.nat === b.nat && dist(r, b) <= MISS.AAR) || b;
+  c.aa = true;
+  a.acd = 0;
+  g.launchAir(a.nat, b.id, 'b');
+  g.step(2.5);
+  Math.random = ro;
+  t('antiaéreo abate bombardeiro', b.armies === 40);
+  c.aa = false;
+  a.acd = 0;
+  const fogV = g.visFor(a.nat);
+  const far = g.regions.find((r) => r.nat !== a.nat && !fogV[r.id] && dist(a, r) < AIR.R && dist(a, r) > 20);
+  if (far) {
+    const ok = g.launchAir(a.nat, far.id, 's');
+    g.step(2.5);
+    t('espião revela setores', ok && g.visFor(a.nat)[far.id] === 1);
+    g.gt += 60;
+    t('espionagem expira', g.visFor(a.nat)[far.id] !== 1 || fogV[far.id]);
+  }
+  const g4 = mk({bots: false}),
+    [a4, b4] = pair(g4);
+  g4.nations[a4.nat].gold = 1e6;
+  a4.air = true;
+  let n4 = 0;
+  for (let i = 0; i < 9; i++) {
+    g4.gt += 1;
+    a4.acd = 0;
+    if (g4.launchAir(a4.nat, b4.id, 'b')) n4++;
+  }
+  t('limite de bombardeiros/min', n4 === AIR.max);
+}
 // radar
-{const g=mk({bots:false}),[a,b]=pair(g),R=g.regions;const far=R.find(r=>r.nat!==a.nat&&!a.adj.includes(r.id)&&!R[a.adj[0]].adj.includes(r.id)&&dist(a,r)<MISS.radarR&&dist(a,r)>12);
- const v0=g.visFor(a.nat);const was=far?v0[far.id]:0;a.radar=true;const v1=g.visFor(a.nat);t('radar revela setores',!far||(!was&&v1[far.id]===1))}
-// modo só bots termina
-{const g=mk({botsOnly:true,goal:100,seed:99});let w=null;for(let i=0;i<4*3600*4&&!w;i++)w=g.step(.25);t('modo só bots tem vencedor',!!w&&w.pct>=.999)}
+{
+  const g = mk({bots: false}),
+    [a, b] = pair(g),
+    R = g.regions;
+  const far = R.find((r) => r.nat !== a.nat && !a.adj.includes(r.id) && !R[a.adj[0]].adj.includes(r.id) && dist(a, r) < MISS.radarR && dist(a, r) > 12);
+  const v0 = g.visFor(a.nat);
+  const was = far ? v0[far.id] : 0;
+  a.radar = true;
+  const v1 = g.visFor(a.nat);
+  t('radar revela setores', !far || (!was && v1[far.id] === 1));
+}
+// modo só bots termina (simulação longa: só no teste completo)
+if (!QUICK)
+  seeded(99, () => {
+    const g = mk({botsOnly: true, goal: 100, seed: 99});
+    let w = null;
+    for (let i = 0; i < 4 * 3600 * 4 && !w; i++) w = g.step(0.25);
+    t('modo só bots tem vencedor', !!w && w.pct >= 0.999);
+  });
 // dificuldade dos bots: fácil não usa mísseis/aviões; difícil conquista mais que fácil
-{const run=d=>{const g=mk({seed:21,diff:d});let ms=0;for(let i=0;i<8000;i++){g.step(.5)}for(const m of g.ev)if(m.t==='ms')ms++;const sh=g.nations.filter(Boolean).map(n=>n.share);return{ms,max:Math.max(...sh)}};
- const e=run('easy'),h=run('hard');
- t('fácil: bots não lançam mísseis/aviões',e.ms===0);
- t('difícil: bots lançam mísseis/aviões',h.ms>0)}
+if (!QUICK)
+  seeded(21, () => {
+    const run = (d) => {
+      const g = mk({seed: 21, diff: d});
+      let ms = 0;
+      for (let i = 0; i < 8000; i++) {
+        g.step(0.5);
+      }
+      for (const m of g.ev) if (m.t === 'ms') ms++;
+      const sh = g.nations.filter(Boolean).map((n) => n.share);
+      return {ms, max: Math.max(...sh)};
+    };
+    const e = run('easy'),
+      h = run('hard');
+    t('fácil: bots não lançam mísseis/aviões', e.ms === 0);
+    t('difícil: bots lançam mísseis/aviões', h.ms > 0);
+  });
 
 // população: setores quase desabitados mobilizam bem mais devagar que os populosos
-{const g=mk({bots:false});const R=g.regions,lo=R.reduce((a,r)=>r.pf<a.pf?r:a),hi=R.reduce((a,r)=>r.pf>a.pf?r:a);t('população: pf mínimo << máximo',lo.pf<hi.pf/10&&g.capOf(lo)<g.capOf(hi)&&g.recruitN(lo)<g.recruitN(hi))}
-// ataque a vizinho: luta imediata (sem marcha) e profundidade proporcional às tropas
-{const run=n=>{const g=mk({bots:false}),[a,b]=pair(g);a.armies=n+1;b.armies=12;const m0=g.marches.length,ok=g.sendTroops(a,b,1);const imm=g.marches.length===m0&&g.battles.length===1;g.step(.7);return{ok,imm,d:g.frac(b)}};
- const lo=run(3),hi=run(25);t('ataque a vizinho começa na hora, sem marcha',lo.ok&&lo.imm&&hi.imm);
- const avg=n=>{let s=0;for(let i=0;i<7;i++)s+=run(n).d;return s/7}; // dados aleatórios: compara a média de 7 lutas (antes instável)
- t('mais tropas = invasão mais profunda',avg(25)>avg(3)+.1)}
-// economia: saque/ocupação, fábrica, pesquisa, dano/reconstrução, refugiados, acordo comercial, persistência
-{const g=mk({bots:false}),[a,b]=pair(g),A=g.nations[a.nat],B=g.nations[b.nat];
- A.gold=0;B.gold=1000;a.armies=60;b.armies=1;const prev=b.nat;g.sendTroops(a,b,1);g.step(8);
- t('conquista: saque de ouro',b.nat===a.nat&&g.ev.some(e=>/Saque/.test(e.x||'')));t('conquista: setor ocupado rende menos',b.occ>0&&g.prodMul(b)<.5);
- const g2=mk({bots:false}),n2=g2.nations[g2.regions[0].nat],mine=n2.secs;n2.gold=1e4;const k0=g2.recGold(n2),w0=g2.wcost(n2,MISS.cost);
- t('fábrica estatal reduz custo de recrutar e de armas',g2.build(mine[0],'fab')&&g2.recGold(n2)<k0&&g2.wcost(n2,MISS.cost)<w0);
- t('fábrica: vários contam até o limite',(()=>{for(const r of mine.slice(1,6))g2.build(r,'fab');return g2.fabK(n2)===3})());
- g2.build(mine[0],'uni');const rp0=n2.rp||0;g2.step(20);t('universidade gera pesquisa',n2.rp>rp0);
- n2.rp=500;const R0=g2.missR(n2);t('pesquisa: míssil melhor',g2.buyTech(n2.id,'m')&&g2.missR(n2)>R0&&n2.rp===440);
- n2.rp=500;g2.buyTech(n2.id,'r');t('pesquisa: radar melhor',g2.radR(n2)>TECH.r.R[0]);
- const g3=mk({bots:false}),r3=g3.regions[5],N3=g3.nations[r3.nat];N3.gold=500;g3.damage(r3,DAMG.bomb);const pm=g3.prodMul(r3);const c=g3.reconCost(r3),g0=N3.gold;
- t('dano reduz produção',pm<1);t('reconstruir custa ouro e restaura',g3.reconstruct(r3)&&r3.dam===0&&N3.gold===g0-c&&g3.prodMul(r3)===1);
- const g4=mk({bots:false}),v=g4.regions.find(r=>r.adj.some(i=>g4.regions[i].nat===r.nat)),nb=g4.regions[v.adj.find(i=>g4.regions[i].nat===v.nat)];const p0=v.pop,q0=nb.pop;g4.refugees(v,.2);
- t('refugiados: setor atacado perde população e o vizinho ganha',v.pop<p0&&nb.pop>q0);
- const g5=mk({bots:false}),[x,y]=pair(g5);const m0=g5.incMul()[x.nat];g5.pact(x.nat,y.nat);t('presente aumenta o ouro dos dois',g5.incMul()[x.nat]>m0&&g5.incMul()[y.nat]>1);
- {const g8=mk({bots:false}),[p,q]=pair(g8);g8.dip('pact',p.nat,q.nat);const war=!g8.hasPact(p.nat,q.nat);g8.ally(p.nat,q.nat);g8.dip('pact',p.nat,q.nat);t('presente: recusado em guerra, imediato entre aliados',war&&g8.hasPact(p.nat,q.nat))}
- {const g9=mk({bots:true,sandbox:true,sb:{def:0,ov:{},inf:1,spd:1}}),h=g9.nations.find(n=>n&&n.alive&&!n.human&&n.secs.length);g9.refreshAI();const off=!h.ai;g9.settings.sb.ov[h.id]=1;g9.refreshAI();const on=h.ai;h.human=1;h.gold=0;h.secs[0].armies=1;g9.sbTick(.5);const a1=h.secs[0].armies;for(let i=0;i<10;i++)g9.sbTick(.5);t('sandbox: bots parados por padrão, liga individual, ouro/tropas infinitos (reabastece rápido, não instantâneo)',off&&on&&h.gold>=1e6&&a1>1&&a1<500&&h.secs[0].armies>=500&&g9.checkWin()===null)}
- {const gR=mk({bots:false}),src=gR.nations.find(n=>n&&n.alive&&n.secs.length>3),r=src.secs.find(x=>!x.cap&&x.adj.some(i=>gR.regions[i].nat===src.id)),nb=gR.regions[r.adj.find(i=>gR.regions[i].nat===src.id)];r.armies=30;nb.armies=5;gR.startRevolt(r);const ok0=r.rebel&&r.rarm>0&&r.armies===30;const sent=gR.sendTroops(r,nb,.5);const ok1=sent&&r.armies<=16&&(gR.battles.length===0);for(let i=0;i<120;i++)gR.revStep(r,1);t('revolta: tropas próprias seguem no setor, podem sair e lutam contra os rebeldes',ok0&&ok1&&(!r.rebel||r.rarm===0))}
- {const gA=mk({bots:true}),src=gA.nations.find(n=>n&&n.alive&&n.secs.length>3),r=src.secs.find(x=>!x.cap&&x.adj.every(i=>gA.regions[i].nat===src.id))||src.secs[1];r.rebel=true;r.rebT=999;const before=new Set(gA.nations.filter(Boolean).map(n=>n.id+':'+n.name));gA.independence(r);const nn=gA.nations[r.nat];const d=JSON.parse(JSON.stringify(gA.dump()));t('independência cria país novo (nome e bandeira novos)',nn.id!==src.id&&nn.fl===-1&&!before.has(nn.id+':'+nn.name)&&gA.nnList().some(x=>x[0]===nn.id&&x[1]===nn.name)&&d.nn.length>=1)}
- x.armies=30;g5.sendTroops(x,y,1);t('atacar rompe o acordo',!g5.hasPact(x.nat,y.nat));
- const g6=mk({bots:false}),nn=g6.nations[g6.regions[3].nat];nn.rp=77;nn.tech.m=2;g6.regions[3].dam=.4;g6.regions[3].fab=true;g6.pact(nn.id,g6.regions[0].nat===nn.id?g6.regions[20].nat:g6.regions[0].nat);
- const g7=mk({bots:false});g7.load(JSON.parse(JSON.stringify(g6.dump())));const m7=g7.nations[nn.id];t('persistência: pesquisa, dano, fábrica e acordos',m7.rp===77&&m7.tech.m===2&&g7.regions[3].dam===.4&&g7.regions[3].fab&&g7.pacts.size===1)}
- {const g8=mk({bots:false}),[x8,y8]=pair(g8);x8.armies=40;y8.armies=12;g8.sendTroops(x8,y8,1);g8.step(.7);t('ataque abre cerco no setor',!!y8.sg&&g8.frac(y8)>0||y8.nat===x8.nat);
-  if(y8.nat!==x8.nat){g8.retreat(x8.nat,y8.id,x8.id);g8.step(.2);t('sem atacantes o cerco acaba (setor nao fica pela metade)',!y8.sg&&g8.frac(y8)===0)}
-  const g9=mk({bots:false}),[x9,y9]=pair(g9);x9.armies=3000;y9.armies=3000;g9.sendTroops(x9,y9,1);for(let i=0;i<400&&g9.battles.length;i++)g9.step(.6);t('cerco gigante termina (nunca trava)',!g9.battles.length&&(!y9.sg||y9.nat===x9.nat))}
-// terrenos (relevo real)
-{const w=genWorld(5),c=[0,0,0,0,0];for(const r of w.regions)c[r.ter]++;
- t('terreno: todo setor tem terreno válido',w.regions.every(r=>Number.isInteger(r.ter)&&r.ter>=0&&r.ter<5));
- t('terreno: o mundo tem os 5 tipos',c.every(n=>n>0));
- const by=n=>w.regions.find(r=>w.nations[r.nat].name===n);
- t('terreno: Himalaia/Tibete é montanha, Saara é deserto, Amazônia é floresta',w.regions.some(r=>{const lat=84-r.cy*.5,lon=r.cx*.5-180;return r.ter===2&&lat>28&&lat<34&&lon>80&&lon<100})&&w.regions.some(r=>{const lat=84-r.cy*.5,lon=r.cx*.5-180;return r.ter===3&&lat>20&&lat<28&&lon>-5&&lon<25})&&w.regions.some(r=>{const lat=84-r.cy*.5,lon=r.cx*.5-180;return r.ter===1&&lat>-8&&lat<0&&lon>-70&&lon<-55}));
- t('terreno: deserto só penaliza economia',TER[3].def===1&&TER[3].mv===1&&TER[3].eco<1);
- const g=mk({bots:false});const n=g.nations.find(x=>x&&x.secs.length>3);const i0=g.income(n);const r0=n.secs[0],old=r0.ter;r0.ter=3;const i1=g.income(n);r0.ter=0;const i2=g.income(n);r0.ter=old;
- t('terreno: setor desértico rende menos ouro que planície',i1<i2||r0.cap===undefined&&i1<=i2);
- const [a,b]=pair(g);a.armies=40;const dur=ter=>{b.ter=ter;g.marches.length=0;const A=g.regions.find(r=>r.nat===a.nat&&!a.adj.includes(b.id)&&r!==a&&r.adj.some(j=>!a.adj.includes(j)));return null};
- // tempo de marcha: montanha mais lenta que planície (mesmo par de setores)
- {const g2=mk({bots:false});let x=null,y=null;for(const r of g2.regions){for(const j of r.adj){const o=g2.regions[j];if(o.nat===r.nat){x=r;y=o;break}}if(x)break}
-  x.armies=50;y.ter=0;const m1=g2.marches.length;g2.railConnected=()=>false;g2.sendTroops(x,y,.5);const d1=g2.marches[g2.marches.length-1]?.dur;x.armies=50;y.ter=2;g2.sendTroops(x,y,.5);const d2=g2.marches[g2.marches.length-1]?.dur;
-  t('terreno: marcha para montanha é mais lenta',d1!==undefined&&d2!==undefined&&d2>d1*1.4)}
- // bots: aliança só no difícil
- {const ok2=d=>{const g3=mk({bots:true,diff:d});const[a,b]=g3.nations.filter(n=>n&&n.alive).slice(0,2);let y=0;for(let i=0;i<60;i++){a.allies.clear();b.allies.clear();if(g3.botAccepts(b.id,a.id))y++}return y};
-  t('bots: não aceitam aliança no fácil/médio',ok2('easy')===0&&ok2('med')===0);t('bots: aceitam aliança no difícil',ok2('hard')>0)}
+{
+  const g = mk({bots: false});
+  const R = g.regions,
+    lo = R.reduce((a, r) => (r.pf < a.pf ? r : a)),
+    hi = R.reduce((a, r) => (r.pf > a.pf ? r : a));
+  t('população: pf mínimo << máximo', lo.pf < hi.pf / 10 && g.capOf(lo) < g.capOf(hi) && g.recruitN(lo) < g.recruitN(hi));
 }
-console.log(bad?`\n${bad} falha(s), ${ok} ok`:`✔ ${ok} testes passaram`);process.exit(bad?1:0);
+// ataque a vizinho: luta imediata (sem marcha) e profundidade proporcional às tropas
+{
+  const run = (n) => {
+    const g = mk({bots: false}),
+      [a, b] = pair(g);
+    a.armies = n + 1;
+    b.armies = 12;
+    const m0 = g.marches.length,
+      ok = g.sendTroops(a, b, 1);
+    const imm = g.marches.length === m0 && g.battles.length === 1;
+    g.step(0.7);
+    return {ok, imm, d: g.frac(b)};
+  };
+  const lo = run(3),
+    hi = run(25);
+  t('ataque a vizinho começa na hora, sem marcha', lo.ok && lo.imm && hi.imm);
+  const avg = (n) => {
+    let s = 0;
+    for (let i = 0; i < 7; i++) s += run(n).d;
+    return s / 7;
+  }; // dados aleatórios: compara a média de 7 lutas (antes instável)
+  t('mais tropas = invasão mais profunda', avg(25) > avg(3) + 0.1);
+}
+// economia: saque/ocupação, fábrica, pesquisa, dano/reconstrução, refugiados, acordo comercial, persistência
+{
+  const g = mk({bots: false}),
+    [a, b] = pair(g),
+    A = g.nations[a.nat],
+    B = g.nations[b.nat];
+  A.gold = 0;
+  B.gold = 1000;
+  a.armies = 60;
+  b.armies = 1;
+  const prev = b.nat;
+  g.sendTroops(a, b, 1);
+  g.step(8);
+  t('conquista: saque de ouro', b.nat === a.nat && g.ev.some((e) => /Saque/.test(e.x || '')));
+  t('conquista: setor ocupado rende menos', b.occ > 0 && g.prodMul(b) < 0.5);
+  const g2 = mk({bots: false}),
+    n2 = g2.nations[g2.regions[0].nat],
+    mine = n2.secs;
+  n2.gold = 1e4;
+  const k0 = g2.recGold(n2),
+    w0 = g2.wcost(n2, MISS.cost);
+  t('fábrica estatal reduz custo de recrutar e de armas', g2.build(mine[0], 'fab') && g2.recGold(n2) < k0 && g2.wcost(n2, MISS.cost) < w0);
+  t(
+    'fábrica: vários contam até o limite',
+    (() => {
+      for (const r of mine.slice(1, 6)) g2.build(r, 'fab');
+      return g2.fabK(n2) === 3;
+    })(),
+  );
+  g2.build(mine[0], 'uni');
+  const rp0 = n2.rp || 0;
+  g2.step(20);
+  t('universidade gera pesquisa', n2.rp > rp0);
+  n2.rp = 500;
+  const R0 = g2.missR(n2);
+  t('pesquisa: míssil melhor', g2.buyTech(n2.id, 'm') && g2.missR(n2) > R0 && n2.rp === 440);
+  n2.rp = 500;
+  g2.buyTech(n2.id, 'r');
+  t('pesquisa: radar melhor', g2.radR(n2) > TECH.r.R[0]);
+  const g3 = mk({bots: false}),
+    r3 = g3.regions[5],
+    N3 = g3.nations[r3.nat];
+  N3.gold = 500;
+  g3.damage(r3, DAMG.bomb);
+  const pm = g3.prodMul(r3);
+  const c = g3.reconCost(r3),
+    g0 = N3.gold;
+  t('dano reduz produção', pm < 1);
+  t('reconstruir custa ouro e restaura', g3.reconstruct(r3) && r3.dam === 0 && N3.gold === g0 - c && g3.prodMul(r3) === 1);
+  const g4 = mk({bots: false}),
+    v = g4.regions.find((r) => r.adj.some((i) => g4.regions[i].nat === r.nat)),
+    nb = g4.regions[v.adj.find((i) => g4.regions[i].nat === v.nat)];
+  const p0 = v.pop,
+    q0 = nb.pop;
+  g4.refugees(v, 0.2);
+  t('refugiados: setor atacado perde população e o vizinho ganha', v.pop < p0 && nb.pop > q0);
+  const g5 = mk({bots: false}),
+    [x, y] = pair(g5);
+  const m0 = g5.incMul()[x.nat];
+  g5.pact(x.nat, y.nat);
+  t('presente aumenta o ouro dos dois', g5.incMul()[x.nat] > m0 && g5.incMul()[y.nat] > 1);
+  {
+    const g8 = mk({bots: false}),
+      [p, q] = pair(g8);
+    g8.dip('pact', p.nat, q.nat);
+    const war = !g8.hasPact(p.nat, q.nat);
+    g8.ally(p.nat, q.nat);
+    g8.dip('pact', p.nat, q.nat);
+    t('presente: recusado em guerra, imediato entre aliados', war && g8.hasPact(p.nat, q.nat));
+  }
+  {
+    const g9 = mk({bots: true, sandbox: true, sb: {def: 0, ov: {}, inf: 1, spd: 1}}),
+      h = g9.nations.find((n) => n && n.alive && !n.human && n.secs.length);
+    g9.refreshAI();
+    const off = !h.ai;
+    g9.settings.sb.ov[h.id] = 1;
+    g9.refreshAI();
+    const on = h.ai;
+    h.human = 1;
+    h.gold = 0;
+    h.secs[0].armies = 1;
+    g9.sbTick(0.5);
+    const a1 = h.secs[0].armies;
+    for (let i = 0; i < 10; i++) g9.sbTick(0.5);
+    t(
+      'sandbox: bots parados por padrão, liga individual, ouro/tropas infinitos (reabastece rápido, não instantâneo)',
+      off && on && h.gold >= 1e6 && a1 > 1 && a1 < 500 && h.secs[0].armies >= 500 && g9.checkWin() === null,
+    );
+  }
+  {
+    const gR = mk({bots: false}),
+      src = gR.nations.find((n) => n && n.alive && n.secs.length > 3),
+      r = src.secs.find((x) => !x.cap && x.adj.some((i) => gR.regions[i].nat === src.id)),
+      nb = gR.regions[r.adj.find((i) => gR.regions[i].nat === src.id)];
+    r.armies = 30;
+    nb.armies = 5;
+    gR.startRevolt(r);
+    const ok0 = r.rebel && r.rarm > 0 && r.armies === 30;
+    const sent = gR.sendTroops(r, nb, 0.5);
+    const ok1 = sent && r.armies <= 16 && gR.battles.length === 0;
+    for (let i = 0; i < 120; i++) gR.revStep(r, 1);
+    t('revolta: tropas próprias seguem no setor, podem sair e lutam contra os rebeldes', ok0 && ok1 && (!r.rebel || r.rarm === 0));
+  }
+  {
+    const gA = mk({bots: true}),
+      src = gA.nations.find((n) => n && n.alive && n.secs.length > 3),
+      r = src.secs.find((x) => !x.cap && x.adj.every((i) => gA.regions[i].nat === src.id)) || src.secs[1];
+    r.rebel = true;
+    r.rebT = 999;
+    const before = new Set(gA.nations.filter(Boolean).map((n) => n.id + ':' + n.name));
+    gA.independence(r);
+    const nn = gA.nations[r.nat];
+    const d = JSON.parse(JSON.stringify(gA.dump()));
+    t(
+      'independência cria país novo (nome e bandeira novos)',
+      nn.id !== src.id && nn.fl === -1 && !before.has(nn.id + ':' + nn.name) && gA.nnList().some((x) => x[0] === nn.id && x[1] === nn.name) && d.nn.length >= 1,
+    );
+  }
+  x.armies = 30;
+  g5.sendTroops(x, y, 1);
+  t('atacar rompe o acordo', !g5.hasPact(x.nat, y.nat));
+  const g6 = mk({bots: false}),
+    nn = g6.nations[g6.regions[3].nat];
+  nn.rp = 77;
+  nn.tech.m = 2;
+  g6.regions[3].dam = 0.4;
+  g6.regions[3].fab = true;
+  g6.pact(nn.id, g6.regions[0].nat === nn.id ? g6.regions[20].nat : g6.regions[0].nat);
+  const g7 = mk({bots: false});
+  g7.load(JSON.parse(JSON.stringify(g6.dump())));
+  const m7 = g7.nations[nn.id];
+  t('persistência: pesquisa, dano, fábrica e acordos', m7.rp === 77 && m7.tech.m === 2 && g7.regions[3].dam === 0.4 && g7.regions[3].fab && g7.pacts.size === 1);
+}
+{
+  const g8 = mk({bots: false}),
+    [x8, y8] = pair(g8);
+  x8.armies = 40;
+  y8.armies = 12;
+  g8.sendTroops(x8, y8, 1);
+  g8.step(0.7);
+  t('ataque abre cerco no setor', (!!y8.sg && g8.frac(y8) > 0) || y8.nat === x8.nat);
+  if (y8.nat !== x8.nat) {
+    g8.retreat(x8.nat, y8.id, x8.id);
+    g8.step(0.2);
+    t('sem atacantes o cerco acaba (setor nao fica pela metade)', !y8.sg && g8.frac(y8) === 0);
+  }
+  const g9 = mk({bots: false}),
+    [x9, y9] = pair(g9);
+  x9.armies = 3000;
+  y9.armies = 3000;
+  g9.sendTroops(x9, y9, 1);
+  for (let i = 0; i < 400 && g9.battles.length; i++) g9.step(0.6);
+  t('cerco gigante termina (nunca trava)', !g9.battles.length && (!y9.sg || y9.nat === x9.nat));
+}
+// terrenos (relevo real)
+{
+  const w = genWorld(5),
+    c = [0, 0, 0, 0, 0];
+  for (const r of w.regions) c[r.ter]++;
+  t(
+    'terreno: todo setor tem terreno válido',
+    w.regions.every((r) => Number.isInteger(r.ter) && r.ter >= 0 && r.ter < 5),
+  );
+  t(
+    'terreno: o mundo tem os 5 tipos',
+    c.every((n) => n > 0),
+  );
+  const by = (n) => w.regions.find((r) => w.nations[r.nat].name === n);
+  t(
+    'terreno: Himalaia/Tibete é montanha, Saara é deserto, Amazônia é floresta',
+    w.regions.some((r) => {
+      const lat = 84 - r.cy * 0.5,
+        lon = r.cx * 0.5 - 180;
+      return r.ter === 2 && lat > 28 && lat < 34 && lon > 80 && lon < 100;
+    }) &&
+      w.regions.some((r) => {
+        const lat = 84 - r.cy * 0.5,
+          lon = r.cx * 0.5 - 180;
+        return r.ter === 3 && lat > 20 && lat < 28 && lon > -5 && lon < 25;
+      }) &&
+      w.regions.some((r) => {
+        const lat = 84 - r.cy * 0.5,
+          lon = r.cx * 0.5 - 180;
+        return r.ter === 1 && lat > -8 && lat < 0 && lon > -70 && lon < -55;
+      }),
+  );
+  t('terreno: deserto só penaliza economia', TER[3].def === 1 && TER[3].mv === 1 && TER[3].eco < 1);
+  const g = mk({bots: false});
+  const n = g.nations.find((x) => x && x.secs.length > 3);
+  const i0 = g.income(n);
+  const r0 = n.secs[0],
+    old = r0.ter;
+  r0.ter = 3;
+  const i1 = g.income(n);
+  r0.ter = 0;
+  const i2 = g.income(n);
+  r0.ter = old;
+  t('terreno: setor desértico rende menos ouro que planície', i1 < i2 || (r0.cap === undefined && i1 <= i2));
+  const [a, b] = pair(g);
+  a.armies = 40;
+  const dur = (ter) => {
+    b.ter = ter;
+    g.marches.length = 0;
+    const A = g.regions.find((r) => r.nat === a.nat && !a.adj.includes(b.id) && r !== a && r.adj.some((j) => !a.adj.includes(j)));
+    return null;
+  };
+  // tempo de marcha: montanha mais lenta que planície (mesmo par de setores)
+  {
+    const g2 = mk({bots: false});
+    let x = null,
+      y = null;
+    for (const r of g2.regions) {
+      for (const j of r.adj) {
+        const o = g2.regions[j];
+        if (o.nat === r.nat) {
+          x = r;
+          y = o;
+          break;
+        }
+      }
+      if (x) break;
+    }
+    x.armies = 50;
+    y.ter = 0;
+    const m1 = g2.marches.length;
+    g2.railConnected = () => false;
+    g2.sendTroops(x, y, 0.5);
+    const d1 = g2.marches[g2.marches.length - 1]?.dur;
+    x.armies = 50;
+    y.ter = 2;
+    g2.sendTroops(x, y, 0.5);
+    const d2 = g2.marches[g2.marches.length - 1]?.dur;
+    t('terreno: marcha para montanha é mais lenta', d1 !== undefined && d2 !== undefined && d2 > d1 * 1.4);
+  }
+  // bots: aliança só no difícil
+  {
+    const ok2 = (d) => {
+      const g3 = mk({bots: true, diff: d});
+      const [a, b] = g3.nations.filter((n) => n && n.alive).slice(0, 2);
+      let y = 0;
+      for (let i = 0; i < 60; i++) {
+        a.allies.clear();
+        b.allies.clear();
+        if (g3.botAccepts(b.id, a.id)) y++;
+      }
+      return y;
+    };
+    t('bots: não aceitam aliança no fácil/médio', ok2('easy') === 0 && ok2('med') === 0);
+    t('bots: aceitam aliança no difícil', ok2('hard') > 0);
+  }
+}
+console.log((bad ? `\n${bad} falha(s), ${ok} ok` : `✔ ${ok} testes passaram`) + (QUICK ? ' (rápido)' : '') + ' em ' + ((Date.now() - T0) / 1000).toFixed(0) + 's');
+process.exit(bad ? 1 : 0);

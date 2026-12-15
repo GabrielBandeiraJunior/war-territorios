@@ -1,11 +1,12 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
-{"v":"1.23.10","d":"2026-12-15","t":"novo servidor substitui o anterior sem fechar salas abertas"},
-{"v":"1.23.9","d":"2026-12-15","t":"religar servidor: confere se subiu, mostra o erro e grava servidor.log"},
-{"v":"1.23.8","d":"2026-12-15","t":"Vaticano movido para o interior (sem costa)"},
-{"v":"1.23.7","d":"2026-12-15","t":"encerrar servidor sem erros + botão religar; remove cenário Vaticano e botão falso"},
-{"v":"1.23.6","d":"2026-12-15","t":"crop vaticano teste final"},
-{"v":"1.23.5","d":"2026-12-15","t":"crop vaticano mar focado"},
+{"v":"1.24.0","d":"2026-12-14","t":"servidor em módulos, status/reiniciar/aviso, log, semmar, CI, Prettier"},
+{"v":"1.23.10","d":"2026-12-14","t":"novo servidor substitui o anterior sem fechar salas abertas"},
+{"v":"1.23.9","d":"2026-12-14","t":"religar servidor: confere se subiu, mostra o erro e grava servidor.log"},
+{"v":"1.23.8","d":"2026-12-14","t":"Vaticano movido para o interior (sem costa)"},
+{"v":"1.23.7","d":"2026-12-14","t":"encerrar servidor sem erros + botão religar; remove cenário Vaticano e botão falso"},
+{"v":"1.23.6","d":"2026-12-14","t":"crop vaticano teste final"},
+{"v":"1.23.5","d":"2026-12-14","t":"crop vaticano mar focado"},
 {"v":"1.23.4","d":"2026-12-14","t":"crop vaticano foco mapa"},
 {"v":"1.23.3","d":"2026-12-14","t":"versao e botao atualizacao"},
 {"v":"1.23.2","d":"2026-12-14","t":"hotfix: correcao botao reiniciar servidor"},

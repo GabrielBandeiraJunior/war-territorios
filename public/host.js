@@ -1,0 +1,397 @@
+// Servidor hospedado num PC (WAR-Servidor.exe): endereços para os amigos, status, reiniciar/encerrar/atualizar com aviso
+// aos jogadores, e o aviso que os jogadores veem. No site online (Cloudflare) nada disso aparece (/api/serverinfo dá 404).
+let hostBaseUrl = '';
+let SRV = null;
+export const getHostBase = () => hostBaseUrl;
+export const getSRV = () => SRV;
+export const SINFO = fetch('/api/serverinfo')
+  .then((r) => (r.ok ? r.json() : null))
+  .catch(() => null); // uma única consulta (404 no site online)
+SINFO.then((j) => {
+  SRV = j;
+});
+
+const jget = (p) =>
+  fetch(p, {cache: 'no-store'})
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null);
+const jpost = (p) =>
+  fetch(p, {method: 'POST', headers: {'x-war': '1'}})
+    .then((r) => r.json().catch(() => ({})))
+    .catch(() => null);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const NOTICE_DELAY_S = 30; // com outros jogadores conectados, a ação espera esse tempo depois do aviso
+
+const ACTIONS = {
+  quit: {url: '/api/quit', title: 'Encerrando o servidor…', verb: 'encerra', warn: 'As partidas em andamento acabam.'},
+  restart: {url: '/api/restart', title: 'Reiniciando o servidor…', verb: 'reinicia', warn: 'As salas abertas continuam funcionando, sem queda.'},
+  update: {url: '/api/update/apply', title: 'Atualizando o WAR…', verb: 'atualiza', warn: 'As salas abertas continuam funcionando, sem queda.'},
+};
+
+const fmtUp = (s) => (s >= 3600 ? Math.floor(s / 3600) + ' h ' + Math.floor((s % 3600) / 60) + ' min' : s >= 60 ? Math.floor(s / 60) + ' min' : s + ' s');
+const PHASE = {lobby: 'lobby', play: 'jogando', end: 'terminada'};
+
+export function initHost({$, toast, copyText, getCfg, getPhase, VER}) {
+  const isMenuOrLobby = () => getPhase() === 'menu' || getPhase() === 'lobby';
+
+  /* ---------- tela de espera (reaproveita a janela de "Atualizando") ---------- */
+  const ov = () => $('#updov');
+  const showOv = (title, sub, cancel) => {
+    ov().style.display = 'flex';
+    $('#updtxt').textContent = title;
+    $('#updsub').textContent = sub;
+    let b = $('#updcancel');
+    if (!b) {
+      b = document.createElement('button');
+      b.id = 'updcancel';
+      b.className = 'alt';
+      b.style.cssText = 'margin-top:12px;padding:8px 20px;font-size:14px';
+      b.textContent = 'Cancelar';
+      $('#updsub').parentNode.appendChild(b);
+    }
+    b.style.display = cancel ? '' : 'none';
+    b.onclick = cancel || null;
+  };
+  const hideOv = () => {
+    ov().style.display = 'none';
+  };
+
+  /* ---------- ação com aviso: encerrar / reiniciar / atualizar ---------- */
+  let busy = false;
+  async function runAction(kind) {
+    if (busy) return;
+    const A = ACTIONS[kind];
+    const [st, before] = await Promise.all([jget('/api/status'), jget('/api/serverinfo')]);
+    const me = getPhase() !== 'menu' ? 1 : 0; // quem está jogando aqui conta como um dos conectados
+    const others = st ? Math.max(0, st.players - me) : 0;
+    const delay = others > 0 ? NOTICE_DELAY_S : 0;
+    const rooms = st ? st.rooms.filter((r) => r.players > 0) : [];
+    let msg = kind === 'quit' ? 'Encerrar o servidor?' : kind === 'restart' ? 'Reiniciar o servidor?' : 'Atualizar o servidor agora?';
+    msg += '\n\n' + A.warn;
+    if (others > 0) msg += `\n\n${others} outro(s) jogador(es) conectado(s) em ${rooms.length} sala(s). Eles recebem um aviso e a ação acontece em ${delay} s (dá para cancelar).`;
+    if (kind === 'quit' || others > 0) {
+      if (!confirm(msg)) return;
+    }
+    busy = true;
+    const v0 = (before && before.version) || '';
+    const pid0 = before && before.pid;
+    showOv(A.title, delay ? 'Avisando os jogadores…' : 'Aguarde…');
+    if (kind === 'update') $('#updsub').textContent = delay ? 'Avisando os jogadores…' : 'Baixando a nova versão. O jogo reinicia sozinho em instantes.';
+    const r = await jpost(A.url + (delay ? '?delay=' + delay : ''));
+    if (!r || r.ok === false) {
+      busy = false;
+      hideOv();
+      toast('Não foi possível: ' + ((r && r.error) || 'o servidor não respondeu'));
+      return;
+    }
+    // contagem regressiva (com cancelamento) enquanto os jogadores são avisados
+    if (delay) {
+      let cancelled = false;
+      showOv(A.title, 'Os jogadores foram avisados.', async () => {
+        cancelled = true;
+        await jpost('/api/notice/cancel');
+      });
+      for (;;) {
+        await sleep(1000);
+        if (cancelled) {
+          busy = false;
+          hideOv();
+          return void toast('Cancelado.');
+        }
+        const j = await jget('/api/serverinfo');
+        if (!j || j.standby || j.pid !== pid0) break; // a ação já está acontecendo (ou o servidor novo já respondeu)
+        if (!j.notice) {
+          // o aviso sumiu sem a ação acontecer: foi cancelado em outro lugar ou falhou
+          busy = false;
+          hideOv();
+          return void (j.err && toast('Não foi possível: ' + j.err));
+        }
+        const left = Math.max(0, Math.ceil((j.notice.eta - Date.now()) / 1000));
+        $('#updsub').textContent = left ? `Os jogadores foram avisados. O servidor ${A.verb} em ${left} s.` : 'Executando…';
+        if (!left && $('#updcancel')) $('#updcancel').style.display = 'none';
+      }
+    }
+    showOv(A.title, kind === 'quit' ? 'Encerrando…' : 'Reiniciando o servidor…');
+    const t0 = Date.now();
+    for (;;) {
+      await sleep(700);
+      const j = await jget('/api/serverinfo');
+      if (j && j.err && !j.standby) {
+        busy = false;
+        hideOv();
+        toast('Não foi possível: ' + j.err);
+        return;
+      }
+      if (kind === 'quit' && j && j.standby) return void location.replace('/');
+      if (kind !== 'quit' && j && !j.standby && !j.old && (j.pid !== pid0 || (kind === 'update' && j.version !== v0))) {
+        busy = false;
+        if (isMenuOrLobby()) return void location.reload();
+        hideOv();
+        toast('Servidor ' + (kind === 'update' ? 'atualizado para v' + j.version : 'reiniciado') + '. Sua partida continua; recarregue a página (F5) quando quiser o visual novo.');
+        return void checkUpdate();
+      }
+      if (Date.now() - t0 > 90000) {
+        $('#updtxt').textContent = 'Demorou mais que o normal';
+        $('#updsub').textContent = kind === 'quit' ? 'Servidor encerrado. Pode fechar esta janela.' : 'Feche e abra o WAR de novo.';
+        return;
+      }
+    }
+  }
+
+  /* ---------- painel de status ---------- */
+  async function openStatus() {
+    const o = document.createElement('div');
+    o.style.cssText = 'position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55)';
+    const c = document.createElement('div');
+    c.style.cssText =
+      'max-width:600px;width:94%;max-height:84vh;overflow:auto;background:#0f1b2d;color:#dbe7f5;border:1px solid #2c4468;border-radius:12px;padding:18px 20px;font:14px/1.5 system-ui;box-shadow:0 10px 40px rgba(0,0,0,.6)';
+    o.appendChild(c);
+    document.body.appendChild(o);
+    const close = () => o.remove();
+    o.addEventListener('pointerdown', (e) => {
+      if (e.target === o) close();
+    });
+    const render = async () => {
+      const s = await jget('/api/status');
+      if (!s)
+        return void ((c.innerHTML = '<p>Não consegui consultar o servidor.</p><div style="text-align:right"><button id="stx">Fechar</button></div>'), ($('#stx').onclick = close));
+      const rooms = s.rooms.length
+        ? s.rooms
+            .map(
+              (r) =>
+                `<tr><td><b>${esc(r.id)}</b></td><td>${esc(r.name || '')}</td><td>${r.players}/${r.max}</td><td>${esc(PHASE[r.phase] || r.phase || '')}${r.legacy ? ' <span style="color:#ffd84a">· versão anterior</span>' : ''}</td></tr>`,
+            )
+            .join('')
+        : '<tr><td colspan="4" style="opacity:.6">Nenhuma sala aberta.</td></tr>';
+      c.innerHTML =
+        '<h3 style="margin:0 0 10px;font-size:18px">📊 Status do servidor</h3>' +
+        `<div>Versão <b>v${esc(s.version)}</b> · PID ${s.pid} · porta ${s.port} · ligado há ${fmtUp(s.uptime)} · ${s.memMB} MB</div>` +
+        `<div style="margin-top:6px">Jogadores conectados: <b>${s.players}</b> · salas: <b>${s.rooms.length}</b></div>` +
+        `<table style="width:100%;margin-top:8px;border-collapse:collapse;font-size:13px"><tr style="opacity:.6;text-align:left"><th>Sala</th><th>Nome</th><th>Jogadores</th><th>Fase</th></tr>${rooms}</table>` +
+        (s.legacyRooms
+          ? `<div style="margin-top:8px;color:#ffd84a">⚠ ${s.legacyRooms} sala(s) ainda rodam na versão anterior. Esse processo antigo se encerra sozinho quando elas acabarem.</div>`
+          : '') +
+        (s.notice ? `<div style="margin-top:8px;color:#ffd84a">Aviso ativo: ${esc(s.notice.kind)} em ${Math.max(0, Math.ceil((s.notice.eta - Date.now()) / 1000))} s</div>` : '') +
+        (s.lastError ? `<div style="margin-top:8px;color:#ff8a8a">Último erro: ${esc(s.lastError)}</div>` : '') +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:14px">' +
+        '<button class="alt" id="stlog">Copiar log</button><button class="alt" id="strf">Atualizar</button><button id="stx">Fechar</button></div>';
+      $('#stx').onclick = close;
+      $('#strf').onclick = render;
+      $('#stlog').onclick = async () => {
+        const t = await fetch('/api/log?n=200')
+          .then((r) => r.text())
+          .catch(() => '');
+        copyText(t || '(log vazio)');
+      };
+    };
+    render();
+  }
+
+  /* ---------- painel "Servidor hospedado neste PC" ---------- */
+  SINFO.then((j) => {
+    if (!j || !j.local) return;
+    const rad = j.addrs.filter((a) => a.kind === 'radmin');
+    const oth = j.addrs.filter((a) => a.kind !== 'radmin');
+    const main = rad[0] || oth[0];
+    if (main) hostBaseUrl = 'http://' + main.ip + ':' + j.port;
+    {
+      // um botão de copiar link por endereço (Radmin / rede local), já com o IP certo
+      const cb = $('#copy');
+      const lw = cb.parentNode;
+      cb.style.display = 'none';
+      for (const a of [...rad, ...oth]) {
+        const b = document.createElement('button');
+        b.className = 'alt';
+        b.style.cssText = 'padding:2px 8px;font-size:11px';
+        b.textContent = 'Copiar link (' + (a.kind === 'radmin' ? 'Radmin' : a.name) + ')';
+        b.title = 'http://' + a.ip + ':' + j.port;
+        b.onclick = () => copyText('http://' + a.ip + ':' + j.port + '/?r=' + getCfg().id);
+        lw.appendChild(b);
+      }
+    }
+    const row = (a) =>
+      '<div><b>IP</b> <span class="big">' +
+      a.ip +
+      '</span> &nbsp; <b>Porta</b> <span class="big">' +
+      j.port +
+      '</span> <button class="alt" data-cp="http://' +
+      a.ip +
+      ':' +
+      j.port +
+      '" style="padding:2px 8px;font-size:11px">Copiar link</button></div>';
+    const host = $('#hostinfo');
+    host.innerHTML =
+      '<details><summary style="cursor:pointer;font-weight:700"><b>🖥 Servidor hospedado neste PC</b> <span style="font-weight:400;opacity:.7">· endereços para convidar amigos (clique)</span></summary><div style="margin-top:6px"></div>' +
+      (rad.length
+        ? '<div><small>Amigos no <b>Radmin VPN</b> conectam por (navegador: http://IP:PORTA):</small></div>' + rad.map(row).join('')
+        : '<div style="color:#ffd84a">Radmin VPN não detectado. Abra o Radmin, entre na rede e reinicie o servidor.</div>') +
+      (oth.length ? '<div style="margin-top:6px"><small>Mesma rede local / outras redes:</small></div>' + oth.map(row).join('') : '') +
+      '</details>';
+    const btn = (id, label) => `<button class="alt" id="${id}" style="padding:3px 10px;font-size:11px">${label}</button> `;
+    host.insertAdjacentHTML(
+      'beforeend',
+      '<div>' +
+        btn('srvstatus', '📊 Status') +
+        (j.version && j.version !== 'dev' ? btn('srvrestart', '↻ Reiniciar servidor') + btn('quitsrv', '⏻ Encerrar servidor') : '') +
+        '</div>',
+    );
+    host.style.display = 'block';
+    $('#srvstatus').onclick = openStatus;
+    if ($('#srvrestart')) $('#srvrestart').onclick = () => runAction('restart');
+    if ($('#quitsrv')) $('#quitsrv').onclick = () => runAction('quit');
+    host.querySelectorAll('[data-cp]').forEach((b) => (b.onclick = () => copyText(b.dataset.cp)));
+  }).catch(() => {});
+
+  /* ---------- aviso aos jogadores (quem joga neste servidor, no PC do anfitrião ou de outro lugar) ---------- */
+  {
+    let eta = 0;
+    let kind = '';
+    let bar = null;
+    const TXT = {
+      quit: (s) => `⚠ O servidor vai ENCERRAR em ${s} s. A partida acaba.`,
+      restart: (s) => `🔄 O servidor vai reiniciar em ${s} s. Sua partida continua.`,
+      update: (s) => `⬇ O servidor vai atualizar em ${s} s. Sua partida continua.`,
+    };
+    const paint = () => {
+      const hide = !eta || ov().style.display === 'flex'; // quem pediu a ação já vê a contagem na tela de espera
+      if (hide) {
+        if (bar) bar.style.display = 'none';
+        return;
+      }
+      if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'srvnotice';
+        bar.style.cssText =
+          'position:fixed;top:0;left:0;right:0;z-index:250;padding:8px 14px;text-align:center;font:700 14px system-ui;color:#2b1d00;background:#ffd84a;box-shadow:0 2px 12px rgba(0,0,0,.4)';
+        document.body.appendChild(bar);
+      }
+      bar.style.display = '';
+      bar.textContent = (TXT[kind] || TXT.restart)(Math.max(0, Math.ceil((eta - Date.now()) / 1000)));
+    };
+    SINFO.then((j) => {
+      if (!j || !j.local) return;
+      setInterval(paint, 1000);
+      const poll = async () => {
+        const s = await jget('/api/serverinfo');
+        if (s && s.notice) {
+          eta = s.notice.eta;
+          kind = s.notice.kind;
+        } else eta = 0;
+        paint();
+      };
+      setInterval(poll, 4000);
+    });
+  }
+
+  /* ---------- atualização automática (só no servidor local/executável): botão chamativo quando há versão nova ---------- */
+  const btn = $('#updbtn');
+  let told = '';
+  const checkUpdate = (force) =>
+    fetch('/api/update/check' + (force === true ? '?force=1' : ''))
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (!j || busy) return;
+        btn.dataset.cur = j.cur || '';
+        if (j.newer && j.latest !== told) {
+          told = j.latest;
+          toast('⬇ Nova versão <b>v' + j.latest + '</b> disponível! Use o botão verde de atualizar.'); // avisa uma vez por versão
+        }
+        if (j.newer && j.canApply) {
+          btn.textContent = '⬇ Nova versão v' + j.latest + ' disponível — Atualizar agora';
+          btn.dataset.page = '';
+          btn.style.display = 'block';
+        } else if (j.newer) {
+          btn.textContent = '⬇ Nova versão v' + j.latest + ' — baixar';
+          btn.dataset.page = j.page;
+          btn.style.display = 'block';
+        } else btn.style.display = 'none';
+        const v = $('#vtag');
+        if (v) v.textContent = j.cur && j.cur !== 'dev' ? 'v' + j.cur : '';
+        if (j.cur && j.cur !== 'dev') document.title = 'WAR v' + j.cur; // janela do .exe: a versão aparece na barra de título
+        const ck = $('#updchk');
+        if (ck && j.cur && j.cur !== 'dev' && !ck.dataset.busy) {
+          ck.classList.add('on');
+          ck.classList.toggle('new', !!j.newer);
+          ck.textContent = j.newer ? '⬇ Atualizar para v' + j.latest : 'v' + j.cur + ' · verificar atualizações';
+        }
+        window.__updInfo = j;
+      })
+      .catch(() => {});
+  btn.onclick = () => {
+    if (btn.dataset.page) return void window.open(btn.dataset.page, '_blank');
+    runAction('update');
+  };
+  const ck = $('#updchk');
+  if (ck) {
+    ck.onclick = async () => {
+      if (ck.dataset.busy) return;
+      ck.dataset.busy = '1';
+      const old = ck.textContent;
+      ck.textContent = 'verificando…';
+      try {
+        const u = await (await fetch('/api/update/check?force=1')).json();
+        window.__updInfo = u;
+        delete ck.dataset.busy;
+        await checkUpdate();
+        if (u.err) toast('⚠ Não consegui consultar o GitHub (' + u.err + '). Baixe a versão nova em: ' + u.page);
+        else if (u.newer) {
+          if (u.canApply) {
+            btn.dataset.page = '';
+            btn.click();
+          } else {
+            toast('⬇ Versão v' + u.latest + ' disponível, mas esta cópia não se atualiza sozinha: abrindo a página de download.');
+            window.open(u.page, '_blank');
+          }
+        } else toast('✔ Você está na versão mais recente (v' + u.cur + ')');
+      } catch (e) {
+        delete ck.dataset.busy;
+        ck.textContent = old;
+        toast('⚠ Falha ao verificar: ' + e.message);
+      }
+    };
+  }
+  SINFO.then((j) => {
+    if (!j || !j.local) return;
+    checkUpdate(true);
+    setInterval(checkUpdate, 60000);
+    addEventListener('focus', checkUpdate);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) checkUpdate();
+    });
+    const v = $('#vtag');
+    if (!v) return;
+    v.style.cssText = 'opacity:.8;cursor:pointer;text-decoration:underline dotted';
+    v.title = 'Clique para verificar atualizações';
+    v.onclick = async () => {
+      v.textContent = 'verificando…';
+      try {
+        const u = await (await fetch('/api/update/check?force=1')).json();
+        window.__updInfo = u;
+        checkUpdate();
+        toast(
+          u.err
+            ? '⚠ Não consegui consultar o GitHub (' + u.err + '). Baixe a versão nova em: ' + u.page
+            : u.newer
+              ? '⬇ Versão v' + u.latest + ' disponível — use o botão verde no topo'
+              : '✔ Você está na versão mais recente (v' + u.cur + ')',
+        );
+      } catch (e) {
+        toast('⚠ Falha ao verificar: ' + e.message);
+      }
+      setTimeout(() => {
+        v.textContent = 'v' + ((window.__updInfo && window.__updInfo.cur) || '');
+      }, 300);
+    };
+  });
+  if (VER) {
+    // versão no canto (só no site; no .exe ela vai na barra de título)
+    const sv = document.createElement('div');
+    sv.id = 'sitever';
+    sv.textContent = 'v' + VER;
+    document.body.appendChild(sv);
+    SINFO.then((j) => {
+      if (j && j.local) sv.remove();
+    }).catch(() => {});
+  }
+}

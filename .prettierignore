@@ -1,0 +1,17 @@
+node_modules
+.wrangler
+local/dist
+local/node_modules
+local/assets
+scripts/ui-out
+# dados gerados (base64 enorme) e arquivos que os scripts de release reescrevem por texto
+public/data.js
+public/flags.js
+public/build.js
+public/changelog.js
+public/index.html
+*.json
+*.md
+*.yml
+public/terrain.js
+scripts/bake-*.mjs

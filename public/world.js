@@ -1,253 +1,1211 @@
 // Gerador de mundo determinístico — usado igual pelo servidor e pelo navegador.
-import {NAMES,FRASTER,RREG,RNAT,RNAME,RCAP,RCN,RREG1,RNAME1,RCAP1} from './data.js';
+import {NAMES, FRASTER, RREG, RNAT, RNAME, RCAP, RCN, RREG1, RNAME1, RCAP1} from './data.js';
 import {terrainGrid} from './terrain.js';
 import {SCN} from './scenarios.js';
-export const W=720,H=348,SZ=30,BASE_R=6,PORT_R=24,FINE=4;
+import {SEM_MAR} from './semmar.js';
+export const W = 720,
+  H = 348,
+  SZ = 30,
+  BASE_R = 6,
+  PORT_R = 24,
+  FINE = 4;
 // Terrenos (relevo real baked em terrain.js). def = vantagem do defensor (desempate nos dados), mv = velocidade das marchas, eco = produção de ouro.
 // Deserto só penaliza a economia. Valores "sutis": o terreno ajuda mas não decide batalhas.
-export const TER=[
-  {id:0,n:'Planície',ic:'🌾',def:1,mv:1,eco:1},
-  {id:1,n:'Floresta',ic:'🌲',def:1.1,mv:.85,eco:.9},
-  {id:2,n:'Montanha',ic:'⛰',def:1.25,mv:.65,eco:.8},
-  {id:3,n:'Deserto',ic:'🏜',def:1,mv:1,eco:.7},
-  {id:4,n:'Tundra',ic:'❄',def:1.1,mv:.75,eco:.8}];
-export function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-export function hash(x,y,s){let h=(x*374761393+y*668265263+s*982451653)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967296}
-export function vn(x,y,s){const ix=Math.floor(x),iy=Math.floor(y),fx=x-ix,fy=y-iy,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy);
-  const a=hash(ix,iy,s),b=hash(ix+1,iy,s),c=hash(ix,iy+1,s),d=hash(ix+1,iy+1,s);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v}
-export const fbm=(x,y,s)=>vn(x,y,s)*.55+vn(x*2,y*2,s+7)*.3+vn(x*4,y*4,s+13)*.15;
-const hueOf=id=>(id*137.508)%360;
-const natColor=id=>`hsl(${hueOf(id).toFixed(0)},${58+(id*7)%3*7}%,${44+(id*5)%3*4}%)`;
-class Heap{constructor(){this.k=[];this.v=[]}
-  push(key,val){const k=this.k,v=this.v;let i=k.length;k.push(key);v.push(val);while(i>0){const p=(i-1)>>1;if(k[p]<=key)break;k[i]=k[p];v[i]=v[p];i=p}k[i]=key;v[i]=val}
-  pop(){const k=this.k,v=this.v,rk=k[0],rv=v[0],lk=k.pop(),lv=v.pop(),n=k.length;if(n){let i=0;for(;;){let c=2*i+1;if(c>=n)break;if(c+1<n&&k[c+1]<k[c])c++;if(k[c]>=lk)break;k[i]=k[c];v[i]=v[c];i=c}k[i]=lk;v[i]=lv}return[rk,rv]}
-  get size(){return this.k.length}}
-function kmeansSeeds(cells,k,R){
-  const n=cells.length;const px=new Float32Array(n),py=new Float32Array(n);
-  for(let i=0;i<n;i++){px[i]=cells[i]%W;py[i]=(cells[i]/W)|0}
-  let mx=0,my=0;for(let i=0;i<n;i++){mx+=px[i];my+=py[i]}mx/=n;my/=n;
-  const snap=(x,y)=>{let b=0,bd=1e9;for(let i=0;i<n;i++){const dx=px[i]-x,dy=py[i]-y,d=dx*dx+dy*dy;if(d<bd){bd=d;b=i}}return cells[b]};
-  if(k<=1)return[snap(mx,my)];
-  const sx=[],sy=[],d2=new Float32Array(n).fill(1e9);const f=(R()*n)|0;sx.push(px[f]);sy.push(py[f]);
-  while(sx.length<k){const lx=sx[sx.length-1],ly=sy[sy.length-1];let tot=0;
-    for(let i=0;i<n;i++){const dx=px[i]-lx,dy=py[i]-ly,d=dx*dx+dy*dy;if(d<d2[i])d2[i]=d;tot+=d2[i]}
-    let r=R()*tot,j=0;for(;j<n-1;j++){r-=d2[j];if(r<=0)break}sx.push(px[j]);sy.push(py[j])}
-  for(let it=0;it<4;it++){
-    const ax=new Float32Array(k),ay=new Float32Array(k),ac=new Int32Array(k);
-    for(let i=0;i<n;i++){let b=0,bd=1e9;for(let s=0;s<k;s++){const dx=px[i]-sx[s],dy=py[i]-sy[s],d=dx*dx+dy*dy;if(d<bd){bd=d;b=s}}ax[b]+=px[i];ay[b]+=py[i];ac[b]++}
-    for(let s=0;s<k;s++)if(ac[s]){sx[s]=ax[s]/ac[s];sy[s]=ay[s]/ac[s]}
-  }
-  const out=new Set();for(let s=0;s<k;s++)out.add(snap(sx[s],sy[s]));return[...out];
+export const TER = [
+  {id: 0, n: 'Planície', ic: '🌾', def: 1, mv: 1, eco: 1},
+  {id: 1, n: 'Floresta', ic: '🌲', def: 1.1, mv: 0.85, eco: 0.9},
+  {id: 2, n: 'Montanha', ic: '⛰', def: 1.25, mv: 0.65, eco: 0.8},
+  {id: 3, n: 'Deserto', ic: '🏜', def: 1, mv: 1, eco: 0.7},
+  {id: 4, n: 'Tundra', ic: '❄', def: 1.1, mv: 0.75, eco: 0.8},
+];
+export function rng(s) {
+  return () => {
+    s |= 0;
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
 }
-const b64=s=>{const b=atob(s),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a};
+export function hash(x, y, s) {
+  let h = (x * 374761393 + y * 668265263 + s * 982451653) | 0;
+  h = ((h ^ (h >>> 13)) * 1274126177) | 0;
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+export function vn(x, y, s) {
+  const ix = Math.floor(x),
+    iy = Math.floor(y),
+    fx = x - ix,
+    fy = y - iy,
+    u = fx * fx * (3 - 2 * fx),
+    v = fy * fy * (3 - 2 * fy);
+  const a = hash(ix, iy, s),
+    b = hash(ix + 1, iy, s),
+    c = hash(ix, iy + 1, s),
+    d = hash(ix + 1, iy + 1, s);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+export const fbm = (x, y, s) => vn(x, y, s) * 0.55 + vn(x * 2, y * 2, s + 7) * 0.3 + vn(x * 4, y * 4, s + 13) * 0.15;
+const hueOf = (id) => (id * 137.508) % 360;
+const natColor = (id) => `hsl(${hueOf(id).toFixed(0)},${58 + ((id * 7) % 3) * 7}%,${44 + ((id * 5) % 3) * 4}%)`;
+class Heap {
+  constructor() {
+    this.k = [];
+    this.v = [];
+  }
+  push(key, val) {
+    const k = this.k,
+      v = this.v;
+    let i = k.length;
+    k.push(key);
+    v.push(val);
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (k[p] <= key) break;
+      k[i] = k[p];
+      v[i] = v[p];
+      i = p;
+    }
+    k[i] = key;
+    v[i] = val;
+  }
+  pop() {
+    const k = this.k,
+      v = this.v,
+      rk = k[0],
+      rv = v[0],
+      lk = k.pop(),
+      lv = v.pop(),
+      n = k.length;
+    if (n) {
+      let i = 0;
+      for (;;) {
+        let c = 2 * i + 1;
+        if (c >= n) break;
+        if (c + 1 < n && k[c + 1] < k[c]) c++;
+        if (k[c] >= lk) break;
+        k[i] = k[c];
+        v[i] = v[c];
+        i = c;
+      }
+      k[i] = lk;
+      v[i] = lv;
+    }
+    return [rk, rv];
+  }
+  get size() {
+    return this.k.length;
+  }
+}
+function kmeansSeeds(cells, k, R) {
+  const n = cells.length;
+  const px = new Float32Array(n),
+    py = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    px[i] = cells[i] % W;
+    py[i] = (cells[i] / W) | 0;
+  }
+  let mx = 0,
+    my = 0;
+  for (let i = 0; i < n; i++) {
+    mx += px[i];
+    my += py[i];
+  }
+  mx /= n;
+  my /= n;
+  const snap = (x, y) => {
+    let b = 0,
+      bd = 1e9;
+    for (let i = 0; i < n; i++) {
+      const dx = px[i] - x,
+        dy = py[i] - y,
+        d = dx * dx + dy * dy;
+      if (d < bd) {
+        bd = d;
+        b = i;
+      }
+    }
+    return cells[b];
+  };
+  if (k <= 1) return [snap(mx, my)];
+  const sx = [],
+    sy = [],
+    d2 = new Float32Array(n).fill(1e9);
+  const f = (R() * n) | 0;
+  sx.push(px[f]);
+  sy.push(py[f]);
+  while (sx.length < k) {
+    const lx = sx[sx.length - 1],
+      ly = sy[sy.length - 1];
+    let tot = 0;
+    for (let i = 0; i < n; i++) {
+      const dx = px[i] - lx,
+        dy = py[i] - ly,
+        d = dx * dx + dy * dy;
+      if (d < d2[i]) d2[i] = d;
+      tot += d2[i];
+    }
+    let r = R() * tot,
+      j = 0;
+    for (; j < n - 1; j++) {
+      r -= d2[j];
+      if (r <= 0) break;
+    }
+    sx.push(px[j]);
+    sy.push(py[j]);
+  }
+  for (let it = 0; it < 4; it++) {
+    const ax = new Float32Array(k),
+      ay = new Float32Array(k),
+      ac = new Int32Array(k);
+    for (let i = 0; i < n; i++) {
+      let b = 0,
+        bd = 1e9;
+      for (let s = 0; s < k; s++) {
+        const dx = px[i] - sx[s],
+          dy = py[i] - sy[s],
+          d = dx * dx + dy * dy;
+        if (d < bd) {
+          bd = d;
+          b = s;
+        }
+      }
+      ax[b] += px[i];
+      ay[b] += py[i];
+      ac[b]++;
+    }
+    for (let s = 0; s < k; s++)
+      if (ac[s]) {
+        sx[s] = ax[s] / ac[s];
+        sy[s] = ay[s] / ac[s];
+      }
+  }
+  const out = new Set();
+  for (let s = 0; s < k; s++) out.add(snap(sx[s], sy[s]));
+  return [...out];
+}
+const b64 = (s) => {
+  const b = atob(s),
+    a = new Uint8Array(b.length);
+  for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i);
+  return a;
+};
 // Setores = províncias/estados reais (junção dos muito pequenos, divisão dos gigantes), pré-calculados em grade de 0,5°.
-let RAW=null,BREG=null,BNAT=null;
-const BREGS={};
-function decRegs(s){const a=b64(s),B=new Int16Array(W*H);let p=0;for(let i=0;i<a.length;i+=3){const v=((a[i]<<8)|a[i+1])-1,l=a[i+2];for(let k=0;k<l;k++)B[p++]=v}return B}
-function decodeBaked(){
-  BREGS[2]=BREG=decRegs(RREG);
-  BNAT=b64(RNAT);RAW=new Uint16Array(W*H);for(let i=0;i<W*H;i++)RAW[i]=BREG[i]>=0?BNAT[BREG[i]]:0} // a camada de nações é a mesma nos dois layouts
-let MERGE=null,MERGE0=null;
+let RAW = null,
+  BREG = null,
+  BNAT = null;
+const BREGS = {};
+function decRegs(s) {
+  const a = b64(s),
+    B = new Int16Array(W * H);
+  let p = 0;
+  for (let i = 0; i < a.length; i += 3) {
+    const v = ((a[i] << 8) | a[i + 1]) - 1,
+      l = a[i + 2];
+    for (let k = 0; k < l; k++) B[p++] = v;
+  }
+  return B;
+}
+function decodeBaked() {
+  BREGS[2] = BREG = decRegs(RREG);
+  BNAT = b64(RNAT);
+  RAW = new Uint16Array(W * H);
+  for (let i = 0; i < W * H; i++) RAW[i] = BREG[i] >= 0 ? BNAT[BREG[i]] : 0;
+} // a camada de nações é a mesma nos dois layouts
+let MERGE = null,
+  MERGE0 = null;
 // Mundo atual (layout novo, sem cenário): cada país é uma nação própria, sem fusões. Salas antigas (wl 1) e cenários históricos mantêm as fusões (as regras dos cenários foram escritas em cima delas).
-const mergeFor=(wl,sc)=>{if(wl===1||(sc&&SCN[sc]))return MERGE;if(!MERGE0)MERGE0={map:new Uint16Array(NAMES.length+1).map((_,i)=>i),names:new Map(),flag:new Map()};return MERGE0};
+const mergeFor = (wl, sc) => {
+  if (wl === 1 || (sc && SCN[sc])) return MERGE;
+  if (!MERGE0) MERGE0 = {map: new Uint16Array(NAMES.length + 1).map((_, i) => i), names: new Map(), flag: new Map()};
+  return MERGE0;
+};
 /* Países em raster fino (FINE× a grade do jogo), já com as fusões de nações pequenas aplicadas. */
-export function fineNations(wl=2,sc=''){
-  if(!RAW)decodeBaked();if(!MERGE)MERGE=mergePlan(RAW);const MG=mergeFor(wl,sc);
-  const a=b64(FRASTER),out=new Uint16Array(W*FINE*H*FINE);let p=0;for(let i=0;i<a.length;i+=2){const id=MG.map[a[i]],l=a[i+1];for(let k=0;k<l;k++)out[p++]=id}return out}
+export function fineNations(wl = 2, sc = '') {
+  if (!RAW) decodeBaked();
+  if (!MERGE) MERGE = mergePlan(RAW);
+  const MG = mergeFor(wl, sc);
+  const a = b64(FRASTER),
+    out = new Uint16Array(W * FINE * H * FINE);
+  let p = 0;
+  for (let i = 0; i < a.length; i += 2) {
+    const id = MG.map[a[i]],
+      l = a[i + 1];
+    for (let k = 0; k < l; k++) out[p++] = id;
+  }
+  return out;
+}
 /* Nações minúsculas (< MERGE_TINY células) são fundidas com vizinhas pequenas para virarem territórios jogáveis.
    Determinístico: servidor e cliente chegam ao mesmo resultado a partir do mesmo raster. */
-const LANDLOCKED=new Set(['Vaticano','San Marino','Andorra','Liechtenstein','Luxemburgo','Essuatíni']); // sem acesso ao mar (a célula de 0,5° encosta no litoral, mas o país não)
-const MERGE_TINY=25,MERGE_PART=60,MERGE_CAP=75;
-function mergePlan(raw){
-  const NN=NAMES.length,cnt=new Int32Array(NN+1),adj=new Map();
-  for(let i=0;i<W*H;i++)if(raw[i])cnt[raw[i]]++;
-  const add=(x,y)=>{if(!x||!y||x===y)return;const k=Math.min(x,y)*1000+Math.max(x,y);adj.set(k,(adj.get(k)||0)+1)};
-  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;if(x<W-1)add(raw[i],raw[i+1]);if(y<H-1)add(raw[i],raw[i+W])}
-  const grp=new Int32Array(NN+1).map((_,i)=>i),size=new Int32Array(cnt),mem=new Map();
-  for(let i=1;i<=NN;i++)if(cnt[i])mem.set(i,[i]);
-  const find=x=>grp[x]===x?x:(grp[x]=find(grp[x]));
-  for(;;){let best=null;
-    for(const g of[...mem.keys()].sort((x,y)=>size[x]-size[y])){
-      if(size[g]>=MERGE_TINY)break;
-      const bl=new Map();
-      for(const[k,v]of adj){const x=find(Math.floor(k/1000)),y=find(k%1000);if(x===y)continue;
-        if(x===g)bl.set(y,(bl.get(y)||0)+v);else if(y===g)bl.set(x,(bl.get(x)||0)+v)}
-      const c=[...bl].filter(([n])=>size[n]<MERGE_PART&&size[n]+size[g]<=MERGE_CAP).sort((x,y)=>y[1]-x[1]||size[x[0]]-size[y[0]])[0];
-      if(c){best=[g,c[0]];break}}
-    if(!best)break;
-    const[g,n]=best;grp[g]=n;size[n]+=size[g];mem.set(n,[...mem.get(n),...mem.get(g)]);mem.delete(g)}
-  const map=new Uint16Array(NN+1).map((_,i)=>i),names=new Map(),flag=new Map();
-  for(const[rep,m]of mem){if(m.length<2)continue;
-    const ms=[...m].sort((x,y)=>cnt[y]-cnt[x]);for(const i of ms)map[i]=rep;
-    names.set(rep,NAMES[ms[0]-1]);flag.set(rep,ms[0])} // o território fundido leva o nome e a bandeira do maior país (os menores deixam o nome)
-  return{map,names,flag};
+const LANDLOCKED = new Set(SEM_MAR); // sem acesso ao mar (a célula de 0,5° encosta no litoral/lago, mas o país não): lista em semmar.js
+const MERGE_TINY = 25,
+  MERGE_PART = 60,
+  MERGE_CAP = 75;
+function mergePlan(raw) {
+  const NN = NAMES.length,
+    cnt = new Int32Array(NN + 1),
+    adj = new Map();
+  for (let i = 0; i < W * H; i++) if (raw[i]) cnt[raw[i]]++;
+  const add = (x, y) => {
+    if (!x || !y || x === y) return;
+    const k = Math.min(x, y) * 1000 + Math.max(x, y);
+    adj.set(k, (adj.get(k) || 0) + 1);
+  };
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      if (x < W - 1) add(raw[i], raw[i + 1]);
+      if (y < H - 1) add(raw[i], raw[i + W]);
+    }
+  const grp = new Int32Array(NN + 1).map((_, i) => i),
+    size = new Int32Array(cnt),
+    mem = new Map();
+  for (let i = 1; i <= NN; i++) if (cnt[i]) mem.set(i, [i]);
+  const find = (x) => (grp[x] === x ? x : (grp[x] = find(grp[x])));
+  for (;;) {
+    let best = null;
+    for (const g of [...mem.keys()].sort((x, y) => size[x] - size[y])) {
+      if (size[g] >= MERGE_TINY) break;
+      const bl = new Map();
+      for (const [k, v] of adj) {
+        const x = find(Math.floor(k / 1000)),
+          y = find(k % 1000);
+        if (x === y) continue;
+        if (x === g) bl.set(y, (bl.get(y) || 0) + v);
+        else if (y === g) bl.set(x, (bl.get(x) || 0) + v);
+      }
+      const c = [...bl].filter(([n]) => size[n] < MERGE_PART && size[n] + size[g] <= MERGE_CAP).sort((x, y) => y[1] - x[1] || size[x[0]] - size[y[0]])[0];
+      if (c) {
+        best = [g, c[0]];
+        break;
+      }
+    }
+    if (!best) break;
+    const [g, n] = best;
+    grp[g] = n;
+    size[n] += size[g];
+    mem.set(n, [...mem.get(n), ...mem.get(g)]);
+    mem.delete(g);
+  }
+  const map = new Uint16Array(NN + 1).map((_, i) => i),
+    names = new Map(),
+    flag = new Map();
+  for (const [rep, m] of mem) {
+    if (m.length < 2) continue;
+    const ms = [...m].sort((x, y) => cnt[y] - cnt[x]);
+    for (const i of ms) map[i] = rep;
+    names.set(rep, NAMES[ms[0] - 1]);
+    flag.set(rep, ms[0]);
+  } // o território fundido leva o nome e a bandeira do maior país (os menores deixam o nome)
+  return {map, names, flag};
 }
-export function genWorld(seed,wl=2,sc=''){ // wl = layout dos setores: 1 = Rússia antiga (95 setores, salas criadas antes da v1.1.0), 2 = atual
-  const NN=NAMES.length;if(!RAW)decodeBaked();if(wl!==1)wl=2;if(!BREGS[wl])BREGS[wl]=decRegs(RREG1);BREG=BREGS[wl];const RN=wl===1?RNAME1:RNAME,RC=wl===1?RCAP1:RCAP;if(!MERGE)MERGE=mergePlan(RAW);
-  const R=rng(seed),nz=(R()*1000)|0;
-  const LAND=new Uint16Array(W*H),reg=new Int16Array(W*H).fill(-1),disp=new Uint16Array(W*H);
+export function genWorld(seed, wl = 2, sc = '') {
+  // wl = layout dos setores: 1 = Rússia antiga (95 setores, salas criadas antes da v1.1.0), 2 = atual
+  const NN = NAMES.length;
+  if (!RAW) decodeBaked();
+  if (wl !== 1) wl = 2;
+  if (!BREGS[wl]) BREGS[wl] = decRegs(RREG1);
+  BREG = BREGS[wl];
+  const RN = wl === 1 ? RNAME1 : RNAME,
+    RC = wl === 1 ? RCAP1 : RCAP;
+  if (!MERGE) MERGE = mergePlan(RAW);
+  const R = rng(seed),
+    nz = (R() * 1000) | 0;
+  const LAND = new Uint16Array(W * H),
+    reg = new Int16Array(W * H).fill(-1),
+    disp = new Uint16Array(W * H);
   LAND.set(RAW);
-  for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(x<2||y<2||x>W-3||y>H-3)LAND[y*W+x]=0;
-  const MG=mergeFor(wl,sc);for(let i=0;i<W*H;i++)if(LAND[i])LAND[i]=MG.map[LAND[i]];
-  const N4=(c,f)=>{const x=c%W;if(x>0)f(c-1);if(x<W-1)f(c+1);if(c>=W)f(c-W);if(c<W*H-W)f(c+W)};
-  const SCd=sc&&SCN[sc]?SCN[sc]:null;let SCP=null;
-  const inBox=(c,lat,lon)=>lat>=c[0]&&lat<=c[1]&&lon>=c[2]&&lon<=c[3];
-  const modName=id=>MG.names.get(id)||NAMES[id-1],idOf=new Map();for(let id=1;id<=NAMES.length;id++)idOf.set(modName(id),id);
-  if(SCd){ // cenário histórico: recorta o mapa e reatribui o dono de cada setor-base
-    const nb=BNAT.length,cnt=new Int32Array(nb),sx=new Float64Array(nb),sy=new Float64Array(nb),mod=new Uint16Array(nb),nmAll=RN.split('|');
-    for(let i=0;i<W*H;i++){const b=BREG[i];if(b<0||!LAND[i])continue;cnt[b]++;sx[b]+=i%W+.5;sy[b]+=((i/W)|0)+.5;mod[b]=LAND[i]}
-    SCP={slot:new Int32Array(nb),mod,key:new Array(nb).fill(null)};
-    for(let b=0;b<nb;b++){if(!cnt[b])continue;let rule=SCd.own[modName(mod[b])];
-      const lat=84-sy[b]/cnt[b]*.5,lon=sx[b]/cnt[b]*.5-180;
-      if(SCd.world)rule=rule||modName(mod[b]); // cenário de mundo inteiro: o país que não tem regra continua sendo ele mesmo
-      if(!rule)continue;
-      if(SCd.crop&&!SCd.crop.some(c=>inBox(c,lat,lon)))continue;
-      let key=rule;if(Array.isArray(rule)){key=rule[rule.length-1];for(const r of rule.slice(0,-1))if(Array.isArray(r[0])?inBox(r[0],lat,lon):r[0].test(nmAll[b]||'')){key=r[1];break}} // regra: regex do nome do setor OU caixa [lat mín, lat máx, lon mín, lon máx]
-      const d=SCd.nat[key],hn=d&&d.host||key,sl=idOf.get(hn);if(!sl)throw new Error('cenário '+sc+': sem casa para '+key);
-      SCP.slot[b]=sl;SCP.key[b]=key}}
-  const secNat=[],secMod=[],secKey=[],remap=new Int32Array(BNAT.length).fill(-1);
-  for(let i=0;i<W*H;i++){const b=BREG[i];if(b<0||!LAND[i])continue;if(SCP&&!SCP.slot[b])continue;if(remap[b]<0){remap[b]=secNat.length;secNat.push(SCP?SCP.slot[b]:LAND[i]);secMod.push(SCP?SCP.mod[b]:LAND[i]);secKey.push(SCP?SCP.key[b]:null)}reg[i]=remap[b]}
-  const secName=[]; // nomes dos setores extras criados pelos cortes históricos
-  if(SCP&&SCd.cut){ // cortes históricos: uma fronteira da época que passa DENTRO de um setor atual cria um setor extra (polígono [lat,lon]...)
-    const inPoly=(poly,lat,lon)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a[1]>lon)!==(b[1]>lon)&&lat<(b[0]-a[0])*(lon-a[1])/(b[1]-a[1])+a[0])c=!c}return c};
-    const nmc=RN.split('|');
-    for(const[country,rx,poly,key,label]of SCd.cut){const d=SCd.nat[key],sl=idOf.get(d&&d.host||key);if(!sl)throw new Error('corte '+sc+': sem casa para '+key);
-      const box=poly.length===4&&typeof poly[0]==='number';
-      for(let b=0;b<remap.length;b++){const rs=remap[b];if(rs<0||modName(secMod[rs])!==country||(rx&&!rx.test(nmc[b]||'')))continue;
-        const inside=[];let tot=0;for(let i=0;i<W*H;i++)if(reg[i]===rs){tot++;const lat=84-((i/W)|0)*.5-.25,lon=(i%W)*.5-180+.25;if(box?inBox(poly,lat,lon):inPoly(poly,lat,lon))inside.push(i)}
-        if(!inside.length)continue;
-        if(inside.length>=tot*.97){secNat[rs]=sl;secKey[rs]=key;continue}
-        if(inside.length<tot*.04)continue; // fatia pequena demais para virar setor
-        const ns=secNat.length;secNat.push(sl);secMod.push(secMod[rs]);secKey.push(key);secName[ns]=(nmc[b]||'')+' ('+(label||'fronteira')+')';for(const i of inside)reg[i]=ns}}}
-  for(let i=0;i<W*H;i++)if(reg[i]<0)LAND[i]=0;else if(SCP)LAND[i]=secNat[reg[i]];
-  let totalLand=0;for(let i=0;i<W*H;i++)if(LAND[i])totalLand++;
-  const regions=secNat.map((nat,id)=>({id,nat,armies:6,acc:0,cells:[],adj:[],sea:[],box:[W,H,0,0],cx:0,cy:0,coastal:false,coast:[],
-    mod:secMod[id],key:secKey[id],rail:false,fort:false,port:false,siege:null,sg:null,fill:null,line:null,idx:0,name:'',cap:false,capName:''}));
-  {const nm=RN.split('|'),ca=b64(RC),cn=RCN.split('|');
-    for(let b=0;b<remap.length;b++)if(remap[b]>=0)regions[remap[b]].name=nm[b]||'';
-    secName.forEach((n,i)=>{if(n&&regions[i])regions[i].name=n});
-    for(let c=1;c<=NN;c++){const bi=((ca[c*2]<<8)|ca[c*2+1])-1;if(bi>=0&&remap[bi]>=0){const g=regions[remap[bi]];g.cap=true;g.capName=cn[c]||''}}}
-  if(SCd){ // capitais do cenário: uma por dono
-    const by=new Map();for(const g of regions){g.cap0=g.cap;g.cap=false;(by.get(g.nat)||by.set(g.nat,[]).get(g.nat)).push(g)}
-    for(const L of by.values()){const k=L[0].key,rx=SCd.cap&&SCd.cap[k];let c=rx&&L.find(g=>rx.test(g.name))||L.find(g=>g.cap0)||L[0];c.cap=true;if(!c.cap0)c.capName=''}}
-  for(let i=0;i<W*H;i++){const r=reg[i];if(r<0)continue;const g=regions[r],x=i%W,y=(i/W)|0;g.cells.push(i);
-    if(x<g.box[0])g.box[0]=x;if(y<g.box[1])g.box[1]=y;if(x>g.box[2])g.box[2]=x;if(y>g.box[3])g.box[3]=y;}
-  { // peso de terra: a Antártica (enorme em células por causa da projeção) conta como ~9,5% da terra do mundo, como na vida real
-    const ai=NAMES.indexOf('Antártica')+1;let other=0,ant=0;for(const g of regions){if(g.nat===ai)ant+=g.cells.length;else other+=g.cells.length}
-    const f=ai&&ant?(.06*other/.94)/ant:1;for(const g of regions)g.wc=g.nat===ai?g.cells.length*f:g.cells.length;totalLand=other+ant*f}
-  const adj=regions.map(()=>new Set());
-  const g_coast=i=>{const x=i%W;return(x>0&&reg[i-1]<0)||(x<W-1&&reg[i+1]<0)||(i>=W&&reg[i-W]<0)||(i<W*H-W&&reg[i+W]<0)};
-  for(let i=0;i<W*H;i++){const r=reg[i];if(r<0)continue;const x=i%W;
-    if(x<W-1&&reg[i+1]>=0&&reg[i+1]!==r){adj[r].add(reg[i+1]);adj[reg[i+1]].add(r)}
-    if(i<W*H-W&&reg[i+W]>=0&&reg[i+W]!==r){adj[r].add(reg[i+W]);adj[reg[i+W]].add(r)}
-    if(g_coast(i)){const g=regions[r];if(g.coast.length<400)g.coast.push(i)}}
-  const per={};
-  for(const g of regions){g.adj=[...adj[g.id]].sort((a,b)=>a-b);g.coastal=g.coast.length>0&&!LANDLOCKED.has(NAMES[g.mod-1]);
-    let sx=0,sy=0;for(const c of g.cells){sx+=c%W;sy+=(c/W)|0}sx/=g.cells.length;sy/=g.cells.length;let bd=1e9;
-    for(const c of g.cells){const dx=c%W-sx,dy=((c/W)|0)-sy,d=dx*dx+dy*dy;if(d<bd){bd=d;g.cx=c%W+.5;g.cy=((c/W)|0)+.5}}
-    const step=Math.max(1,Math.floor(g.coast.length/24));g.cs=g.coast.filter((_,i)=>i%step===0);
-    per[g.nat]=(per[g.nat]||0)+1;g.idx=per[g.nat]}
-  for(let a=0;a<regions.length;a++){const A=regions[a];if(!A.coastal)continue;
-    for(let b=a+1;b<regions.length;b++){const B=regions[b];if(!B.coastal||A.adj.includes(b))continue;
-      if(Math.abs(wdx(A.cx,B.cx))>70||Math.abs(A.cy-B.cy)>70)continue; // o mapa dá a volta: leste e oeste se encontram (Pacífico)
-      let bd=1e9,ca=0,cb=0;
-      for(const p of A.cs){const px=p%W,py=(p/W)|0;for(const q of B.cs){const dx=wdx(px,q%W),dy=py-((q/W)|0),d=Math.sqrt(dx*dx+dy*dy);if(d<bd){bd=d;ca=p;cb=q}}}
-      if(bd<=PORT_R){A.sea.push({to:b,d:bd,cell:cb});B.sea.push({to:a,d:bd,cell:ca})}}}
-  for(let i=0;i<W*H;i++)disp[i]=reg[i]>=0?regions[reg[i]].nat:0;
-  const nations=[null],natBox=[null];
-  for(let id=1;id<=NN;id++)nations.push({id,fl:MG.flag.get(id)||id,name:MG.names.get(id)||NAMES[id-1],secs:[],cells:0,gold:0,allies:new Set(),alive:false,ai:false,aiT:0,path:null,pix:null,cx:0,cy:0,share:0,color:natColor(id),lastAlly:0,human:0,pl:null,bot:false});
-  for(const g of regions){nations[g.nat].secs.push(g);nations[g.nat].cells+=g.wc}
-  if(SCd)for(const[k,d]of Object.entries(SCd.nat)){const sl=idOf.get(d.host||k),n=sl&&nations[sl];if(!n)continue;n.name=d.name||k;if(d.fl){const f=NAMES.indexOf(d.fl)+1;if(f)n.fl=f}}
-  { // cores: coloração de grafo em espaço perceptual (Lab): países próximos recebem cores bem distintas, mesmo sem fazer fronteira
-    const lab=(h,sa,l)=>{sa/=100;l/=100;const k=n=>(n+h/30)%12,a=sa*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,9-k(n),1));
-      const lin=c=>c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4),r=lin(f(0)),g=lin(f(8)),bl=lin(f(4));
-      const X=(r*.4124+g*.3576+bl*.1805)/.95047,Y=r*.2126+g*.7152+bl*.0722,Z=(r*.0193+g*.1192+bl*.9505)/1.08883,t=v=>v>.008856?Math.cbrt(v):7.787*v+16/116;
-      return[116*t(Y)-16,500*(t(X)-t(Y)),200*(t(Y)-t(Z))]};
-    const PAL=[];for(let h=0;h<360;h+=15)for(const[sa,l]of[[85,46],[55,30],[88,62],[45,76],[70,38]])PAL.push({h,sa,l,lab:lab(h,sa,l)});
-    const dE=(p,q)=>Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2]);
-    const nb=Array.from({length:NN+1},()=>new Set());for(const g of regions)for(const i of g.adj){const o=regions[i].nat;if(o!==g.nat){nb[g.nat].add(o);nb[o].add(g.nat)}}
-    const cen=Array.from({length:NN+1},()=>[0,0,0]);for(const g of regions){const c=cen[g.nat];c[0]+=g.cx;c[1]+=g.cy;c[2]++}
-    const prox=(x,y)=>{if(nb[x].has(y))return 1;for(const m of nb[x])if(nb[m].has(y))return .75;
-      const A=cen[x],B=cen[y];if(!A[2]||!B[2])return 0;const d=Math.hypot(wdx(A[0]/A[2],B[0]/B[2]),A[1]/A[2]-B[1]/B[2]);return Math.max(0,.55*(1-d/220))};
-    const order=[];for(let id=1;id<=NN;id++)if(cen[id][2])order.push(id);order.sort((x,y)=>nb[y].size-nb[x].size||cen[y][2]-cen[x][2]||x-y);
-    const col=new Array(NN+1).fill(-1),use=new Array(PAL.length).fill(0),done=[];
-    for(const id of order){let best=0,bs=-1e9;const nbc=new Set();for(const o of done)if(nb[id].has(o))nbc.add(col[o]); // vizinhos diretos nunca repetem a cor
-      for(let k=0;k<PAL.length;k++){if(nbc.has(k))continue;let m=1e9;for(const o of done){const w=prox(id,o);if(w<=0)continue;const d=dE(PAL[k].lab,PAL[col[o]].lab)/w;if(d<m)m=d}
-        const sc=Math.min(m,400)-use[k]*3;if(sc>bs){bs=sc;best=k}}
-      col[id]=best;use[best]++;done.push(id);const p=PAL[best];nations[id].color=`hsl(${p.h},${p.sa}%,${p.l}%)`}
-    {} // Antártica: gelo neutro (não compete em cor com o resto do mapa)
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (x < 2 || y < 2 || x > W - 3 || y > H - 3) LAND[y * W + x] = 0;
+  const MG = mergeFor(wl, sc);
+  for (let i = 0; i < W * H; i++) if (LAND[i]) LAND[i] = MG.map[LAND[i]];
+  const N4 = (c, f) => {
+    const x = c % W;
+    if (x > 0) f(c - 1);
+    if (x < W - 1) f(c + 1);
+    if (c >= W) f(c - W);
+    if (c < W * H - W) f(c + W);
+  };
+  const SCd = sc && SCN[sc] ? SCN[sc] : null;
+  let SCP = null;
+  const inBox = (c, lat, lon) => lat >= c[0] && lat <= c[1] && lon >= c[2] && lon <= c[3];
+  const modName = (id) => MG.names.get(id) || NAMES[id - 1],
+    idOf = new Map();
+  for (let id = 1; id <= NAMES.length; id++) idOf.set(modName(id), id);
+  if (SCd) {
+    // cenário histórico: recorta o mapa e reatribui o dono de cada setor-base
+    const nb = BNAT.length,
+      cnt = new Int32Array(nb),
+      sx = new Float64Array(nb),
+      sy = new Float64Array(nb),
+      mod = new Uint16Array(nb),
+      nmAll = RN.split('|');
+    for (let i = 0; i < W * H; i++) {
+      const b = BREG[i];
+      if (b < 0 || !LAND[i]) continue;
+      cnt[b]++;
+      sx[b] += (i % W) + 0.5;
+      sy[b] += ((i / W) | 0) + 0.5;
+      mod[b] = LAND[i];
+    }
+    SCP = {slot: new Int32Array(nb), mod, key: new Array(nb).fill(null)};
+    for (let b = 0; b < nb; b++) {
+      if (!cnt[b]) continue;
+      let rule = SCd.own[modName(mod[b])];
+      const lat = 84 - (sy[b] / cnt[b]) * 0.5,
+        lon = (sx[b] / cnt[b]) * 0.5 - 180;
+      if (SCd.world) rule = rule || modName(mod[b]); // cenário de mundo inteiro: o país que não tem regra continua sendo ele mesmo
+      if (!rule) continue;
+      if (SCd.crop && !SCd.crop.some((c) => inBox(c, lat, lon))) continue;
+      let key = rule;
+      if (Array.isArray(rule)) {
+        key = rule[rule.length - 1];
+        for (const r of rule.slice(0, -1))
+          if (Array.isArray(r[0]) ? inBox(r[0], lat, lon) : r[0].test(nmAll[b] || '')) {
+            key = r[1];
+            break;
+          }
+      } // regra: regex do nome do setor OU caixa [lat mín, lat máx, lon mín, lon máx]
+      const d = SCd.nat[key],
+        hn = (d && d.host) || key,
+        sl = idOf.get(hn);
+      if (!sl) throw new Error('cenário ' + sc + ': sem casa para ' + key);
+      SCP.slot[b] = sl;
+      SCP.key[b] = key;
+    }
   }
-  { // população estimada de cada setor (milhões): população real do país distribuída por densidade (clima, latitude, litoral, capital)
-    const dens=g=>{const lat=84-g.cy*.5,lon=g.cx*.5-180,al=Math.abs(lat);let d=1;
-      if(al>66)d*=.05;else if(al>58)d*=.25;else if(al>52)d*=.7;
-      const box=(a,b,c,e,f)=>{if(lat>=a&&lat<=b&&lon>=c&&lon<=e)d*=f};
-      box(15,30,-17,36,.07);box(18,31,38,56,.15);box(36,46,80,118,.18);box(28,36,80,100,.1);box(-33,-18,120,141,.07);box(-29,-17,12,26,.15);box(-28,-18,-72,-68,.1);box(37,45,55,66,.2);box(-11,5,-75,-52,.35);box(22,36,-117,-100,.4);
-      if(g.mod===3){if(lon>60)d*=.3;if(lon>105)d*=.45}
-      if(g.mod===5&&lat>52)d*=.3; if(g.mod===8&&lat>-30&&lat<-12&&lon>128&&lon<142)d*=.5;
-      if(g.coastal)d*=1.35;if(g.cap)d*=3;return d};
-    const P={160:.005,1:335,2:5.2,3:144,4:68,5:39,6:29,7:1410,8:26,9:19.5,10:215,11:.057,12:5.5,13:1420,14:275,15:46,16:19.5,17:128,18:60,19:124,20:45,21:48,22:6,23:3.4,24:36,25:89,26:22,27:10.3,28:34,29:37,30:46,31:6.8,32:235,33:52,34:26,35:10.5,36:33,37:123,38:18,39:35,40:54,41:2.6,42:12,43:28,44:10,45:4.7,46:115,47:35,48:17,49:41,50:38,51:34,52:59,53:71,54:85,55:65,56:112,57:20,58:224,59:5.6,60:5.5,61:99,62:6.5,63:67,64:18,65:30,66:11,67:28,68:2.6,69:55,70:44,71:34,72:4.6,73:84,74:6.8,75:102,76:7.5,77:.7,78:10.4,79:38,80:.6,81:16,82:9.2,83:23,84:7,85:19,86:14,87:28,88:4.5,89:.8,90:2.4,91:11,92:.38,93:10,94:26,95:22,96:30,97:48,98:.29,99:12,100:34,101:18,102:52,103:172,104:3.4,105:20,106:6,107:17,108:6,109:16,110:5.9,111:18,112:13,113:11.7,114:9.6,115:21,116:6.5,117:19,118:1.9,119:5.3,120:5.1,121:.6,122:3.7,123:9.4,124:10.5,125:18,126:14,127:2.8,128:4.4,129:1.4,130:23.5,131:2.6,132:4,134:5.4,136:8.4,138:22,139:22,140:1.7,145:.78,146:2.1,148:2.3,150:1.3,154:25,157:4.3};
-    if(SCd&&SCd.popf)for(const id of Object.keys(P))P[id]*=SCd.popf; // mundo inteiro: países sem população própria usam a atual reduzida pelo fator da época
-    if(SCd)for(const[nm,v]of Object.entries(SCd.pop)){const id=idOf.get(nm);if(id)P[id]=v}
-    const tot=new Map(),dd=new Map();for(const g of regions){const w=g.cells.length*dens(g);dd.set(g,w);tot.set(g.mod,(tot.get(g.mod)||0)+w)}
-    for(const g of regions){g.pop=(P[g.mod]??g.cells.length*.1)*dd.get(g)/tot.get(g.mod);
-      g.pop0=g.pop;g.pf=pfOf(g.pop)} // fator de mobilização: 1 = setor típico (~2,5 milhões)
+  const secNat = [],
+    secMod = [],
+    secKey = [],
+    remap = new Int32Array(BNAT.length).fill(-1);
+  for (let i = 0; i < W * H; i++) {
+    const b = BREG[i];
+    if (b < 0 || !LAND[i]) continue;
+    if (SCP && !SCP.slot[b]) continue;
+    if (remap[b] < 0) {
+      remap[b] = secNat.length;
+      secNat.push(SCP ? SCP.slot[b] : LAND[i]);
+      secMod.push(SCP ? SCP.mod[b] : LAND[i]);
+      secKey.push(SCP ? SCP.key[b] : null);
+    }
+    reg[i] = remap[b];
   }
-  for(let id=1;id<=NN;id++){const n=nations[id];n.alive=n.secs.length>0;let b=[W,H,0,0];
-    for(const g of n.secs){b=[Math.min(b[0],g.box[0]),Math.min(b[1],g.box[1]),Math.max(b[2],g.box[2]),Math.max(b[3],g.box[3])]}natBox.push(b)}
-  {const TG=terrainGrid();for(const g of regions){const c=[0,0,0,0,0];for(const i of g.cells)c[TG[i]]++;let b=0;for(let k=1;k<5;k++)if(c[k]>c[b])b=k;g.ter=b}}
-  let cs=regions.length;for(const g of regions)cs=(cs*31+g.cells.length*7+g.adj.length+g.nat)%1000000007;
-  regions.wg={reg}; // grade de água (reg<0) usada nas rotas marítimas
-  return{NN,NAMES,LAND,reg,disp,regions,nations,natBox,totalLand,cs,sc:SCd?sc:''};
+  const secName = []; // nomes dos setores extras criados pelos cortes históricos
+  if (SCP && SCd.cut) {
+    // cortes históricos: uma fronteira da época que passa DENTRO de um setor atual cria um setor extra (polígono [lat,lon]...)
+    const inPoly = (poly, lat, lon) => {
+      let c = false;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const a = poly[i],
+          b = poly[j];
+        if (a[1] > lon !== b[1] > lon && lat < ((b[0] - a[0]) * (lon - a[1])) / (b[1] - a[1]) + a[0]) c = !c;
+      }
+      return c;
+    };
+    const nmc = RN.split('|');
+    for (const [country, rx, poly, key, label] of SCd.cut) {
+      const d = SCd.nat[key],
+        sl = idOf.get((d && d.host) || key);
+      if (!sl) throw new Error('corte ' + sc + ': sem casa para ' + key);
+      const box = poly.length === 4 && typeof poly[0] === 'number';
+      for (let b = 0; b < remap.length; b++) {
+        const rs = remap[b];
+        if (rs < 0 || modName(secMod[rs]) !== country || (rx && !rx.test(nmc[b] || ''))) continue;
+        const inside = [];
+        let tot = 0;
+        for (let i = 0; i < W * H; i++)
+          if (reg[i] === rs) {
+            tot++;
+            const lat = 84 - ((i / W) | 0) * 0.5 - 0.25,
+              lon = (i % W) * 0.5 - 180 + 0.25;
+            if (box ? inBox(poly, lat, lon) : inPoly(poly, lat, lon)) inside.push(i);
+          }
+        if (!inside.length) continue;
+        if (inside.length >= tot * 0.97) {
+          secNat[rs] = sl;
+          secKey[rs] = key;
+          continue;
+        }
+        if (inside.length < tot * 0.04) continue; // fatia pequena demais para virar setor
+        const ns = secNat.length;
+        secNat.push(sl);
+        secMod.push(secMod[rs]);
+        secKey.push(key);
+        secName[ns] = (nmc[b] || '') + ' (' + (label || 'fronteira') + ')';
+        for (const i of inside) reg[i] = ns;
+      }
+    }
+  }
+  for (let i = 0; i < W * H; i++)
+    if (reg[i] < 0) LAND[i] = 0;
+    else if (SCP) LAND[i] = secNat[reg[i]];
+  let totalLand = 0;
+  for (let i = 0; i < W * H; i++) if (LAND[i]) totalLand++;
+  const regions = secNat.map((nat, id) => ({
+    id,
+    nat,
+    armies: 6,
+    acc: 0,
+    cells: [],
+    adj: [],
+    sea: [],
+    box: [W, H, 0, 0],
+    cx: 0,
+    cy: 0,
+    coastal: false,
+    coast: [],
+    mod: secMod[id],
+    key: secKey[id],
+    rail: false,
+    fort: false,
+    port: false,
+    siege: null,
+    sg: null,
+    fill: null,
+    line: null,
+    idx: 0,
+    name: '',
+    cap: false,
+    capName: '',
+  }));
+  {
+    const nm = RN.split('|'),
+      ca = b64(RC),
+      cn = RCN.split('|');
+    for (let b = 0; b < remap.length; b++) if (remap[b] >= 0) regions[remap[b]].name = nm[b] || '';
+    secName.forEach((n, i) => {
+      if (n && regions[i]) regions[i].name = n;
+    });
+    for (let c = 1; c <= NN; c++) {
+      const bi = ((ca[c * 2] << 8) | ca[c * 2 + 1]) - 1;
+      if (bi >= 0 && remap[bi] >= 0) {
+        const g = regions[remap[bi]];
+        g.cap = true;
+        g.capName = cn[c] || '';
+      }
+    }
+  }
+  if (SCd) {
+    // capitais do cenário: uma por dono
+    const by = new Map();
+    for (const g of regions) {
+      g.cap0 = g.cap;
+      g.cap = false;
+      (by.get(g.nat) || by.set(g.nat, []).get(g.nat)).push(g);
+    }
+    for (const L of by.values()) {
+      const k = L[0].key,
+        rx = SCd.cap && SCd.cap[k];
+      let c = (rx && L.find((g) => rx.test(g.name))) || L.find((g) => g.cap0) || L[0];
+      c.cap = true;
+      if (!c.cap0) c.capName = '';
+    }
+  }
+  for (let i = 0; i < W * H; i++) {
+    const r = reg[i];
+    if (r < 0) continue;
+    const g = regions[r],
+      x = i % W,
+      y = (i / W) | 0;
+    g.cells.push(i);
+    if (x < g.box[0]) g.box[0] = x;
+    if (y < g.box[1]) g.box[1] = y;
+    if (x > g.box[2]) g.box[2] = x;
+    if (y > g.box[3]) g.box[3] = y;
+  }
+  {
+    // peso de terra: a Antártica (enorme em células por causa da projeção) conta como ~9,5% da terra do mundo, como na vida real
+    const ai = NAMES.indexOf('Antártica') + 1;
+    let other = 0,
+      ant = 0;
+    for (const g of regions) {
+      if (g.nat === ai) ant += g.cells.length;
+      else other += g.cells.length;
+    }
+    const f = ai && ant ? (0.06 * other) / 0.94 / ant : 1;
+    for (const g of regions) g.wc = g.nat === ai ? g.cells.length * f : g.cells.length;
+    totalLand = other + ant * f;
+  }
+  const adj = regions.map(() => new Set());
+  const g_coast = (i) => {
+    const x = i % W;
+    return (x > 0 && reg[i - 1] < 0) || (x < W - 1 && reg[i + 1] < 0) || (i >= W && reg[i - W] < 0) || (i < W * H - W && reg[i + W] < 0);
+  };
+  for (let i = 0; i < W * H; i++) {
+    const r = reg[i];
+    if (r < 0) continue;
+    const x = i % W;
+    if (x < W - 1 && reg[i + 1] >= 0 && reg[i + 1] !== r) {
+      adj[r].add(reg[i + 1]);
+      adj[reg[i + 1]].add(r);
+    }
+    if (i < W * H - W && reg[i + W] >= 0 && reg[i + W] !== r) {
+      adj[r].add(reg[i + W]);
+      adj[reg[i + W]].add(r);
+    }
+    if (g_coast(i)) {
+      const g = regions[r];
+      if (g.coast.length < 400) g.coast.push(i);
+    }
+  }
+  const per = {};
+  for (const g of regions) {
+    g.adj = [...adj[g.id]].sort((a, b) => a - b);
+    g.coastal = g.coast.length > 0 && !LANDLOCKED.has(NAMES[g.mod - 1]);
+    let sx = 0,
+      sy = 0;
+    for (const c of g.cells) {
+      sx += c % W;
+      sy += (c / W) | 0;
+    }
+    sx /= g.cells.length;
+    sy /= g.cells.length;
+    let bd = 1e9;
+    for (const c of g.cells) {
+      const dx = (c % W) - sx,
+        dy = ((c / W) | 0) - sy,
+        d = dx * dx + dy * dy;
+      if (d < bd) {
+        bd = d;
+        g.cx = (c % W) + 0.5;
+        g.cy = ((c / W) | 0) + 0.5;
+      }
+    }
+    const step = Math.max(1, Math.floor(g.coast.length / 24));
+    g.cs = g.coast.filter((_, i) => i % step === 0);
+    per[g.nat] = (per[g.nat] || 0) + 1;
+    g.idx = per[g.nat];
+  }
+  for (let a = 0; a < regions.length; a++) {
+    const A = regions[a];
+    if (!A.coastal) continue;
+    for (let b = a + 1; b < regions.length; b++) {
+      const B = regions[b];
+      if (!B.coastal || A.adj.includes(b)) continue;
+      if (Math.abs(wdx(A.cx, B.cx)) > 70 || Math.abs(A.cy - B.cy) > 70) continue; // o mapa dá a volta: leste e oeste se encontram (Pacífico)
+      let bd = 1e9,
+        ca = 0,
+        cb = 0;
+      for (const p of A.cs) {
+        const px = p % W,
+          py = (p / W) | 0;
+        for (const q of B.cs) {
+          const dx = wdx(px, q % W),
+            dy = py - ((q / W) | 0),
+            d = Math.sqrt(dx * dx + dy * dy);
+          if (d < bd) {
+            bd = d;
+            ca = p;
+            cb = q;
+          }
+        }
+      }
+      if (bd <= PORT_R) {
+        A.sea.push({to: b, d: bd, cell: cb});
+        B.sea.push({to: a, d: bd, cell: ca});
+      }
+    }
+  }
+  for (let i = 0; i < W * H; i++) disp[i] = reg[i] >= 0 ? regions[reg[i]].nat : 0;
+  const nations = [null],
+    natBox = [null];
+  for (let id = 1; id <= NN; id++)
+    nations.push({
+      id,
+      fl: MG.flag.get(id) || id,
+      name: MG.names.get(id) || NAMES[id - 1],
+      secs: [],
+      cells: 0,
+      gold: 0,
+      allies: new Set(),
+      alive: false,
+      ai: false,
+      aiT: 0,
+      path: null,
+      pix: null,
+      cx: 0,
+      cy: 0,
+      share: 0,
+      color: natColor(id),
+      lastAlly: 0,
+      human: 0,
+      pl: null,
+      bot: false,
+    });
+  for (const g of regions) {
+    nations[g.nat].secs.push(g);
+    nations[g.nat].cells += g.wc;
+  }
+  if (SCd)
+    for (const [k, d] of Object.entries(SCd.nat)) {
+      const sl = idOf.get(d.host || k),
+        n = sl && nations[sl];
+      if (!n) continue;
+      n.name = d.name || k;
+      if (d.fl) {
+        const f = NAMES.indexOf(d.fl) + 1;
+        if (f) n.fl = f;
+      }
+    }
+  {
+    // cores: coloração de grafo em espaço perceptual (Lab): países próximos recebem cores bem distintas, mesmo sem fazer fronteira
+    const lab = (h, sa, l) => {
+      sa /= 100;
+      l /= 100;
+      const k = (n) => (n + h / 30) % 12,
+        a = sa * Math.min(l, 1 - l),
+        f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+      const lin = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)),
+        r = lin(f(0)),
+        g = lin(f(8)),
+        bl = lin(f(4));
+      const X = (r * 0.4124 + g * 0.3576 + bl * 0.1805) / 0.95047,
+        Y = r * 0.2126 + g * 0.7152 + bl * 0.0722,
+        Z = (r * 0.0193 + g * 0.1192 + bl * 0.9505) / 1.08883,
+        t = (v) => (v > 0.008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116);
+      return [116 * t(Y) - 16, 500 * (t(X) - t(Y)), 200 * (t(Y) - t(Z))];
+    };
+    const PAL = [];
+    for (let h = 0; h < 360; h += 15)
+      for (const [sa, l] of [
+        [85, 46],
+        [55, 30],
+        [88, 62],
+        [45, 76],
+        [70, 38],
+      ])
+        PAL.push({h, sa, l, lab: lab(h, sa, l)});
+    const dE = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+    const nb = Array.from({length: NN + 1}, () => new Set());
+    for (const g of regions)
+      for (const i of g.adj) {
+        const o = regions[i].nat;
+        if (o !== g.nat) {
+          nb[g.nat].add(o);
+          nb[o].add(g.nat);
+        }
+      }
+    const cen = Array.from({length: NN + 1}, () => [0, 0, 0]);
+    for (const g of regions) {
+      const c = cen[g.nat];
+      c[0] += g.cx;
+      c[1] += g.cy;
+      c[2]++;
+    }
+    const prox = (x, y) => {
+      if (nb[x].has(y)) return 1;
+      for (const m of nb[x]) if (nb[m].has(y)) return 0.75;
+      const A = cen[x],
+        B = cen[y];
+      if (!A[2] || !B[2]) return 0;
+      const d = Math.hypot(wdx(A[0] / A[2], B[0] / B[2]), A[1] / A[2] - B[1] / B[2]);
+      return Math.max(0, 0.55 * (1 - d / 220));
+    };
+    const order = [];
+    for (let id = 1; id <= NN; id++) if (cen[id][2]) order.push(id);
+    order.sort((x, y) => nb[y].size - nb[x].size || cen[y][2] - cen[x][2] || x - y);
+    const col = new Array(NN + 1).fill(-1),
+      use = new Array(PAL.length).fill(0),
+      done = [];
+    for (const id of order) {
+      let best = 0,
+        bs = -1e9;
+      const nbc = new Set();
+      for (const o of done) if (nb[id].has(o)) nbc.add(col[o]); // vizinhos diretos nunca repetem a cor
+      for (let k = 0; k < PAL.length; k++) {
+        if (nbc.has(k)) continue;
+        let m = 1e9;
+        for (const o of done) {
+          const w = prox(id, o);
+          if (w <= 0) continue;
+          const d = dE(PAL[k].lab, PAL[col[o]].lab) / w;
+          if (d < m) m = d;
+        }
+        const sc = Math.min(m, 400) - use[k] * 3;
+        if (sc > bs) {
+          bs = sc;
+          best = k;
+        }
+      }
+      col[id] = best;
+      use[best]++;
+      done.push(id);
+      const p = PAL[best];
+      nations[id].color = `hsl(${p.h},${p.sa}%,${p.l}%)`;
+    }
+    {
+    } // Antártica: gelo neutro (não compete em cor com o resto do mapa)
+  }
+  {
+    // população estimada de cada setor (milhões): população real do país distribuída por densidade (clima, latitude, litoral, capital)
+    const dens = (g) => {
+      const lat = 84 - g.cy * 0.5,
+        lon = g.cx * 0.5 - 180,
+        al = Math.abs(lat);
+      let d = 1;
+      if (al > 66) d *= 0.05;
+      else if (al > 58) d *= 0.25;
+      else if (al > 52) d *= 0.7;
+      const box = (a, b, c, e, f) => {
+        if (lat >= a && lat <= b && lon >= c && lon <= e) d *= f;
+      };
+      box(15, 30, -17, 36, 0.07);
+      box(18, 31, 38, 56, 0.15);
+      box(36, 46, 80, 118, 0.18);
+      box(28, 36, 80, 100, 0.1);
+      box(-33, -18, 120, 141, 0.07);
+      box(-29, -17, 12, 26, 0.15);
+      box(-28, -18, -72, -68, 0.1);
+      box(37, 45, 55, 66, 0.2);
+      box(-11, 5, -75, -52, 0.35);
+      box(22, 36, -117, -100, 0.4);
+      if (g.mod === 3) {
+        if (lon > 60) d *= 0.3;
+        if (lon > 105) d *= 0.45;
+      }
+      if (g.mod === 5 && lat > 52) d *= 0.3;
+      if (g.mod === 8 && lat > -30 && lat < -12 && lon > 128 && lon < 142) d *= 0.5;
+      if (g.coastal) d *= 1.35;
+      if (g.cap) d *= 3;
+      return d;
+    };
+    const P = {
+      160: 0.005,
+      1: 335,
+      2: 5.2,
+      3: 144,
+      4: 68,
+      5: 39,
+      6: 29,
+      7: 1410,
+      8: 26,
+      9: 19.5,
+      10: 215,
+      11: 0.057,
+      12: 5.5,
+      13: 1420,
+      14: 275,
+      15: 46,
+      16: 19.5,
+      17: 128,
+      18: 60,
+      19: 124,
+      20: 45,
+      21: 48,
+      22: 6,
+      23: 3.4,
+      24: 36,
+      25: 89,
+      26: 22,
+      27: 10.3,
+      28: 34,
+      29: 37,
+      30: 46,
+      31: 6.8,
+      32: 235,
+      33: 52,
+      34: 26,
+      35: 10.5,
+      36: 33,
+      37: 123,
+      38: 18,
+      39: 35,
+      40: 54,
+      41: 2.6,
+      42: 12,
+      43: 28,
+      44: 10,
+      45: 4.7,
+      46: 115,
+      47: 35,
+      48: 17,
+      49: 41,
+      50: 38,
+      51: 34,
+      52: 59,
+      53: 71,
+      54: 85,
+      55: 65,
+      56: 112,
+      57: 20,
+      58: 224,
+      59: 5.6,
+      60: 5.5,
+      61: 99,
+      62: 6.5,
+      63: 67,
+      64: 18,
+      65: 30,
+      66: 11,
+      67: 28,
+      68: 2.6,
+      69: 55,
+      70: 44,
+      71: 34,
+      72: 4.6,
+      73: 84,
+      74: 6.8,
+      75: 102,
+      76: 7.5,
+      77: 0.7,
+      78: 10.4,
+      79: 38,
+      80: 0.6,
+      81: 16,
+      82: 9.2,
+      83: 23,
+      84: 7,
+      85: 19,
+      86: 14,
+      87: 28,
+      88: 4.5,
+      89: 0.8,
+      90: 2.4,
+      91: 11,
+      92: 0.38,
+      93: 10,
+      94: 26,
+      95: 22,
+      96: 30,
+      97: 48,
+      98: 0.29,
+      99: 12,
+      100: 34,
+      101: 18,
+      102: 52,
+      103: 172,
+      104: 3.4,
+      105: 20,
+      106: 6,
+      107: 17,
+      108: 6,
+      109: 16,
+      110: 5.9,
+      111: 18,
+      112: 13,
+      113: 11.7,
+      114: 9.6,
+      115: 21,
+      116: 6.5,
+      117: 19,
+      118: 1.9,
+      119: 5.3,
+      120: 5.1,
+      121: 0.6,
+      122: 3.7,
+      123: 9.4,
+      124: 10.5,
+      125: 18,
+      126: 14,
+      127: 2.8,
+      128: 4.4,
+      129: 1.4,
+      130: 23.5,
+      131: 2.6,
+      132: 4,
+      134: 5.4,
+      136: 8.4,
+      138: 22,
+      139: 22,
+      140: 1.7,
+      145: 0.78,
+      146: 2.1,
+      148: 2.3,
+      150: 1.3,
+      154: 25,
+      157: 4.3,
+    };
+    if (SCd && SCd.popf) for (const id of Object.keys(P)) P[id] *= SCd.popf; // mundo inteiro: países sem população própria usam a atual reduzida pelo fator da época
+    if (SCd)
+      for (const [nm, v] of Object.entries(SCd.pop)) {
+        const id = idOf.get(nm);
+        if (id) P[id] = v;
+      }
+    const tot = new Map(),
+      dd = new Map();
+    for (const g of regions) {
+      const w = g.cells.length * dens(g);
+      dd.set(g, w);
+      tot.set(g.mod, (tot.get(g.mod) || 0) + w);
+    }
+    for (const g of regions) {
+      g.pop = ((P[g.mod] ?? g.cells.length * 0.1) * dd.get(g)) / tot.get(g.mod);
+      g.pop0 = g.pop;
+      g.pf = pfOf(g.pop);
+    } // fator de mobilização: 1 = setor típico (~2,5 milhões)
+  }
+  for (let id = 1; id <= NN; id++) {
+    const n = nations[id];
+    n.alive = n.secs.length > 0;
+    let b = [W, H, 0, 0];
+    for (const g of n.secs) {
+      b = [Math.min(b[0], g.box[0]), Math.min(b[1], g.box[1]), Math.max(b[2], g.box[2]), Math.max(b[3], g.box[3])];
+    }
+    natBox.push(b);
+  }
+  {
+    const TG = terrainGrid();
+    for (const g of regions) {
+      const c = [0, 0, 0, 0, 0];
+      for (const i of g.cells) c[TG[i]]++;
+      let b = 0;
+      for (let k = 1; k < 5; k++) if (c[k] > c[b]) b = k;
+      g.ter = b;
+    }
+  }
+  let cs = regions.length;
+  for (const g of regions) cs = (cs * 31 + g.cells.length * 7 + g.adj.length + g.nat) % 1000000007;
+  regions.wg = {reg}; // grade de água (reg<0) usada nas rotas marítimas
+  return {NN, NAMES, LAND, reg, disp, regions, nations, natBox, totalLand, cs, sc: SCd ? sc : ''};
 }
-export const pfOf=pop=>Math.max(.05,Math.min(2.4,Math.pow(pop/2.5,.7))); // fator de mobilização a partir da população (milhões)
-export const linkOk=(regions,a,b)=>{if(a.id===b.id)return false;if(a.adj.includes(b.id))return true;
-  return !!(a.port&&a.coastal&&b.coastal&&seaAccess(regions,a,b))}; // pelo mar SÓ saindo de um porto (sem porto não há travessia) e só se houver água ligando os dois litorais
-export const wdx=(ax,bx)=>{let d=bx-ax;if(d>W/2)d-=W;else if(d<-W/2)d+=W;return d}; // diferença em x pelo caminho mais curto (o mundo é cíclico)
-export const seaLink=(a,b)=>a.sea.find(l=>l.to===b.id);
-export const reach=(regions,a)=>{const out=new Set(a.adj);if(a.port&&a.coastal)for(const l of a.sea)if(l.d<=PORT_R&&seaAccess(regions,a,regions[l.to]))out.add(l.to);return[...out]};
+export const pfOf = (pop) => Math.max(0.05, Math.min(2.4, Math.pow(pop / 2.5, 0.7))); // fator de mobilização a partir da população (milhões)
+export const linkOk = (regions, a, b) => {
+  if (a.id === b.id) return false;
+  if (a.adj.includes(b.id)) return true;
+  return !!(a.port && a.coastal && b.coastal && seaAccess(regions, a, b));
+}; // pelo mar SÓ saindo de um porto (sem porto não há travessia) e só se houver água ligando os dois litorais
+export const wdx = (ax, bx) => {
+  let d = bx - ax;
+  if (d > W / 2) d -= W;
+  else if (d < -W / 2) d += W;
+  return d;
+}; // diferença em x pelo caminho mais curto (o mundo é cíclico)
+export const seaLink = (a, b) => a.sea.find((l) => l.to === b.id);
+export const reach = (regions, a) => {
+  const out = new Set(a.adj);
+  if (a.port && a.coastal) for (const l of a.sea) if (l.d <= PORT_R && seaAccess(regions, a, regions[l.to])) out.add(l.to);
+  return [...out];
+};
 /* ---------- rotas marítimas reais ----------
    Tropas que cruzam o mar saem de um porto e seguem pela ÁGUA (A* sobre as células de mar; o mundo dá a volta em x), contornando a terra.
    O mundo é determinístico: servidor e cliente calculam a MESMA rota (o servidor só decide; ambos a desenham). */
-const WC=new WeakMap(),WS=new WeakMap();
-const nb4=i=>{const x=i%W,y=(i/W)|0;return[x>0?i-1:i+W-1,x<W-1?i+1:i-W+1,y>0?i-W:-1,y<H-1?i+W:-1]};
-const wComp=regions=>{const wg=regions.wg;if(!wg)return null;if(wg.comp)return wg; // componentes de água (mares ligados entre si)
-  const{reg}=wg,N=W*H,comp=new Int32Array(N).fill(-1),q=new Int32Array(N);let k=0;
-  for(let s=0;s<N;s++){if(reg[s]>=0||comp[s]>=0)continue;let h=0,t=0;q[t++]=s;comp[s]=k;
-    while(h<t){const i=q[h++];for(const j of nb4(i))if(j>=0&&reg[j]<0&&comp[j]<0){comp[j]=k;q[t++]=j}}k++}
-  wg.comp=comp;return wg};
-const coastWater=(wg,a)=>{let c=WC.get(a);if(c)return c;const{reg}=wg,seen=new Set();c=[]; // células de água encostadas no litoral do setor
-  for(const i of a.cells)for(const j of nb4(i))if(j>=0&&reg[j]<0&&!seen.has(j)){seen.add(j);c.push(j)}
-  WC.set(a,c);return c};
-const compsOf=(wg,a)=>{let s=WS.get(a);if(!s){s=new Set();for(const i of coastWater(wg,a))s.add(wg.comp[i]);WS.set(a,s)}return s};
-export const seaAccess=(regions,a,b)=>{const wg=wComp(regions);if(!wg)return true;const ca=compsOf(wg,a),cb=compsOf(wg,b);for(const c of ca)if(cb.has(c))return true;return false};
-let ST=null;
-export function seaPath(regions,a,b){ // {p:[x0,y0,x1,y1,...] (x "desenrolado", sem pular a borda), c:[distância acumulada], len} ou null se não há rota
-  const wg=wComp(regions);if(!wg)return null;const pc=wg.pc||(wg.pc=new Map()),key=a.id*65536+b.id;if(pc.has(key))return pc.get(key);
-  const{reg,comp}=wg,N=W*H;if(!ST)ST={g:new Float32Array(N),st:new Int32Array(N),cl:new Int32Array(N),par:new Int32Array(N),tg:new Int32Array(N),ver:0};
-  const S=ST,v=++S.ver,srcAll=coastWater(wg,a),dstAll=coastWater(wg,b);let res=null;
-  const dc=new Set(dstAll.map(i=>comp[i])),src=srcAll.filter(i=>dc.has(comp[i])),sc=new Set(src.map(i=>comp[i])),dst=dstAll.filter(i=>sc.has(comp[i]));
-  if(src.length&&dst.length){
-    let rb=0;for(const i of dst){S.tg[i]=v;const d=Math.hypot(wdx(b.cx,i%W+.5),b.cy-((i/W)|0)-.5);if(d>rb)rb=d}
-    const H0=i=>Math.max(0,Math.hypot(wdx(i%W+.5,b.cx),((i/W)|0)+.5-b.cy)-rb); // heurística admissível: distância ao centro do destino menos o raio do litoral dele
-    const hf=[],hi=[];
-    const push=(f,i)=>{let k=hf.length;hf.push(f);hi.push(i);while(k>0){const p=(k-1)>>1;if(hf[p]<=f)break;hf[k]=hf[p];hi[k]=hi[p];k=p}hf[k]=f;hi[k]=i};
-    const pop=()=>{const ri=hi[0],lf=hf.pop(),li=hi.pop(),n=hf.length;if(n){let k=0;for(;;){let c=2*k+1;if(c>=n)break;if(c+1<n&&hf[c+1]<hf[c])c++;if(hf[c]>=lf)break;hf[k]=hf[c];hi[k]=hi[c];k=c}hf[k]=lf;hi[k]=li}return ri};
-    for(const i of src){S.g[i]=0;S.st[i]=v;S.par[i]=-1;push(H0(i),i)}
-    let goal=-1;
-    while(hf.length){const i=pop();if(S.cl[i]===v)continue;S.cl[i]=v;if(S.tg[i]===v){goal=i;break}
-      const gi=S.g[i];for(const j of nb4(i)){if(j<0||reg[j]>=0||S.cl[j]===v)continue;const ng=gi+1;if(S.st[j]!==v||ng<S.g[j]){S.st[j]=v;S.g[j]=ng;S.par[j]=i;push(ng+H0(j),j)}}}
-    if(goal>=0){const idx=[];for(let i=goal;i!==-1;i=S.par[i])idx.push(i);idx.reverse();
-      let px=idx[0]%W+.5,pr=idx[0]%W;const P=[[px,((idx[0]/W)|0)+.5]];
-      for(let k=1;k<idx.length;k++){const x=idx[k]%W;px+=wdx(pr,x);pr=x;P.push([px,((idx[k]/W)|0)+.5])}
-      const water=(x,y)=>{const ix=((Math.floor(x)%W)+W)%W,iy=Math.floor(y);return iy>=0&&iy<H&&reg[iy*W+ix]<0};
-      const los=(p,q)=>{const dx=q[0]-p[0],dy=q[1]-p[1],n=Math.ceil(Math.hypot(dx,dy)*4);let ox=p[0],oy=p[1]; // linha reta só se toda ela for água (sem raspar em quinas de terra)
-        for(let s=1;s<=n;s++){const x=p[0]+dx*s/n,y=p[1]+dy*s/n;if(!water(x,y))return false;if(Math.floor(x)!==Math.floor(ox)&&Math.floor(y)!==Math.floor(oy)&&(!water(x,oy)||!water(ox,y)))return false;ox=x;oy=y}return true};
-      const out=[P[0]];let i=0;while(i<P.length-1){let j=Math.min(P.length-1,i+120);while(j>i+1&&!los(P[i],P[j]))j--;out.push(P[j]);i=j}
-      const fp=[],c=[0];let len=0;for(let k=0;k<out.length;k++){fp.push(out[k][0],out[k][1]);if(k){len+=Math.hypot(out[k][0]-out[k-1][0],out[k][1]-out[k-1][1]);c.push(len)}}
-      res={p:fp,c,len}}}
-  pc.set(key,res);return res}
-export function seaPos(sp,f){ // posição (x,y) e ângulo a uma fração f do trajeto
-  if(sp.p.length<4)return[sp.p[0],sp.p[1],0]; // rota de 1 ponto (baía/estreito de 1 célula)
-  const d=Math.max(0,Math.min(1,f))*sp.len,c=sp.c;let k=1;while(k<c.length-1&&c[k]<d)k++;
-  const x0=sp.p[2*k-2],y0=sp.p[2*k-1],x1=sp.p[2*k],y1=sp.p[2*k+1],t=c[k]>c[k-1]?(d-c[k-1])/(c[k]-c[k-1]):0;
-  return[x0+(x1-x0)*t,y0+(y1-y0)*t,Math.atan2(y1-y0,x1-x0)]}
+const WC = new WeakMap(),
+  WS = new WeakMap();
+const nb4 = (i) => {
+  const x = i % W,
+    y = (i / W) | 0;
+  return [x > 0 ? i - 1 : i + W - 1, x < W - 1 ? i + 1 : i - W + 1, y > 0 ? i - W : -1, y < H - 1 ? i + W : -1];
+};
+const wComp = (regions) => {
+  const wg = regions.wg;
+  if (!wg) return null;
+  if (wg.comp) return wg; // componentes de água (mares ligados entre si)
+  const {reg} = wg,
+    N = W * H,
+    comp = new Int32Array(N).fill(-1),
+    q = new Int32Array(N);
+  let k = 0;
+  for (let s = 0; s < N; s++) {
+    if (reg[s] >= 0 || comp[s] >= 0) continue;
+    let h = 0,
+      t = 0;
+    q[t++] = s;
+    comp[s] = k;
+    while (h < t) {
+      const i = q[h++];
+      for (const j of nb4(i))
+        if (j >= 0 && reg[j] < 0 && comp[j] < 0) {
+          comp[j] = k;
+          q[t++] = j;
+        }
+    }
+    k++;
+  }
+  wg.comp = comp;
+  return wg;
+};
+const coastWater = (wg, a) => {
+  let c = WC.get(a);
+  if (c) return c;
+  const {reg} = wg,
+    seen = new Set();
+  c = []; // células de água encostadas no litoral do setor
+  for (const i of a.cells)
+    for (const j of nb4(i))
+      if (j >= 0 && reg[j] < 0 && !seen.has(j)) {
+        seen.add(j);
+        c.push(j);
+      }
+  WC.set(a, c);
+  return c;
+};
+const compsOf = (wg, a) => {
+  let s = WS.get(a);
+  if (!s) {
+    s = new Set();
+    for (const i of coastWater(wg, a)) s.add(wg.comp[i]);
+    WS.set(a, s);
+  }
+  return s;
+};
+export const seaAccess = (regions, a, b) => {
+  const wg = wComp(regions);
+  if (!wg) return true;
+  const ca = compsOf(wg, a),
+    cb = compsOf(wg, b);
+  for (const c of ca) if (cb.has(c)) return true;
+  return false;
+};
+let ST = null;
+export function seaPath(regions, a, b) {
+  // {p:[x0,y0,x1,y1,...] (x "desenrolado", sem pular a borda), c:[distância acumulada], len} ou null se não há rota
+  const wg = wComp(regions);
+  if (!wg) return null;
+  const pc = wg.pc || (wg.pc = new Map()),
+    key = a.id * 65536 + b.id;
+  if (pc.has(key)) return pc.get(key);
+  const {reg, comp} = wg,
+    N = W * H;
+  if (!ST) ST = {g: new Float32Array(N), st: new Int32Array(N), cl: new Int32Array(N), par: new Int32Array(N), tg: new Int32Array(N), ver: 0};
+  const S = ST,
+    v = ++S.ver,
+    srcAll = coastWater(wg, a),
+    dstAll = coastWater(wg, b);
+  let res = null;
+  const dc = new Set(dstAll.map((i) => comp[i])),
+    src = srcAll.filter((i) => dc.has(comp[i])),
+    sc = new Set(src.map((i) => comp[i])),
+    dst = dstAll.filter((i) => sc.has(comp[i]));
+  if (src.length && dst.length) {
+    let rb = 0;
+    for (const i of dst) {
+      S.tg[i] = v;
+      const d = Math.hypot(wdx(b.cx, (i % W) + 0.5), b.cy - ((i / W) | 0) - 0.5);
+      if (d > rb) rb = d;
+    }
+    const H0 = (i) => Math.max(0, Math.hypot(wdx((i % W) + 0.5, b.cx), ((i / W) | 0) + 0.5 - b.cy) - rb); // heurística admissível: distância ao centro do destino menos o raio do litoral dele
+    const hf = [],
+      hi = [];
+    const push = (f, i) => {
+      let k = hf.length;
+      hf.push(f);
+      hi.push(i);
+      while (k > 0) {
+        const p = (k - 1) >> 1;
+        if (hf[p] <= f) break;
+        hf[k] = hf[p];
+        hi[k] = hi[p];
+        k = p;
+      }
+      hf[k] = f;
+      hi[k] = i;
+    };
+    const pop = () => {
+      const ri = hi[0],
+        lf = hf.pop(),
+        li = hi.pop(),
+        n = hf.length;
+      if (n) {
+        let k = 0;
+        for (;;) {
+          let c = 2 * k + 1;
+          if (c >= n) break;
+          if (c + 1 < n && hf[c + 1] < hf[c]) c++;
+          if (hf[c] >= lf) break;
+          hf[k] = hf[c];
+          hi[k] = hi[c];
+          k = c;
+        }
+        hf[k] = lf;
+        hi[k] = li;
+      }
+      return ri;
+    };
+    for (const i of src) {
+      S.g[i] = 0;
+      S.st[i] = v;
+      S.par[i] = -1;
+      push(H0(i), i);
+    }
+    let goal = -1;
+    while (hf.length) {
+      const i = pop();
+      if (S.cl[i] === v) continue;
+      S.cl[i] = v;
+      if (S.tg[i] === v) {
+        goal = i;
+        break;
+      }
+      const gi = S.g[i];
+      for (const j of nb4(i)) {
+        if (j < 0 || reg[j] >= 0 || S.cl[j] === v) continue;
+        const ng = gi + 1;
+        if (S.st[j] !== v || ng < S.g[j]) {
+          S.st[j] = v;
+          S.g[j] = ng;
+          S.par[j] = i;
+          push(ng + H0(j), j);
+        }
+      }
+    }
+    if (goal >= 0) {
+      const idx = [];
+      for (let i = goal; i !== -1; i = S.par[i]) idx.push(i);
+      idx.reverse();
+      let px = (idx[0] % W) + 0.5,
+        pr = idx[0] % W;
+      const P = [[px, ((idx[0] / W) | 0) + 0.5]];
+      for (let k = 1; k < idx.length; k++) {
+        const x = idx[k] % W;
+        px += wdx(pr, x);
+        pr = x;
+        P.push([px, ((idx[k] / W) | 0) + 0.5]);
+      }
+      const water = (x, y) => {
+        const ix = ((Math.floor(x) % W) + W) % W,
+          iy = Math.floor(y);
+        return iy >= 0 && iy < H && reg[iy * W + ix] < 0;
+      };
+      const los = (p, q) => {
+        const dx = q[0] - p[0],
+          dy = q[1] - p[1],
+          n = Math.ceil(Math.hypot(dx, dy) * 4);
+        let ox = p[0],
+          oy = p[1]; // linha reta só se toda ela for água (sem raspar em quinas de terra)
+        for (let s = 1; s <= n; s++) {
+          const x = p[0] + (dx * s) / n,
+            y = p[1] + (dy * s) / n;
+          if (!water(x, y)) return false;
+          if (Math.floor(x) !== Math.floor(ox) && Math.floor(y) !== Math.floor(oy) && (!water(x, oy) || !water(ox, y))) return false;
+          ox = x;
+          oy = y;
+        }
+        return true;
+      };
+      const out = [P[0]];
+      let i = 0;
+      while (i < P.length - 1) {
+        let j = Math.min(P.length - 1, i + 120);
+        while (j > i + 1 && !los(P[i], P[j])) j--;
+        out.push(P[j]);
+        i = j;
+      }
+      const fp = [],
+        c = [0];
+      let len = 0;
+      for (let k = 0; k < out.length; k++) {
+        fp.push(out[k][0], out[k][1]);
+        if (k) {
+          len += Math.hypot(out[k][0] - out[k - 1][0], out[k][1] - out[k - 1][1]);
+          c.push(len);
+        }
+      }
+      res = {p: fp, c, len};
+    }
+  }
+  pc.set(key, res);
+  return res;
+}
+export function seaPos(sp, f) {
+  // posição (x,y) e ângulo a uma fração f do trajeto
+  if (sp.p.length < 4) return [sp.p[0], sp.p[1], 0]; // rota de 1 ponto (baía/estreito de 1 célula)
+  const d = Math.max(0, Math.min(1, f)) * sp.len,
+    c = sp.c;
+  let k = 1;
+  while (k < c.length - 1 && c[k] < d) k++;
+  const x0 = sp.p[2 * k - 2],
+    y0 = sp.p[2 * k - 1],
+    x1 = sp.p[2 * k],
+    y1 = sp.p[2 * k + 1],
+    t = c[k] > c[k - 1] ? (d - c[k - 1]) / (c[k] - c[k - 1]) : 0;
+  return [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, Math.atan2(y1 - y0, x1 - x0)];
+}

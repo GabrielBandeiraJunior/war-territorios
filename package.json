@@ -8,6 +8,11 @@
     "deploy": "node scripts/stamp.mjs && wrangler deploy",
     "ship": "node scripts/ship.mjs",
     "test": "node scripts/test.mjs",
+    "test:quick": "node scripts/test.mjs --quick",
+    "lifecycle": "node scripts/lifecycle.mjs",
+    "semmar": "node scripts/semmar.mjs",
+    "format": "prettier --write \"public/*.js\" \"local/*.mjs\" \"src/*.js\" \"scripts/*.mjs\"",
+    "format:check": "prettier --check \"public/*.js\" \"local/*.mjs\" \"src/*.js\" \"scripts/*.mjs\"",
     "live": "node local/live.mjs",
     "fuzz": "node scripts/fuzz.mjs 6 25",
     "logic": "node scripts/logic.mjs",
@@ -19,6 +24,7 @@
   },
   "devDependencies": {
     "playwright-core": "^1.66.0",
+    "prettier": "^3.10.3",
     "wrangler": "^4"
   }
 }

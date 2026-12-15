@@ -5,264 +5,799 @@ import {SCN} from '../public/scenarios.js';
 import {VER} from '../public/build.js';
 import {BUILD} from '../public/build.js';
 
-const MAXP=16,SELECT_TIME=20;
-const json=(o,s=200)=>new Response(JSON.stringify(o),{status:s,headers:{'content-type':'application/json','cache-control':'no-store'}});
-const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
-const COUNTRY_NAMES=new Set(NAMES.map(norm));
-const clean=(s,n)=>String(s||'').replace(/[\u0000-\u001f<>&"'`]/g,'').trim().slice(0,n);
+const MAXP = 16,
+  SELECT_TIME = 20;
+const json = (o, s = 200) => new Response(JSON.stringify(o), {status: s, headers: {'content-type': 'application/json', 'cache-control': 'no-store'}});
+const norm = (s) =>
+  String(s || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+const COUNTRY_NAMES = new Set(NAMES.map(norm));
+const clean = (s, n) =>
+  String(s || '')
+    .replace(/[\u0000-\u001f<>&"'`]/g, '')
+    .trim()
+    .slice(0, n);
 
 /* ---------------- Lobby: lista de salas ---------------- */
-export class Lobby extends DurableObject{
-  rooms=new Map();
-  async score(rows){const lb=(await this.ctx.storage.get('lb'))||{};
-    for(const r of Array.isArray(rows)?rows.slice(0,20):[]){const nm=clean(r.name,16);if(!nm)continue;const k=norm(nm),o=lb[k]||{n:nm,g:0,w:0,c:0,k:0};o.n=nm;o.g++;o.w+=r.w?1:0;o.c+=Math.max(0,r.c|0);o.k+=Math.max(0,r.k|0);lb[k]=o}
-    const ks=Object.keys(lb);if(ks.length>300){ks.sort((a,b)=>lb[b].w-lb[a].w);for(const k of ks.slice(300))delete lb[k]}
-    await this.ctx.storage.put('lb',lb)}
-  async fetch(req){
-    const u=new URL(req.url),now=Date.now();
-    if(u.pathname==='/score'){const rows=await req.json();await this.score(rows);return json({ok:1})}
-    if(u.pathname==='/rank'){const lb=(await this.ctx.storage.get('lb'))||{};return json(Object.values(lb).sort((a,b)=>b.w-a.w||b.c-a.c||a.g-b.g).slice(0,30))}
-    if(u.pathname==='/update'){const r=await req.json();if(r.del)this.rooms.delete(r.id);else this.rooms.set(r.id,{...r,t:now});return json({ok:1})}
-    for(const[k,v]of this.rooms)if(now-v.t>(v.idle?1800000:90000))this.rooms.delete(k); // sala vazia (sem ninguém conectado) continua listada por 30 min
-    return json([...this.rooms.values()].sort((a,b)=>b.players-a.players||b.t-a.t).slice(0,50));
+export class Lobby extends DurableObject {
+  rooms = new Map();
+  async score(rows) {
+    const lb = (await this.ctx.storage.get('lb')) || {};
+    for (const r of Array.isArray(rows) ? rows.slice(0, 20) : []) {
+      const nm = clean(r.name, 16);
+      if (!nm) continue;
+      const k = norm(nm),
+        o = lb[k] || {n: nm, g: 0, w: 0, c: 0, k: 0};
+      o.n = nm;
+      o.g++;
+      o.w += r.w ? 1 : 0;
+      o.c += Math.max(0, r.c | 0);
+      o.k += Math.max(0, r.k | 0);
+      lb[k] = o;
+    }
+    const ks = Object.keys(lb);
+    if (ks.length > 300) {
+      ks.sort((a, b) => lb[b].w - lb[a].w);
+      for (const k of ks.slice(300)) delete lb[k];
+    }
+    await this.ctx.storage.put('lb', lb);
+  }
+  async fetch(req) {
+    const u = new URL(req.url),
+      now = Date.now();
+    if (u.pathname === '/score') {
+      const rows = await req.json();
+      await this.score(rows);
+      return json({ok: 1});
+    }
+    if (u.pathname === '/rank') {
+      const lb = (await this.ctx.storage.get('lb')) || {};
+      return json(
+        Object.values(lb)
+          .sort((a, b) => b.w - a.w || b.c - a.c || a.g - b.g)
+          .slice(0, 30),
+      );
+    }
+    if (u.pathname === '/update') {
+      const r = await req.json();
+      if (r.del) this.rooms.delete(r.id);
+      else this.rooms.set(r.id, {...r, t: now});
+      return json({ok: 1});
+    }
+    for (const [k, v] of this.rooms) if (now - v.t > (v.idle ? 1800000 : 90000)) this.rooms.delete(k); // sala vazia (sem ninguém conectado) continua listada por 30 min
+    return json([...this.rooms.values()].sort((a, b) => b.players - a.players || b.t - a.t).slice(0, 50));
   }
 }
 
 /* ---------------- Room: uma partida ---------------- */
-export class Room extends DurableObject{
-  cfg=null;game=null;paused=false;phase='lobby';selT=SELECT_TIME;players=new Map();timer=null;lastT=0;bc=0;pc=0;lastReg=0;overAt=0;idleAt=0;
-  nextId=1;
-  constructor(ctx,env){super(ctx,env);ctx.blockConcurrencyWhile(async()=>{try{const s=await ctx.storage.get('room');if(s)this.restore(s)}catch(e){console.log('restore falhou',e&&e.message)}})}
+export class Room extends DurableObject {
+  cfg = null;
+  game = null;
+  paused = false;
+  phase = 'lobby';
+  selT = SELECT_TIME;
+  players = new Map();
+  timer = null;
+  lastT = 0;
+  bc = 0;
+  pc = 0;
+  lastReg = 0;
+  overAt = 0;
+  idleAt = 0;
+  nextId = 1;
+  constructor(ctx, env) {
+    super(ctx, env);
+    ctx.blockConcurrencyWhile(async () => {
+      try {
+        const s = await ctx.storage.get('room');
+        if (s) this.restore(s);
+      } catch (e) {
+        console.log('restore falhou', e && e.message);
+      }
+    });
+  }
   // estado da sala sobrevive a reinício/descarregamento do servidor (jogadores reconectam pelo token)
-  save(){if(!this.cfg)return;const o={cfg:this.cfg,seed:this.seed,phase:this.phase,selT:this.selT,nextId:this.nextId,
-      paused:!!this.paused,players:[...this.players.values()].map(p=>({id:p.id,tok:p.tok,name:p.name,nat:p.nat,host:p.host,spec:!!p.spec}))};
-    if(this.phase==='play'||this.phase==='over')o.game=this.game.dump();
-    this.ctx.waitUntil(this.ctx.storage.put('room',o).catch(()=>{}))}
-  restore(s){this.cfg=s.cfg;this.newGame(s.seed);this.nextId=s.nextId||1;
-    for(const q of s.players)this.players.set(q.id,{id:q.id,tok:q.tok,name:q.name,nat:q.nat,host:q.host,spec:q.spec,ws:null,on:false,n:0,t:0,leftAt:Date.now()});
-    this.phase=s.phase;this.selT=s.selT;this.paused=!!s.paused;if(s.game)this.game.load(s.game)}
-  async fetch(req){
-    const u=new URL(req.url);
-    if(u.pathname==='/init'){
-      if(this.cfg)return json({ok:1});
-      const c=await req.json();
-      const bo=!!c.botsOnly; // modo só bots: ninguém joga, os bots lutam sozinhos até um dominar 100% do mundo
-      this.cfg={id:clean(c.id,12),name:clean(c.name,24)||'Sala',bots:bo||!!c.sandbox||!!c.bots,sandbox:!bo&&!!c.sandbox,sb:!bo&&c.sandbox?{def:0,ov:{},inf:1,spd:1}:undefined,goal:bo?100:Math.max(SCN[c.sc]?SCN[c.sc].goal||0:0,25,Math.min(80,+c.goal||40)),sc:SCN[c.sc]?String(c.sc):'',style:'pixels',fog:bo?false:!!c.fog,botsOnly:bo,diff:['easy','med','hard'].includes(c.diff)?c.diff:'med',wl:2}; // wl: layout do mapa (2 = Rússia por sujeito federal); salas sem wl usam o layout antigo
-      this.newGame();this.save();this.reportLobby();return json({ok:1});
+  save() {
+    if (!this.cfg) return;
+    const o = {
+      cfg: this.cfg,
+      seed: this.seed,
+      phase: this.phase,
+      selT: this.selT,
+      nextId: this.nextId,
+      paused: !!this.paused,
+      players: [...this.players.values()].map((p) => ({id: p.id, tok: p.tok, name: p.name, nat: p.nat, host: p.host, spec: !!p.spec})),
+    };
+    if (this.phase === 'play' || this.phase === 'over') o.game = this.game.dump();
+    this.ctx.waitUntil(this.ctx.storage.put('room', o).catch(() => {}));
+  }
+  restore(s) {
+    this.cfg = s.cfg;
+    this.newGame(s.seed);
+    this.nextId = s.nextId || 1;
+    for (const q of s.players)
+      this.players.set(q.id, {id: q.id, tok: q.tok, name: q.name, nat: q.nat, host: q.host, spec: q.spec, ws: null, on: false, n: 0, t: 0, leftAt: Date.now()});
+    this.phase = s.phase;
+    this.selT = s.selT;
+    this.paused = !!s.paused;
+    if (s.game) this.game.load(s.game);
+  }
+  async fetch(req) {
+    const u = new URL(req.url);
+    if (u.pathname === '/init') {
+      if (this.cfg) return json({ok: 1});
+      const c = await req.json();
+      const bo = !!c.botsOnly; // modo só bots: ninguém joga, os bots lutam sozinhos até um dominar 100% do mundo
+      this.cfg = {
+        id: clean(c.id, 12),
+        name: clean(c.name, 24) || 'Sala',
+        bots: bo || !!c.sandbox || !!c.bots,
+        sandbox: !bo && !!c.sandbox,
+        sb: !bo && c.sandbox ? {def: 0, ov: {}, inf: 1, spd: 1} : undefined,
+        goal: bo ? 100 : Math.max(SCN[c.sc] ? SCN[c.sc].goal || 0 : 0, 25, Math.min(80, +c.goal || 40)),
+        sc: SCN[c.sc] ? String(c.sc) : '',
+        style: 'pixels',
+        fog: bo ? false : !!c.fog,
+        botsOnly: bo,
+        diff: ['easy', 'med', 'hard'].includes(c.diff) ? c.diff : 'med',
+        wl: 2,
+      }; // wl: layout do mapa (2 = Rússia por sujeito federal); salas sem wl usam o layout antigo
+      this.newGame();
+      this.save();
+      this.reportLobby();
+      return json({ok: 1});
     }
-    if(u.pathname==='/check'){
-      if(!this.cfg)return json({ok:false,reason:'room'},404);
-      const bad=this.badName(clean(u.searchParams.get('name'),16),clean(u.searchParams.get('tok'),64));
-      return json(bad?{ok:false,reason:bad}:{ok:true})}
-    if(u.pathname==='/ws'){
-      if(!this.cfg)return new Response('sala inexistente',{status:404});
-      if(req.headers.get('Upgrade')!=='websocket')return new Response('esperava websocket',{status:426});
-      const tok=clean(u.searchParams.get('tok'),64)||crypto.randomUUID();
-      let p=[...this.players.values()].find(x=>x.tok===tok);
-      if(!p&&this.connected()>=MAXP)return new Response('sala cheia',{status:403});
-      {const nm=clean(u.searchParams.get('name'),16);if(!p||nm!==p.name){const bad=this.badName(nm,tok);if(bad)return new Response('nome '+bad,{status:409})}}
-      const pair=new WebSocketPair(),[client,server]=Object.values(pair);
+    if (u.pathname === '/check') {
+      if (!this.cfg) return json({ok: false, reason: 'room'}, 404);
+      const bad = this.badName(clean(u.searchParams.get('name'), 16), clean(u.searchParams.get('tok'), 64));
+      return json(bad ? {ok: false, reason: bad} : {ok: true});
+    }
+    if (u.pathname === '/ws') {
+      if (!this.cfg) return new Response('sala inexistente', {status: 404});
+      if (req.headers.get('Upgrade') !== 'websocket') return new Response('esperava websocket', {status: 426});
+      const tok = clean(u.searchParams.get('tok'), 64) || crypto.randomUUID();
+      let p = [...this.players.values()].find((x) => x.tok === tok);
+      if (!p && this.connected() >= MAXP) return new Response('sala cheia', {status: 403});
+      {
+        const nm = clean(u.searchParams.get('name'), 16);
+        if (!p || nm !== p.name) {
+          const bad = this.badName(nm, tok);
+          if (bad) return new Response('nome ' + bad, {status: 409});
+        }
+      }
+      const pair = new WebSocketPair(),
+        [client, server] = Object.values(pair);
       server.accept();
-      if(p){try{p.ws?.close(4000,'outra aba')}catch{}}
-      else{p={id:this.nextId++,tok,nat:0,host:false,ws:null,on:false,name:'',n:0,t:0,spec:u.searchParams.get('spec')==='1'||!!this.cfg.botsOnly};this.players.set(p.id,p)}
-      p.name=clean(u.searchParams.get('name'),16)||('Jogador '+p.id);if(u.searchParams.get('spec')==='1')p.spec=true;p.ws=server;p.on=true;
-      if(!this.hostPlayer()||!this.hostPlayer().on)this.setHost(p);
-      server.addEventListener('message',e=>this.onMsg(p,server,e.data));
-      const gone=()=>{if(p.ws===server){p.on=false;p.ws=null;this.onLeave(p);this.save()}};
-      server.addEventListener('close',gone);server.addEventListener('error',gone);
-      this.hello(p);this.startTimer();this.broadcastPl();this.reportLobby();this.save();
-      return new Response(null,{status:101,webSocket:client});
+      if (p) {
+        try {
+          p.ws?.close(4000, 'outra aba');
+        } catch {}
+      } else {
+        p = {id: this.nextId++, tok, nat: 0, host: false, ws: null, on: false, name: '', n: 0, t: 0, spec: u.searchParams.get('spec') === '1' || !!this.cfg.botsOnly};
+        this.players.set(p.id, p);
+      }
+      p.name = clean(u.searchParams.get('name'), 16) || 'Jogador ' + p.id;
+      if (u.searchParams.get('spec') === '1') p.spec = true;
+      p.ws = server;
+      p.on = true;
+      if (!this.hostPlayer() || !this.hostPlayer().on) this.setHost(p);
+      server.addEventListener('message', (e) => this.onMsg(p, server, e.data));
+      const gone = () => {
+        if (p.ws === server) {
+          p.on = false;
+          p.ws = null;
+          this.onLeave(p);
+          this.save();
+        }
+      };
+      server.addEventListener('close', gone);
+      server.addEventListener('error', gone);
+      this.hello(p);
+      this.startTimer();
+      this.broadcastPl();
+      this.reportLobby();
+      this.save();
+      return new Response(null, {status: 101, webSocket: client});
     }
-    return new Response('?',{status:404});
+    return new Response('?', {status: 404});
   }
   // nome inválido: igual ao de outro jogador da sala (ou nome de país do jogo)
-  badName(name,tok){
-    const k=norm(name);if(!k)return 'vazio';
-    if(COUNTRY_NAMES.has(k))return 'pais';
-    if(this.game)for(const n of this.game.nations)if(n&&norm(n.name)===k)return 'pais';
-    for(const q of this.players.values()){if(q.tok===tok)continue;if((q.on||q.nat)&&norm(q.name)===k)return 'em uso'}
-    return null}
-  connected(){let n=0;for(const p of this.players.values())if(p.on)n++;return n}
-  hostPlayer(){for(const p of this.players.values())if(p.host)return p;return null}
-  setHost(p){for(const q of this.players.values())q.host=false;p.host=true}
-  newGame(seed){
-    this.seed=seed||((Math.random()*2**31)|0);
-    this.game=new Game(this.seed,this.cfg,{
-      emit:(nats,m)=>this.route(nats,m),
-      elim:(nid,pid)=>{const p=this.players.get(pid);if(p){p.nat=0;p.spec=true;this.send(p,{t:'elim',stats:this.game?this.game.statsOut():[]});this.broadcastPl();if(this.phase==='play')this.send(p,this.snapMsg(p))}}
+  badName(name, tok) {
+    const k = norm(name);
+    if (!k) return 'vazio';
+    if (COUNTRY_NAMES.has(k)) return 'pais';
+    if (this.game) for (const n of this.game.nations) if (n && norm(n.name) === k) return 'pais';
+    for (const q of this.players.values()) {
+      if (q.tok === tok) continue;
+      if ((q.on || q.nat) && norm(q.name) === k) return 'em uso';
+    }
+    return null;
+  }
+  connected() {
+    let n = 0;
+    for (const p of this.players.values()) if (p.on) n++;
+    return n;
+  }
+  hostPlayer() {
+    for (const p of this.players.values()) if (p.host) return p;
+    return null;
+  }
+  setHost(p) {
+    for (const q of this.players.values()) q.host = false;
+    p.host = true;
+  }
+  newGame(seed) {
+    this.seed = seed || (Math.random() * 2 ** 31) | 0;
+    this.game = new Game(this.seed, this.cfg, {
+      emit: (nats, m) => this.route(nats, m),
+      elim: (nid, pid) => {
+        const p = this.players.get(pid);
+        if (p) {
+          p.nat = 0;
+          p.spec = true;
+          this.send(p, {t: 'elim', stats: this.game ? this.game.statsOut() : []});
+          this.broadcastPl();
+          if (this.phase === 'play') this.send(p, this.snapMsg(p));
+        }
+      },
     });
-    this.phase='lobby';this.selT=SELECT_TIME;
-    for(const p of this.players.values())p.nat=0;
+    this.phase = 'lobby';
+    this.selT = SELECT_TIME;
+    for (const p of this.players.values()) p.nat = 0;
   }
   /* ----- envio ----- */
-  send(p,m){if(p.ws&&p.on){try{p.ws.send(typeof m==='string'?m:JSON.stringify(m))}catch{}}}
-  all(m){const s=JSON.stringify(m);for(const p of this.players.values())this.send(p,s)}
-  route(nats,m){
-    if(!nats){this.all(m);return}
-    const s=JSON.stringify(m);for(const p of this.players.values())if(p.nat&&nats.includes(p.nat))this.send(p,s);
-  }
-  plMsg(){const g=this.game;return{t:'pl',phase:this.phase,selT:Math.max(0,Math.ceil(this.selT)),
-    players:[...this.players.values()].filter(p=>p.on||p.nat).map(p=>({id:p.id,name:p.name,nat:p.nat,host:p.host,on:p.on,spec:!!p.spec})),
-    bots:this.phase==='play'||this.phase==='over'?g.botList():[]}}
-  broadcastPl(){this.all(this.plMsg())}
-  hello(p){
-    p.hid=false;
-    // reconexão no meio da partida: devolve a nação (que o bot assumiu após 20s offline) ou, se outro já a tomou, vira espectador
-    if((this.phase==='play'||this.phase==='over')&&p.nat){
-      const n=this.game.nations[p.nat];p.leftAt=0;
-      if(n&&n.alive&&!n.human){n.human=p.id;this.game.refreshAI()}
-      else if(!n||n.human!==p.id)p.nat=0}
-    this.send(p,{t:'init',seed:this.seed,cs:this.game.cs,cfg:this.cfg,you:p.id,tok:p.tok,ver:BUILD});if(this.paused)this.send(p,{t:'pz',v:true});
-    if(this.chatLog&&this.chatLog.length)this.send(p,{t:'chathist',h:this.chatLog});
-    this.send(p,this.plMsg());
-    if(this.phase==='play'||this.phase==='over')this.send(p,this.snapMsg(p));
-  }
-  fogOn(){return !!this.cfg.fog&&this.phase==='play'}
-  snapMsg(p){const g=this.game,fog=this.fogOn(),v=fog&&p.nat?g.visFor(p.nat):null;let L=null;
-    if(fog){p.last=new Int32Array(g.regions.length*7).fill(-9);L=p.last}
-    let mk=g.marches.map(m=>[m.id,m.from,m.to,m.n,m.nat,+(m.dur-m.t).toFixed(2),m.k==='p'?'p':m.aid?'a':0]);if(v)mk=mk.filter(e=>v[e[1]]||v[e[2]]);
-    return{t:'snap',nn:g.nnList(),gt:g.gt,regs:g.fullRegs(v,L),al:g.allyPairs(),tc:g.truceList(),eb:g.embList(),mk,
-    g:p.nat?Math.floor(g.nations[p.nat].gold):0,inc:p.nat?+g.income(g.nations[p.nat]).toFixed(2):0,tr:g.pactList(),pp:g.regions.map(r=>Math.round(r.pop*100)),rp:p.nat?Math.floor(g.nations[p.nat].rp||0):0,tk:p.nat?g.nations[p.nat].tech:null,techs:g.nations.map(n=>n&&n.tech?[n.tech.m,n.tech.r,n.tech.a]:0)}}
-  reportLobby(del,idle){
-    if(!this.cfg||(this.dead&&!del))return;
-    const stub=this.env.LOBBY.get(this.env.LOBBY.idFromName('main'));
-    const body=del?{id:this.cfg.id,del:1}:{id:this.cfg.id,name:this.cfg.name,players:this.connected(),max:MAXP,phase:this.phase,bots:this.cfg.bots,goal:this.cfg.goal,fog:!!this.cfg.fog,diff:this.cfg.diff,idle:idle?1:0,botsOnly:!!this.cfg.botsOnly,host:String(this.env.DEVICE||'').slice(0,24),ver:String(this.env.VERSION||VER||'').slice(0,12),sc:this.cfg.sc||''};
-    this.ctx.waitUntil(stub.fetch('https://lobby/update',{method:'POST',body:JSON.stringify(body)}).catch(()=>{}));
-  }
-  /* ----- mensagens do cliente ----- */
-  onMsg(p,ws,raw){
-    const now=Date.now();if(now-p.t>1000){p.t=now;p.n=0}if(++p.n>40||typeof raw!=='string'||raw.length>1500)return;
-    let m;try{m=JSON.parse(raw)}catch{return}if(!m||typeof m!=='object'||Array.isArray(m))return;
-    const g=this.game,N=g.nations,R=g.regions,n=p.nat?N[p.nat]:null;
-    switch(m.t){
-      case 'ping':{this.send(p,{t:'pong'});break}
-      case 'vis':{p.c2=true;const hid=!m.v;if(!!p.hid!==hid){p.hid=hid;if(!hid&&(this.phase==='play'||this.phase==='over'))this.send(p,this.snapMsg(p))}break}
-      case 'pause':{if(!p.host||this.phase!=='play')return;this.paused=!!m.v;this.all({t:'pz',v:this.paused});this.save();break}
-      case 'spec':{p.spec=!!m.v;if(p.spec&&!n){}this.broadcastPl();break}
-      case 'pick':{if(p.spec)return;const id=m.nat|0;if(!N[id]||!N[id].alive||N[id].human&&N[id].human!==p.id)return;
-        if(this.phase==='lobby'||this.phase==='select'){
-          for(const q of this.players.values())if(q!==p&&q.nat===id)return;
-          p.nat=id;this.broadcastPl()}
-        // com a partida em andamento ninguém entra: quem chega depois (ou é eliminado) só assiste
-        break}
-      case 'start':if(p.host&&this.phase==='lobby'){if(this.cfg.botsOnly){for(const q of this.players.values())q.spec=true;this.beginMatch();break}this.phase='select';this.selT=SELECT_TIME;this.broadcastPl();this.reportLobby()}break;
-      case 'sb':if(p.host&&this.cfg.sandbox&&this.cfg.sb&&this.phase==='play'){const sb=this.cfg.sb,v=m.v?1:0;let ok=true;
-        switch(m.k){case 'def':sb.def=v;sb.ov={};break;case 'ai':if(N[m.nat|0]&&(m.nat|0)>0)sb.ov[m.nat|0]=v;break;case 'inf':sb.inf=v;break;case 'spd':sb.spd=[1,2,4,8].includes(m.v|0)?m.v|0:1;break;
-          case 'gold':if(N[m.nat|0]&&N[m.nat|0].alive){N[m.nat|0].gold=Math.max(0,Math.min(1e7,+m.n||0))}break;
-          case 'arm':{const r=R[m.r|0];if(r)r.armies=Math.max(1,Math.min(1e6,+m.n||1))}break;
-          case 'own':{const r=R[m.r|0],t=N[m.nat|0];if(r&&t&&t.alive&&r.nat!==t.id){g.setOwner(r,t.id);r.rev=0;r.rebel=false;r.sg=null;r.occ=0;r.prev=0}}break;
-          default:ok=false}
-        if(ok){g.refreshAI();this.all({t:'sb',sb});this.save()}}break;
-      case 'skip':if(p.host&&this.phase==='select'){this.selT=0}break;
-      case 'again':if(p.host&&this.phase==='over'){this.newGame();this.all({t:'init',seed:this.seed,cs:this.game.cs,cfg:this.cfg,you:0});
-        for(const q of this.players.values())this.send(q,{t:'init',seed:this.seed,cs:this.game.cs,cfg:this.cfg,you:q.id});this.broadcastPl();this.reportLobby();this.save()}break;
-      case 'send':if(this.phase==='play'&&n&&!g.over){const a=R[m.from|0],b=R[m.to|0],pc=+m.p;
-        if(a&&b&&a.nat===p.nat){if(Number.isInteger(m.n)&&m.n>=1&&m.n<=1e6)g.sendTroops(a,b,1,m.n);else if([.05,.1,.15,.2,.25,.3,.4,.45,.5,.6,.7,.75,.8,.9,1].includes(pc))g.sendTroops(a,b,pc)}}break;
-      case 'retreat':if(this.phase==='play'&&n&&!g.over)g.retreat(p.nat,m.r|0,m.d===undefined?-1:m.d|0);break;
-      case 'build':if(this.phase==='play'&&n&&!g.over){const r=R[m.r|0];if(r&&r.nat===p.nat)g.build(r,m.b)}break;
-      case 'chat':{const x=clean(m.x,240);const now=Date.now();if(!x||now-(p.ct||0)<700)break;p.ct=now;
-        const c=m.c==='ally'?'ally':m.c==='pm'?'pm':'all';const msg={t:'chat',id:this.chatId=(this.chatId||0)+1,from:p.id,name:p.name,nat:p.nat||0,c,x,ts:now};
-        if(c==='all'){(this.chatLog=this.chatLog||[]).push(msg);if(this.chatLog.length>60)this.chatLog.shift();this.all(msg)}
-        else if(c==='ally'){if(!p.nat||!this.game)break;const g=this.game;msg.to=-1;for(const q of this.players.values())if(q.nat&&(q.nat===p.nat||g.allied(q.nat,p.nat)))this.send(q,msg)}
-        else{const tq=this.players.get(m.to|0);if(!tq||tq===p)break;msg.to=tq.id;msg.toName=tq.name;this.send(p,msg);this.send(tq,msg)}
-        break}
-      case 'air':if(this.phase==='play'&&n&&!g.over)g.launchAir(p.nat,m.r|0,m.k);break;
-      case 'tech':if(this.phase==='play'&&n&&!g.over)g.buyTech(p.nat,m.k);break;
-      case 'pacify':if(this.phase==='play'&&n&&!g.over)g.pacify(p.nat,m.r|0);break;
-      case 'recon':if(this.phase==='play'&&n&&!g.over){const r=R[m.r|0];if(r&&r.nat===p.nat)g.reconstruct(r)}break;
-      case 'missile':if(this.phase==='play'&&n&&!g.over)g.launchMissile(p.nat,m.r|0);break;
-      case 'recruit':if(this.phase==='play'&&n&&!g.over){const r=R[m.r|0];if(r&&r.nat===p.nat)g.recruit(r,m.n|0)}break;
-      case 'prop':if(this.phase==='play'&&n){const to=m.to|0;if(to!==p.nat)g.propose(p.nat,to)}break;
-      case 'acc':if(this.phase==='play'&&n)g.accept(m.from|0,p.nat);break;
-      case 'trade':if(this.phase==='play'&&n&&!g.over)g.proposeTrade(p.nat,m.to|0,m.give,m.get);break;
-      case 'tra':if(this.phase==='play'&&n&&!g.over)g.answerTrade(m.id|0,p.nat,true);break;
-      case 'dip':if(this.phase==='play'&&n&&!g.over&&['truce','aid','emb','pact'].includes(m.k)){const to=m.to|0;if(to!==p.nat)g.dip(m.k,p.nat,to)}break;
-      case 'dpa':if(this.phase==='play'&&n&&['truce','aid','pact'].includes(m.k))g.dipAccept(m.k,m.from|0,p.nat);break;
-      case 'trn':if(this.phase==='play'&&n)g.answerTrade(m.id|0,p.nat,false);break;
+  send(p, m) {
+    if (p.ws && p.on) {
+      try {
+        p.ws.send(typeof m === 'string' ? m : JSON.stringify(m));
+      } catch {}
     }
   }
-  onLeave(p){
-    const g=this.game;
-    if(this.phase==='play'&&p.nat){const n=g.nations[p.nat];
+  all(m) {
+    const s = JSON.stringify(m);
+    for (const p of this.players.values()) this.send(p, s);
+  }
+  route(nats, m) {
+    if (!nats) {
+      this.all(m);
+      return;
+    }
+    const s = JSON.stringify(m);
+    for (const p of this.players.values()) if (p.nat && nats.includes(p.nat)) this.send(p, s);
+  }
+  plMsg() {
+    const g = this.game;
+    return {
+      t: 'pl',
+      phase: this.phase,
+      selT: Math.max(0, Math.ceil(this.selT)),
+      players: [...this.players.values()].filter((p) => p.on || p.nat).map((p) => ({id: p.id, name: p.name, nat: p.nat, host: p.host, on: p.on, spec: !!p.spec})),
+      bots: this.phase === 'play' || this.phase === 'over' ? g.botList() : [],
+    };
+  }
+  broadcastPl() {
+    this.all(this.plMsg());
+  }
+  hello(p) {
+    p.hid = false;
+    // reconexão no meio da partida: devolve a nação (que o bot assumiu após 20s offline) ou, se outro já a tomou, vira espectador
+    if ((this.phase === 'play' || this.phase === 'over') && p.nat) {
+      const n = this.game.nations[p.nat];
+      p.leftAt = 0;
+      if (n && n.alive && !n.human) {
+        n.human = p.id;
+        this.game.refreshAI();
+      } else if (!n || n.human !== p.id) p.nat = 0;
+    }
+    this.send(p, {t: 'init', seed: this.seed, cs: this.game.cs, cfg: this.cfg, you: p.id, tok: p.tok, ver: BUILD});
+    if (this.paused) this.send(p, {t: 'pz', v: true});
+    if (this.chatLog && this.chatLog.length) this.send(p, {t: 'chathist', h: this.chatLog});
+    this.send(p, this.plMsg());
+    if (this.phase === 'play' || this.phase === 'over') this.send(p, this.snapMsg(p));
+  }
+  fogOn() {
+    return !!this.cfg.fog && this.phase === 'play';
+  }
+  snapMsg(p) {
+    const g = this.game,
+      fog = this.fogOn(),
+      v = fog && p.nat ? g.visFor(p.nat) : null;
+    let L = null;
+    if (fog) {
+      p.last = new Int32Array(g.regions.length * 7).fill(-9);
+      L = p.last;
+    }
+    let mk = g.marches.map((m) => [m.id, m.from, m.to, m.n, m.nat, +(m.dur - m.t).toFixed(2), m.k === 'p' ? 'p' : m.aid ? 'a' : 0]);
+    if (v) mk = mk.filter((e) => v[e[1]] || v[e[2]]);
+    return {
+      t: 'snap',
+      nn: g.nnList(),
+      gt: g.gt,
+      regs: g.fullRegs(v, L),
+      al: g.allyPairs(),
+      tc: g.truceList(),
+      eb: g.embList(),
+      mk,
+      g: p.nat ? Math.floor(g.nations[p.nat].gold) : 0,
+      inc: p.nat ? +g.income(g.nations[p.nat]).toFixed(2) : 0,
+      tr: g.pactList(),
+      pp: g.regions.map((r) => Math.round(r.pop * 100)),
+      rp: p.nat ? Math.floor(g.nations[p.nat].rp || 0) : 0,
+      tk: p.nat ? g.nations[p.nat].tech : null,
+      techs: g.nations.map((n) => (n && n.tech ? [n.tech.m, n.tech.r, n.tech.a] : 0)),
+    };
+  }
+  reportLobby(del, idle) {
+    if (!this.cfg || (this.dead && !del)) return;
+    const stub = this.env.LOBBY.get(this.env.LOBBY.idFromName('main'));
+    const body = del
+      ? {id: this.cfg.id, del: 1}
+      : {
+          id: this.cfg.id,
+          name: this.cfg.name,
+          players: this.connected(),
+          max: MAXP,
+          phase: this.phase,
+          bots: this.cfg.bots,
+          goal: this.cfg.goal,
+          fog: !!this.cfg.fog,
+          diff: this.cfg.diff,
+          idle: idle ? 1 : 0,
+          botsOnly: !!this.cfg.botsOnly,
+          host: String(this.env.DEVICE || '').slice(0, 24),
+          ver: String(this.env.VERSION || VER || '').slice(0, 12),
+          sc: this.cfg.sc || '',
+        };
+    this.ctx.waitUntil(stub.fetch('https://lobby/update', {method: 'POST', body: JSON.stringify(body)}).catch(() => {}));
+  }
+  /* ----- mensagens do cliente ----- */
+  onMsg(p, ws, raw) {
+    const now = Date.now();
+    if (now - p.t > 1000) {
+      p.t = now;
+      p.n = 0;
+    }
+    if (++p.n > 40 || typeof raw !== 'string' || raw.length > 1500) return;
+    let m;
+    try {
+      m = JSON.parse(raw);
+    } catch {
+      return;
+    }
+    if (!m || typeof m !== 'object' || Array.isArray(m)) return;
+    const g = this.game,
+      N = g.nations,
+      R = g.regions,
+      n = p.nat ? N[p.nat] : null;
+    switch (m.t) {
+      case 'ping': {
+        this.send(p, {t: 'pong'});
+        break;
+      }
+      case 'vis': {
+        p.c2 = true;
+        const hid = !m.v;
+        if (!!p.hid !== hid) {
+          p.hid = hid;
+          if (!hid && (this.phase === 'play' || this.phase === 'over')) this.send(p, this.snapMsg(p));
+        }
+        break;
+      }
+      case 'pause': {
+        if (!p.host || this.phase !== 'play') return;
+        this.paused = !!m.v;
+        this.all({t: 'pz', v: this.paused});
+        this.save();
+        break;
+      }
+      case 'spec': {
+        p.spec = !!m.v;
+        if (p.spec && !n) {
+        }
+        this.broadcastPl();
+        break;
+      }
+      case 'pick': {
+        if (p.spec) return;
+        const id = m.nat | 0;
+        if (!N[id] || !N[id].alive || (N[id].human && N[id].human !== p.id)) return;
+        if (this.phase === 'lobby' || this.phase === 'select') {
+          for (const q of this.players.values()) if (q !== p && q.nat === id) return;
+          p.nat = id;
+          this.broadcastPl();
+        }
+        // com a partida em andamento ninguém entra: quem chega depois (ou é eliminado) só assiste
+        break;
+      }
+      case 'start':
+        if (p.host && this.phase === 'lobby') {
+          if (this.cfg.botsOnly) {
+            for (const q of this.players.values()) q.spec = true;
+            this.beginMatch();
+            break;
+          }
+          this.phase = 'select';
+          this.selT = SELECT_TIME;
+          this.broadcastPl();
+          this.reportLobby();
+        }
+        break;
+      case 'sb':
+        if (p.host && this.cfg.sandbox && this.cfg.sb && this.phase === 'play') {
+          const sb = this.cfg.sb,
+            v = m.v ? 1 : 0;
+          let ok = true;
+          switch (m.k) {
+            case 'def':
+              sb.def = v;
+              sb.ov = {};
+              break;
+            case 'ai':
+              if (N[m.nat | 0] && (m.nat | 0) > 0) sb.ov[m.nat | 0] = v;
+              break;
+            case 'inf':
+              sb.inf = v;
+              break;
+            case 'spd':
+              sb.spd = [1, 2, 4, 8].includes(m.v | 0) ? m.v | 0 : 1;
+              break;
+            case 'gold':
+              if (N[m.nat | 0] && N[m.nat | 0].alive) {
+                N[m.nat | 0].gold = Math.max(0, Math.min(1e7, +m.n || 0));
+              }
+              break;
+            case 'arm':
+              {
+                const r = R[m.r | 0];
+                if (r) r.armies = Math.max(1, Math.min(1e6, +m.n || 1));
+              }
+              break;
+            case 'own':
+              {
+                const r = R[m.r | 0],
+                  t = N[m.nat | 0];
+                if (r && t && t.alive && r.nat !== t.id) {
+                  g.setOwner(r, t.id);
+                  r.rev = 0;
+                  r.rebel = false;
+                  r.sg = null;
+                  r.occ = 0;
+                  r.prev = 0;
+                }
+              }
+              break;
+            default:
+              ok = false;
+          }
+          if (ok) {
+            g.refreshAI();
+            this.all({t: 'sb', sb});
+            this.save();
+          }
+        }
+        break;
+      case 'skip':
+        if (p.host && this.phase === 'select') {
+          this.selT = 0;
+        }
+        break;
+      case 'again':
+        if (p.host && this.phase === 'over') {
+          this.newGame();
+          this.all({t: 'init', seed: this.seed, cs: this.game.cs, cfg: this.cfg, you: 0});
+          for (const q of this.players.values()) this.send(q, {t: 'init', seed: this.seed, cs: this.game.cs, cfg: this.cfg, you: q.id});
+          this.broadcastPl();
+          this.reportLobby();
+          this.save();
+        }
+        break;
+      case 'send':
+        if (this.phase === 'play' && n && !g.over) {
+          const a = R[m.from | 0],
+            b = R[m.to | 0],
+            pc = +m.p;
+          if (a && b && a.nat === p.nat) {
+            if (Number.isInteger(m.n) && m.n >= 1 && m.n <= 1e6) g.sendTroops(a, b, 1, m.n);
+            else if ([0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.45, 0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1].includes(pc)) g.sendTroops(a, b, pc);
+          }
+        }
+        break;
+      case 'retreat':
+        if (this.phase === 'play' && n && !g.over) g.retreat(p.nat, m.r | 0, m.d === undefined ? -1 : m.d | 0);
+        break;
+      case 'build':
+        if (this.phase === 'play' && n && !g.over) {
+          const r = R[m.r | 0];
+          if (r && r.nat === p.nat) g.build(r, m.b);
+        }
+        break;
+      case 'chat': {
+        const x = clean(m.x, 240);
+        const now = Date.now();
+        if (!x || now - (p.ct || 0) < 700) break;
+        p.ct = now;
+        const c = m.c === 'ally' ? 'ally' : m.c === 'pm' ? 'pm' : 'all';
+        const msg = {t: 'chat', id: (this.chatId = (this.chatId || 0) + 1), from: p.id, name: p.name, nat: p.nat || 0, c, x, ts: now};
+        if (c === 'all') {
+          (this.chatLog = this.chatLog || []).push(msg);
+          if (this.chatLog.length > 60) this.chatLog.shift();
+          this.all(msg);
+        } else if (c === 'ally') {
+          if (!p.nat || !this.game) break;
+          const g = this.game;
+          msg.to = -1;
+          for (const q of this.players.values()) if (q.nat && (q.nat === p.nat || g.allied(q.nat, p.nat))) this.send(q, msg);
+        } else {
+          const tq = this.players.get(m.to | 0);
+          if (!tq || tq === p) break;
+          msg.to = tq.id;
+          msg.toName = tq.name;
+          this.send(p, msg);
+          this.send(tq, msg);
+        }
+        break;
+      }
+      case 'air':
+        if (this.phase === 'play' && n && !g.over) g.launchAir(p.nat, m.r | 0, m.k);
+        break;
+      case 'tech':
+        if (this.phase === 'play' && n && !g.over) g.buyTech(p.nat, m.k);
+        break;
+      case 'pacify':
+        if (this.phase === 'play' && n && !g.over) g.pacify(p.nat, m.r | 0);
+        break;
+      case 'recon':
+        if (this.phase === 'play' && n && !g.over) {
+          const r = R[m.r | 0];
+          if (r && r.nat === p.nat) g.reconstruct(r);
+        }
+        break;
+      case 'missile':
+        if (this.phase === 'play' && n && !g.over) g.launchMissile(p.nat, m.r | 0);
+        break;
+      case 'recruit':
+        if (this.phase === 'play' && n && !g.over) {
+          const r = R[m.r | 0];
+          if (r && r.nat === p.nat) g.recruit(r, m.n | 0);
+        }
+        break;
+      case 'prop':
+        if (this.phase === 'play' && n) {
+          const to = m.to | 0;
+          if (to !== p.nat) g.propose(p.nat, to);
+        }
+        break;
+      case 'acc':
+        if (this.phase === 'play' && n) g.accept(m.from | 0, p.nat);
+        break;
+      case 'trade':
+        if (this.phase === 'play' && n && !g.over) g.proposeTrade(p.nat, m.to | 0, m.give, m.get);
+        break;
+      case 'tra':
+        if (this.phase === 'play' && n && !g.over) g.answerTrade(m.id | 0, p.nat, true);
+        break;
+      case 'dip':
+        if (this.phase === 'play' && n && !g.over && ['truce', 'aid', 'emb', 'pact'].includes(m.k)) {
+          const to = m.to | 0;
+          if (to !== p.nat) g.dip(m.k, p.nat, to);
+        }
+        break;
+      case 'dpa':
+        if (this.phase === 'play' && n && ['truce', 'aid', 'pact'].includes(m.k)) g.dipAccept(m.k, m.from | 0, p.nat);
+        break;
+      case 'trn':
+        if (this.phase === 'play' && n) g.answerTrade(m.id | 0, p.nat, false);
+        break;
+    }
+  }
+  onLeave(p) {
+    const g = this.game;
+    if (this.phase === 'play' && p.nat) {
+      const n = g.nations[p.nat];
       // mantém a nação reservada por 20s; depois um bot assume (se houver bots)
-      p.leftAt=Date.now()}
-    else if(p.nat&&this.phase!=='play'&&this.phase!=='over'){p.nat=0}
-    if(p.host){const h=[...this.players.values()].find(q=>q.on);if(h)this.setHost(h)}
-    this.broadcastPl();this.reportLobby();
-  }
-  /* ----- laço ----- */
-  startTimer(){if(this.timer)return;this.lastT=Date.now();this.idleAt=0;this.timer=setInterval(()=>this.tick(),100)}
-  stopTimer(){if(this.timer){clearInterval(this.timer);this.timer=null}}
-  // fechar a sala (anfitrião do servidor local): desconecta todos, tira da lista e apaga o estado
-  shutdown(){this.stopTimer();for(const p of this.players.values()){try{p.ws?.close(4001,'sala fechada')}catch{}}this.players.clear();this.reportLobby(true);this.dead=1;try{this.ctx.storage.delete('room')}catch{}}
-  tick(){
-    const now=Date.now(),dt=Math.min(.25,(now-this.lastT)/1000);this.lastT=now;const g=this.game;
-    if(this.connected()===0){if(!this.idleAt)this.idleAt=now;if(now-this.idleAt>60000){this.save();this.stopTimer();this.reportLobby(false,1)}return}
-    this.idleAt=0;
-    if(this.phase==='select'){
-      if(this.pc++%100===0)this.save();
-      const before=Math.ceil(this.selT);this.selT-=dt;if(Math.ceil(this.selT)!==before)this.broadcastPl();
-      if(this.selT<=0)this.beginMatch();
-      return}
-    if(this.phase!=='play'||this.paused)return;
-    // jogadores desconectados: bot assume depois de 20s
-    for(const p of this.players.values())if(!p.on&&p.nat&&p.leftAt&&now-p.leftAt>20000){
-      const n=g.nations[p.nat];if(n&&n.human===p.id){n.human=0;g.refreshAI()}p.leftAt=0;this.broadcastPl()}
-    let w=g.step(dt);for(let i=1,sp=(this.cfg.sandbox&&this.cfg.sb?this.cfg.sb.spd:1)||1;i<sp&&!w;i++)w=g.step(dt);this.pc++;if(this.pc%300===0)this.save();if(this.pc%100===0)this.reportLobby();
-    if(this.pc%3===0)this.broadcastDelta();
-    if(w){this.phase='over';this.broadcastDelta();
-      this.save();this.all({t:'end',win:w.win,lead:w.lead,pct:+w.pct.toFixed(3),names:w.win.map(i=>g.nations[i].name),stats:g.statsOut()});this.recordRank(w);this.broadcastPl();this.reportLobby()}
-  }
-  recordRank(w){const g=this.game,hs=[...this.players.values()].filter(p=>p.nat);if(hs.length<2)return; // ranking só conta partidas com 2+ jogadores
-    const rows=hs.map(p=>({name:p.name,w:w.win.includes(p.nat),c:g.st[p.nat].conq,k:g.st[p.nat].kills}));
-    const stub=this.env.LOBBY.get(this.env.LOBBY.idFromName('main'));this.ctx.waitUntil(stub.fetch('https://lobby/score',{method:'POST',body:JSON.stringify(rows)}).catch(()=>{}))}
-  beginMatch(){
-    const g=this.game,free=g.nations.filter(n=>n&&n.alive&&n.secs.length>=2&&!n.human);
-    const taken=new Set([...this.players.values()].map(p=>p.nat).filter(Boolean));
-    for(const p of this.players.values()){
-      if(!p.on&&!p.nat)continue;
-      if(!p.nat&&!p.spec){const opts=free.filter(n=>!taken.has(n.id));const pick=opts[(Math.random()*opts.length)|0];if(pick){p.nat=pick.id;taken.add(pick.id)}}
-      if(p.nat)g.nations[p.nat].human=p.id}
-    g.start();this.phase='play';this.pc=0;
-    this.all({t:'go'});this.broadcastPl();this.save();
-    for(const p of this.players.values())this.send(p,this.snapMsg(p));
+      p.leftAt = Date.now();
+    } else if (p.nat && this.phase !== 'play' && this.phase !== 'over') {
+      p.nat = 0;
+    }
+    if (p.host) {
+      const h = [...this.players.values()].find((q) => q.on);
+      if (h) this.setHost(h);
+    }
+    this.broadcastPl();
     this.reportLobby();
   }
-  broadcastDelta(){
-    const g=this.game,fog=this.fogOn(),shared=fog?null:g.deltaRegs(null),mk=g.mk,ar=g.ar,cache=new Map();g.mk=[];g.ar=[];
-    const pp=[...g.popD].map(id=>{const r=g.regions[id];r.popS=r.pop;return[id,Math.round(r.pop*100)]});g.popD.clear();
-    for(const p of this.players.values()){
-      if(!p.on)continue;
-      if(p.hid){if(this.pc%25===0)this.send(p,{t:'d',gt:+g.gt.toFixed(1)});continue} // aba oculta/tela apagada: sem deltas (só um sinal de vida); ao voltar, o cliente pede um snapshot novo
-      let regs=shared,mkp=mk;
-      if(fog){const v=p.nat?(cache.get(p.nat)||(cache.set(p.nat,g.visFor(p.nat)),cache.get(p.nat))):null;
-        if(!p.last)p.last=new Int32Array(g.regions.length*7).fill(-9);regs=g.deltaRegs(v,p.last);if(v)mkp=mk.filter(e=>v[e[1]]||v[e[2]])}
-      const base={t:'d',gt:+g.gt.toFixed(1)};if(regs.length)base.r=p.c2?regs.c:regs;if(mkp.length)base.mk=mkp;if(ar.length)base.ar=ar;
-      if(pp.length)base.pp=pp;if(this.pc%30===0)base.techs=g.nations.map(n=>n&&n.tech?[n.tech.m,n.tech.r,n.tech.a]:0);
-      const m=p.nat?{...base,g:Math.floor(g.nations[p.nat].gold),inc:+g.income(g.nations[p.nat]).toFixed(2),rp:Math.floor(g.nations[p.nat].rp||0),tk:g.nations[p.nat].tech}:base;
-      this.send(p,m)}
+  /* ----- laço ----- */
+  startTimer() {
+    if (this.timer) return;
+    this.lastT = Date.now();
+    this.idleAt = 0;
+    this.timer = setInterval(() => this.tick(), 100);
+  }
+  stopTimer() {
+    if (this.timer) {
+      clearInterval(this.timer);
+      this.timer = null;
+    }
+  }
+  // fechar a sala (anfitrião do servidor local): desconecta todos, tira da lista e apaga o estado
+  shutdown() {
+    this.stopTimer();
+    for (const p of this.players.values()) {
+      try {
+        p.ws?.close(4001, 'sala fechada');
+      } catch {}
+    }
+    this.players.clear();
+    this.reportLobby(true);
+    this.dead = 1;
+    try {
+      this.ctx.storage.delete('room');
+    } catch {}
+  }
+  tick() {
+    const now = Date.now(),
+      dt = Math.min(0.25, (now - this.lastT) / 1000);
+    this.lastT = now;
+    const g = this.game;
+    if (this.connected() === 0) {
+      if (!this.idleAt) this.idleAt = now;
+      if (now - this.idleAt > 60000) {
+        this.save();
+        this.stopTimer();
+        this.reportLobby(false, 1);
+      }
+      return;
+    }
+    this.idleAt = 0;
+    if (this.phase === 'select') {
+      if (this.pc++ % 100 === 0) this.save();
+      const before = Math.ceil(this.selT);
+      this.selT -= dt;
+      if (Math.ceil(this.selT) !== before) this.broadcastPl();
+      if (this.selT <= 0) this.beginMatch();
+      return;
+    }
+    if (this.phase !== 'play' || this.paused) return;
+    // jogadores desconectados: bot assume depois de 20s
+    for (const p of this.players.values())
+      if (!p.on && p.nat && p.leftAt && now - p.leftAt > 20000) {
+        const n = g.nations[p.nat];
+        if (n && n.human === p.id) {
+          n.human = 0;
+          g.refreshAI();
+        }
+        p.leftAt = 0;
+        this.broadcastPl();
+      }
+    let w = g.step(dt);
+    for (let i = 1, sp = (this.cfg.sandbox && this.cfg.sb ? this.cfg.sb.spd : 1) || 1; i < sp && !w; i++) w = g.step(dt);
+    this.pc++;
+    if (this.pc % 300 === 0) this.save();
+    if (this.pc % 100 === 0) this.reportLobby();
+    if (this.pc % 3 === 0) this.broadcastDelta();
+    if (w) {
+      this.phase = 'over';
+      this.broadcastDelta();
+      this.save();
+      this.all({t: 'end', win: w.win, lead: w.lead, pct: +w.pct.toFixed(3), names: w.win.map((i) => g.nations[i].name), stats: g.statsOut()});
+      this.recordRank(w);
+      this.broadcastPl();
+      this.reportLobby();
+    }
+  }
+  recordRank(w) {
+    const g = this.game,
+      hs = [...this.players.values()].filter((p) => p.nat);
+    if (hs.length < 2) return; // ranking só conta partidas com 2+ jogadores
+    const rows = hs.map((p) => ({name: p.name, w: w.win.includes(p.nat), c: g.st[p.nat].conq, k: g.st[p.nat].kills}));
+    const stub = this.env.LOBBY.get(this.env.LOBBY.idFromName('main'));
+    this.ctx.waitUntil(stub.fetch('https://lobby/score', {method: 'POST', body: JSON.stringify(rows)}).catch(() => {}));
+  }
+  beginMatch() {
+    const g = this.game,
+      free = g.nations.filter((n) => n && n.alive && n.secs.length >= 2 && !n.human);
+    const taken = new Set([...this.players.values()].map((p) => p.nat).filter(Boolean));
+    for (const p of this.players.values()) {
+      if (!p.on && !p.nat) continue;
+      if (!p.nat && !p.spec) {
+        const opts = free.filter((n) => !taken.has(n.id));
+        const pick = opts[(Math.random() * opts.length) | 0];
+        if (pick) {
+          p.nat = pick.id;
+          taken.add(pick.id);
+        }
+      }
+      if (p.nat) g.nations[p.nat].human = p.id;
+    }
+    g.start();
+    this.phase = 'play';
+    this.pc = 0;
+    this.all({t: 'go'});
+    this.broadcastPl();
+    this.save();
+    for (const p of this.players.values()) this.send(p, this.snapMsg(p));
+    this.reportLobby();
+  }
+  broadcastDelta() {
+    const g = this.game,
+      fog = this.fogOn(),
+      shared = fog ? null : g.deltaRegs(null),
+      mk = g.mk,
+      ar = g.ar,
+      cache = new Map();
+    g.mk = [];
+    g.ar = [];
+    const pp = [...g.popD].map((id) => {
+      const r = g.regions[id];
+      r.popS = r.pop;
+      return [id, Math.round(r.pop * 100)];
+    });
+    g.popD.clear();
+    for (const p of this.players.values()) {
+      if (!p.on) continue;
+      if (p.hid) {
+        if (this.pc % 25 === 0) this.send(p, {t: 'd', gt: +g.gt.toFixed(1)});
+        continue;
+      } // aba oculta/tela apagada: sem deltas (só um sinal de vida); ao voltar, o cliente pede um snapshot novo
+      let regs = shared,
+        mkp = mk;
+      if (fog) {
+        const v = p.nat ? cache.get(p.nat) || (cache.set(p.nat, g.visFor(p.nat)), cache.get(p.nat)) : null;
+        if (!p.last) p.last = new Int32Array(g.regions.length * 7).fill(-9);
+        regs = g.deltaRegs(v, p.last);
+        if (v) mkp = mk.filter((e) => v[e[1]] || v[e[2]]);
+      }
+      const base = {t: 'd', gt: +g.gt.toFixed(1)};
+      if (regs.length) base.r = p.c2 ? regs.c : regs;
+      if (mkp.length) base.mk = mkp;
+      if (ar.length) base.ar = ar;
+      if (pp.length) base.pp = pp;
+      if (this.pc % 30 === 0) base.techs = g.nations.map((n) => (n && n.tech ? [n.tech.m, n.tech.r, n.tech.a] : 0));
+      const m = p.nat
+        ? {...base, g: Math.floor(g.nations[p.nat].gold), inc: +g.income(g.nations[p.nat]).toFixed(2), rp: Math.floor(g.nations[p.nat].rp || 0), tk: g.nations[p.nat].tech}
+        : base;
+      this.send(p, m);
+    }
   }
 }
 
 /* ---------------- Worker ---------------- */
-export default{
-  async fetch(req,env){
-    const u=new URL(req.url);
-    if(u.pathname==='/api/ranking')return env.LOBBY.get(env.LOBBY.idFromName('main')).fetch('https://lobby/rank');
-    if(u.pathname==='/api/rooms'&&req.method==='GET')return env.LOBBY.get(env.LOBBY.idFromName('main')).fetch('https://lobby/list');
-    if(u.pathname==='/api/rooms'&&req.method==='POST'){
-      if(env.ROOM.count&&env.ROOM.count()>=150)return json({err:'limite de salas atingido'},429);
-      const txt=await req.text();if(txt.length>4096)return json({err:'corpo grande demais'},413);
-      let c;try{c=txt?JSON.parse(txt):{}}catch{return json({err:'json inválido'},400)}if(!c||typeof c!=='object'||Array.isArray(c))return json({err:'json inválido'},400);
-      const A='abcdefghjkmnpqrstuvwxyz23456789';let id='';const b=crypto.getRandomValues(new Uint8Array(5));for(const x of b)id+=A[x%A.length];
-      const stub=env.ROOM.get(env.ROOM.idFromName(id));
-      await stub.fetch('https://room/init',{method:'POST',body:JSON.stringify({...c,id})});
+export default {
+  async fetch(req, env) {
+    const u = new URL(req.url);
+    if (u.pathname === '/api/ranking') return env.LOBBY.get(env.LOBBY.idFromName('main')).fetch('https://lobby/rank');
+    if (u.pathname === '/api/rooms' && req.method === 'GET') return env.LOBBY.get(env.LOBBY.idFromName('main')).fetch('https://lobby/list');
+    if (u.pathname === '/api/rooms' && req.method === 'POST') {
+      if (env.ROOM.count && env.ROOM.count() >= 150) return json({err: 'limite de salas atingido'}, 429);
+      const txt = await req.text();
+      if (txt.length > 4096) return json({err: 'corpo grande demais'}, 413);
+      let c;
+      try {
+        c = txt ? JSON.parse(txt) : {};
+      } catch {
+        return json({err: 'json inválido'}, 400);
+      }
+      if (!c || typeof c !== 'object' || Array.isArray(c)) return json({err: 'json inválido'}, 400);
+      const A = 'abcdefghjkmnpqrstuvwxyz23456789';
+      let id = '';
+      const b = crypto.getRandomValues(new Uint8Array(5));
+      for (const x of b) id += A[x % A.length];
+      const stub = env.ROOM.get(env.ROOM.idFromName(id));
+      await stub.fetch('https://room/init', {method: 'POST', body: JSON.stringify({...c, id})});
       return json({id});
     }
-    const ck=u.pathname.match(/^\/api\/check\/([a-z0-9]{3,12})$/);
-    if(ck)return env.ROOM.get(env.ROOM.idFromName(ck[1])).fetch('https://room/check'+u.search);
-    const m=u.pathname.match(/^\/ws\/([a-z0-9]{3,12})$/);
-    if(m){const stub=env.ROOM.get(env.ROOM.idFromName(m[1]));const r=new Request('https://room/ws'+u.search,req);return stub.fetch(r)}
-    return new Response('Not found',{status:404});
-  }
+    const ck = u.pathname.match(/^\/api\/check\/([a-z0-9]{3,12})$/);
+    if (ck) return env.ROOM.get(env.ROOM.idFromName(ck[1])).fetch('https://room/check' + u.search);
+    const m = u.pathname.match(/^\/ws\/([a-z0-9]{3,12})$/);
+    if (m) {
+      const stub = env.ROOM.get(env.ROOM.idFromName(m[1]));
+      const r = new Request('https://room/ws' + u.search, req);
+      return stub.fetch(r);
+    }
+    return new Response('Not found', {status: 404});
+  },
 };

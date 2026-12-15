@@ -1,0 +1,25 @@
+// Confere a lista de países sem mar (public/semmar.js) contra os dados do mapa. Uso: node scripts/semmar.mjs
+import {SEM_MAR, CASPIO} from '../public/semmar.js';
+import {NAMES} from '../public/data.js';
+import {genWorld} from '../public/world.js';
+let bad = 0;
+const fail = (m) => {
+  bad++;
+  console.log('✘', m);
+};
+const dup = SEM_MAR.filter((n, i) => SEM_MAR.indexOf(n) !== i);
+if (dup.length) fail('nomes repetidos: ' + dup.join(', '));
+for (const n of [...SEM_MAR, ...CASPIO]) if (!NAMES.includes(n)) fail('nome que não existe em NAMES (data.js): ' + n);
+for (const n of CASPIO) if (SEM_MAR.includes(n)) fail(n + ' está em SEM_MAR e em CASPIO');
+
+const {regions: R} = genWorld(3, 2, '');
+const coastal = (name) => R.filter((r) => r.mod === NAMES.indexOf(name) + 1).some((r) => r.coastal);
+for (const n of SEM_MAR) if (NAMES.includes(n) && coastal(n)) fail(n + ' está em SEM_MAR mas ainda tem setor litorâneo');
+// país sem nenhuma célula de costa nos dados e que não está na lista: pode ser esquecimento
+const forgotten = NAMES.filter((nm) => {
+  const rs = R.filter((r) => r.mod === NAMES.indexOf(nm) + 1);
+  return rs.length && rs.every((r) => r.coast.length === 0) && !SEM_MAR.includes(nm);
+});
+if (forgotten.length) console.log('ℹ sem costa nos dados e fora da lista (confirme se realmente têm mar): ' + forgotten.join(', '));
+console.log(bad ? `\n${bad} problema(s)` : '✔ lista de países sem mar ok (' + SEM_MAR.length + ' países)');
+process.exit(bad ? 1 : 0);

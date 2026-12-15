@@ -5,3 +5,5 @@ local/*.zip
 local/ranking.json
 
 scripts/ui-out/
+local/servidor.log*
+servidor.log*
