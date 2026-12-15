@@ -34,7 +34,7 @@ await build({
   external: ['bufferutil', 'utf-8-validate'],
   define: {'import.meta.dirname': JSON.stringify(here), 'import.meta.url': JSON.stringify('file:///' + here.replace(/\\/g, '/') + '/server.mjs')},
 });
-const srv = spawn(process.execPath, [bundle, '--port=' + PORT], {stdio: 'ignore', cwd: here});
+const srv = spawn(process.execPath, [bundle, '--port=' + PORT], {stdio: 'ignore', cwd: here, env: {...process.env, WAR_NO_OPEN: '1'}});
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let browser;
 try {
@@ -171,6 +171,18 @@ try {
   const a2 = await arm(info.a);
   t('arrastar de um setor seu até o vizinho ENVIA as tropas', a2 < a1 * 0.8, `tropas ${a1.toFixed(1)} -> ${a2.toFixed(1)}`);
   await pg.screenshot({path: OUT + 'depois-do-arrasto.png'});
+  // 2b) Espaço recruta tropas no setor selecionado (e não aperta o botão que está com foco)
+  await mid(info.a, info.b, 9);
+  await pg.keyboard.press('Escape'); // limpa a seleção que o arrasto deixou (clicar de novo no mesmo setor desmarcaria)
+  await sleep(200);
+  const pa0 = await pos(info.a);
+  await pg.mouse.click(pa0.x, pa0.y);
+  await sleep(300);
+  const r0 = await arm(info.a);
+  await pg.keyboard.press('Space');
+  await sleep(900);
+  const r1 = await arm(info.a);
+  t('Espaço recruta tropas no setor selecionado', r1 > r0 + 0.5, `tropas ${r0.toFixed(1)} -> ${r1.toFixed(1)}`);
   // 3) Alt+arrastar: frente (todos os setores nossos que fazem fronteira com o alvo)
   const fr = await pg.evaluate(() => {
     const d = window.__dbg,

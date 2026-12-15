@@ -7252,9 +7252,16 @@ addEventListener('resize', () => {
   resize();
 });
 addEventListener('keydown', (e) => {
-  if (e.target.tagName === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase(),
     play = phase === 'play';
+  if (k === ' ') {
+    // Espaço recruta tropas no setor selecionado (como o botão Recrutar). Sem repetição ao segurar, para não gastar o ouro sem querer.
+    e.preventDefault(); // não rola a página nem aperta o botão que está com foco
+    if (e.target.tagName === 'BUTTON') e.target.blur();
+    if (!e.repeat && play && humanNat && selReg && selReg.nat === humanNat) recruit(selReg);
+    return;
+  }
   if (k === 'enter' && phase !== 'menu') {
     chOpen(true);
     e.preventDefault();

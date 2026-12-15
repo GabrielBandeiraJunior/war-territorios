@@ -287,11 +287,24 @@ export function initHost({$, toast, copyText, getCfg, getPhase, VER}) {
   /* ---------- atualização automática (só no servidor local/executável): botão chamativo quando há versão nova ---------- */
   const btn = $('#updbtn');
   let told = '';
+  // versão atual: título da janela, ao lado do nome no menu e botão de verificar. Sempre visível; vem de /api/serverinfo, então não depende do GitHub.
+  const showVersion = (cur, newer, latest) => {
+    if (!cur || cur === 'dev') return;
+    const v = $('#vtag');
+    if (v && !v.dataset.busy) v.textContent = 'v' + cur;
+    document.title = 'WAR v' + cur;
+    const ck = $('#updchk');
+    if (ck && !ck.dataset.busy) {
+      ck.classList.add('on');
+      ck.classList.toggle('new', !!newer);
+      ck.textContent = newer ? '⬇ Atualizar para v' + latest : 'v' + cur + ' · verificar atualizações';
+    }
+  };
   const checkUpdate = (force) =>
     fetch('/api/update/check' + (force === true ? '?force=1' : ''))
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
-        if (!j || busy) return;
+        if (!j || busy) return; // falha de rede: mantém o que já está na tela
         btn.dataset.cur = j.cur || '';
         if (j.newer && j.latest !== told) {
           told = j.latest;
@@ -305,16 +318,8 @@ export function initHost({$, toast, copyText, getCfg, getPhase, VER}) {
           btn.textContent = '⬇ Nova versão v' + j.latest + ' — baixar';
           btn.dataset.page = j.page;
           btn.style.display = 'block';
-        } else btn.style.display = 'none';
-        const v = $('#vtag');
-        if (v) v.textContent = j.cur && j.cur !== 'dev' ? 'v' + j.cur : '';
-        if (j.cur && j.cur !== 'dev') document.title = 'WAR v' + j.cur; // janela do .exe: a versão aparece na barra de título
-        const ck = $('#updchk');
-        if (ck && j.cur && j.cur !== 'dev' && !ck.dataset.busy) {
-          ck.classList.add('on');
-          ck.classList.toggle('new', !!j.newer);
-          ck.textContent = j.newer ? '⬇ Atualizar para v' + j.latest : 'v' + j.cur + ' · verificar atualizações';
-        }
+        } else if (!j.err) btn.style.display = 'none'; // se o GitHub não respondeu, não esconde um aviso que já apareceu
+        showVersion(j.cur, j.newer, j.latest);
         window.__updInfo = j;
       })
       .catch(() => {});
@@ -353,17 +358,20 @@ export function initHost({$, toast, copyText, getCfg, getPhase, VER}) {
   }
   SINFO.then((j) => {
     if (!j || !j.local) return;
+    showVersion(j.version);
     checkUpdate(true);
     setInterval(checkUpdate, 60000);
     addEventListener('focus', checkUpdate);
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) checkUpdate();
     });
-    const v = $('#vtag');
+    const j0 = j.version,
+      v = $('#vtag');
     if (!v) return;
     v.style.cssText = 'opacity:.8;cursor:pointer;text-decoration:underline dotted';
     v.title = 'Clique para verificar atualizações';
     v.onclick = async () => {
+      v.dataset.busy = '1';
       v.textContent = 'verificando…';
       try {
         const u = await (await fetch('/api/update/check?force=1')).json();
@@ -380,7 +388,8 @@ export function initHost({$, toast, copyText, getCfg, getPhase, VER}) {
         toast('⚠ Falha ao verificar: ' + e.message);
       }
       setTimeout(() => {
-        v.textContent = 'v' + ((window.__updInfo && window.__updInfo.cur) || '');
+        delete v.dataset.busy;
+        v.textContent = 'v' + ((window.__updInfo && window.__updInfo.cur) || j0 || '');
       }, 300);
     };
   });
@@ -390,8 +399,12 @@ export function initHost({$, toast, copyText, getCfg, getPhase, VER}) {
     sv.id = 'sitever';
     sv.textContent = 'v' + VER;
     document.body.appendChild(sv);
-    SINFO.then((j) => {
-      if (j && j.local) sv.remove();
-    }).catch(() => {});
   }
+  SINFO.then((j) => {
+    if (!j || !j.local || !j.version || j.version === 'dev' || $('#sitever')) return;
+    const sv = document.createElement('div');
+    sv.id = 'sitever';
+    sv.textContent = 'v' + j.version;
+    document.body.appendChild(sv);
+  }).catch(() => {});
 }

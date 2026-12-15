@@ -16,7 +16,7 @@ export const hasArg = (flag) => ARGS.includes(flag);
 export const PORT = +((ARGS.find((a) => a.startsWith('--port=')) || '').slice(7) || process.env.PORT) || 8787;
 export const STANDBY = hasArg('--standby');
 export const LIVE = hasArg('--live');
-export const NO_OPEN = hasArg('--no-open');
+export const NO_OPEN = hasArg('--no-open') || !!process.env.WAR_NO_OPEN; // WAR_NO_OPEN: testes e scripts nunca abrem janela
 export const RETRY = hasArg('--retry');
 export const TAKEOVER = (ARGS.find((a) => a.startsWith('--takeover=')) || '').slice(11);
 
