@@ -10,12 +10,6 @@ import {watchEmojis,drawEmoji} from './emoji.js';
  for(const[v,n]of Object.entries({normal:'map',terrain:'mountain',build:'build',troops:'chart'})){const b=document.querySelector('#vmodes [data-vm='+v+']');if(b){const t=b.textContent.replace(/^[^\wÀ-ú]+/,'').trim();b.innerHTML=li(n,15)+' '+t}}}
 watchEmojis(); // emojis dos textos viram ícones de linha (depois dos botões acima, para não duplicar)
 
-// --- Status do servidor e botão de reinicialização ---
-let serverRunning=false;
-function checkServer(){fetch('http://localhost:8787/api/serverinfo',{cache:'no-store'}).then(r=>r.json()).then(j=>{serverRunning=!j.old&&j.local;const btn=document.querySelector('#serverRestartBtn');if(btn){btn.style.display=serverRunning?'none':'block';btn.textContent=serverRunning?'Servidor ativo':'Reiniciar servidor'}}).catch(()=>{serverRunning=false;const btn=document.querySelector('#serverRestartBtn');if(btn)btn.style.display='block'})}
-setInterval(checkServer,3000);
-const rbtn=document.createElement('button');rbtn.id='serverRestartBtn';rbtn.style.position='fixed';rbtn.style.bottom='20px';rbtn.style.right='20px';rbtn.style.zIndex='9999';rbtn.style.padding='10px 15px';rbtn.style.background='#ff6b6b';rbtn.style.color='white';rbtn.style.border='none';rbtn.style.borderRadius='5px';rbtn.style.fontSize='14px';rbtn.style.cursor='pointer';rbtn.title='Clique para reiniciar o servidor local';rbtn.onclick=()=>{if(serverRunning){alert('O servidor já está rodando. Feche esta mensagem e jogue normalmente.');return}alert('O servidor local será reiniciado.\n\nIsso fechará a partida atual e iniciará um novo servidor.\n\nApós o reinício, recarregue a página (F5) para jogar novamente.');if(confirm('Tem certeza que deseja reiniciar o servidor local?')){fetch('/api/quit',{method:'POST',headers:{'x-war':'1'},body:JSON.stringify({})}).then(()=>{window.location.href='.'})}};document.body.appendChild(rbtn);
-// ------------------------------------------------
 import {SCN,SCN_LIST,scBan} from './scenarios.js';
 import {W,H,genWorld,fbm,fineNations,linkOk as _linkOk,seaLink,seaPath,seaPos,reach as _reach,wdx,pfOf,TER} from './world.js';
 /* ---------- áudio (sintetizado, sem arquivos) ---------- */
@@ -1958,7 +1952,9 @@ SINFO.then(j=>{if(!j||!j.local)return;
     (rad.length?'<div><small>Amigos no <b>Radmin VPN</b> conectam por (navegador: http://IP:PORTA):</small></div>'+rad.map(row).join(''):'<div style="color:#ffd84a">Radmin VPN não detectado. Abra o Radmin, entre na rede e reinicie o servidor.</div>')+
     (oth.length?'<div style="margin-top:6px"><small>Mesma rede local / outras redes:</small></div>'+oth.map(row).join(''):'')+'</details>';
   if(j.version&&j.version!=='dev')$('#hostinfo').insertAdjacentHTML('beforeend','<div><button class="alt" id="quitsrv" style="padding:3px 10px;font-size:11px">⏻ Encerrar servidor</button></div>');
-  $('#hostinfo').style.display='block';{const q=$('#quitsrv');if(q)q.onclick=()=>{if(confirm('Encerrar o servidor? As partidas em andamento acabam.'))fetch('/api/quit',{method:'POST',headers:{'x-war':'1'}}).finally(()=>{document.body.innerHTML='<div style="color:#fff;font:20px system-ui;padding:40px;text-align:center">Servidor encerrado. Pode fechar esta janela.</div>'})}}$('#hostinfo').querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>copyText(b.dataset.cp))}).catch(()=>{});
+  $('#hostinfo').style.display='block';{const q=$('#quitsrv');if(q)q.onclick=()=>{if(!confirm('Encerrar o servidor? As partidas em andamento acabam.'))return;fetch('/api/quit',{method:'POST',headers:{'x-war':'1'}}).catch(()=>{}).finally(()=>{ // cobre a tela com um aviso (sem apagar o DOM, para os temporizadores da página não darem erro) e recarrega quando o servidor, já em espera, responder
+    const o=document.createElement('div');o.style.cssText='position:fixed;inset:0;z-index:99999;background:#0b1118;color:#fff;font:20px system-ui;display:flex;align-items:center;justify-content:center;text-align:center';o.textContent='Encerrando o servidor…';document.body.appendChild(o);
+    let n=0;const t=setInterval(()=>{n++;fetch('/api/serverinfo',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(j&&j.standby){clearInterval(t);location.replace('/')}}).catch(()=>{});if(n>40){clearInterval(t);o.textContent='Servidor encerrado. Pode fechar esta janela.'}},500)})}}$('#hostinfo').querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>copyText(b.dataset.cp))}).catch(()=>{});
 // pesquisa: árvore de tecnologia (universidades geram pontos)
 const RDATA={
   m:{ico:'🚀',nome:'Mísseis',desc:'Mísseis destroem as construções do setor-alvo e causam dano à produção. Cada silo lança um por vez. Pesquisar aumenta o alcance e reduz a recarga.',

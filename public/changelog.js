@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.23.7","d":"2026-12-15","t":"encerrar servidor sem erros + botão religar; remove cenário Vaticano e botão falso"},
 {"v":"1.23.6","d":"2026-12-15","t":"crop vaticano teste final"},
 {"v":"1.23.5","d":"2026-12-15","t":"crop vaticano mar focado"},
 {"v":"1.23.4","d":"2026-12-14","t":"crop vaticano foco mapa"},

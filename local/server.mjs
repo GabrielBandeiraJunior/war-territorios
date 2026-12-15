@@ -161,7 +161,7 @@ const handler=async(req,res)=>{
     if(u.pathname==='/api/room/close'&&req.method==='POST'){const id=u.searchParams.get('id')||'';let ok=isLoop(req)&&csrfOk(req)&&/^[a-z0-9]{3,12}$/.test(id)&&env.ROOM.del(id);
       if(!ok&&isLoop(req)&&csrfOk(req)&&/^[a-z0-9]{3,12}$/.test(id)&&legacyOwns(id)){try{ok=(await fetch('http://127.0.0.1:'+legacy.port+'/api/room/close?id='+id,{method:'POST',headers:{'x-war':'1','x-war-internal':'1'},signal:AbortSignal.timeout(5000)})).ok}catch{}} // sala que ainda roda no servidor da versão anterior (após atualização)
       res.writeHead(ok?200:403,{'content-type':'application/json'});res.end(JSON.stringify({ok:!!ok}));return} // só o anfitrião (navegador neste PC) fecha salas
-    if(u.pathname==='/api/quit'&&req.method==='POST'){if(!isLoop(req)||!csrfOk(req)){res.writeHead(403);res.end('{}');return}res.writeHead(200,{'content-type':'application/json'});res.end('{"ok":true}');setTimeout(()=>process.exit(0),200);return}
+    if(u.pathname==='/api/quit'&&req.method==='POST'){if(!isLoop(req)||!csrfOk(req)){res.writeHead(403);res.end('{}');return}res.writeHead(200,{'content-type':'application/json'});res.end('{"ok":true}');setTimeout(toStandby,200);return}
     if(u.pathname==='/api/update/check'){const d=await checkUpdate(u.searchParams.get('force')==='1'&&isLoop(req));res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify({...d,updating}));return}
     if(u.pathname==='/api/update/apply'&&req.method==='POST'){const ok=isLoop(req)&&csrfOk(req)?await applyUpdate():{ok:false,error:'só o anfitrião pode atualizar'};res.writeHead(ok.ok?200:403,{'content-type':'application/json'});res.end(JSON.stringify(ok));return}
     if(LIVE&&u.pathname==='/__live'){res.writeHead(200,{'content-type':'text/event-stream','cache-control':'no-store',connection:'keep-alive'});res.write('retry: 1000\n\n');liveClients.add(res);req.on('close',()=>liveClients.delete(res));return}
@@ -177,7 +177,21 @@ const handler=async(req,res)=>{
     await toNode(await worker.fetch(r,env),res);
   }catch(e){console.error(e);try{res.writeHead(500);res.end('erro')}catch{}}
 };
-const server=http.createServer(handler);lanStart();
+/* ---- encerrar sem sumir: ao "Encerrar servidor" as partidas acabam, mas fica um processo mínimo (--standby) na mesma porta
+   mostrando a página "Servidor encerrado" com o botão "Religar servidor", que sobe o servidor de verdade de novo. ---- */
+const STANDBY=process.argv.includes('--standby');
+function spawnSelf(extra){const args=process.argv.slice(2).filter(x=>x.startsWith('--')&&!['--no-open','--retry','--standby'].includes(x)&&!x.startsWith('--takeover=')),[cmd,a]=relaunch([...args,...extra]);
+  spawn(cmd,a,{detached:true,stdio:'ignore',windowsHide:true,cwd:sea?path.dirname(process.execPath):process.cwd()}).unref()}
+function toStandby(){try{spawnSelf(['--standby','--no-open','--retry'])}catch(e){console.error(e)}
+  try{server.close()}catch{}try{server.closeAllConnections()}catch{}try{for(const c of wss.clients)c.terminate()}catch{}setTimeout(()=>process.exit(0),300)}
+const STANDBY_HTML='<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WAR — servidor encerrado</title><body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0b1118;color:#fff;font:16px system-ui;text-align:center"><div><h1 style="margin:0 0 8px">WAR</h1><p id="m" style="opacity:.8;margin:0 0 22px">Servidor encerrado. As partidas acabaram.</p><button id="b" style="padding:12px 26px;font-size:17px;font-weight:800;border:0;border-radius:999px;background:linear-gradient(180deg,#7dffb0,#2fd66f);color:#05230f;cursor:pointer">⏻ Religar servidor</button> <button id="x" style="padding:12px 18px;font-size:14px;border:1px solid #3a4a5c;border-radius:999px;background:none;color:#9db4cd;cursor:pointer">Fechar de vez</button></div><script>const $=i=>document.getElementById(i),m=$("m");$("b").onclick=async()=>{$("b").disabled=true;m.textContent="Religando o servidor…";try{await fetch("/api/start",{method:"POST",headers:{"x-war":"1"}})}catch(e){}let n=0;const t=setInterval(()=>{n++;fetch("/api/serverinfo",{cache:"no-store"}).then(r=>r.json()).then(j=>{if(j&&!j.standby){clearInterval(t);location.replace("/")}}).catch(()=>{});if(n>60){clearInterval(t);m.textContent="Não consegui religar. Abra o WAR-Servidor de novo.";$("b").disabled=false}},500)};$("x").onclick=()=>{fetch("/api/quit",{method:"POST",headers:{"x-war":"1"}}).catch(()=>{});document.body.textContent="Pode fechar esta janela."}</script>';
+const standbyHandler=(req,res)=>{try{const u=new URL(req.url,'http://x'),post=req.method==='POST'&&isLoop(req)&&csrfOk(req);
+  if(u.pathname==='/api/serverinfo'){res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify({local:true,standby:true,port:PORT,version:VERSION,pid:process.pid}));return}
+  if(u.pathname==='/api/start'&&req.method==='POST'){if(!post){res.writeHead(403);res.end('{}');return}res.writeHead(200,{'content-type':'application/json'});res.end('{"ok":true}');
+    try{spawnSelf(['--no-open','--retry'])}catch(e){console.error(e)}try{server.close()}catch{}try{server.closeAllConnections()}catch{}setTimeout(()=>process.exit(0),300);return}
+  if(u.pathname==='/api/quit'&&req.method==='POST'){if(!post){res.writeHead(403);res.end('{}');return}res.writeHead(200,{'content-type':'application/json'});res.end('{"ok":true}');setTimeout(()=>process.exit(0),200);return}
+  res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store'});res.end(STANDBY_HTML)}catch{try{res.writeHead(500);res.end()}catch{}}};
+const server=http.createServer(STANDBY?standbyHandler:handler);if(!STANDBY)lanStart();
 
 const wss=new WebSocketServer({noServer:true});
 async function onUpgrade(req,socket,head){
@@ -190,7 +204,7 @@ async function onUpgrade(req,socket,head){
     wss.handleUpgrade(req,socket,head,ws=>resp.webSocket._srv.attach(ws));
   }catch(e){console.error(e);try{socket.destroy()}catch{}}
 }
-server.on('upgrade',onUpgrade);
+if(!STANDBY)server.on('upgrade',onUpgrade);
 server.on('error',e=>{
   if(e.code==='EADDRINUSE'&&process.argv.includes('--retry')&&(globalThis.__retry=(globalThis.__retry||0)+1)<40){setTimeout(()=>server.listen(PORT,'0.0.0.0'),500);return}
   if(e.code==='EADDRINUSE'&&!process.argv.includes('--no-open')){fetch('http://localhost:'+PORT+'/api/serverinfo').then(r=>r.json()).then(j=>{if(j&&j.local){openApp();setTimeout(()=>process.exit(0),800)}else throw 0}).catch(()=>console.error('A porta '+PORT+' já está em uso.'));return}
