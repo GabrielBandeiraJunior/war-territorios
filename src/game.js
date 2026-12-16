@@ -1,6 +1,7 @@
 // Simulação autoritativa (roda só no servidor).
 import {scBan} from '../public/scenarios.js';
 import {CONTS, genWorld, W, H, SZ, linkOk, seaAccess, seaLink, seaPath, reach, wdx, pfOf, TER} from '../public/world.js';
+import {EVT, EVS, evInfo} from '../public/events.js';
 export const DIFF = {
   easy: {ally: false, dom: 0.5, iv: 2, max: 1, minDiff: 5, ratio: 0.6, mis: 0, prod: 0.85, build: 0.4, camp: 0.2},
   med: {ally: false, dom: 1, iv: 1, max: 3, minDiff: 2, ratio: 0.75, mis: 1, prod: 1, build: 1, camp: 0.4},
@@ -96,6 +97,7 @@ export class Game {
     this.pacts = new Map();
     this.popD = new Set();
     this.initStats();
+    this.evInit();
     this.econAcc = 0;
     this.winAcc = 0;
     this.started = false;
@@ -124,6 +126,110 @@ export class Game {
   emit(nats, m) {
     this.hooks.emit(nats, m);
   }
+  /* ----- eventos mundiais (opção da sala "ev"): um por vez, anunciado antes; sorteio próprio, que não toca em Math.random ----- */
+  evInit() {
+    this.evs = {nx: EVT.first, e: null, s: (this.seed ^ 0x5e7a11) >>> 0, last: ''};
+  }
+  evRand() {
+    let t = (this.evs.s = (this.evs.s + 0x6d2b79f5) >>> 0);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  evInt([a, b]) {
+    return a + Math.floor(this.evRand() * (b - a + 1));
+  }
+  // evento em andamento (já começou e não terminou), ou null
+  evOn() {
+    const e = this.evs.e;
+    return e && this.gt >= e.t0 && this.gt < e.t1 ? e : null;
+  }
+  evHas(e, r) {
+    if (!e.ids) return false;
+    if (!e.set) Object.defineProperty(e, 'set', {value: new Set(e.ids), configurable: true}); // fora do JSON (salvar e mandar ao navegador)
+    return e.set.has(r.id);
+  }
+  evMake(k, t0) {
+    const R = this.regions,
+      e = {k, t0, t1: t0 + this.evInt(EVT.dur), ids: null, a: 'mundo todo'};
+    const lat = (r) => 84 - r.cy * 0.5;
+    if (k === 'winter') {
+      const north = this.evRand() < 0.65;
+      e.ids = R.filter((r) => (north ? lat(r) > EVT.winterLat[0] : lat(r) < EVT.winterLat[1])).map((r) => r.id);
+      e.a = north ? 'hemisfério norte' : 'hemisfério sul';
+    } else if (k === 'drought') {
+      const land = R.filter((r) => lat(r) > -45 && lat(r) < 60),
+        c = land[Math.floor(this.evRand() * land.length)];
+      e.ids = R.filter((r) => Math.hypot(wdx(c.cx, r.cx), c.cy - r.cy) <= EVT.droughtR).map((r) => r.id);
+      // nome da área: a nação com mais setores dentro dela
+      const n = {};
+      for (const i of e.ids) n[R[i].nat] = (n[R[i].nat] || 0) + 1;
+      e.a = 'perto de ' + this.nations[+Object.keys(n).sort((a, b) => n[b] - n[a])[0]].name;
+    } else if (k === 'oil') {
+      const land = R.filter((r) => lat(r) > -60),
+        n = Math.min(land.length, this.evInt(EVT.oilN)),
+        ids = new Set();
+      while (ids.size < n) ids.add(land[Math.floor(this.evRand() * land.length)].id);
+      e.ids = [...ids];
+      e.a = n + ' setores';
+    }
+    return e;
+  }
+  evSet(e) {
+    this.evs.e = e;
+    this.emit(null, {t: 'ev', e});
+  }
+  evStart(k, t0) {
+    const i = evInfo(k),
+      e = this.evMake(k, t0);
+    this.evs.last = k;
+    this.evs.nx = t0 + this.evInt(EVT.gap);
+    this.evSet(e);
+    return e;
+  }
+  // sandbox: o anfitrião dispara um evento na hora
+  evForce(k) {
+    if (!this.settings.ev || !this.started || !evInfo(k)) return false;
+    const e = this.evStart(k, this.gt);
+    this.emit(null, {t: 'lg', x: evInfo(k).ic + ' ' + evInfo(k).n + ' começou (' + e.a + '): ' + evInfo(k).fx});
+    return true;
+  }
+  evTick(prev) {
+    if (!this.settings.ev) return;
+    const e = this.evs.e;
+    if (e) {
+      const i = evInfo(e.k);
+      if (prev < e.t0 && this.gt >= e.t0) this.emit(null, {t: 'lg', x: i.ic + ' ' + i.n + ' começou (' + e.a + '): ' + i.fx});
+      if (this.gt >= e.t1) {
+        this.emit(null, {t: 'lg', x: i.ic + ' ' + i.end});
+        this.evSet(null);
+      }
+    } else if (this.gt >= this.evs.nx - EVT.warn) {
+      const ks = EVS.map((x) => x.k).filter((k) => k !== this.evs.last),
+        k = ks[Math.floor(this.evRand() * ks.length)],
+        n = this.evStart(k, Math.max(this.gt, this.evs.nx)),
+        i = evInfo(k);
+      this.emit(null, {t: 'lg', x: i.ic + ' ' + i.n + ' em ' + EVT.warn + ' s (' + n.a + ')'});
+    }
+  }
+  // multiplicador do evento sobre um setor; kind: 'army' (produção de tropas) ou 'gold'
+  evMul(r, kind) {
+    const e = this.evOn();
+    if (!e) return 1;
+    if (e.k === 'winter') return kind === 'army' && this.evHas(e, r) ? EVT.winter : 1;
+    if (e.k === 'drought') return this.evHas(e, r) ? EVT.drought : 1;
+    if (e.k === 'crisis') return kind === 'gold' ? EVT.crisis : 1;
+    return 1;
+  }
+  evOil(r) {
+    const e = this.evOn();
+    return e && e.k === 'oil' && this.evHas(e, r) ? EVT.oil : 0;
+  }
+  // bots: setor com petróleo (anunciado ou já jorrando) vale mais como alvo
+  evBot(r) {
+    const e = this.evs.e;
+    return e && e.k === 'oil' && this.evHas(e, r) ? EVT.oilBot : 0;
+  }
   initStats() {
     this.st = this.nations.map((n) => (n ? {conq: 0, lost: 0, kills: 0, dead: 0, gold: 0, peak: 0} : null));
   }
@@ -144,6 +250,7 @@ export class Game {
     this.initStats();
     this.pacts.clear();
     this.revInit();
+    this.evInit();
     for (const n of this.nations) {
       if (!n) continue;
       n.gold = 0;
@@ -377,7 +484,8 @@ export class Game {
     return Math.max(1, Math.round(base * (1 - FAB.weapon * this.fabK(n))));
   } // custo de armas (mísseis/aviões) com fábricas
   recGold(n) {
-    return RECRUIT.gold * (1 - FAB.recruit * this.fabK(n));
+    const e = this.evOn();
+    return RECRUIT.gold * (1 - FAB.recruit * this.fabK(n)) * (e && e.k === 'arms' ? EVT.arms : 1);
   }
   missR(n) {
     return TECH.m.R[this.tl(n, 'm')];
@@ -1558,7 +1666,12 @@ export class Game {
               prey = T && T.cells > 0 ? Math.max(0, Math.min(3, n.cells / T.cells - 1)) * 1.5 : 0; // incentivo: acabar com nações fracas e dominar vizinhas menores
             const land = a.adj.includes(d.id),
               own = d.adj.reduce((k, i) => k + (R[i].nat === n.id ? 1 : 0), 0); // bots compactos: preferem alvos encostados em vários setores seus e evitam o mar quando há alvo por terra
-            c.push([diff + Math.random() * 5 + (d.cap ? 3 : 0) + this.contW(n.id, d) + (fin + prey) * D.dom * P.exp + Math.min(3, own) * 2 - (land ? 0 : 4), a, d, land]);
+            c.push([
+              diff + Math.random() * 5 + (d.cap ? 3 : 0) + this.contW(n.id, d) + (fin + prey) * D.dom * P.exp + Math.min(3, own) * 2 - (land ? 0 : 4) + this.evBot(d),
+              a,
+              d,
+              land,
+            ]);
           }
         }
       }
@@ -1869,7 +1982,14 @@ export class Game {
       if (r.pop < r.pop0 * 0.999) this.setPop(r, Math.min(r.pop0, r.pop + r.pop0 * dt * 0.0002));
       else if (r.pop > r.pop0 * 1.001) this.setPop(r, Math.max(r.pop0, r.pop - r.pop0 * dt * 0.0003)); // a população volta ao normal devagar
       if (r.armies < cap) {
-        r.acc += ((dt * r.pf) / 6) * (r.rail ? 1.5 : 1) * (r.cap ? 1.5 : 1) * bm * pm * (this.nations[r.nat].ai ? this.D.prod * this.pz(this.nations[r.nat]).eco : 1);
+        r.acc +=
+          ((dt * r.pf) / 6) *
+          (r.rail ? 1.5 : 1) *
+          (r.cap ? 1.5 : 1) *
+          bm *
+          pm *
+          this.evMul(r, 'army') *
+          (this.nations[r.nat].ai ? this.D.prod * this.pz(this.nations[r.nat]).eco : 1);
         if (r.acc >= 1) {
           r.acc -= 1;
           r.armies += 1;
@@ -1877,12 +1997,14 @@ export class Game {
       }
       const g =
         dt *
-        (0.28 * f + (r.port ? 0.9 : 0) + (r.cap ? CAP_GOLD : 0)) *
-        TER[r.ter].eco *
-        mul[r.nat] *
-        bm *
-        pm *
-        (this.nations[r.nat].ai ? this.D.prod * this.pz(this.nations[r.nat]).eco : 1);
+          (0.28 * f + (r.port ? 0.9 : 0) + (r.cap ? CAP_GOLD : 0)) *
+          TER[r.ter].eco *
+          mul[r.nat] *
+          bm *
+          pm *
+          this.evMul(r, 'gold') *
+          (this.nations[r.nat].ai ? this.D.prod * this.pz(this.nations[r.nat]).eco : 1) +
+        dt * this.evOil(r) * pm; // petróleo: ouro fixo, que só a produção do setor (ocupação, revolta, dano) reduz
       this.nations[r.nat].gold += g;
       this.st[r.nat].gold += g;
     }
@@ -1896,9 +2018,13 @@ export class Game {
   }
   income(n) {
     const m = this.incMul()[n.id];
-    let s = 0;
-    for (const r of n.secs) s += (0.28 * sizeF(r) + (r.port ? 0.9 : 0) + (r.cap ? CAP_GOLD : 0)) * this.prodMul(r) * TER[r.ter].eco;
-    return s * m;
+    let s = 0,
+      oil = 0;
+    for (const r of n.secs) {
+      s += (0.28 * sizeF(r) + (r.port ? 0.9 : 0) + (r.cap ? CAP_GOLD : 0)) * this.prodMul(r) * TER[r.ter].eco * this.evMul(r, 'gold');
+      oil += this.evOil(r) * this.prodMul(r);
+    }
+    return s * m + oil;
   }
   shares() {
     for (const n of this.nations)
@@ -1929,7 +2055,9 @@ export class Game {
   }
   step(dt) {
     if (!this.started || this.over) return null;
+    const prevGt = this.gt;
     this.gt += dt;
+    this.evTick(prevGt);
     if (this.settings.botsOnly && (this.leadT = (this.leadT || 0) - dt) <= 0) {
       this.leadT = 5;
       let best = 0,
@@ -2084,6 +2212,7 @@ export class Game {
           for (const o of R) if (!v[o.id] && Math.hypot(wdx(r.cx, o.cx), r.cy - o.cy) <= rr) v[o.id] = 1;
         }
       } // radar: revela setores num raio
+    if (this.evs.e && this.evs.e.k === 'oil') for (const i of this.evs.e.ids) v[i] = 1; // petróleo: visível mesmo com névoa
     if (this.spy) for (const s of this.spy) if (s.exp > this.gt && (s.nat === nid || this.nations[nid].allies.has(s.nat))) for (const i of s.ids) v[i] = 1;
     {
       // névoa: setores em combate ficam visíveis para os dois lados (quem ataca vê o alvo; quem é atacado vê de onde vêm as tropas)
@@ -2158,6 +2287,7 @@ export class Game {
       winAcc: this.winAcc,
       started: this.started,
       over: this.over,
+      ev: this.evs,
       reg: this.regions.map((r) => [
         r.nat,
         +r.armies.toFixed(2),
@@ -2217,6 +2347,7 @@ export class Game {
     this.tid = d.tid;
     this.econAcc = d.econAcc || 0;
     this.winAcc = d.winAcc || 0;
+    if (d.ev) this.evs = d.ev;
     this.started = d.started;
     this.over = d.over;
     for (const n of this.nations)

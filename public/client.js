@@ -5,6 +5,8 @@ import {AU, auCtx, SFX, sfx, bindAudio} from './audio.js';
 import {terrainGrid} from './terrain.js';
 import {drawIcon, iconImg, li} from './icons.js';
 import {watchEmojis, drawEmoji} from './emoji.js';
+import {EVS} from './events.js';
+import {eventsUI} from './evui.js';
 // botões de ferramentas e abas do mapa: ícones de traço no mesmo estilo (em vez de emojis coloridos)
 {
   const ic = (el, n) => {
@@ -262,6 +264,7 @@ const GOL = [
   ['stripes', 'Listras nos setores em impasse', 'Mapa', [1, 1, 1, 1]],
   ['stars', 'Estrelas das capitais', 'Mapa', [1, 1, 1, 1]],
   ['bicons', 'Ícones das construções nos setores', 'Mapa', [1, 1, 1, 1]],
+  ['evfx', 'Efeito dos eventos mundiais no mapa', 'Mapa', [1, 1, 1, 1]],
   ['labels', 'Nomes das nações', 'Mapa', [1, 1, 1, 1]],
   ['lblo', 'Contorno nos nomes (mais legível)', 'Mapa', [0, 1, 1, 1]],
   ['hover', 'Realce ao passar o mouse', 'Realces', [1, 1, 1, 1]],
@@ -283,6 +286,19 @@ const GOL = [
   ['hires', 'Resolução total da tela (mais nítido, mais pesado)', 'Interface', [0, 1, 1, 1]],
 ];
 const GOV = {};
+// eventos mundiais (só aparecem se a sala ligar a opção)
+const EVUI = eventsUI({
+  toast: (m, b, k) => toast(m, b, k),
+  regions: () => regions,
+  regPaths: (r) => regPaths(r),
+  gt: () => gt,
+  center: (x, y) => {
+    cam.x = cw / 2 - x * cam.k;
+    cam.y = ch / 2 - y * cam.k;
+    clampCam();
+    camT = performance.now();
+  },
+});
 let GOO = {};
 try {
   GOO = JSON.parse(localStorage.getItem('war_gopt') || '{}') || {};
@@ -3683,6 +3699,7 @@ function drawWorld(now) {
       ctx.restore();
     }
     if (GOV.hover && hoverReg >= 0) hl(regions[hoverReg], 'rgba(255,255,255,.12)');
+    if (phase === 'play' && GOV.evfx) EVUI.draw(ctx, px, now);
     if (phase === 'play') stripeUpdate(now);
     if (phase === 'play' && GOV.relb && cam.k >= 0.9) {
       relUpdate(now);
@@ -4228,6 +4245,7 @@ function drawWorld(now) {
       }
     }
   }
+  if (phase === 'play') EVUI.icons(ctx, cam, cw, ch);
   drawAlerts(now, k);
   if (ord) {
     const k = cam.k,
@@ -4914,7 +4932,7 @@ const tkR = (nat, k) => {
   return TECH[k].R[t[k] | 0];
 };
 const fabK = () => (humanNat ? Math.min(3, nations[humanNat].secs.filter((s) => s.fab).length) : 0),
-  recG = () => RECRUIT.gold * (1 - 0.15 * fabK());
+  recG = () => RECRUIT.gold * (1 - 0.15 * fabK()) * EVUI.recMul();
 const truces = new Map(),
   embs = new Map(),
   rn = (r) => r.name || 'setor ' + r.idx,
@@ -5281,6 +5299,7 @@ function handle(m) {
       if (m.techs) techs = m.techs;
       pacts.clear();
       for (const [a, b, e] of m.tr || []) pacts.set(akey(a, b), e);
+      EVUI.set(m.ev || null, true);
       if (m.pp)
         m.pp.forEach((v, i) => {
           regions[i].pop = v / 100;
@@ -5361,6 +5380,9 @@ function handle(m) {
       break;
     case 'nn':
       renameNat(m.id, m.name);
+      break;
+    case 'ev':
+      EVUI.set(m.e, false);
       break;
     case 'sb':
       cfg.sb = m.sb;
@@ -6057,6 +6079,9 @@ function sbRender() {
   };
   tg($('#sbdef'), sb.def, '🟢 sim', '⛔ não');
   tg($('#sbinf'), sb.inf, '🟢 ligado', '⛔ desligado');
+  $('#sbevw').style.display = cfg.ev ? '' : 'none';
+  $('#sbev').innerHTML = EVS.map((x) => `<button class="alt" data-k="${x.k}" title="${x.n}: ${x.fx}">${x.ic}</button>`).join('');
+  [...$('#sbev').children].forEach((b) => (b.onclick = () => sbSend({k: 'ev', v0: b.dataset.k})));
   $('#sbspd').innerHTML = [1, 2, 4, 8].map((v) => `<button class="alt ${sb.spd === v ? 'on' : ''}" data-v="${v}">${v}×</button>`).join('');
   [...$('#sbspd').children].forEach((b) => (b.onclick = () => sbSend({k: 'spd', v: +b.dataset.v})));
   const L = $('#sbl');
@@ -6269,6 +6294,7 @@ function updSector() {
   }
   <div class="muted" style="font-size:12px">${r.rail ? iconImg('rail', 14) + ' Trilho ' : ''}${r.fort ? iconImg('fort', 14) + ' Fortaleza ' : ''}${r.port ? iconImg('port', 14) + ' Porto ' : ''}${r.silo ? iconImg('silo', 14) + ' Silo ' : ''}${r.aa ? iconImg('aa', 14) + ' Antiaéreo ' : ''}${r.radar ? iconImg('radar', 14) + ' Radar ' : ''}${r.air ? iconImg('air', 14) + ' Aeroporto ' : ''}${r.fab ? iconImg('fab', 14) + ' Fábrica estatal ' : ''}${r.uni ? iconImg('uni', 14) + ' Universidade' : ''}${!r.rail && !r.fort && !r.port && !r.silo && !r.aa && !r.radar && !r.air && !r.fab && !r.uni ? 'Sem construções' : ''}</div>
   <div class="muted" style="font-size:12px">${terTxt(r)}</div>
+  ${EVUI.sectorLine(r)}
   ${r.cerco ? `<div style="font-size:12px;color:#ffb03a">⛓ <b>Cercado</b>: sem porto e rodeado por inimigos — rende metade e as tropas se esgotam aos poucos.</div>` : ''}
   ${r.rebel ? (r.rarm > 0 ? `<div style="font-size:12px;color:#ff6a5a">🔥 <b>Em revolta</b>: ${r.rarm} rebeldes lutam contra as suas ${Math.floor(r.armies)} tropas. Você pode retirá-las ou mandar reforços; sem sufocar a revolta a tempo, o setor vira país independente.</div>` : '<div style="font-size:12px;color:#ff6a5a">🔥 <b>Em revolta</b>: os rebeldes dominam o setor. Ataque com tropas vizinhas para retomar; se durar demais vira país independente.</div>') : r.revw ? `<div style="font-size:12px;color:#ffc24a">⚠ Agitação ${r.reva ? 'alta' : 'crescente'}: o povo resiste ao domínio estrangeiro. Guarnição, fortaleza e ouro (pacificar) seguram a revolta${mine ? ` · <button class="alt" data-pac style="padding:2px 8px;font-size:11px" ${myGold < Math.ceil(50 * Math.max(0.6, Math.min(1.8, Math.sqrt(r.cells.length / SZ)))) ? 'disabled' : ''} title="Gasta ouro para acalmar o setor por 90 s">☮ Pacificar</button>` : ''}</div>` : ''}
   ${r.occ ? '<div style="font-size:12px;color:#ffb86b">🏴 Setor ocupado: rende pouco até a ocupação acabar</div>' : ''}${r.dam ? `<div style="font-size:12px;color:#ff8a7a">💥 Setor ${r.dam > 1 ? 'muito ' : ''}danificado: produção reduzida${mine ? ` · <button class="alt" data-recon style="padding:2px 8px;font-size:11px" ${myGold < Math.ceil(60 * (r.dam > 1 ? 0.7 : 0.3) * Math.max(0.6, Math.min(1.8, Math.sqrt(r.cells.length / SZ)))) ? 'disabled' : ''}>🛠 Reconstruir</button>` : ''}</div>` : ''}`;
@@ -6303,7 +6329,7 @@ function updSector() {
   else if (mineB) {
     const g = Math.floor(myGold);
     bh =
-      `<span class="st" class="muted" style="font-size:12px">${li('pin', 14)} ${rn(rb)}</span><div class="row"><select id="rcsel" title="Quantas tropas recrutar por clique"><option value="0">Auto</option>${RECRUIT.opts.map((o) => `<option value="${o}" ${o === recSel ? 'selected' : ''}>+${o}</option>`).join('')}</select><button data-rc ${g < recG() ? 'disabled' : ''} title="Recrutar: compra tropas para este setor (${RECRUIT.gold} de ouro cada, sem limite por setor). Auto = depende da população do setor; ou escolha +10 a +2000 (limitado pelo seu ouro).">${li('swords', 15)}<span class="n"> Recrutar</span> +${recN(rb)} · ${Math.ceil(recN(rb) * recG())} ${li('coin', 14)}</button></div>${(() => {
+      `<span class="st" class="muted" style="font-size:12px">${li('pin', 14)} ${rn(rb)}</span><div class="row"><select id="rcsel" title="Quantas tropas recrutar por clique"><option value="0">Auto</option>${RECRUIT.opts.map((o) => `<option value="${o}" ${o === recSel ? 'selected' : ''}>+${o}</option>`).join('')}</select><button data-rc ${g < recG() ? 'disabled' : ''} title="Recrutar: compra tropas para este setor (${RECRUIT.gold} de ouro cada, sem limite por setor). Auto = depende da população do setor; ou escolha +10 a +2000 (limitado pelo seu ouro).">${li('swords', 15)}<span class="n"> Recrutar</span> +${recN(rb)} · ${EVUI.recMul() < 1 ? `<b style="color:#6ee787" title="Corrida armamentista">${Math.ceil(recN(rb) * recG())} ▼30%</b>` : Math.ceil(recN(rb) * recG())} ${li('coin', 14)}</button></div>${(() => {
         const dm = mOn ? mSel.filter((x) => x.dam > 0.03) : [];
         return dm.length
           ? `<div class="row"><button class="alt" data-recall title="Reconstrói de uma vez todos os setores danificados da seleção (cada um custa ouro)">🛠 Reconstruir ${dm.length} danificados</button></div>`
@@ -7175,6 +7201,7 @@ async function createRoom(pre) {
         goal: +$('#goal').value,
         fog: document.querySelector('#fogSeg .on').dataset.f === '1',
         cont: document.querySelector('#contSeg .on').dataset.f === '1',
+        ev: document.querySelector('#evSeg .on').dataset.f === '1',
         botsOnly: document.querySelector('#modeSeg .on').dataset.m === '1',
         sandbox: document.querySelector('#modeSeg .on').dataset.m === '2',
         diff: document.querySelector('#diffSeg .on').dataset.d,
@@ -7194,6 +7221,7 @@ async function createRoom(pre) {
   $('#create').disabled = false;
 }
 function toMenu(msg) {
+  EVUI.reset();
   hideReconn();
   curSeed = null;
   if (ws) {
@@ -7870,6 +7898,7 @@ document.querySelectorAll('#pcts button').forEach(
 );
 document.querySelectorAll('#contSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#contSeg button').forEach((x) => x.classList.toggle('on', x === b))));
 document.querySelectorAll('#fogSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#fogSeg button').forEach((x) => x.classList.toggle('on', x === b))));
+document.querySelectorAll('#evSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#evSeg button').forEach((x) => x.classList.toggle('on', x === b))));
 document.querySelectorAll('#diffSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#diffSeg button').forEach((x) => x.classList.toggle('on', x === b))));
 document.querySelectorAll('#modeSeg button').forEach(
   (b) =>
@@ -7913,6 +7942,7 @@ const advSum = () => {
   $('#madvsum').textContent = [
     on('#fogSeg').dataset.f === '1' ? 'Névoa ligada' : 'Sem névoa',
     ...(on('#contSeg').dataset.f === '1' ? ['Recompensa por continente'] : []),
+    on('#evSeg').dataset.f === '1' ? 'Com eventos' : 'Sem eventos',
     on('#botSeg').dataset.b === '1' ? 'Com bots' : 'Nações neutras',
     'Bots: ' + on('#diffSeg').textContent,
     $('#scSel').selectedOptions[0]?.textContent || '',
