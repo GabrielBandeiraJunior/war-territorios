@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.25.3","d":"2026-12-16","t":"Painel de construir/reconstruir/recrutar mantido na selecao multipla ao mirar inimigo"},
 {"v":"1.25.2","d":"2026-12-15","t":"Correcao de cor ao conquistar (camada hi-res) e vitoria em alianca explicita"},
 {"v":"1.25.1","d":"2026-12-15","t":"Botao Encerrar em salas vazias e Remover partidas salvas"},
 {"v":"1.25.0","d":"2026-12-15","t":"Setores desconexos separados, cores ao conquistar e reconstruir/recrutar em varios setores"},

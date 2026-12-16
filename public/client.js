@@ -6180,15 +6180,17 @@ function updSector() {
   }
   // seleção múltipla: o painel vale para os setores que PODEM (os em revolta são ignorados); botão some só se nenhum puder
   const mSel = selAll(),
-    mOn = mine && mSel.length > 1,
+    rb = mine ? r : mSel.length > 1 ? mSel[mSel.length - 1] : r, // sem setor seu inspecionado (ex.: acabou de mandar tropas contra um inimigo) mas com seleção múltipla: o painel vale para a seleção
+    mineB = rb.nat === humanNat,
+    mOn = mineB && mSel.length > 1,
     mE = mOn ? mSel.filter((x) => !x.rebel) : [];
-  const has = (k) => (mOn ? mE.every((x) => x[k]) : r[k]);
-  const noPort = mOn ? mE.every((x) => x.port || !x.coastal) : r.port || !r.coastal;
-  if (mine && (mOn ? !mE.length : r.rebel)) bh = '<span class="hint">🔥 Setor em revolta: não é possível recrutar nem construir</span>';
-  else if (mine) {
+  const has = (k) => (mOn ? mE.every((x) => x[k]) : rb[k]);
+  const noPort = mOn ? mE.every((x) => x.port || !x.coastal) : rb.port || !rb.coastal;
+  if (mineB && (mOn ? !mE.length : rb.rebel)) bh = '<span class="hint">🔥 Setor em revolta: não é possível recrutar nem construir</span>';
+  else if (mineB) {
     const g = Math.floor(myGold);
     bh =
-      `<span class="st" class="muted" style="font-size:12px">${li('pin', 14)} ${rn(r)}</span><div class="row"><select id="rcsel" title="Quantas tropas recrutar por clique"><option value="0">Auto</option>${RECRUIT.opts.map((o) => `<option value="${o}" ${o === recSel ? 'selected' : ''}>+${o}</option>`).join('')}</select><button data-rc ${g < recG() ? 'disabled' : ''} title="Recrutar: compra tropas para este setor (${RECRUIT.gold} de ouro cada, sem limite por setor). Auto = depende da população do setor; ou escolha +10 a +2000 (limitado pelo seu ouro).">${li('swords', 15)}<span class="n"> Recrutar</span> +${recN(r)} · ${Math.ceil(recN(r) * recG())} ${li('coin', 14)}</button></div>${(() => {
+      `<span class="st" class="muted" style="font-size:12px">${li('pin', 14)} ${rn(rb)}</span><div class="row"><select id="rcsel" title="Quantas tropas recrutar por clique"><option value="0">Auto</option>${RECRUIT.opts.map((o) => `<option value="${o}" ${o === recSel ? 'selected' : ''}>+${o}</option>`).join('')}</select><button data-rc ${g < recG() ? 'disabled' : ''} title="Recrutar: compra tropas para este setor (${RECRUIT.gold} de ouro cada, sem limite por setor). Auto = depende da população do setor; ou escolha +10 a +2000 (limitado pelo seu ouro).">${li('swords', 15)}<span class="n"> Recrutar</span> +${recN(rb)} · ${Math.ceil(recN(rb) * recG())} ${li('coin', 14)}</button></div>${(() => {
         const dm = mOn ? mSel.filter((x) => x.dam > 0.03) : [];
         return dm.length
           ? `<div class="row"><button class="alt" data-recall title="Reconstrói de uma vez todos os setores danificados da seleção (cada um custa ouro)">🛠 Reconstruir ${dm.length} danificados</button></div>`
@@ -6198,7 +6200,7 @@ function updSector() {
       `<button data-b="rail" ${has('rail') || g < COST.rail ? 'disabled' : ''} title="Trilho ${COST.rail}: +50% de tropas e envio instantâneo entre setores ligados">${iconImg('rail', 15)}<span class="n"> Trilho</span> ${COST.rail}</button>` +
       `<button data-b="fort" ${has('fort') || g < COST.fort ? 'disabled' : ''} title="Fortaleza ${COST.fort}: defesa +1 e mais tropas">${iconImg('fort', 15)}<span class="n"> Fortaleza</span> ${COST.fort}</button>` +
       `<button data-b="port" ${noPort || g < COST.port ? 'disabled' : ''} title="Porto ${COST.port}: ouro e alcance marítimo">${iconImg('port', 15)}<span class="n"> Porto</span> ${COST.port}</button></div>
-    <div class="row"><button data-b="silo" ${has('silo') || g < COST.silo ? 'disabled' : ''} title="Silo ${COST.silo}. Lança mísseis que destroem construções (alcance ${tkR(humanNat, 'm')})">${iconImg('silo', 15)}<span class="n"> Silo</span> ${COST.silo}</button>${myTk.a > 0 || r.aa ? `<button data-b="aa" ${has('aa') || g < COST.aa ? 'disabled' : ''} title="Antiaéreo ${COST.aa}. Abate mísseis contra setores seus e aliados num raio de ${tkR(humanNat, 'a')}">${iconImg('aa', 15)}<span class="n"> Antiaéreo</span> ${COST.aa}</button>` : ''}${myTk.r > 0 || r.radar ? `<button data-b="radar" ${has('radar') || g < COST.radar ? 'disabled' : ''} title="Radar ${COST.radar}. Revela setores inimigos num raio de ${tkR(humanNat, 'r')} (útil com névoa de guerra)">${iconImg('radar', 15)}<span class="n"> Radar</span> ${COST.radar}</button>` : ''}<button data-b="air" ${has('air') || g < COST.air ? 'disabled' : ''} title="Aeroporto ${COST.air}. Lança bombardeiros e aviões espiões (alcance ${AIR.R})">${iconImg('air', 15)}<span class="n"> Aeroporto</span> ${COST.air}</button></div>
+    <div class="row"><button data-b="silo" ${has('silo') || g < COST.silo ? 'disabled' : ''} title="Silo ${COST.silo}. Lança mísseis que destroem construções (alcance ${tkR(humanNat, 'm')})">${iconImg('silo', 15)}<span class="n"> Silo</span> ${COST.silo}</button>${myTk.a > 0 || rb.aa ? `<button data-b="aa" ${has('aa') || g < COST.aa ? 'disabled' : ''} title="Antiaéreo ${COST.aa}. Abate mísseis contra setores seus e aliados num raio de ${tkR(humanNat, 'a')}">${iconImg('aa', 15)}<span class="n"> Antiaéreo</span> ${COST.aa}</button>` : ''}${myTk.r > 0 || rb.radar ? `<button data-b="radar" ${has('radar') || g < COST.radar ? 'disabled' : ''} title="Radar ${COST.radar}. Revela setores inimigos num raio de ${tkR(humanNat, 'r')} (útil com névoa de guerra)">${iconImg('radar', 15)}<span class="n"> Radar</span> ${COST.radar}</button>` : ''}<button data-b="air" ${has('air') || g < COST.air ? 'disabled' : ''} title="Aeroporto ${COST.air}. Lança bombardeiros e aviões espiões (alcance ${AIR.R})">${iconImg('air', 15)}<span class="n"> Aeroporto</span> ${COST.air}</button></div>
     <div class="row"><button data-b="fab" ${has('fab') || g < COST.fab ? 'disabled' : ''} title="Fábrica estatal ${COST.fab}: -15% no custo de recrutar e -12% nos mísseis/aviões (até 3 fábricas). Alvo prioritário de bombas!">${iconImg('fab', 15)}<span class="n"> Fábrica</span> ${COST.fab}</button><button data-b="uni" ${has('uni') || g < COST.uni ? 'disabled' : ''} title="Universidade ${COST.uni}: gera pontos de pesquisa para a árvore de tecnologia (🎓 no canto)">${iconImg('uni', 15)}<span class="n"> Universidade</span> ${COST.uni}</button></div>
     <div style="font-size:11px;color:#7c93ad;margin-top:6px">Trilho: +50% tropas e envio instantâneo entre setores ligados. Fortaleza: defesa +1 e mais tropas. Porto: ouro e alcance marítimo.</div>`;
   }
@@ -6209,7 +6211,7 @@ function updSector() {
         : bh
       : '<span class="hint">Selecione um setor seu para construir ou recrutar</span>',
     sigS = r.id + '|' + h,
-    sigB = r.id + '|' + bbHtml + '|' + BAN.size + '|' + curSc,
+    sigB = rb.id + '|' + bbHtml + '|' + BAN.size + '|' + curSc,
     bb = $('#bbuild');
   if (el._h !== sigS) {
     el._h = sigS;
@@ -6233,9 +6235,9 @@ function updSector() {
       eraText(bb);
     }
     bb.querySelectorAll('[data-b],[data-rc]').forEach((b) => (b.dataset.t0 = b.title || ''));
-    bb.querySelectorAll('[data-b]').forEach((b) => (b.onclick = () => build(r, b.dataset.b)));
-    bb.querySelectorAll('[data-rc]').forEach((b) => (b.onclick = () => recruit(r)));
-    bb.querySelectorAll('[data-recall]').forEach((b) => (b.onclick = () => reconAll(r)));
+    bb.querySelectorAll('[data-b]').forEach((b) => (b.onclick = () => build(rb, b.dataset.b)));
+    bb.querySelectorAll('[data-rc]').forEach((b) => (b.onclick = () => recruit(rb)));
+    bb.querySelectorAll('[data-recall]').forEach((b) => (b.onclick = () => reconAll(rb)));
     const rs = bb.querySelector('#rcsel');
     if (rs)
       rs.onchange = () => {
@@ -6247,10 +6249,10 @@ function updSector() {
         updSector();
       };
   }
-  if (mine) {
+  if (mineB) {
     const gg = Math.floor(myGold);
     bb.querySelectorAll('[data-b],[data-rc]').forEach((b) => {
-      const c = b.dataset.b ? COST[b.dataset.b] : Math.ceil(recN(r) * recG()),
+      const c = b.dataset.b ? COST[b.dataset.b] : Math.ceil(recN(rb) * recG()),
         poor = b.disabled && gg < c;
       b.classList.toggle('poor', poor);
       if (poor) {
