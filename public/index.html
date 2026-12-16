@@ -83,6 +83,7 @@ body.playing #tools{bottom:66px}body.playing #mini{bottom:112px}body.playing #ch
 .rk:hover{background:#12263b}.rk i{width:10px;height:10px;border-radius:2px;flex:none}
 .rk span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk b{color:#fff;font-weight:600}
 .rk button{padding:2px 6px;font-size:11px}
+#conts .rk small{color:#8aa2bd;margin-left:auto}#conts .rk b{color:#ffd84a;font-weight:600}#conts .rk img.fl{margin-right:2px}
 #rank #gonehd{width:100%;margin-top:6px;padding:4px 8px;font-size:12px;text-align:left}#gonebody{max-height:30vh;overflow:auto;margin-top:4px}#rank .rk.gone{cursor:default;opacity:.7}
 .me{background:#17304a}
 #log{font-size:12px;color:#8aa2bd;max-height:96px;overflow:hidden;display:flex;flex-direction:column;gap:2px}
@@ -806,6 +807,7 @@ body.playing.art #bbar #bbuild select{width:auto}
 
 <div id="side">
   <div class="panel" id="allies" style="display:none"><h3>ALIADOS</h3><div id="allybody"></div></div>
+  <div class="panel" id="conts" style="display:none" title="Domine um continente inteiro (ilhas minúsculas não contam) para ganhar o prêmio; enquanto mantiver, ganha bônus a cada 2 min. Clique para focar."><h3>CONTINENTES</h3><div id="contbody"></div></div>
   <div class="panel" id="rank"><h3>NAÇÕES</h3><div id="rankbody"></div><button id="gonehd" class="alt" style="display:none"></button><div id="gonebody" style="display:none"></div></div>
 </div>
 
@@ -840,6 +842,7 @@ body.playing.art #bbar #bbuild select{width:auto}
     <button id="create" style="padding:12px;font-size:16px">Criar sala</button>
     <details id="madv"><summary><span>Opções avançadas</span><small id="madvsum"></small></summary>
     <div class="mopts">
+    <div class="opt"><label>RECOMPENSA POR CONTINENTE</label><div class="seg" id="contSeg"><button class="alt on" data-f="0">Desligada</button><button class="alt" data-f="1">Ligada (ouro ao dominar um continente)</button></div></div>
     <div class="opt"><label>NÉVOA DE GUERRA</label><div class="seg" id="fogSeg"><button class="alt on" data-f="0">Desligada</button><button class="alt" data-f="1">Ligada (tropas inimigas ocultas)</button></div></div>
     <div class="opt"><label>EVENTOS MUNDIAIS</label><div class="seg" id="evSeg"><button class="alt on" data-f="0">Desligados</button><button class="alt" data-f="1">Ligados (inverno, seca, crise, petróleo…)</button></div></div>
     <div class="opt"><label>BOTS</label><div class="seg" id="botSeg"><button class="alt on" data-b="1">Completar nações</button><button class="alt" data-b="0">Nações neutras</button></div></div>

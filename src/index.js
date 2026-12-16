@@ -177,6 +177,7 @@ export class Room extends DurableObject {
         sc: SCN[c.sc] ? String(c.sc) : '',
         style: 'pixels',
         fog: bo ? false : !!c.fog,
+        cont: !bo && !!c.cont,
         ev: !!c.ev, // eventos mundiais (PLANO-EVENTOS.md), desligados por padrão
         botsOnly: bo,
         diff: ['easy', 'med', 'hard'].includes(c.diff) ? c.diff : 'med',
@@ -376,6 +377,7 @@ export class Room extends DurableObject {
       tk: p.nat ? g.nations[p.nat].tech : null,
       ev: g.evs.e,
       techs: g.nations.map((n) => (n && n.tech ? [n.tech.m, n.tech.r, n.tech.a] : 0)),
+      ct: g.contList(),
     };
   }
   reportLobby(del, idle) {

@@ -40,7 +40,7 @@ import {eventsUI} from './evui.js';
 watchEmojis(); // emojis dos textos viram ícones de linha (depois dos botões acima, para não duplicar)
 
 import {SCN, SCN_LIST, scBan} from './scenarios.js';
-import {W, H, genWorld, fbm, fineNations, linkOk as _linkOk, seaLink, seaPath, seaPos, reach as _reach, wdx, pfOf, TER, fixPieces} from './world.js';
+import {W, H, CONTS, genWorld, fbm, fineNations, linkOk as _linkOk, seaLink, seaPath, seaPos, reach as _reach, wdx, pfOf, TER, fixPieces} from './world.js';
 let _star = null;
 const _cfl = new Map();
 function capFlag(id) {
@@ -1030,7 +1030,9 @@ function buildStatic() {
 /* ---------- modo Pixels: mapa em pixels finos (1/S de célula), partição exata sem vãos ----------
    Cada pixel pertence a exatamente uma província (voto ponderado das 4 células vizinhas) e a uma nação (idem, pelo dono exibido).
    Bordas = pixels cujo vizinho pertence a outra província/nação/mar; o que se vê é exatamente o que se clica. */
-let focusNat = 0;
+let focusNat = 0,
+  focusCont = -1; // foco num continente (quadro Continentes): o resto do mapa fica cinza
+const outF = (r) => (focusNat ? r.nat !== focusNat : focusCont >= 0 && r.cont !== focusCont);
 const C_FOC = 0xff36d7ff,
   C_FOCB = 0xff9aa6ad;
 const grayc = (c) => {
@@ -1334,7 +1336,7 @@ function pixColor(u, v) {
     const t = TERC[regions[r].ter];
     base = (0xff000000 | (t[2] << 16) | (t[1] << 8) | t[0]) >>> 0;
   } // mapa de terreno: cor pura do terreno (sem misturar com a cor do país nem escurecer)
-  if (focusNat && d && d !== focusNat) base = grayc(base);
+  if ((focusNat && d && d !== focusNat) || (focusCont >= 0 && d && r >= 0 && regions[r].cont !== focusCont)) base = grayc(base);
   else if (fogOn && d && r >= 0 && regions[r].fg) base = fogLit(base);
   if (focusNat && r >= 0 && d === focusNat && regions[r].stripe && ((u + v) & 3) < 2) base = darken(base, 0.68);
   let fE = false;
@@ -1599,8 +1601,10 @@ void main(){
   ivec2 fc=ivec2(gl_FragCoord.xy);ivec4 c=cf(fc);if(c.a==0){o=vec4(0.);return;}
   int r=c.r+c.g*256-1,d=c.b;vec4 ta=tab(uTA,r);
   vec3 base=texelFetch(uPal,ivec2(d,0),0).rgb;
-  bool grayed=uFocus>0&&d>0&&d!=uFocus;
-  if(uTerM&&d>0){base=uTer[int(ta.b*255.+.5)];if(grayed)base=gray(base);}
+  int tb=int(ta.b*255.+.5);
+  bool grayed=(uFocus>0&&d>0&&d!=uFocus)||(d>0&&tb>=128);
+  if(uTerM&&d>0){base=uTer[tb&127];}
+  if(grayed)base=gray(base);
   if(!grayed&&ta.g>.5)base=fogLit(base);
   int off=max(1,int(uDpr+.5));
   ivec2 dirs[4]=ivec2[4](ivec2(-1,0),ivec2(1,0),ivec2(0,-1),ivec2(0,1));
@@ -1814,7 +1818,7 @@ function glRender() {
       o = i * 4;
     A[o] = r.stripe ? 255 : 0;
     A[o + 1] = fogOn && r.fg ? 255 : 0;
-    A[o + 2] = r.ter | 0;
+    A[o + 2] = r.ter | 0 | (focusCont >= 0 && r.cont !== focusCont ? 128 : 0);
   }
   for (const [id, e] of glHlCur) {
     const o = id * 4;
@@ -2006,7 +2010,7 @@ function hiPaint(x0, y0, x1, y1) {
         const t = TERC[regions[r].ter];
         base = (0xff000000 | (t[2] << 16) | (t[1] << 8) | t[0]) >>> 0;
       }
-      if (focusNat && d && d !== focusNat) base = grayc(base);
+      if ((focusNat && d && d !== focusNat) || (focusCont >= 0 && d && r >= 0 && regions[r].cont !== focusCont)) base = grayc(base);
       else if (fogOn && d && r >= 0 && regions[r].fg) base = fogLit(base);
       let col = base,
         nat = false,
@@ -2048,7 +2052,7 @@ function hiStep(now) {
     return;
   }
   if (now - hiAt < 90) return;
-  const sig = [mapTheme, pixProv, cw, ch, S, gfx, focusNat].join();
+  const sig = [mapTheme, pixProv, cw, ch, S, gfx, focusNat, focusCont].join();
   if (hiRow < 0 || sig !== hiSig || hiNat !== natRGB || hiReg !== fReg) {
     hiSig = sig;
     hiNat = natRGB;
@@ -3646,7 +3650,7 @@ function drawWorld(now) {
   const px = 1 / cam.k,
     pulse = GOV.pulse ? 0.5 + 0.5 * Math.sin(now / 200) : 0.5;
   const hl = (r, fa, stroke, w) => {
-    if (focusNat && r.nat !== focusNat) {
+    if (outF(r)) {
       if (fa) fa = grayCss(fa);
       if (stroke) stroke = grayCss(stroke);
     }
@@ -4210,7 +4214,7 @@ function drawWorld(now) {
       ctx.fillStyle = CF;
       ctx.fill();
       ctx.lineWidth = hot ? 2 : 1.4;
-      ctx.strokeStyle = focusNat && r.nat !== focusNat ? '#9aa4ad' : r.nat === humanNat ? (atl ? '#b8860b' : '#ffd84a') : nations[r.nat].color;
+      ctx.strokeStyle = outF(r) ? '#9aa4ad' : r.nat === humanNat ? (atl ? '#b8860b' : '#ffd84a') : nations[r.nat].color;
       ctx.stroke();
       {
         const sp = numSprite(String(Math.floor(r.armies)), rb * 1.05, CT);
@@ -4233,7 +4237,7 @@ function drawWorld(now) {
         const ks = BLD.filter((b) => r[b[0]]),
           isz = rr * 0.95,
           fl = [r.cerco ? '⛓' : '', r.rebel ? '🔥' : r.reva ? '❗' : r.revw ? '⚠' : '', r.occ ? '🏴' : '', r.dam ? '💥' : ''].filter(Boolean),
-          gf = focusNat && r.nat !== focusNat;
+          gf = outF(r);
         // a fileira inteira de ícones (estados + construções) é uma imagem pronta, reaproveitada por todos os setores com o mesmo conjunto
         const o = stripSprite(fl, ks, isz, gf),
           sk = isz / o.S;
@@ -5271,6 +5275,8 @@ function handle(m) {
       startPlayUI();
       break;
     case 'snap': {
+      ctState = null;
+      if (m.ct) m.ct.forEach((e, k) => ctApply(k, e, true));
       for (const [i, nm] of m.nn || []) renameNat(i, nm);
       gt = m.gt;
       for (const e of m.regs) applyReg(e, true);
@@ -5428,6 +5434,9 @@ function handle(m) {
       }
       break;
     }
+    case 'ct':
+      ctApply(m.c, m);
+      break;
     case 'tc': {
       if (m.v) {
         dropProp('truce' + m.a);
@@ -6397,6 +6406,49 @@ function updSector() {
   bbTipRefresh();
 }
 const allyWarn = new Set();
+// recompensa por continente: estado vindo do servidor ({own, title, next} por continente) e quadro no painel lateral
+let ctState = null;
+function ctApply(k, e, quiet) {
+  if (!ctState) ctState = CONTS.map(() => ({own: [], title: [], next: 0}));
+  const old = ctState[k].own.join();
+  ctState[k] = {...e, at: performance.now()};
+  if (!quiet && old !== e.own.join() && humanNat) {
+    const mine = e.own.includes(humanNat),
+      was = old.split(',').map(Number).includes(humanNat);
+    if (mine) toast('🌍 Você domina <b>' + CONTS[k] + '</b>!', null, 'continente');
+    else if (was) toast('🌍 Você perdeu o domínio de <b>' + CONTS[k] + '</b>', null, 'continente');
+    else if (e.own.length) toast('🌍 <b>' + e.own.map((n) => nations[n].name).join(' + ') + '</b> domina ' + CONTS[k], null, 'continente');
+  }
+}
+function updConts() {
+  const box = $('#conts');
+  if (!cfg || !cfg.cont || !ctState) {
+    box.style.display = 'none';
+    return;
+  }
+  box.style.display = '';
+  const html = CONTS.map((nm, k) => {
+    const req = regions.filter((r) => r.cont === k && !r.tiny),
+      e = ctState[k],
+      my = humanNat ? req.filter((r) => r.nat === humanNat).length : 0,
+      who = e.own.length ? e.own.map((n) => flagImg(n)).join('') : '',
+      left = e.own.length ? Math.max(0, Math.ceil(e.next - (performance.now() - e.at) / 1000)) : 0,
+      st = e.own.length
+        ? e.own.includes(humanNat)
+          ? 'bônus em ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')
+          : ''
+        : humanNat
+          ? Math.round((my / Math.max(1, req.length)) * 100) + '%'
+          : '';
+    return `<div class="rk ct ${focusCont === k ? 'me' : ''}" data-c="${k}">${who}<span>${nm}</span><small>${st}</small><b title="Prêmio de domínio">${req.length * 30}</b></div>`;
+  }).join('');
+  const b = $('#contbody');
+  if (b._h !== html) {
+    b._h = html;
+    b.innerHTML = html;
+    b.querySelectorAll('.rk').forEach((d) => (d.onclick = () => (focusCont === +d.dataset.c ? setFocus(0) : setFocusCont(+d.dataset.c))));
+  }
+}
 // países extintos: os que já tiveram território nesta partida e não têm mais (o último a cair vem primeiro). Revolta pode trazer um de volta.
 let bornNats = new Set(),
   goneNats = [],
@@ -6426,6 +6478,7 @@ $('#gonehd').onclick = () => {
 };
 function updRank() {
   sampleHist();
+  updConts();
   updGone();
   renderPlayers();
   specUpd();
@@ -6572,8 +6625,22 @@ const tdlg = document.createElement('div');
 tdlg.id = 'tradeov';
 tdlg.className = 'overlay';
 document.body.appendChild(tdlg);
-function setFocus(id) {
+function setFocusCont(c) {
+  setFocus(0, c);
+  const L = regions.filter((r) => r.cont === c && !r.tiny);
+  if (!L.length) return;
+  const mx = L.map((r) => r.cx).sort((x, y) => x - y)[L.length >> 1];
+  let bx = null;
+  for (const r of L) {
+    if (Math.abs(wdx(mx, r.cx)) > W * 0.3) continue; // ignora o pedaço que dá a volta no mapa (Tchukotka, Aleutas)
+    const q = r.box;
+    bx = bx ? [Math.min(bx[0], q[0]), Math.min(bx[1], q[1]), Math.max(bx[2], q[2]), Math.max(bx[3], q[3])] : q.slice();
+  }
+  if (bx) focusBox(bx);
+}
+function setFocus(id, cont = -1) {
   focusNat = id | 0;
+  focusCont = focusNat ? -1 : cont;
   pixRow = 0;
   hiOk = false;
   hiRow = -1;
@@ -6585,8 +6652,8 @@ function setFocus(id) {
     b.onclick = () => setFocus(0);
     document.body.appendChild(b);
   }
-  if (focusNat && nations[focusNat]) {
-    b.innerHTML = '🎯 Foco: <b>' + chEsc(nations[focusNat].name) + '</b> <small>(clique ou Esc para sair)</small>';
+  if ((focusNat && nations[focusNat]) || focusCont >= 0) {
+    b.innerHTML = '🎯 Foco: <b>' + chEsc(focusNat ? nations[focusNat].name : CONTS[focusCont]) + '</b> <small>(clique ou Esc para sair)</small>';
     b.style.display = 'block';
   } else b.style.display = 'none';
 }
@@ -7133,6 +7200,7 @@ async function createRoom(pre) {
         bots: document.querySelector('#botSeg .on').dataset.b === '1',
         goal: +$('#goal').value,
         fog: document.querySelector('#fogSeg .on').dataset.f === '1',
+        cont: document.querySelector('#contSeg .on').dataset.f === '1',
         ev: document.querySelector('#evSeg .on').dataset.f === '1',
         botsOnly: document.querySelector('#modeSeg .on').dataset.m === '1',
         sandbox: document.querySelector('#modeSeg .on').dataset.m === '2',
@@ -7689,7 +7757,7 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (k === 'escape') {
-    if (focusNat) setFocus(0);
+    if (focusNat || focusCont >= 0) setFocus(0);
     mvReset();
     selReg = null;
     multi.clear();
@@ -7828,6 +7896,7 @@ document.querySelectorAll('#pcts button').forEach(
       syncPct();
     }),
 );
+document.querySelectorAll('#contSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#contSeg button').forEach((x) => x.classList.toggle('on', x === b))));
 document.querySelectorAll('#fogSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#fogSeg button').forEach((x) => x.classList.toggle('on', x === b))));
 document.querySelectorAll('#evSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#evSeg button').forEach((x) => x.classList.toggle('on', x === b))));
 document.querySelectorAll('#diffSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#diffSeg button').forEach((x) => x.classList.toggle('on', x === b))));
@@ -7872,6 +7941,7 @@ const advSum = () => {
   const on = (s) => $(s + ' .on');
   $('#madvsum').textContent = [
     on('#fogSeg').dataset.f === '1' ? 'Névoa ligada' : 'Sem névoa',
+    ...(on('#contSeg').dataset.f === '1' ? ['Recompensa por continente'] : []),
     on('#evSeg').dataset.f === '1' ? 'Com eventos' : 'Sem eventos',
     on('#botSeg').dataset.b === '1' ? 'Com bots' : 'Nações neutras',
     'Bots: ' + on('#diffSeg').textContent,
