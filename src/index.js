@@ -573,8 +573,11 @@ export class Room extends DurableObject {
         break;
       case 'build':
         if (this.phase === 'play' && n && !g.over) {
-          const r = R[m.r | 0];
-          if (r && r.nat === p.nat) g.build(r, m.b);
+          if (Array.isArray(m.rs)) g.buildMany(p.nat, m.rs.slice(0, 400), m.b);
+          else {
+            const r = R[m.r | 0];
+            if (r && r.nat === p.nat) g.build(r, m.b);
+          }
         }
         break;
       case 'chat': {
@@ -614,8 +617,11 @@ export class Room extends DurableObject {
         break;
       case 'recon':
         if (this.phase === 'play' && n && !g.over) {
-          const r = R[m.r | 0];
-          if (r && r.nat === p.nat) g.reconstruct(r);
+          if (Array.isArray(m.rs)) g.reconMany(p.nat, m.rs.slice(0, 400));
+          else {
+            const r = R[m.r | 0];
+            if (r && r.nat === p.nat) g.reconstruct(r);
+          }
         }
         break;
       case 'missile':
@@ -623,8 +629,11 @@ export class Room extends DurableObject {
         break;
       case 'recruit':
         if (this.phase === 'play' && n && !g.over) {
-          const r = R[m.r | 0];
-          if (r && r.nat === p.nat) g.recruit(r, m.n | 0);
+          if (Array.isArray(m.rs)) g.recruitMany(p.nat, m.rs.slice(0, 400), m.n | 0);
+          else {
+            const r = R[m.r | 0];
+            if (r && r.nat === p.nat) g.recruit(r, m.n | 0);
+          }
         }
         break;
       case 'prop':

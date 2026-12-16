@@ -121,7 +121,16 @@ const dist = (a, b) => Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy);
   t('recarga do silo', !g.launchMissile(a.nat, b.id));
   g.gt += MISS.cd + 1;
   g.step(30);
-  t('míssil destrói construções', !b.fort && !b.port && !b.rail);
+  t('míssil destrói construções, menos o trilho', !b.fort && !b.port && b.rail);
+  {
+    // conquista: o trilho do setor sobrevive e passa ao novo dono
+    const gc = mk({bots: false}),
+      [x, y] = pair(gc),
+      old = y.nat;
+    y.rail = y.fort = y.silo = true;
+    gc.conquer({nat: x.nat, n: 5, from: x.id}, y);
+    t('conquista não destrói o trilho (e destrói silo)', y.nat === x.nat && old !== x.nat && y.rail && !y.silo);
+  }
   // antiaéreo
   const ro = Math.random;
   Math.random = () => 0;
@@ -328,6 +337,39 @@ if (!QUICK)
     g0 = N3.gold;
   t('dano reduz produção', pm < 1);
   t('reconstruir custa ouro e restaura', g3.reconstruct(r3) && r3.dam === 0 && N3.gold === g0 - c && g3.prodMul(r3) === 1);
+  {
+    // seleção múltipla: lote de setores numa só mensagem
+    const gm = mk({bots: false, seed: 12}),
+      nat = gm.regions[5].nat,
+      mine = gm.regions.filter((r) => r.nat === nat).slice(0, 6),
+      Nm = gm.nations[nat],
+      ids = mine.map((r) => r.id);
+    Nm.gold = 100000;
+    const a0 = mine.map((r) => r.armies);
+    t('recrutar em lote: todos os setores recebem tropas', gm.recruitMany(nat, ids, 0) === mine.length && mine.every((r, i) => r.armies > a0[i]));
+    Nm.gold = 100000;
+    const b0 = mine.map((r) => r.armies);
+    gm.recruitMany(nat, ids, 50);
+    t(
+      'recrutar +50 em lote: cada setor recebe 50',
+      mine.every((r, i) => r.armies === b0[i] + 50),
+    );
+    Nm.gold = RECRUIT.gold * 120; // ouro para 120 tropas de 300 pedidas: divide igual, ninguém fica sem
+    const c0 = mine.map((r) => r.armies);
+    const nd = gm.recruitMany(nat, ids, 50);
+    t('recrutar em lote com pouco ouro divide entre todos', nd === mine.length && mine.every((r, i) => r.armies - c0[i] === 20));
+    t('recrutar em lote ignora setor de outro dono', gm.recruitMany(nat, [gm.regions.find((r) => r.nat !== nat).id], 10) === 0);
+    gm.damage(mine[1], DAMG.bomb);
+    gm.damage(mine[4], DAMG.bomb);
+    Nm.gold = 100000;
+    const gb = Nm.gold;
+    t('reconstruir em lote: só os danificados, com setor intacto na seleção', gm.reconMany(nat, ids) === 2 && mine[1].dam === 0 && mine[4].dam === 0 && Nm.gold < gb);
+    const g1 = Nm.gold;
+    t('reconstruir em lote sem nenhum danificado não gasta nada', gm.reconMany(nat, ids) === 0 && Nm.gold === g1);
+    Nm.gold = 100000;
+    const bt = gm.buildMany(nat, ids, 'rail');
+    t('construir em lote: todos que podem', bt === mine.length && mine.every((r) => r.rail));
+  }
   const g4 = mk({bots: false}),
     v = g4.regions.find((r) => r.adj.some((i) => g4.regions[i].nat === r.nat)),
     nb = g4.regions[v.adj.find((i) => g4.regions[i].nat === v.nat)];

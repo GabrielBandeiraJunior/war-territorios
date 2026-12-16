@@ -537,7 +537,7 @@ export class Game {
     r.temper = 0.6 + Math.random();
     r.armies = Math.max(1, b.n);
     r.acc = 0;
-    r.rail = false;
+    // o trilho nunca é destruído: sobrevive à conquista e passa ao novo dono
     r.silo = false;
     r.aa = false;
     r.radar = false;
@@ -645,6 +645,51 @@ export class Game {
     n.gold -= amt * u;
     r.armies += amt;
     return true;
+  }
+  // seleção múltipla: uma única mensagem para vários setores (o servidor limita 40 mensagens/s por jogador, então um lote por setor perdia setores)
+  manyRegs(nat, ids) {
+    const seen = new Set(),
+      out = [];
+    for (const i of ids || []) {
+      const r = this.regions[i | 0];
+      if (r && r.nat === nat && !seen.has(r.id)) {
+        seen.add(r.id);
+        out.push(r);
+      }
+    }
+    return out;
+  }
+  // recruta em todos os setores selecionados; se o ouro não cobre todos, cada um recebe a mesma fração do pedido (em vez do primeiro levar tudo)
+  recruitMany(nat, ids, want) {
+    const n = this.nations[nat];
+    if (!n || !n.alive || (this.settings.botsOnly && this.champ && nat !== this.champ)) return 0;
+    const rs = this.manyRegs(nat, ids).filter((r) => !r.rebel);
+    if (!rs.length) return 0;
+    const u = this.recGold(n),
+      avail = Math.floor(n.gold / u + 1e-9),
+      wants = rs.map((r) => (RECRUIT.opts.includes(want) ? want : this.recruitN(r))),
+      tot = wants.reduce((a, b) => a + b, 0),
+      f = tot > avail ? avail / tot : 1;
+    let done = 0;
+    rs.forEach((r, i) => {
+      const amt = Math.floor(wants[i] * f);
+      if (amt < 1 || amt * u > n.gold + 1e-9) return;
+      n.gold -= amt * u;
+      r.armies += amt;
+      done++;
+    });
+    return done;
+  }
+  buildMany(nat, ids, type) {
+    let done = 0;
+    for (const r of this.manyRegs(nat, ids)) if (this.build(r, type)) done++;
+    return done;
+  }
+  // reconstrói só os que estão danificados (os demais da seleção são ignorados) enquanto houver ouro
+  reconMany(nat, ids) {
+    let done = 0;
+    for (const r of this.manyRegs(nat, ids)) if (this.reconstruct(r)) done++;
+    return done;
   }
   /* ----- mísseis: silo lança (alcance MISS.R), antiaéreo do alvo/aliados (alcance MISS.AAR) abate ----- */
   siloReady(a) {
@@ -771,8 +816,8 @@ export class Game {
       this.emit([ms.nat, ms.def], {t: 'lg', x: '🛡 Antiaéreo de ' + this.nations[ms.def].name + ' abateu um míssil de ' + this.nations[ms.nat].name});
       return;
     }
-    const had = r.rail || r.fort || r.port || r.silo || r.aa || r.radar || r.air || r.fab || r.uni;
-    r.rail = r.fort = r.port = r.silo = r.aa = r.radar = r.air = r.fab = r.uni = false;
+    const had = r.fort || r.port || r.silo || r.aa || r.radar || r.air || r.fab || r.uni;
+    r.fort = r.port = r.silo = r.aa = r.radar = r.air = r.fab = r.uni = false; // o trilho não é destruído por míssil
     this.damage(r, DAMG.missile);
     this.refugees(r, REF.missile);
     if (had) this.emit([ms.nat, ms.def], {t: 'lg', x: '💥 Míssil de ' + this.nations[ms.nat].name + ' destruiu as construções de ' + this.nations[ms.def].name});

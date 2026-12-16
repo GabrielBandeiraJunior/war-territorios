@@ -4890,30 +4890,48 @@ const sendTroops = (a, b, p) => {
   sfx('send');
   return send({t: 'send', from: a.id, to: b.id, p});
 };
+// seleção múltipla: uma mensagem por lote de setores (o servidor aceita só 40 mensagens/s e 1500 caracteres por mensagem)
+const sendMany = (t, ids, extra) => {
+  for (let i = 0; i < ids.length; i += 150) send({t, rs: ids.slice(i, i + 150), ...extra});
+};
 const build = (r, type) => {
   const L = selAll();
   if (L.length > 1) {
-    let n = 0;
     // só os setores que podem receber a construção (sem revolta, sem ela já feita, porto só no litoral); os outros são ignorados
-    for (const x of L) {
-      if (x.rebel || x[type] || (type === 'port' && !x.coastal)) continue;
-      send({t: 'build', r: x.id, b: type});
-      n++;
-    }
-    toast(n ? 'Construindo em ' + n + ' de ' + L.length + ' setores selecionados' : 'Nenhum dos setores selecionados pode receber isso');
+    const ok = L.filter((x) => !x.rebel && !x[type] && !(type === 'port' && !x.coastal));
+    if (ok.length)
+      sendMany(
+        'build',
+        ok.map((x) => x.id),
+        {b: type},
+      );
+    toast(ok.length ? 'Construindo em ' + ok.length + ' de ' + L.length + ' setores selecionados' : 'Nenhum dos setores selecionados pode receber isso');
   } else send({t: 'build', r: r.id, b: type});
 };
 // reconstrói os setores danificados da seleção (ou só o indicado, sem seleção múltipla)
 const reconAll = (r) => {
-  const S = selAll(),
-    L = S.filter((x) => x.dam > 0.03);
-  const T = S.length > 1 ? L : [r]; // seleção múltipla: só os danificados (os demais não são reconstruídos)
-  for (const x of T) send({t: 'recon', r: x.id});
-  if (S.length > 1) toast(T.length ? 'Reconstruindo ' + T.length + ' de ' + S.length + ' setores selecionados' : 'Nenhum setor selecionado precisa de reconstrução');
+  const S = selAll();
+  if (S.length > 1) {
+    // manda a seleção inteira: o servidor reconstrói só os danificados e ignora os demais
+    const dm = S.filter((x) => x.dam > 0.03).length;
+    sendMany(
+      'recon',
+      S.map((x) => x.id),
+    );
+    toast(dm ? 'Reconstruindo ' + dm + ' de ' + S.length + ' setores selecionados' : 'Nenhum setor selecionado precisa de reconstrução');
+  } else send({t: 'recon', r: r.id});
 };
 const recruit = (r) => {
   const L = selAll();
-  for (const x of L.length > 1 ? L.filter((y) => !y.rebel) : [r]) send({t: 'recruit', r: x.id, n: recSel});
+  if (L.length > 1) {
+    const ok = L.filter((y) => !y.rebel);
+    sendMany(
+      'recruit',
+      ok.map((x) => x.id),
+      {n: recSel},
+    );
+    toast('Recrutando em ' + ok.length + ' setores selecionados');
+  } else send({t: 'recruit', r: r.id, n: recSel});
   sfx('notify');
 };
 function showOverlay(id) {
