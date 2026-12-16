@@ -1,5 +1,5 @@
 // Testes automáticos do servidor/jogo: npm test
-import {Game, COST, MISS, AIR, RECRUIT, OCC, TECH, PACT, DAMG, EXT} from '../src/game.js';
+import {Game, COST, MISS, AIR, RECRUIT, OCC, TECH, PACT, DAMG, CONT, EXT} from '../src/game.js';
 import {genWorld, wdx, TER, linkOk, seaPath} from '../public/world.js';
 // --quick: pula as simulações longas de bots (o resto roda igual); as longas usam sorteio com semente fixa (resultado repetível)
 const QUICK = process.argv.includes('--quick'),
@@ -620,6 +620,92 @@ if (!QUICK)
     const off = mk({bots: false});
     t('extinção: desligada não muda nada', off.ex === null && off.dump().ex === undefined);
   }
+  // recompensa por continente
+  {
+    const g = mk({bots: false, wl: 3, cont: true}),
+      R = g.regions,
+      k = 1,
+      req = g.ctReq[k],
+      a = R[req[0]].nat,
+      A = g.nations[a],
+      init = g.ct[k].init[a] || 0,
+      others = g.nations.filter((n) => n && n.alive && n.id !== a),
+      take = (n) => {
+        for (const id of req) if (R[id].nat !== n) g.setOwner(R[id], n);
+      };
+    t('continente: todo setor tem continente e as ilhas minúsculas ficam de fora', R.every((r) => r.cont !== undefined) && req.every((id) => !R[id].tiny) && R.some((r) => r.tiny));
+    take(a);
+    A.gold = 0;
+    g.gt = 100;
+    g.contStep();
+    t('continente: prêmio na hora, sem metade dos setores iniciais', A.gold === CONT.prize * (req.length - Math.floor(init / 2)) && g.ct[k].own.join() === String(a));
+    A.gold = 0;
+    g.gt += CONT.tick + 1;
+    g.contStep();
+    t('continente: bônus periódico só em ouro', A.gold === CONT.per * req.length);
+    g.setOwner(R[req[3]], others[0].id);
+    g.contStep();
+    const lost = !g.ct[k].own.length;
+    A.gold = 0;
+    g.setOwner(R[req[3]], a);
+    g.contStep();
+    t('continente: quem tem o título não recebe o prêmio de novo', lost && A.gold === 0 && g.ct[k].own.length === 1);
+    g.setOwner(
+      R.find((r) => r.cont !== k && r.nat !== a),
+      a,
+    ); // a nação precisa continuar viva fora do continente
+    const B = others[1];
+    take(B.id);
+    B.gold = 0;
+    g.contStep();
+    const paidB = B.gold > 0;
+    take(a);
+    A.gold = 0;
+    g.contStep();
+    t('continente: o título muda quando outra nação domina, e retomar volta a pagar', paidB && A.gold > 0);
+    const tr = R[req[5]];
+    g.setOwner(tr, others[2].id);
+    g.contStep();
+    g.setOwner(tr, a);
+    tr.trT = g.gt;
+    g.contStep();
+    const blocked = !g.ct[k].own.length;
+    g.gt += CONT.trade + 1;
+    g.contStep();
+    t('continente: setor recebido por troca só conta depois de 5 min', blocked && g.ct[k].own.length === 1);
+    const g2 = mk({bots: false, wl: 3, cont: true});
+    g2.load(JSON.parse(JSON.stringify(g.dump())));
+    t('continente: título e domínio sobrevivem a salvar e carregar', g2.ct[k].title.join() === g.ct[k].title.join() && g2.ct[k].own.join() === g.ct[k].own.join());
+    const gA = mk({bots: false, wl: 3, cont: true}),
+      rq = gA.ctReq[k],
+      [p, q] = gA.nations.filter((n) => n && n.alive).slice(0, 2);
+    rq.forEach((id, i) => gA.regions[id].nat !== (i % 10 ? p.id : q.id) && gA.setOwner(gA.regions[id], i % 10 ? p.id : q.id));
+    gA.ally(p.id, q.id);
+    gA.gt += 10;
+    gA.contStep();
+    const young = !gA.ct[k].own.length;
+    gA.gt += CONT.ally;
+    p.gold = q.gold = 0;
+    gA.contStep();
+    t('continente: aliados dividem o prêmio pela porcentagem (aliança com 60 s)', young && p.gold > q.gold * 5 && q.gold > 0);
+    t('continente: desligado não muda nada', mk({bots: false, wl: 3}).ct === null);
+  }
+  // bots: campanha no continente-alvo
+  {
+    const g = mk({bots: true, wl: 3, cont: true}),
+      k = 1,
+      req = g.ctReq[k],
+      n = g.nations[g.regions[req[0]].nat];
+    for (const id of req.slice(0, Math.floor(req.length / 2))) if (g.regions[id].nat !== n.id) g.setOwner(g.regions[id], n.id);
+    g.contStep();
+    const goal = n.ctGoal;
+    n.gold = 100000;
+    const acted = g.aiCont(n);
+    t('continente: bot escolhe o alvo e gasta ouro para avançar nele', goal === k && acted && (n.gold < 100000 || g.battles.length + g.marches.length > 0));
+    for (const id of req) if (g.regions[id].nat !== n.id) g.setOwner(g.regions[id], n.id);
+    g.contStep();
+    t('continente: depois de completar, o bot passa a outro alvo', n.ctGoal !== k);
+  }
   // bots: aliança só no difícil
   {
     const ok2 = (d) => {
@@ -636,6 +722,69 @@ if (!QUICK)
     t('bots: não aceitam aliança no fácil/médio', ok2('easy') === 0 && ok2('med') === 0);
     t('bots: aceitam aliança no difícil', ok2('hard') > 0);
   }
+}
+// eventos mundiais (opção "ev")
+{
+  const run = (g, to) => {
+    while (g.gt < to && !g.over) g.step(0.25);
+  };
+  const off = mk({bots: false});
+  run(off, 700);
+  t('eventos: desligados, nada acontece', off.evs.e === null && !off.ev.some((m) => m.t === 'ev'));
+  const g = mk({bots: false, ev: true});
+  const ro = Math.random;
+  let used = 0;
+  Math.random = () => (used++, ro());
+  g.evTick(0);
+  g.gt = 270.1;
+  g.evTick(270);
+  Math.random = ro;
+  const first = g.evs.e;
+  t('eventos: não usam Math.random', used === 0);
+  t('eventos: 1º anunciado 30 s antes dos 5 min', first && first.t0 === 300 && first.t1 - first.t0 >= 90 && first.t1 - first.t0 <= 150 && !g.evOn());
+  g.gt = 300;
+  t('eventos: começa aos 5 min', !!g.evOn());
+  g.gt = first.t1;
+  g.evTick(first.t1 - 0.25);
+  t('eventos: termina e marca o próximo entre 4 e 6 min depois', g.evs.e === null && g.evs.nx - first.t0 >= 240 && g.evs.nx - first.t0 <= 360);
+  const n = g.nations[1],
+    r = n.secs[0],
+    base = {rec: g.recGold(n), inc: g.income(n)};
+  const all = g.regions.map((x) => x.id);
+  const force = (k) => {
+    g.evForce(k);
+    g.evs.e.ids = g.evs.e.ids ? all : null;
+    delete g.evs.e.set;
+  };
+  const near = (a, b) => Math.abs(a - b) < 1e-6;
+  force('winter');
+  t('inverno: só as tropas caem 25%', near(g.evMul(r, 'army'), 0.75) && g.evMul(r, 'gold') === 1);
+  g.evs.e = null;
+  g.evForce('drought');
+  const dry = g.regions[g.evs.e.ids[0]],
+    wet = g.regions.find((x) => !g.evs.e.ids.includes(x.id));
+  t('seca: ouro e tropas -30% só na região', near(g.evMul(dry, 'gold'), 0.7) && near(g.evMul(dry, 'army'), 0.7) && g.evMul(wet, 'gold') === 1);
+  g.evs.e = null;
+  force('crisis');
+  t('crise: ouro -30% no mundo', near(g.income(n), base.inc * 0.7) && g.evMul(r, 'army') === 1);
+  g.evs.e = null;
+  force('arms');
+  t('corrida armamentista: recrutar 30% mais barato', near(g.recGold(n), base.rec * 0.7));
+  g.evs.e = null;
+  g.evForce('oil');
+  const o = g.regions[g.evs.e.ids[0]],
+    on = g.nations[o.nat],
+    with_ = g.income(on);
+  const ids = g.evs.e.ids;
+  t('petróleo: de 3 a 5 setores', ids.length >= 3 && ids.length <= 5);
+  t('petróleo: bots dão peso extra', g.evBot(o) > 0);
+  t('petróleo: visível com névoa', g.visFor(1)[o.id] === 1);
+  const d = JSON.parse(JSON.stringify(g.dump()));
+  const h = mk({bots: false, ev: true});
+  h.load(d);
+  t('eventos: salvar e carregar mantém o evento', h.evOn() && h.evOn().k === 'oil' && h.evOil(h.regions[o.id]) === 2);
+  g.evs.e = null;
+  t('petróleo: rende ouro extra', with_ > g.income(on) + 1.5 * ids.filter((i) => g.regions[i].nat === on.id).length);
 }
 console.log((bad ? `\n${bad} falha(s), ${ok} ok` : `✔ ${ok} testes passaram`) + (QUICK ? ' (rápido)' : '') + ' em ' + ((Date.now() - T0) / 1000).toFixed(0) + 's');
 process.exit(bad ? 1 : 0);

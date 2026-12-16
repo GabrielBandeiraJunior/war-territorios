@@ -178,6 +178,8 @@ export class Room extends DurableObject {
         style: 'pixels',
         fog: bo ? false : !!c.fog,
         ext: !!c.ext,
+        cont: !bo && !!c.cont,
+        ev: !!c.ev, // eventos mundiais (PLANO-EVENTOS.md), desligados por padrão
         botsOnly: bo,
         diff: ['easy', 'med', 'hard'].includes(c.diff) ? c.diff : 'med',
         wl: 3,
@@ -374,7 +376,9 @@ export class Room extends DurableObject {
       pp: g.regions.map((r) => Math.round(r.pop * 100)),
       rp: p.nat ? Math.floor(g.nations[p.nat].rp || 0) : 0,
       tk: p.nat ? g.nations[p.nat].tech : null,
+      ev: g.evs.e,
       techs: g.nations.map((n) => (n && n.tech ? [n.tech.m, n.tech.r, n.tech.a] : 0)),
+      ct: g.contList(),
     };
   }
   reportLobby(del, idle) {
@@ -504,6 +508,9 @@ export class Room extends DurableObject {
               break;
             case 'inf':
               sb.inf = v;
+              break;
+            case 'ev':
+              ok = g.evForce(String(m.v0 || ''));
               break;
             case 'spd':
               sb.spd = [1, 2, 4, 8].includes(m.v | 0) ? m.v | 0 : 1;
