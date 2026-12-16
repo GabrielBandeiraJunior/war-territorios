@@ -186,6 +186,16 @@ export class Room extends DurableObject {
       this.reportLobby();
       return json({ok: 1});
     }
+    if (u.pathname === '/close') {
+      // encerrar de vez uma sala vazia (ninguém conectado): qualquer um pode limpar a lista, mas nunca derruba quem está jogando
+      if (this.connected() > 0) return json({ok: false, reason: 'ocupada'}, 409);
+      if (this.cfg) this.shutdown();
+      else
+        try {
+          this.ctx.storage.delete('room');
+        } catch {}
+      return json({ok: true});
+    }
     if (u.pathname === '/check') {
       if (!this.cfg) return json({ok: false, reason: 'room'}, 404);
       const bad = this.badName(clean(u.searchParams.get('name'), 16), clean(u.searchParams.get('tok'), 64));
@@ -868,6 +878,13 @@ export default {
       const stub = env.ROOM.get(env.ROOM.idFromName(id));
       await stub.fetch('https://room/init', {method: 'POST', body: JSON.stringify({...c, id})});
       return json({id});
+    }
+    if (u.pathname === '/api/room/close' && req.method === 'POST') {
+      const id = u.searchParams.get('id') || '';
+      if (!/^[a-z0-9]{3,12}$/.test(id) || req.headers.get('x-war') !== '1') return json({ok: false}, 400);
+      const r = await env.ROOM.get(env.ROOM.idFromName(id)).fetch('https://room/close', {method: 'POST'});
+      if (r.ok) await env.LOBBY.get(env.LOBBY.idFromName('main')).fetch('https://lobby/update', {method: 'POST', body: JSON.stringify({id, del: 1})});
+      return json({ok: r.ok}, r.ok ? 200 : r.status);
     }
     const ck = u.pathname.match(/^\/api\/check\/([a-z0-9]{3,12})$/);
     if (ck) return env.ROOM.get(env.ROOM.idFromName(ck[1])).fetch('https://room/check' + u.search);

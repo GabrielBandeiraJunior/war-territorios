@@ -6564,7 +6564,7 @@ function renderRooms() {
         bots = r.botsOnly ? 'só bots' : r.bots ? 'sim' : 'não',
         df = r.bots || r.botsOnly ? DIFFN[r.diff] || 'Médio' : '—';
       const host = r.url ? chEsc(r.host || 'rede local') : r.host ? chEsc(r.host) + ' (este PC)' : 'Servidor online';
-      return `<div class="room"><div class="tt"><b>${chEsc(r.name)}</b><small>${chEsc(r.id)} · ${ph} · meta ${r.goal | 0}%${r.sc && SCN[r.sc] ? ' · 📜 ' + chEsc(SCN[r.sc].short) : ''}${verTag(r)}</small></div><div data-l="Jogadores">${r.players}/${r.max}</div><div data-l="Dificuldade">${df}</div><div data-l="Bots">${bots}</div><div data-l="Névoa">${r.fog ? 'ligada' : 'desligada'}</div><div data-l="Dispositivo" class="${r.url ? 'lan' : ''}" title="${host}">${r.url ? '🖥 ' : '☁ '}${host}</div><div class="rb">${canClose && !r.url ? `<button class="alt" data-x="${chEsc(r.id)}" title="Fechar esta sala (desconecta todos)">Fechar</button>` : ''}<button data-j="${chEsc(r.id)}"${r.url ? ` data-u="${chEsc(r.url)}"` : ''}>Entrar</button><button class="alt" data-s="${chEsc(r.id)}"${r.url ? ` data-u="${chEsc(r.url)}"` : ''} title="Assistir sem jogar">Espectar</button></div></div>`;
+      return `<div class="room"><div class="tt"><b>${chEsc(r.name)}</b><small>${chEsc(r.id)} · ${ph} · meta ${r.goal | 0}%${r.sc && SCN[r.sc] ? ' · 📜 ' + chEsc(SCN[r.sc].short) : ''}${verTag(r)}</small></div><div data-l="Jogadores">${r.players}/${r.max}</div><div data-l="Dificuldade">${df}</div><div data-l="Bots">${bots}</div><div data-l="Névoa">${r.fog ? 'ligada' : 'desligada'}</div><div data-l="Dispositivo" class="${r.url ? 'lan' : ''}" title="${host}">${r.url ? '🖥 ' : '☁ '}${host}</div><div class="rb">${(canClose || r.players === 0) && !r.url ? `<button class="alt" data-x="${chEsc(r.id)}" title="${r.players === 0 ? 'Encerrar de vez esta sala vazia' : 'Fechar esta sala (desconecta todos)'}">${r.players === 0 ? 'Encerrar' : 'Fechar'}</button>` : ''}<button data-j="${chEsc(r.id)}"${r.url ? ` data-u="${chEsc(r.url)}"` : ''}>Entrar</button><button class="alt" data-s="${chEsc(r.id)}"${r.url ? ` data-u="${chEsc(r.url)}"` : ''} title="Assistir sem jogar">Espectar</button></div></div>`;
     };
     $('#rooms').innerHTML = l.length
       ? '<div class="rhead"><div>Sala</div><div>Jogadores</div><div>Bots: nível</div><div>Bots</div><div>Névoa</div><div>Dispositivo</div><div></div></div>' + l.map(row).join('')
@@ -6586,7 +6586,9 @@ function renderRooms() {
                 chEsc(x.nat || '') +
                 ' · meta ' +
                 (x.goal | 0) +
-                '%</small></div><div></div><div></div><div></div><div></div><div></div><div><button data-sv="' +
+                '%</small></div><div></div><div></div><div></div><div></div><div></div><div><button class="alt" data-sx="' +
+                chEsc(x.id) +
+                '" title="Esquecer esta partida neste aparelho">Remover</button> <button data-sv="' +
                 chEsc(x.id) +
                 '">Voltar</button></div></div>',
             )
@@ -6606,13 +6608,22 @@ function renderRooms() {
       .forEach(
         (b) =>
           (b.onclick = async () => {
-            if (!confirm('Fechar esta sala? Todos os jogadores serão desconectados e a partida se perde.')) return;
+            if (!confirm('Encerrar esta sala de vez? Quem estiver nela será desconectado e a partida se perde.')) return;
             let ok = false;
             try {
               ok = (await fetch('/api/room/close?id=' + encodeURIComponent(b.dataset.x), {method: 'POST', headers: {'x-war': '1'}})).ok;
             } catch {}
             if (!ok) toast('Não foi possível fechar esta sala (talvez ela rode em uma versão antiga do servidor: reinicie o WAR-Servidor).');
             saveDrop(b.dataset.x);
+            refreshRooms();
+          }),
+      );
+    $('#rooms')
+      .querySelectorAll('[data-sx]')
+      .forEach(
+        (b) =>
+          (b.onclick = () => {
+            saveDrop(b.dataset.sx);
             refreshRooms();
           }),
       );
