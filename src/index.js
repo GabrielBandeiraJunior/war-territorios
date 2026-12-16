@@ -179,8 +179,8 @@ export class Room extends DurableObject {
         fog: bo ? false : !!c.fog,
         botsOnly: bo,
         diff: ['easy', 'med', 'hard'].includes(c.diff) ? c.diff : 'med',
-        wl: 2,
-      }; // wl: layout do mapa (2 = Rússia por sujeito federal); salas sem wl usam o layout antigo
+        wl: 3,
+      }; // wl: layout do mapa (3 = setores cortados por água ficam separados); salas sem wl usam o layout antigo
       this.newGame();
       this.save();
       this.reportLobby();

@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.27.0","d":"2026-12-16","t":"Setores cortados por água estreita viram setores separados (Mármara, Maracaibo, Delmarva, Hainan); travessia só por mar, saindo de um porto; Naquichevão é setor próprio; mapa desenha mais leve"},
 {"v":"1.26.2","d":"2026-12-16","t":"Setor sem nome ganha nome (Russia ilhas)"},
 {"v":"1.26.1","d":"2026-12-16","t":"Missil volta a destruir trilho; selecao em quadrado funciona com zoom afastado"},
 {"v":"1.26.0","d":"2026-12-16","t":"Recrutar/construir/reconstruir em lote na selecao multipla; trilho nunca e destruido"},

@@ -220,19 +220,35 @@ function path(n) {
   return p;
 }
 // desenha o ícone do emoji centrado em (x,y), com contorno escuro para aparecer sobre qualquer país
+// imagem pronta de cada ícone (por tamanho arredondado): desenhar o traço duplo a cada quadro em cada setor era caro com o mapa cheio
+const spr = new Map();
+const EM = 3; // margem (em unidades de 24) para o contorno escuro não ser cortado
+function sprite(e, m, size, color) {
+  const r = Math.max(8, Math.round(size / 4) * 4),
+    key = e + '|' + r + '|' + (m[1] || color);
+  let c = spr.get(key);
+  if (c) return c;
+  const px = Math.ceil(((r * (24 + 2 * EM)) / 24) * 2);
+  c = document.createElement('canvas');
+  c.width = c.height = px;
+  const g = c.getContext('2d'),
+    p = path(m[0]);
+  g.scale(px / (24 + 2 * EM), px / (24 + 2 * EM));
+  g.translate(EM, EM);
+  g.lineCap = g.lineJoin = 'round';
+  g.strokeStyle = 'rgba(0,0,0,.75)';
+  g.lineWidth = 4.5;
+  g.stroke(p);
+  g.strokeStyle = m[1] || color;
+  g.lineWidth = 2;
+  g.stroke(p);
+  spr.set(key, c);
+  return c;
+}
 export function drawEmoji(ctx, e, x, y, size, color = '#fff') {
   const m = MAP[e];
   if (!m) return;
-  const p = path(m[0]);
-  ctx.save();
-  ctx.translate(x - size / 2, y - size / 2);
-  ctx.scale(size / 24, size / 24);
-  ctx.lineCap = ctx.lineJoin = 'round';
-  ctx.strokeStyle = 'rgba(0,0,0,.75)';
-  ctx.lineWidth = 4.5;
-  ctx.stroke(p);
-  ctx.strokeStyle = m[1] || color;
-  ctx.lineWidth = 2;
-  ctx.stroke(p);
-  ctx.restore();
+  const k = size / 24,
+    w = (24 + 2 * EM) * k;
+  ctx.drawImage(sprite(e, m, size, color), x - size / 2 - EM * k, y - size / 2 - EM * k, w, w);
 }

@@ -1,6 +1,6 @@
 // Testes automáticos do servidor/jogo: npm test
 import {Game, COST, MISS, AIR, RECRUIT, OCC, TECH, PACT, DAMG} from '../src/game.js';
-import {genWorld, wdx, TER} from '../public/world.js';
+import {genWorld, wdx, TER, linkOk, seaPath} from '../public/world.js';
 // --quick: pula as simulações longas de bots (o resto roda igual); as longas usam sorteio com semente fixa (resultado repetível)
 const QUICK = process.argv.includes('--quick'),
   T0 = Date.now();
@@ -55,6 +55,22 @@ const dist = (a, b) => Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy);
       if (o !== r.nat && w.nations[o].color === w.nations[r.nat].color) par++;
     }
   t('vizinhos com cores diferentes', par === 0);
+}
+// setores partidos pela água (layout 3)
+{
+  const w = genWorld(5),
+    R = w.regions,
+    a = R.find((r) => r.name === 'Balikesir'),
+    b = R.find((r) => r.name === 'Trácia');
+  t('estreito: Balikesir e Trácia são setores separados', a && b && a.nat === b.nat && !a.adj.includes(b.id));
+  t('estreito: só atravessa saindo de um porto', !linkOk(R, a, b) && ((a.port = true), linkOk(R, a, b)));
+  const nx = R.find((r) => r.name === 'Naquichevão');
+  t('exclave: Naquichevão é setor próprio', nx && !nx.adj.some((i) => R[i].name === 'Tərtər'));
+  t(
+    'estreito: toda travessia tem rota',
+    R.every((r) => (r.strait || []).every((s) => seaPath(R, r, R[s.to]))),
+  );
+  t('sem a divisão (layout 2) o setor é um só', !genWorld(5, 2).regions.some((r) => r.name === 'Trácia'));
 }
 // construções, recrutar
 {

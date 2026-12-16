@@ -193,17 +193,35 @@ export function iconSprite(name, px) {
   cache.set(key, c);
   return c;
 }
+// ícone já com a sombra desenhada (o desfoque de sombra do canvas é caro a cada quadro; aqui ele é feito uma vez só)
+const shCache = new Map();
+function shadowSprite(name, px) {
+  const r = Math.max(16, Math.round(px / 8) * 8),
+    key = name + r;
+  let o = shCache.get(key);
+  if (o) return o;
+  const s = iconSprite(name, px),
+    pad = Math.ceil(r * 0.7),
+    c = document.createElement('canvas');
+  c.width = c.height = r * 2 + pad * 2;
+  const g = c.getContext('2d');
+  g.shadowColor = 'rgba(0,0,0,.55)';
+  g.shadowBlur = r * 0.28;
+  g.shadowOffsetY = r * 0.12;
+  g.drawImage(s, pad, pad);
+  o = {c, r, pad};
+  shCache.set(key, o);
+  return o;
+}
 export function drawIcon(ctx, name, x, y, px, ang = 0, shadow = true) {
-  const s = iconSprite(name, px);
   ctx.save();
   ctx.translate(x, y);
   if (ang) ctx.rotate(ang);
   if (shadow) {
-    ctx.shadowColor = 'rgba(0,0,0,.55)';
-    ctx.shadowBlur = px * 0.14;
-    ctx.shadowOffsetY = px * 0.06;
-  }
-  ctx.drawImage(s, -px / 2, -px / 2, px, px);
+    const o = shadowSprite(name, px),
+      w = ((o.r * 2 + o.pad * 2) * px) / (o.r * 2);
+    ctx.drawImage(o.c, -w / 2, -w / 2, w, w);
+  } else ctx.drawImage(iconSprite(name, px), -px / 2, -px / 2, px, px);
   ctx.restore();
 }
 // <img> pronto para usar dentro de textos HTML (legendas, painéis)

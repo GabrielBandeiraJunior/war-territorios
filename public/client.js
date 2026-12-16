@@ -38,7 +38,7 @@ import {watchEmojis, drawEmoji} from './emoji.js';
 watchEmojis(); // emojis dos textos viram ícones de linha (depois dos botões acima, para não duplicar)
 
 import {SCN, SCN_LIST, scBan} from './scenarios.js';
-import {W, H, genWorld, fbm, fineNations, linkOk as _linkOk, seaLink, seaPath, seaPos, reach as _reach, wdx, pfOf, TER} from './world.js';
+import {W, H, genWorld, fbm, fineNations, linkOk as _linkOk, seaLink, seaPath, seaPos, reach as _reach, wdx, pfOf, TER, fixPieces} from './world.js';
 let _star = null;
 const _cfl = new Map();
 function capFlag(id) {
@@ -1216,7 +1216,16 @@ const vIds = [0, 0, 0, 0],
   vWs = [0, 0, 0, 0];
 let vr = -1,
   vd = 0;
+const pixFix = new Map(); // pixel fino -> setor, onde o voto cairia no pedaço do outro lado da água (setores partidos, ver fixPieces)
 function votePix(u, v) {
+  if (pixFix.size) {
+    const s = pixFix.get(v * FW + u);
+    if (s !== undefined) {
+      vr = s;
+      vd = disp[regions[s].cells[0]];
+      return;
+    }
+  }
   const fn = fNat[v * FW + u],
     cx = (u + 0.5) / S - 0.5,
     cy = (v + 0.5) / S - 0.5,
@@ -1373,6 +1382,7 @@ function paintPix(u0, v0, u1, v1) {
 function buildPix() {
   fReg = new Int16Array(NF).fill(-1);
   fDisp = new Int16Array(NF);
+  pixFix.clear();
   for (let v = 0; v < FH; v++)
     for (let u = 0; u < FW; u++) {
       const p = v * FW + u;
@@ -1387,6 +1397,11 @@ function buildPix() {
         fDisp[p] = vd;
       }
     }
+  for (const [p, s] of fixPieces(fReg, FW, regions)) {
+    pixFix.set(p, s);
+    fReg[p] = s;
+    fDisp[p] = disp[regions[s].cells[0]];
+  }
   natRGB = nations.map((n) => (n ? packColor(n.color) : 0));
   fineC = document.createElement('canvas');
   fineC.width = FW;
@@ -3128,9 +3143,11 @@ function drawAlerts(now, k) {
   ctx.globalAlpha = 1;
 }
 // frentes de batalha, rotas animadas, cicatrizes de explosão (espaço do mundo)
+const FIGHT_MAX = 40;
 function drawWorld2(now, hl, px, k) {
   if (phase !== 'play' && phase !== 'over') return;
   const pulse = 0.5 + 0.5 * Math.sin(now / 230);
+  const fl = [];
   for (const [id, t] of fightAt) {
     const age = now - t;
     if (age > 26000) {
@@ -3140,7 +3157,12 @@ function drawWorld2(now, hl, px, k) {
     if (!GOV.fronts && viewMode !== 'war') continue;
     const r = regions[id];
     if (!visible(r)) continue;
-    const f = 1 - age / 26000,
+    fl.push([r, age]);
+  }
+  if (fl.length > FIGHT_MAX) fl.sort((a, b) => a[1] - b[1]); // com muitas lutas ao mesmo tempo, só as 40 mais recentes ganham destaque (cada uma é um contorno inteiro do setor)
+  for (let i = 0; i < fl.length && i < FIGHT_MAX; i++) {
+    const [r, age] = fl[i],
+      f = 1 - age / 26000,
       col = nations[r.nat] ? nations[r.nat].color : '#f55';
     hl(r, `rgba(255,${(90 + 60 * pulse) | 0},40,${(0.07 + 0.1 * pulse) * f})`, col, 1.4 + 2.6 * f * pulse);
   }
@@ -3497,6 +3519,35 @@ function rateFill(g) {
   const a = Math.min(0.62, (Math.abs(g) / 0.45) * 0.62);
   if (a < 0.04) return null;
   return g > 0 ? `rgba(60,220,110,${a})` : `rgba(255,70,60,${a})`;
+}
+// fileira de ícones de um setor (estados + construções) já desenhada: setores com o mesmo conjunto e tamanho dividem a mesma imagem
+const _strip = new Map();
+function stripSprite(fl, ks, isz) {
+  const S = Math.max(8, Math.round(isz / 2) * 2),
+    key = fl.join('') + '|' + ks.map((b) => b[0]).join(',') + '|' + S;
+  let o = _strip.get(key);
+  if (o) return o;
+  if (_strip.size > 500) _strip.clear();
+  const n = fl.length + ks.length,
+    P = Math.ceil(S * 0.2),
+    RS = 2,
+    c = document.createElement('canvas');
+  c.width = Math.ceil((n * S + 2 * P) * RS);
+  c.height = Math.ceil((S + 2 * P) * RS);
+  const g = c.getContext('2d');
+  g.scale(RS, RS);
+  let cx = P + S / 2;
+  for (const e of fl) {
+    drawEmoji(g, e, cx, P + S / 2, S);
+    cx += S;
+  }
+  for (const b of ks) {
+    drawIcon(g, b[0], cx, P + S / 2, S, 0, false);
+    cx += S;
+  }
+  o = {c, S, P, n};
+  _strip.set(key, o);
+  return o;
 }
 function drawBuildIcons(r, k, CF) {
   const sz = Math.max(11, Math.min(24, k * Math.sqrt(r.cells.length) * 0.42)),
@@ -3921,6 +3972,10 @@ function drawWorld(now) {
         by = b.cy * k + cam.y,
         x = ax + (bx - ax) * f,
         y = ay + (by - ay) * f - Math.sin(Math.PI * f) * Math.hypot(bx - ax, by - ay) * (q.k ? 0.04 : 0.18);
+      {
+        const mg = Math.hypot(bx - ax, by - ay) * 0.25 + 60; // míssil inteiro fora da tela (a trajetória sobe até ~18% do comprimento): não desenha
+        if (Math.max(ax, bx) < -mg || Math.min(ax, bx) > cw + mg || Math.max(ay, by) < -mg || Math.min(ay, by) > ch + mg) continue;
+      }
       ctx.beginPath();
       ctx.moveTo(ax, ay);
       ctx.lineTo(bx, by);
@@ -3958,6 +4013,8 @@ function drawWorld(now) {
     if (GOV.bicons && k >= 1.2) {
       ctx.save();
       ctx.lineCap = 'round'; // trilhos: linha entre setores vizinhos do mesmo dono que têm trilho (é isso que liga o envio instantâneo)
+      const rw = Math.max(3, Math.min(9, k * 0.5));
+      ctx.beginPath(); // todos os trilhos num traço só (dois traços por trilho, um deles tracejado, pesavam com muitos trilhos)
       for (const r of regions) {
         if (!r.rail || !visible(r)) continue;
         for (const j of r.adj) {
@@ -3968,20 +4025,18 @@ function drawWorld(now) {
             bx = ax + wdx(r.cx, o.cx) * k,
             by = o.cy * k + cam.y;
           if (Math.max(ax, bx) < -20 || Math.min(ax, bx) > cw + 20 || Math.max(ay, by) < -20 || Math.min(ay, by) > ch + 20) continue;
-          const w = Math.max(3, Math.min(9, k * 0.5));
-          ctx.beginPath();
           ctx.moveTo(ax, ay);
           ctx.lineTo(bx, by);
-          ctx.setLineDash([]);
-          ctx.strokeStyle = 'rgba(28,20,14,.9)';
-          ctx.lineWidth = w;
-          ctx.stroke();
-          ctx.setLineDash([w * 0.5, w * 0.9]);
-          ctx.strokeStyle = 'rgba(235,220,190,.95)';
-          ctx.lineWidth = w * 0.55;
-          ctx.stroke();
         }
       }
+      ctx.setLineDash([]);
+      ctx.strokeStyle = 'rgba(28,20,14,.9)';
+      ctx.lineWidth = rw;
+      ctx.stroke();
+      ctx.setLineDash([rw * 0.5, rw * 0.9]);
+      ctx.strokeStyle = 'rgba(235,220,190,.95)';
+      ctx.lineWidth = rw * 0.55;
+      ctx.stroke();
       ctx.restore();
     }
     const flagR = [],
@@ -4157,17 +4212,24 @@ function drawWorld(now) {
       if (GOV.bicons && rr >= 9 && (r.rail || r.fort || r.port || r.silo || r.aa || r.radar || r.air || r.fab || r.uni || r.dam || r.occ || r.rebel || r.revw || r.cerco)) {
         const ks = BLD.filter((b) => r[b[0]]),
           isz = rr * 0.95,
-          fl = [r.cerco ? '⛓' : '', r.rebel ? '🔥' : r.reva ? '❗' : r.revw ? '⚠' : '', r.occ ? '🏴' : '', r.dam ? '💥' : ''].filter(Boolean);
-        let tw = (ks.length + fl.length) * isz,
-          x0 = x - tw / 2;
-        for (const e of fl) {
-          drawEmoji(ctx, e, x0 + isz / 2, y + rr + 7, isz);
-          x0 += isz;
+          fl = [r.cerco ? '⛓' : '', r.rebel ? '🔥' : r.reva ? '❗' : r.revw ? '⚠' : '', r.occ ? '🏴' : '', r.dam ? '💥' : ''].filter(Boolean),
+          gf = focusNat && r.nat !== focusNat;
+        if (!gf) {
+          // a fileira inteira de ícones (estados + construções) é uma imagem pronta, reaproveitada por todos os setores com o mesmo conjunto
+          const o = stripSprite(fl, ks, isz),
+            sk = isz / o.S;
+          ctx.drawImage(o.c, x - (o.n * isz) / 2 - o.P * sk, y + rr + 7 - isz / 2 - o.P * sk, (o.n * o.S + 2 * o.P) * sk, (o.S + 2 * o.P) * sk);
+        } else {
+          let tw = (ks.length + fl.length) * isz,
+            x0 = x - tw / 2;
+          for (const e of fl) {
+            drawEmoji(ctx, e, x0 + isz / 2, y + rr + 7, isz);
+            x0 += isz;
+          }
+          if (gf) ctx.filter = 'grayscale(1) opacity(.7)';
+          ks.forEach((b, i) => drawIcon(ctx, b[0], x0 + (i + 0.5) * isz, y + rr + 7, isz, 0, false));
+          if (gf) ctx.filter = 'none';
         }
-        const gf = focusNat && r.nat !== focusNat;
-        if (gf) ctx.filter = 'grayscale(1) opacity(.7)';
-        ks.forEach((b, i) => drawIcon(ctx, b[0], x0 + (i + 0.5) * isz, y + rr + 7, isz, 0, false));
-        if (gf) ctx.filter = 'none';
       }
     }
   }
@@ -4960,15 +5022,32 @@ function drawShip(x, y, px, ang) {
     drawIcon(ctx, 'ship', x, y, px, ang);
     return;
   }
-  const w = px * 1.25,
-    h = (w * im.naturalHeight) / im.naturalWidth;
+  const o = shipSprite(im),
+    k = (px * 1.25) / o.w;
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(ang);
-  ctx.shadowColor = 'rgba(0,0,0,.55)';
-  ctx.shadowBlur = 6;
-  ctx.drawImage(im, -w / 2, -h / 2, w, h);
+  ctx.drawImage(o.c, -(o.w / 2 + o.pad) * k, -(o.h / 2 + o.pad) * k, (o.w + 2 * o.pad) * k, (o.h + 2 * o.pad) * k);
   ctx.restore();
+}
+// navio já com a sombra desenhada, uma vez só (o desfoque de sombra a cada quadro pesava com várias marchas)
+const _shipSh = new Map();
+function shipSprite(im) {
+  let o = _shipSh.get(im);
+  if (o) return o;
+  const w = 128,
+    h = Math.max(1, Math.round((w * im.naturalHeight) / im.naturalWidth)),
+    pad = 14,
+    c = document.createElement('canvas');
+  c.width = w + pad * 2;
+  c.height = h + pad * 2;
+  const g = c.getContext('2d');
+  g.shadowColor = 'rgba(0,0,0,.55)';
+  g.shadowBlur = 12;
+  g.drawImage(im, pad, pad, w, h);
+  o = {c, w, h, pad};
+  _shipSh.set(im, o);
+  return o;
 }
 const techBan = (k) => BAN.has('tech') || BAN.has('tech:' + k);
 // nomes e dicas de construção de acordo com a época (sem mísseis em 1799, sem 'aeroporto' em 1914 etc.)

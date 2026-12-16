@@ -1,4 +1,4 @@
-// Teste dos 3 modos de sala no mundo atual NOVO (wl:2, o que as salas novas usam): comum, só bots (até 100%) e sandbox.
+// Teste dos 3 modos de sala no mundo atual NOVO (wl:3, o que as salas novas usam): comum, só bots (até 100%) e sandbox.
 // node scripts/modes.mjs [seedsSóBots=3]
 import {Game} from '../src/game.js';
 let ok = 0,
@@ -13,7 +13,7 @@ const t = (n, c, x = '') => {
   }
 };
 const mk = (seed, o) => {
-  const g = new Game(seed, {wl: 2, ...o}, {emit() {}, elim() {}});
+  const g = new Game(seed, {wl: 3, ...o}, {emit() {}, elim() {}});
   g.start();
   return g;
 };

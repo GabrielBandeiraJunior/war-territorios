@@ -1,5 +1,5 @@
 // Gerador de mundo determinístico — usado igual pelo servidor e pelo navegador.
-import {NAMES, FRASTER, RREG, RNAT, RNAME, RCAP, RCN, RREG1, RNAME1, RCAP1} from './data.js';
+import {NAMES, FRASTER, RREG, RNAT, RNAME, RCAP, RCN, RREG1, RNAME1, RCAP1, RREG3, RNAT3, RNAME3, RCUT3, RSPLIT3} from './data.js';
 import {terrainGrid} from './terrain.js';
 import {SCN} from './scenarios.js';
 import {SEM_MAR} from './semmar.js';
@@ -299,14 +299,16 @@ function mergePlan(raw) {
   } // o território fundido leva o nome e a bandeira do maior país (os menores deixam o nome)
   return {map, names, flag};
 }
-export function genWorld(seed, wl = 2, sc = '') {
-  // wl = layout dos setores: 1 = Rússia antiga (95 setores, salas criadas antes da v1.1.0), 2 = atual
+export function genWorld(seed, wl = 3, sc = '') {
+  // wl = layout dos setores: 1 = Rússia antiga (95 setores, salas criadas antes da v1.1.0), 2 = sem a divisão por água,
+  // 3 = atual (setores cortados por água viram setores separados; gerado por scripts/bake-water.mjs)
   const NN = NAMES.length;
   if (!RAW) decodeBaked();
-  if (wl !== 1) wl = 2;
-  if (!BREGS[wl]) BREGS[wl] = decRegs(RREG1);
+  if (wl !== 1 && wl !== 2) wl = 3;
+  if (!BREGS[wl]) BREGS[wl] = decRegs(wl === 1 ? RREG1 : RREG3);
   BREG = BREGS[wl];
-  const RN = wl === 1 ? RNAME1 : RNAME,
+  BNAT = b64(wl === 3 ? RNAT3 : RNAT); // os setores novos do layout 3 entram no fim: os ids antigos não mudam
+  const RN = wl === 1 ? RNAME1 : wl === 2 ? RNAME : RNAME3,
     RC = wl === 1 ? RCAP1 : RCAP;
   if (!MERGE) MERGE = mergePlan(RAW);
   const R = rng(seed),
@@ -315,6 +317,7 @@ export function genWorld(seed, wl = 2, sc = '') {
     reg = new Int16Array(W * H).fill(-1),
     disp = new Uint16Array(W * H);
   LAND.set(RAW);
+  if (wl === 3) for (let i = 0; i < W * H; i++) if (LAND[i] && BREG[i] >= 0) LAND[i] = BNAT[BREG[i]]; // exclaves que ganharam células no layout 3
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (x < 2 || y < 2 || x > W - 3 || y > H - 3) LAND[y * W + x] = 0;
   const MG = mergeFor(wl, sc);
   for (let i = 0; i < W * H; i++) if (LAND[i]) LAND[i] = MG.map[LAND[i]];
@@ -636,6 +639,26 @@ export function genWorld(seed, wl = 2, sc = '') {
       if (g.coast.length < 400) g.coast.push(i);
     }
   }
+  if (wl === 3) {
+    // água mais estreita que uma célula não dá passagem por terra: vira estreito (travessia curta por mar, saindo de um porto)
+    for (const [i, j, terra] of RCUT3) {
+      // [célula, célula vizinha] onde os dois setores só se encostam na grade do jogo; terra=1: há outro setor no meio (sem travessia)
+      const a = reg[i],
+        b = reg[j];
+      if (!(a >= 0 && b >= 0) || !adj[a].has(b)) continue;
+      adj[a].delete(b);
+      adj[b].delete(a);
+      if (terra) continue;
+      for (const [g, o, mine, other] of [
+        [regions[a], b, i, j],
+        [regions[b], a, j, i],
+      ]) {
+        (g.strait || (g.strait = [])).push({to: o, from: mine, cell: other});
+        g.coast.unshift(mine);
+      }
+    }
+    for (const group of RSPLIT3) for (const b of group) if (remap[b] >= 0) regions[remap[b]].grp = group[0]; // pedaços do mesmo setor original (o cliente usa no desenho)
+  }
   const per = {};
   for (const g of regions) {
     g.adj = [...adj[g.id]].sort((a, b) => a - b);
@@ -661,6 +684,7 @@ export function genWorld(seed, wl = 2, sc = '') {
     }
     const step = Math.max(1, Math.floor(g.coast.length / 24));
     g.cs = g.coast.filter((_, i) => i % step === 0);
+    if (g.strait) for (const s of g.strait) if (!g.cs.includes(s.from)) g.cs.push(s.from);
     per[g.nat] = (per[g.nat] || 0) + 1;
     g.idx = per[g.nat];
   }
@@ -1046,6 +1070,42 @@ export function genWorld(seed, wl = 2, sc = '') {
   regions.wg = {reg}; // grade de água (reg<0) usada nas rotas marítimas
   return {NN, NAMES, LAND, reg, disp, regions, nations, natBox, totalLand, cs, sc: SCd ? sc : ''};
 }
+/* Setores partidos pela água (wl 3): o voto ponderado do desenho pode jogar pixels da margem para o pedaço do outro lado.
+   Fragmento que não é o corpo principal de um pedaço e encosta num irmão (mesmo setor original) passa para o irmão.
+   px = setor de cada pixel fino (-1 = água), fw = largura. Devolve [[pixel, setor novo], ...]. */
+export function fixPieces(px, fw, regions) {
+  const n = px.length,
+    grp = (r) => (r >= 0 ? regions[r].grp : undefined),
+    comp = new Int32Array(n).fill(-1),
+    list = [],
+    main = new Map();
+  const around = (q) => [q % fw > 0 ? q - 1 : -1, q % fw < fw - 1 ? q + 1 : -1, q - fw, q + fw];
+  for (let p = 0; p < n; p++) {
+    const r = px[p];
+    if (comp[p] >= 0 || grp(r) === undefined) continue;
+    const c = list.length,
+      m = [p];
+    comp[p] = c;
+    for (let h = 0; h < m.length; h++)
+      for (const t of around(m[h]))
+        if (t >= 0 && t < n && comp[t] < 0 && px[t] === r) {
+          comp[t] = c;
+          m.push(t);
+        }
+    list.push(m);
+    if (!main.has(r) || m.length > list[main.get(r)].length) main.set(r, c);
+  }
+  const out = [];
+  list.forEach((m, c) => {
+    const r = px[m[0]];
+    if (main.get(r) === c) return;
+    const votes = new Map();
+    for (const q of m) for (const t of around(q)) if (t >= 0 && t < n && px[t] !== r && grp(px[t]) === grp(r)) votes.set(px[t], (votes.get(px[t]) || 0) + 1);
+    const best = [...votes].sort((a, b) => b[1] - a[1])[0];
+    if (best) for (const q of m) out.push([q, best[0]]);
+  });
+  return out;
+}
 export const pfOf = (pop) => Math.max(0.05, Math.min(2.4, Math.pow(pop / 2.5, 0.7))); // fator de mobilização a partir da população (milhões)
 export const linkOk = (regions, a, b) => {
   if (a.id === b.id) return false;
@@ -1126,7 +1186,9 @@ const compsOf = (wg, a) => {
   }
   return s;
 };
+const straitTo = (a, b) => a.strait && a.strait.find((s) => s.to === b.id);
 export const seaAccess = (regions, a, b) => {
+  if (straitTo(a, b)) return true;
   const wg = wComp(regions);
   if (!wg) return true;
   const ca = compsOf(wg, a),
@@ -1142,6 +1204,18 @@ export function seaPath(regions, a, b) {
   const pc = wg.pc || (wg.pc = new Map()),
     key = a.id * 65536 + b.id;
   if (pc.has(key)) return pc.get(key);
+  const st = straitTo(a, b);
+  if (st) {
+    // estreito: a água é fina demais para a grade, então a travessia é uma linha curta direta
+    const x = (st.from % W) + 0.5,
+      y = ((st.from / W) | 0) + 0.5,
+      x1 = x + wdx(x, (st.cell % W) + 0.5),
+      y1 = ((st.cell / W) | 0) + 0.5,
+      len = Math.hypot(x1 - x, y1 - y),
+      res = {p: [x, y, x1, y1], c: [0, len], len};
+    pc.set(key, res);
+    return res;
+  }
   const {reg, comp} = wg,
     N = W * H;
   if (!ST) ST = {g: new Float32Array(N), st: new Int32Array(N), cl: new Int32Array(N), par: new Int32Array(N), tg: new Int32Array(N), ver: 0};
