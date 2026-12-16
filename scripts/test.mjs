@@ -763,7 +763,7 @@ if (!QUICK)
   g.evForce('drought');
   const dry = g.regions[g.evs.e.ids[0]],
     wet = g.regions.find((x) => !g.evs.e.ids.includes(x.id));
-  t('seca: ouro e tropas -30% só na região', near(g.evMul(dry, 'gold'), 0.7) && near(g.evMul(dry, 'army'), 0.7) && g.evMul(wet, 'gold') === 1);
+  t('seca: ouro e tropas -15% só na região', near(g.evMul(dry, 'gold'), 0.85) && near(g.evMul(dry, 'army'), 0.85) && g.evMul(wet, 'gold') === 1);
   g.evs.e = null;
   force('crisis');
   t('crise: ouro -30% no mundo', near(g.income(n), base.inc * 0.7) && g.evMul(r, 'army') === 1);
