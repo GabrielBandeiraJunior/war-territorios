@@ -772,7 +772,15 @@ export class Room extends DurableObject {
       this.phase = 'over';
       this.broadcastDelta();
       this.save();
-      this.all({t: 'end', win: w.win, lead: w.lead, pct: +w.pct.toFixed(3), names: w.win.map((i) => g.nations[i].name), stats: g.statsOut()});
+      this.all({
+        t: 'end',
+        win: w.win,
+        lead: w.lead,
+        pct: +w.pct.toFixed(3),
+        names: w.win.map((i) => g.nations[i].name),
+        shares: w.win.map((i) => +g.nations[i].share.toFixed(4)),
+        stats: g.statsOut(),
+      });
       this.recordRank(w);
       this.broadcastPl();
       this.reportLobby();

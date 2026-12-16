@@ -1,2 +1,2 @@
-export const BUILD='mxpieipd';
-export const VER='1.25.1';
+export const BUILD='mxpj53ct';
+export const VER='1.25.2';

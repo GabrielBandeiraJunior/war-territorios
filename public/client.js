@@ -1475,6 +1475,7 @@ function pixUpdate() {
       }
     glCell(u0, v0, u1, v1);
     paintPix(u0 - 1, v0 - 1, u1 + 1, v1 + 1);
+    if (hiOk || hiRow >= 0) hiDirty.add(c); // a camada em alta resolução lê fDisp: se ela já foi pintada (ou está sendo) com o valor antigo, refaz esta célula
     if (performance.now() - t0 > 10) break;
   }
   let nr = 0;
@@ -2049,7 +2050,8 @@ function hiStep(now) {
     } else if (hiDirty.size) {
       const P = W * cam.k,
         Q = H * cam.k,
-        k = cam.k;
+        k = cam.k,
+        m = Math.ceil(k * 0.6) + 4; // o voto dos pixels finos vizinhos muda até ~0,5 célula além da célula trocada
       let n = 0;
       for (const c of hiDirty) {
         if (pixDirty.has(c)) continue;
@@ -2061,7 +2063,7 @@ function hiStep(now) {
             const sx = cam.x + ci * P + cx * k,
               sy = cam.y + cj * Q + cy * k;
             if (sx > cw + 4 || sx + k < -4 || sy > ch + 4 || sy + k < -4) continue;
-            hiPaint(Math.floor(sx) - 4, Math.floor(sy) - 4, Math.ceil(sx + k) + 4, Math.ceil(sy + k) + 4);
+            hiPaint(Math.floor(sx - m), Math.floor(sy - m), Math.ceil(sx + k + m), Math.ceil(sy + k + m));
           }
         mapDirty = true;
         if (++n >= 6 || performance.now() - t0 > 8) break;
@@ -3348,6 +3350,7 @@ function rplSeek(f) {
   $('#rpltm').textContent = Math.floor(tg / 60) + ':' + String(Math.floor(tg % 60)).padStart(2, '0');
 }
 // pódio animado na tela final
+let endWin = [];
 function podium() {
   const list = nations
       .filter((n) => n && n.secs.length)
@@ -3363,7 +3366,7 @@ function podium() {
   el.innerHTML = order
     .map((i) => {
       const n = list[i];
-      return `<div class="pd p${i + 1}"><div class="pdn">${flagImg(n.id)}<b>${n.name}</b>${n.pl ? `<small>👤 ${chEsc(n.pl)}</small>` : ''}<span>${((n.cells / totalLand) * 100).toFixed(1)}%</span></div><div class="pdb" style="--h:${hs[i]}px;background:${n.color}"><i>${['🥇', '🥈', '🥉'][i]}</i></div></div>`;
+      return `<div class="pd p${i + 1}"><div class="pdn">${flagImg(n.id)}<b>${n.name}</b>${n.pl ? `<small>👤 ${chEsc(n.pl)}</small>` : ''}<span>${((n.cells / totalLand) * 100).toFixed(1)}%</span>${endWin.includes(n.id) ? '<small title="Aliança vencedora: as porcentagens se somam">🤝 aliança vencedora</small>' : ''}</div><div class="pdb" style="--h:${hs[i]}px;background:${n.color}"><i>${['🥇', '🥈', '🥉'][i]}</i></div></div>`;
     })
     .join('');
 }
@@ -5361,7 +5364,15 @@ function handle(m) {
       const mine = humanNat && m.win.includes(humanNat);
       if (humanNat) sfx(mine ? 'win' : 'lose');
       $('#endmsg').textContent = humanNat ? (mine ? 'VITÓRIA' : 'DERROTA') : 'FIM DE JOGO';
-      $('#endsub').textContent = `${m.names[0]}${m.names.length > 1 ? ' e aliados' : ''} dominou ${(m.pct * 100).toFixed(0)}% do mundo.`;
+      endWin = m.win.length > 1 ? m.win : [];
+      if (m.win.length > 1) {
+        // vitória em aliança: mostra quem são os aliados e a soma das porcentagens
+        const sh = m.shares || m.win.map((i) => nations[i].cells / totalLand);
+        $('#endsub').innerHTML =
+          `<b>🤝 Vitória em aliança:</b> as porcentagens dos aliados se somam para a meta de ${cfg.goal}%.<br>` +
+          m.win.map((i, k) => `${chEsc(m.names[k])} <b>${(sh[k] * 100).toFixed(1)}%</b>`).join(' + ') +
+          ` = <b>${(m.pct * 100).toFixed(1)}%</b> do mundo`;
+      } else $('#endsub').textContent = `${m.names[0]} dominou ${(m.pct * 100).toFixed(0)}% do mundo.`;
       showStats(m.stats || []);
       podium();
       replayInit();
@@ -5716,7 +5727,8 @@ function updHud() {
     $('#htroops').textContent = n.secs.reduce((s, r) => s + Math.floor(r.armies), 0);
     let s = n.cells / totalLand;
     for (const a of n.allies) s += nations[a].cells / totalLand;
-    $('#hshare').textContent = ((n.cells / totalLand) * 100).toFixed(1) + '%' + (n.allies.size ? ` (+aliados ${(s * 100).toFixed(1)}%)` : '');
+    $('#hshare').textContent = ((n.cells / totalLand) * 100).toFixed(1) + '%' + (n.allies.size ? ` + aliados = ${(s * 100).toFixed(1)}%` : '');
+    $('#hworld').title = n.allies.size ? 'Você e seus aliados somam as porcentagens para a meta de vitória' : '';
     $('#hmeta i').style.width = Math.min(100, (s * 10000) / cfg.goal) + '%';
   } else {
     $('#hnat').innerHTML = '<b>Espectador</b>';
