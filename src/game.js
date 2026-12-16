@@ -1666,7 +1666,12 @@ export class Game {
               prey = T && T.cells > 0 ? Math.max(0, Math.min(3, n.cells / T.cells - 1)) * 1.5 : 0; // incentivo: acabar com nações fracas e dominar vizinhas menores
             const land = a.adj.includes(d.id),
               own = d.adj.reduce((k, i) => k + (R[i].nat === n.id ? 1 : 0), 0); // bots compactos: preferem alvos encostados em vários setores seus e evitam o mar quando há alvo por terra
-            c.push([diff + Math.random() * 5 + (d.cap ? 3 : 0) + this.contW(n.id, d) + (fin + prey) * D.dom * P.exp + Math.min(3, own) * 2 - (land ? 0 : 4) + this.evBot(d), a, d, land]);
+            c.push([
+              diff + Math.random() * 5 + (d.cap ? 3 : 0) + this.contW(n.id, d) + (fin + prey) * D.dom * P.exp + Math.min(3, own) * 2 - (land ? 0 : 4) + this.evBot(d),
+              a,
+              d,
+              land,
+            ]);
           }
         }
       }
@@ -1977,7 +1982,14 @@ export class Game {
       if (r.pop < r.pop0 * 0.999) this.setPop(r, Math.min(r.pop0, r.pop + r.pop0 * dt * 0.0002));
       else if (r.pop > r.pop0 * 1.001) this.setPop(r, Math.max(r.pop0, r.pop - r.pop0 * dt * 0.0003)); // a população volta ao normal devagar
       if (r.armies < cap) {
-        r.acc += ((dt * r.pf) / 6) * (r.rail ? 1.5 : 1) * (r.cap ? 1.5 : 1) * bm * pm * this.evMul(r, 'army') * (this.nations[r.nat].ai ? this.D.prod * this.pz(this.nations[r.nat]).eco : 1);
+        r.acc +=
+          ((dt * r.pf) / 6) *
+          (r.rail ? 1.5 : 1) *
+          (r.cap ? 1.5 : 1) *
+          bm *
+          pm *
+          this.evMul(r, 'army') *
+          (this.nations[r.nat].ai ? this.D.prod * this.pz(this.nations[r.nat]).eco : 1);
         if (r.acc >= 1) {
           r.acc -= 1;
           r.armies += 1;
@@ -1985,13 +1997,13 @@ export class Game {
       }
       const g =
         dt *
-        (0.28 * f + (r.port ? 0.9 : 0) + (r.cap ? CAP_GOLD : 0)) *
-        TER[r.ter].eco *
-        mul[r.nat] *
-        bm *
-        pm *
-        this.evMul(r, 'gold') *
-        (this.nations[r.nat].ai ? this.D.prod * this.pz(this.nations[r.nat]).eco : 1) +
+          (0.28 * f + (r.port ? 0.9 : 0) + (r.cap ? CAP_GOLD : 0)) *
+          TER[r.ter].eco *
+          mul[r.nat] *
+          bm *
+          pm *
+          this.evMul(r, 'gold') *
+          (this.nations[r.nat].ai ? this.D.prod * this.pz(this.nations[r.nat]).eco : 1) +
         dt * this.evOil(r) * pm; // petróleo: ouro fixo, que só a produção do setor (ocupação, revolta, dano) reduz
       this.nations[r.nat].gold += g;
       this.st[r.nat].gold += g;
