@@ -435,6 +435,94 @@ export function genWorld(seed, wl = 2, sc = '') {
       }
     }
   }
+  const splitCnt = new Map();
+  if (wl !== 1)
+    for (let pass = 0; pass < 10; pass++) {
+      // setor desconexo (separado por água ou por terra de outro setor) vira um setor por pedaço; o maior pedaço mantém o id (e a capital)
+      const comp = new Int32Array(W * H).fill(-1),
+        sizes = [],
+        owner = [];
+      for (let i = 0; i < W * H; i++) {
+        if (reg[i] < 0 || comp[i] >= 0) continue;
+        const r = reg[i],
+          c = sizes.length,
+          q = [i];
+        comp[i] = c;
+        for (let h = 0; h < q.length; h++) {
+          const k = q[h],
+            x = k % W;
+          if (x > 0 && reg[k - 1] === r && comp[k - 1] < 0) {
+            comp[k - 1] = c;
+            q.push(k - 1);
+          }
+          if (x < W - 1 && reg[k + 1] === r && comp[k + 1] < 0) {
+            comp[k + 1] = c;
+            q.push(k + 1);
+          }
+          if (k >= W && reg[k - W] === r && comp[k - W] < 0) {
+            comp[k - W] = c;
+            q.push(k - W);
+          }
+          if (k < W * H - W && reg[k + W] === r && comp[k + W] < 0) {
+            comp[k + W] = c;
+            q.push(k + W);
+          }
+        }
+        sizes.push(q.length);
+        owner.push(r);
+      }
+      const best = new Map();
+      for (let c = 0; c < sizes.length; c++) {
+        const b = best.get(owner[c]);
+        if (b === undefined || sizes[c] > sizes[b]) best.set(owner[c], c);
+      }
+      if (best.size === sizes.length) break; // nenhum setor desconexo
+      const votes = new Map(); // fragmento minúsculo encostado em outro setor é absorvido por ele (em vez de virar um setor de 1-5 células)
+      for (let i = 0; i < W * H; i++) {
+        const c = comp[i];
+        if (c < 0 || best.get(owner[c]) === c || sizes[c] >= 6) continue;
+        const x = i % W;
+        for (const k of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i >= W ? i - W : -1, i < W * H - W ? i + W : -1]) {
+          if (k < 0 || reg[k] < 0 || comp[k] === c || best.get(owner[comp[k]]) !== comp[k]) continue;
+          let m = votes.get(c);
+          if (!m) votes.set(c, (m = new Map()));
+          m.set(reg[k], (m.get(reg[k]) || 0) + 1);
+        }
+      }
+      const target = new Int32Array(sizes.length),
+        nmb = RN.split('|'),
+        bOf = new Map();
+      for (let b = 0; b < remap.length; b++) if (remap[b] >= 0) bOf.set(remap[b], b);
+      for (let c = 0; c < sizes.length; c++) {
+        const r = owner[c];
+        if (best.get(r) === c) {
+          target[c] = r;
+          continue;
+        }
+        const m = votes.get(c);
+        if (m) {
+          let bb = -1,
+            bv = 0;
+          for (const [o, v] of m)
+            if (v > bv || (v === bv && o < bb)) {
+              bb = o;
+              bv = v;
+            }
+          target[c] = bb;
+          continue;
+        }
+        const k = (splitCnt.get(r) || 1) + 1;
+        splitCnt.set(r, k);
+        const ns = secNat.length;
+        secNat.push(secNat[r]);
+        secMod.push(secMod[r]);
+        secKey.push(secKey[r]);
+        target[c] = ns;
+        const base = secName[r] || nmb[bOf.get(r)] || '';
+        secName[ns] = base ? base + ' (' + k + ')' : '';
+      }
+      for (let i = 0; i < W * H; i++) if (reg[i] >= 0) reg[i] = target[comp[i]];
+    }
   for (let i = 0; i < W * H; i++)
     if (reg[i] < 0) LAND[i] = 0;
     else if (SCP) LAND[i] = secNat[reg[i]];

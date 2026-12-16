@@ -2214,7 +2214,7 @@ function flip(c, nid) {
   markNat(nid);
   if (fDisp) {
     pixDirty.add(c);
-    if (hiOk) hiDirty.add(c);
+    if (hiOk || hiRow >= 0) hiDirty.add(c);
   }
   const b = natBox[nid],
     x = c % W,
@@ -4891,23 +4891,26 @@ const build = (r, type) => {
   const L = selAll();
   if (L.length > 1) {
     let n = 0;
+    // só os setores que podem receber a construção (sem revolta, sem ela já feita, porto só no litoral); os outros são ignorados
     for (const x of L) {
+      if (x.rebel || x[type] || (type === 'port' && !x.coastal)) continue;
       send({t: 'build', r: x.id, b: type});
       n++;
     }
-    toast('Construindo em ' + n + ' setores selecionados');
+    toast(n ? 'Construindo em ' + n + ' de ' + L.length + ' setores selecionados' : 'Nenhum dos setores selecionados pode receber isso');
   } else send({t: 'build', r: r.id, b: type});
 };
 // reconstrói os setores danificados da seleção (ou só o indicado, sem seleção múltipla)
 const reconAll = (r) => {
-  const L = selAll().filter((x) => x.dam > 0.03);
-  const T = L.length > 1 ? L : [r];
+  const S = selAll(),
+    L = S.filter((x) => x.dam > 0.03);
+  const T = S.length > 1 ? L : [r]; // seleção múltipla: só os danificados (os demais não são reconstruídos)
   for (const x of T) send({t: 'recon', r: x.id});
-  if (T.length > 1) toast('Reconstruindo ' + T.length + ' setores danificados');
+  if (S.length > 1) toast(T.length ? 'Reconstruindo ' + T.length + ' de ' + S.length + ' setores selecionados' : 'Nenhum setor selecionado precisa de reconstrução');
 };
 const recruit = (r) => {
   const L = selAll();
-  for (const x of L.length > 1 ? L : [r]) send({t: 'recruit', r: x.id, n: recSel});
+  for (const x of L.length > 1 ? L.filter((y) => !y.rebel) : [r]) send({t: 'recruit', r: x.id, n: recSel});
   sfx('notify');
 };
 function showOverlay(id) {
@@ -6163,22 +6166,28 @@ function updSector() {
       h += `<div class="row"><button data-ms ${!ok || !rd || Math.floor(myGold) < MISS.cost ? 'disabled' : ''} title="Destrói as construções do setor (antiaéreo inimigo pode abater). Alcance ${MISS.R}.">${iconImg('missile', 15)} Lançar míssil ${MISS.cost}</button></div><div class="muted" style="font-size:11px">${ok ? (rd ? 'Alvo dentro do alcance.' : 'Silo recarregando…') : 'Fora do alcance do seu silo mais próximo (' + Math.round(dm) + ' > ' + MISS.R + ').'}</div>`;
     }
   }
-  if (mine && r.rebel) bh = '<span class="hint">🔥 Setor em revolta: não é possível recrutar nem construir</span>';
+  // seleção múltipla: o painel vale para os setores que PODEM (os em revolta são ignorados); botão some só se nenhum puder
+  const mSel = selAll(),
+    mOn = mine && mSel.length > 1,
+    mE = mOn ? mSel.filter((x) => !x.rebel) : [];
+  const has = (k) => (mOn ? mE.every((x) => x[k]) : r[k]);
+  const noPort = mOn ? mE.every((x) => x.port || !x.coastal) : r.port || !r.coastal;
+  if (mine && (mOn ? !mE.length : r.rebel)) bh = '<span class="hint">🔥 Setor em revolta: não é possível recrutar nem construir</span>';
   else if (mine) {
     const g = Math.floor(myGold);
     bh =
       `<span class="st" class="muted" style="font-size:12px">${li('pin', 14)} ${rn(r)}</span><div class="row"><select id="rcsel" title="Quantas tropas recrutar por clique"><option value="0">Auto</option>${RECRUIT.opts.map((o) => `<option value="${o}" ${o === recSel ? 'selected' : ''}>+${o}</option>`).join('')}</select><button data-rc ${g < recG() ? 'disabled' : ''} title="Recrutar: compra tropas para este setor (${RECRUIT.gold} de ouro cada, sem limite por setor). Auto = depende da população do setor; ou escolha +10 a +2000 (limitado pelo seu ouro).">${li('swords', 15)}<span class="n"> Recrutar</span> +${recN(r)} · ${Math.ceil(recN(r) * recG())} ${li('coin', 14)}</button></div>${(() => {
-        const dm = multi.size > 1 ? selAll().filter((x) => x.dam > 0.03) : [];
+        const dm = mOn ? mSel.filter((x) => x.dam > 0.03) : [];
         return dm.length
           ? `<div class="row"><button class="alt" data-recall title="Reconstrói de uma vez todos os setores danificados da seleção (cada um custa ouro)">🛠 Reconstruir ${dm.length} danificados</button></div>`
           : '';
       })()}` +
       `<div class="row">` +
-      `<button data-b="rail" ${r.rail || g < COST.rail ? 'disabled' : ''} title="Trilho ${COST.rail}: +50% de tropas e envio instantâneo entre setores ligados">${iconImg('rail', 15)}<span class="n"> Trilho</span> ${COST.rail}</button>` +
-      `<button data-b="fort" ${r.fort || g < COST.fort ? 'disabled' : ''} title="Fortaleza ${COST.fort}: defesa +1 e mais tropas">${iconImg('fort', 15)}<span class="n"> Fortaleza</span> ${COST.fort}</button>` +
-      `<button data-b="port" ${r.port || !r.coastal || g < COST.port ? 'disabled' : ''} title="Porto ${COST.port}: ouro e alcance marítimo">${iconImg('port', 15)}<span class="n"> Porto</span> ${COST.port}</button></div>
-    <div class="row"><button data-b="silo" ${r.silo || g < COST.silo ? 'disabled' : ''} title="Silo ${COST.silo}. Lança mísseis que destroem construções (alcance ${tkR(humanNat, 'm')})">${iconImg('silo', 15)}<span class="n"> Silo</span> ${COST.silo}</button>${myTk.a > 0 || r.aa ? `<button data-b="aa" ${r.aa || g < COST.aa ? 'disabled' : ''} title="Antiaéreo ${COST.aa}. Abate mísseis contra setores seus e aliados num raio de ${tkR(humanNat, 'a')}">${iconImg('aa', 15)}<span class="n"> Antiaéreo</span> ${COST.aa}</button>` : ''}${myTk.r > 0 || r.radar ? `<button data-b="radar" ${r.radar || g < COST.radar ? 'disabled' : ''} title="Radar ${COST.radar}. Revela setores inimigos num raio de ${tkR(humanNat, 'r')} (útil com névoa de guerra)">${iconImg('radar', 15)}<span class="n"> Radar</span> ${COST.radar}</button>` : ''}<button data-b="air" ${r.air || g < COST.air ? 'disabled' : ''} title="Aeroporto ${COST.air}. Lança bombardeiros e aviões espiões (alcance ${AIR.R})">${iconImg('air', 15)}<span class="n"> Aeroporto</span> ${COST.air}</button></div>
-    <div class="row"><button data-b="fab" ${r.fab || g < COST.fab ? 'disabled' : ''} title="Fábrica estatal ${COST.fab}: -15% no custo de recrutar e -12% nos mísseis/aviões (até 3 fábricas). Alvo prioritário de bombas!">${iconImg('fab', 15)}<span class="n"> Fábrica</span> ${COST.fab}</button><button data-b="uni" ${r.uni || g < COST.uni ? 'disabled' : ''} title="Universidade ${COST.uni}: gera pontos de pesquisa para a árvore de tecnologia (🎓 no canto)">${iconImg('uni', 15)}<span class="n"> Universidade</span> ${COST.uni}</button></div>
+      `<button data-b="rail" ${has('rail') || g < COST.rail ? 'disabled' : ''} title="Trilho ${COST.rail}: +50% de tropas e envio instantâneo entre setores ligados">${iconImg('rail', 15)}<span class="n"> Trilho</span> ${COST.rail}</button>` +
+      `<button data-b="fort" ${has('fort') || g < COST.fort ? 'disabled' : ''} title="Fortaleza ${COST.fort}: defesa +1 e mais tropas">${iconImg('fort', 15)}<span class="n"> Fortaleza</span> ${COST.fort}</button>` +
+      `<button data-b="port" ${noPort || g < COST.port ? 'disabled' : ''} title="Porto ${COST.port}: ouro e alcance marítimo">${iconImg('port', 15)}<span class="n"> Porto</span> ${COST.port}</button></div>
+    <div class="row"><button data-b="silo" ${has('silo') || g < COST.silo ? 'disabled' : ''} title="Silo ${COST.silo}. Lança mísseis que destroem construções (alcance ${tkR(humanNat, 'm')})">${iconImg('silo', 15)}<span class="n"> Silo</span> ${COST.silo}</button>${myTk.a > 0 || r.aa ? `<button data-b="aa" ${has('aa') || g < COST.aa ? 'disabled' : ''} title="Antiaéreo ${COST.aa}. Abate mísseis contra setores seus e aliados num raio de ${tkR(humanNat, 'a')}">${iconImg('aa', 15)}<span class="n"> Antiaéreo</span> ${COST.aa}</button>` : ''}${myTk.r > 0 || r.radar ? `<button data-b="radar" ${has('radar') || g < COST.radar ? 'disabled' : ''} title="Radar ${COST.radar}. Revela setores inimigos num raio de ${tkR(humanNat, 'r')} (útil com névoa de guerra)">${iconImg('radar', 15)}<span class="n"> Radar</span> ${COST.radar}</button>` : ''}<button data-b="air" ${has('air') || g < COST.air ? 'disabled' : ''} title="Aeroporto ${COST.air}. Lança bombardeiros e aviões espiões (alcance ${AIR.R})">${iconImg('air', 15)}<span class="n"> Aeroporto</span> ${COST.air}</button></div>
+    <div class="row"><button data-b="fab" ${has('fab') || g < COST.fab ? 'disabled' : ''} title="Fábrica estatal ${COST.fab}: -15% no custo de recrutar e -12% nos mísseis/aviões (até 3 fábricas). Alvo prioritário de bombas!">${iconImg('fab', 15)}<span class="n"> Fábrica</span> ${COST.fab}</button><button data-b="uni" ${has('uni') || g < COST.uni ? 'disabled' : ''} title="Universidade ${COST.uni}: gera pontos de pesquisa para a árvore de tecnologia (🎓 no canto)">${iconImg('uni', 15)}<span class="n"> Universidade</span> ${COST.uni}</button></div>
     <div style="font-size:11px;color:#7c93ad;margin-top:6px">Trilho: +50% tropas e envio instantâneo entre setores ligados. Fortaleza: defesa +1 e mais tropas. Porto: ouro e alcance marítimo.</div>`;
   }
   // só refaz o DOM quando algo mudou: recriar os botões a cada 0,25 s fazia o toque/clique se perder (no celular era preciso tocar várias vezes)

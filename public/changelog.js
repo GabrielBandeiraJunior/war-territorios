@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.25.0","d":"2026-12-15","t":"Setores desconexos separados, cores ao conquistar e reconstruir/recrutar em varios setores"},
 {"v":"1.24.9","d":"2026-12-15","t":"Todas as batalhas 2x mais rapidas"},
 {"v":"1.24.8","d":"2026-12-15","t":"Caixa de votacao de pausa mais fiel ao CS2"},
 {"v":"1.24.7","d":"2026-12-15","t":"Votacao de pausa estilo CS2 (51%)"},
