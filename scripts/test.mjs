@@ -121,7 +121,7 @@ const dist = (a, b) => Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy);
   t('recarga do silo', !g.launchMissile(a.nat, b.id));
   g.gt += MISS.cd + 1;
   g.step(30);
-  t('míssil destrói construções, menos o trilho', !b.fort && !b.port && b.rail);
+  t('míssil destrói construções, inclusive o trilho', !b.fort && !b.port && !b.rail);
   {
     // conquista: o trilho do setor sobrevive e passa ao novo dono
     const gc = mk({bots: false}),

@@ -7181,11 +7181,16 @@ function marqUpd(q, x, y) {
   const rc = cv.getBoundingClientRect(),
     set = new Set(q.base);
   let last = null;
+  // o mapa se repete na tela (mundo contínuo): com zoom afastado o setor pode estar numa cópia do mundo, então testa todas as cópias visíveis
+  const P = W * cam.k,
+    Q = H * cam.k,
+    cxs = copyIdx().map((i) => i * P),
+    cys = copyIdy().map((j) => j * Q);
   for (const r of regions) {
     if (r.nat !== humanNat) continue;
-    const px = rc.left + r.cx * cam.k + cam.x,
-      py = rc.top + r.cy * cam.k + cam.y;
-    if (px >= x0 && px <= x1 && py >= y0 && py <= y1) {
+    const bx = rc.left + r.cx * cam.k + cam.x,
+      by = rc.top + r.cy * cam.k + cam.y;
+    if (cxs.some((ox) => bx + ox >= x0 && bx + ox <= x1) && cys.some((oy) => by + oy >= y0 && by + oy <= y1)) {
       set.add(r.id);
       last = r;
     }

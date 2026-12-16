@@ -816,8 +816,8 @@ export class Game {
       this.emit([ms.nat, ms.def], {t: 'lg', x: '🛡 Antiaéreo de ' + this.nations[ms.def].name + ' abateu um míssil de ' + this.nations[ms.nat].name});
       return;
     }
-    const had = r.fort || r.port || r.silo || r.aa || r.radar || r.air || r.fab || r.uni;
-    r.fort = r.port = r.silo = r.aa = r.radar = r.air = r.fab = r.uni = false; // o trilho não é destruído por míssil
+    const had = r.rail || r.fort || r.port || r.silo || r.aa || r.radar || r.air || r.fab || r.uni;
+    r.rail = r.fort = r.port = r.silo = r.aa = r.radar = r.air = r.fab = r.uni = false; // míssil destrói tudo, inclusive o trilho (a conquista por tropas não destrói o trilho)
     this.damage(r, DAMG.missile);
     this.refugees(r, REF.missile);
     if (had) this.emit([ms.nat, ms.def], {t: 'lg', x: '💥 Míssil de ' + this.nations[ms.nat].name + ' destruiu as construções de ' + this.nations[ms.def].name});
