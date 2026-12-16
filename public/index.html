@@ -83,6 +83,7 @@ body.playing #tools{bottom:66px}body.playing #mini{bottom:112px}body.playing #ch
 .rk:hover{background:#12263b}.rk i{width:10px;height:10px;border-radius:2px;flex:none}
 .rk span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rk b{color:#fff;font-weight:600}
 .rk button{padding:2px 6px;font-size:11px}
+#rank #gonehd{width:100%;margin-top:6px;padding:4px 8px;font-size:12px;text-align:left}#gonebody{max-height:30vh;overflow:auto;margin-top:4px}#rank .rk.gone{cursor:default;opacity:.7}
 .me{background:#17304a}
 #log{font-size:12px;color:#8aa2bd;max-height:96px;overflow:hidden;display:flex;flex-direction:column;gap:2px}
 #log div:last-child{color:#fff}
@@ -801,7 +802,7 @@ body.playing.art #bbar #bbuild select{width:auto}
 
 <div id="side">
   <div class="panel" id="allies" style="display:none"><h3>ALIADOS</h3><div id="allybody"></div></div>
-  <div class="panel" id="rank"><h3>NAÇÕES</h3><div id="rankbody"></div></div>
+  <div class="panel" id="rank"><h3>NAÇÕES</h3><div id="rankbody"></div><button id="gonehd" class="alt" style="display:none"></button><div id="gonebody" style="display:none"></div></div>
 </div>
 
 <div id="selbar">

@@ -3522,9 +3522,11 @@ function rateFill(g) {
 }
 // fileira de ícones de um setor (estados + construções) já desenhada: setores com o mesmo conjunto e tamanho dividem a mesma imagem
 const _strip = new Map();
-function stripSprite(fl, ks, isz) {
+// gray: fileira dos setores apagados pelo foco numa nação. O filtro do canvas é muito lento, então só roda aqui, ao criar a imagem
+// (antes rodava por ícone, por setor e por quadro, e o jogo travava com o foco ligado no meio da partida).
+function stripSprite(fl, ks, isz, gray) {
   const S = Math.max(8, Math.round(isz / 2) * 2),
-    key = fl.join('') + '|' + ks.map((b) => b[0]).join(',') + '|' + S;
+    key = fl.join('') + '|' + ks.map((b) => b[0]).join(',') + '|' + S + (gray ? '|g' : '');
   let o = _strip.get(key);
   if (o) return o;
   if (_strip.size > 500) _strip.clear();
@@ -3541,6 +3543,7 @@ function stripSprite(fl, ks, isz) {
     drawEmoji(g, e, cx, P + S / 2, S);
     cx += S;
   }
+  if (gray) g.filter = 'grayscale(1) opacity(.7)'; // só as construções; os estados (🔥 🏴 💥) continuam coloridos
   for (const b of ks) {
     drawIcon(g, b[0], cx, P + S / 2, S, 0, false);
     cx += S;
@@ -4214,22 +4217,10 @@ function drawWorld(now) {
           isz = rr * 0.95,
           fl = [r.cerco ? '⛓' : '', r.rebel ? '🔥' : r.reva ? '❗' : r.revw ? '⚠' : '', r.occ ? '🏴' : '', r.dam ? '💥' : ''].filter(Boolean),
           gf = focusNat && r.nat !== focusNat;
-        if (!gf) {
-          // a fileira inteira de ícones (estados + construções) é uma imagem pronta, reaproveitada por todos os setores com o mesmo conjunto
-          const o = stripSprite(fl, ks, isz),
-            sk = isz / o.S;
-          ctx.drawImage(o.c, x - (o.n * isz) / 2 - o.P * sk, y + rr + 7 - isz / 2 - o.P * sk, (o.n * o.S + 2 * o.P) * sk, (o.S + 2 * o.P) * sk);
-        } else {
-          let tw = (ks.length + fl.length) * isz,
-            x0 = x - tw / 2;
-          for (const e of fl) {
-            drawEmoji(ctx, e, x0 + isz / 2, y + rr + 7, isz);
-            x0 += isz;
-          }
-          if (gf) ctx.filter = 'grayscale(1) opacity(.7)';
-          ks.forEach((b, i) => drawIcon(ctx, b[0], x0 + (i + 0.5) * isz, y + rr + 7, isz, 0, false));
-          if (gf) ctx.filter = 'none';
-        }
+        // a fileira inteira de ícones (estados + construções) é uma imagem pronta, reaproveitada por todos os setores com o mesmo conjunto
+        const o = stripSprite(fl, ks, isz, gf),
+          sk = isz / o.S;
+        ctx.drawImage(o.c, x - (o.n * isz) / 2 - o.P * sk, y + rr + 7 - isz / 2 - o.P * sk, (o.n * o.S + 2 * o.P) * sk, (o.S + 2 * o.P) * sk);
       }
     }
   }
@@ -4626,21 +4617,37 @@ function ntfRender() {
   $('#ntfn').textContent = ntfU ? ntfU : '';
   b.classList.toggle('new', ntfU > 0);
 }
-function ntfAdd(m) {
-  const d = new Date();
-  NTF.unshift({t: String(d.getMinutes()).padStart(2, '0') + ':' + String(d.getSeconds()).padStart(2, '0'), m});
-  if (NTF.length > 40) NTF.pop();
-  if (!$('#ntfp').classList.contains('on')) ntfU++;
+function ntfAdd(m, key) {
+  const d = new Date(),
+    t = String(d.getMinutes()).padStart(2, '0') + ':' + String(d.getSeconds()).padStart(2, '0');
+  if (key && NTF[0] && NTF[0].key === key) {
+    const n = ++NTF[0].n;
+    Object.assign(NTF[0], {t, m: m + ` <b>×${n}</b>`});
+  } else {
+    NTF.unshift({t, m, key, n: 1});
+    if (NTF.length > 40) NTF.pop();
+    if (!$('#ntfp').classList.contains('on')) ntfU++;
+  }
   ntfRender();
 }
-function toast(msg, btns) {
+// Avisos do mesmo tipo (key: ataque, míssil, revolta...) viram um só, com contador; e no máximo TOAST_MAX avisos simples ficam na tela
+// (antes uma chuva de mísseis ou capturas empilhava até cobrir o mapa). Os que têm botões (pedem resposta) não entram no limite.
+const TOAST_MAX = 3;
+function toast(msg, btns, key) {
   if (!btns && document.body.classList.contains('tmv')) {
-    ntfAdd(msg);
+    ntfAdd(msg, key);
     return;
   } // celular: avisos simples vão para a caixinha 🔔 (os que pedem resposta continuam na tela)
-  const d = document.createElement('div');
+  const box = $('#toasts'),
+    old = key && box.querySelector(`.toast[data-k="${key}"]`),
+    d = document.createElement('div'),
+    n = old ? +old.dataset.n + 1 : 1;
+  if (old) old.remove();
   d.className = 'toast';
-  d.innerHTML = `<span>${msg}</span>`;
+  if (key) d.dataset.k = key;
+  if (btns) d.dataset.ask = 1;
+  d.dataset.n = n;
+  d.innerHTML = `<span>${msg}${n > 1 ? ` <b>×${n}</b>` : ''}</span>`;
   for (const [t, f] of btns || []) {
     const b = document.createElement('button');
     b.textContent = t;
@@ -4650,7 +4657,9 @@ function toast(msg, btns) {
     };
     d.appendChild(b);
   }
-  $('#toasts').appendChild(d);
+  box.appendChild(d);
+  const simple = box.querySelectorAll('.toast:not([data-ask])');
+  for (let i = 0; i < simple.length - TOAST_MAX; i++) simple[i].remove(); // saem os mais antigos
   setTimeout(() => d.remove(), btns ? 30000 : 4500);
 }
 const paraOk = (a, b) => !!(a.air && !BAN.has('para') && !b.coastal && b.nat !== a.nat && !a.adj.includes(b.id) && Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy) <= AIR.R); // paraquedistas: do aeroporto a setor INTERIOR inimigo ao alcance
@@ -4808,11 +4817,7 @@ function applyReg(e, instant) {
     else if (nat === humanNat) msg = `✔ Você capturou <b>${nm}</b>${oldNat && nations[oldNat] ? ' de ' + nations[oldNat].name : ''}!`;
     if (msg) {
       log(msg);
-      const t = performance.now();
-      if (t - (applyReg.tt || 0) > 600) {
-        applyReg.tt = t;
-        toast(msg);
-      }
+      toast(msg, null, oldNat === humanNat ? 'perdeu' : 'capturou');
     }
   }
   if (!instant && visible(r)) {
@@ -5098,6 +5103,8 @@ async function loadWorld(seed, cs, wl, sc) {
   regions = w.regions;
   nations = w.nations;
   natBox = w.natBox;
+  bornNats = new Set(nations.filter((n) => n && n.secs.length).map((n) => n.id));
+  goneNats = [];
   totalLand = w.totalLand;
   NN = w.NN;
   {
@@ -5289,8 +5296,8 @@ function handle(m) {
             if (t - (chat.at || 0) > 4000) {
               chat.at = t;
               sfx('alarm');
-              toast(`⚠ <b>${nations[nat].name}</b> está atacando <b>${rn(regions[to])}</b> (${n} tropas)!`);
             }
+            toast(`⚠ <b>${nations[nat].name}</b> está atacando <b>${rn(regions[to])}</b> (${n} tropas)!`, null, 'ataque');
           }
         }
       if (m.ar) {
@@ -5366,7 +5373,7 @@ function handle(m) {
       if (regions[m.f] && regions[m.f].nat === humanNat) sfx('launch');
       if (regions[m.to] && regions[m.to].nat === humanNat && m.nat !== humanNat && m.k !== 's') {
         sfx('alarm');
-        toast(`${m.k === 'b' ? '✈ Bombardeiro' : '🚀 Míssil'} a caminho de <b>${rn(regions[m.to])}</b>!`);
+        toast(`${m.k === 'b' ? '✈ Bombardeiro' : '🚀 Míssil'} a caminho de <b>${rn(regions[m.to])}</b>!`, null, 'missil');
       }
       missiles.push({k: m.k || 'm', f: m.f, to: m.to, nat: m.nat, dur: m.dur, hit: m.hit, t0: performance.now()});
       if (m.nat === humanNat && !m.k) regions[m.f].cd = gt + 25;
@@ -5393,7 +5400,7 @@ function handle(m) {
     case 'rv': {
       const r = regions[m.r];
       if (r) {
-        toast(`🔥 <b>Revolta</b> em ${rn(r)}! Suas tropas lutam contra os rebeldes: mande reforços ou retire-as.`);
+        toast(`🔥 <b>Revolta</b> em ${rn(r)}! Suas tropas lutam contra os rebeldes: mande reforços ou retire-as.`, null, 'revolta');
         ring(r.cx, r.cy, '#ff5a4a', 7);
         sfx('revolt');
       }
@@ -6364,8 +6371,36 @@ function updSector() {
   bbTipRefresh();
 }
 const allyWarn = new Set();
+// países extintos: os que já tiveram território nesta partida e não têm mais (o último a cair vem primeiro). Revolta pode trazer um de volta.
+let bornNats = new Set(),
+  goneNats = [],
+  goneOpen = false;
+function updGone() {
+  for (const n of nations) if (n && n.secs.length) bornNats.add(n.id);
+  goneNats = goneNats.filter((id) => !nations[id].secs.length);
+  for (const id of bornNats) if (!nations[id].secs.length && !goneNats.includes(id)) goneNats.unshift(id);
+  const hd = $('#gonehd'),
+    body = $('#gonebody'),
+    head = `💀 Países extintos (${goneNats.length}) ${goneOpen ? '▾' : '▸'}`;
+  hd.style.display = goneNats.length ? '' : 'none';
+  body.style.display = goneNats.length && goneOpen ? '' : 'none';
+  if (hd._h !== head) {
+    hd._h = head;
+    hd.textContent = head;
+  }
+  const html = goneOpen ? goneNats.map((id) => `<div class="rk gone">${flagImg(id)}<span>${nations[id].name}</span></div>`).join('') : '';
+  if (body._h !== html) {
+    body._h = html;
+    body.innerHTML = html;
+  }
+}
+$('#gonehd').onclick = () => {
+  goneOpen = !goneOpen;
+  updGone();
+};
 function updRank() {
   sampleHist();
+  updGone();
   renderPlayers();
   specUpd();
   {
