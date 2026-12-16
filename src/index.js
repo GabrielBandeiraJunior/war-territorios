@@ -177,6 +177,7 @@ export class Room extends DurableObject {
         sc: SCN[c.sc] ? String(c.sc) : '',
         style: 'pixels',
         fog: bo ? false : !!c.fog,
+        ext: !!c.ext,
         botsOnly: bo,
         diff: ['easy', 'med', 'hard'].includes(c.diff) ? c.diff : 'med',
         wl: 3,

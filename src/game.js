@@ -9,6 +9,8 @@ export const DIFF = {
 export const COST = {rail: 40, fort: 90, port: 70, silo: 120, aa: 100, radar: 80, air: 110, fab: 130, uni: 150};
 export const SIEGE = {mul: 0.5, drain: 0.003, min: 2, every: 2}; // cerco: setor sem porto rodeado só por setores de nações em guerra com ele rende 50% e perde 0,3%/s das tropas (mínimo 2)
 export const ENC = {mul: 0.6, max: 2}; // enclaves: setor conquistado fora do bloco da capital rende 60%; bots limitam-se a 2 enclaves
+// recompensa de extinção (opção da sala): quando uma nação é extinta, cada nação ganha ouro por setor que tomou dela em combate
+export const EXT = {per: 15};
 export const OCC = {t: 240, mul: 0.35, loot: 40, takeGold: 0.1}; // ocupação: saque ao conquistar; setor ocupado rende só 35% e volta ao normal em 4 min
 export const FAB = {max: 3, recruit: 0.15, weapon: 0.12}; // fábricas estatais (até 3 contam): -15% no custo de recrutar e -12% no de mísseis/aviões cada
 export const UNI = {rp: 0.6, max: 4}; // universidades: pontos de pesquisa por segundo (até 4 contam)
@@ -139,6 +141,7 @@ export class Game {
     this.emb.clear();
     this.aidCd.clear();
     this.initStats();
+    this.ex = this.settings.ext ? new Map() : null; // vítima -> (setor -> quem o tomou dela por último)
     this.pacts.clear();
     this.revInit();
     for (const n of this.nations) {
@@ -219,6 +222,7 @@ export class Game {
       this.gone.add(old.id);
       for (const a of [...old.allies]) this.breakAlly(old.id, a, true);
       this.emit(null, {t: 'lg', x: `${old.name} foi eliminada`});
+      this.extPay(old);
       if (old.human) {
         const h = old.human;
         old.human = 0;
@@ -226,6 +230,22 @@ export class Game {
       }
       old.ai = false;
       old.bot = false;
+    }
+  }
+  // paga a extinção e esquece a nação: se o lugar dela for reaproveitado (independência), tudo recomeça do zero
+  extPay(old) {
+    if (!this.ex) return;
+    const took = new Map();
+    for (const nat of this.ex.get(old.id)?.values() || []) took.set(nat, (took.get(nat) || 0) + 1);
+    this.ex.delete(old.id);
+    for (const m of this.ex.values()) for (const [id, nat] of m) if (nat === old.id) m.delete(id); // quem é extinto perde a parte que tinha
+    for (const [nat, k] of took) {
+      const n = this.nations[nat];
+      if (!n.alive) continue;
+      const v = EXT.per * k;
+      n.gold += v;
+      this.st[nat].gold += v;
+      this.emit([nat], {t: 'lg', x: `💰 Extinção de ${old.name}: +${v} de ouro (${k} ${k > 1 ? 'setores tomados' : 'setor tomado'})`});
     }
   }
   railConnected(a, b) {
@@ -527,6 +547,11 @@ export class Game {
       P0 = this.nations[prev],
       take = Math.min(150, Math.floor(P0.gold * OCC.takeGold));
     P0.gold -= take;
+    if (this.ex) {
+      // antes de setOwner: o último setor também conta na extinção
+      if (!this.ex.has(prev)) this.ex.set(prev, new Map());
+      this.ex.get(prev).set(r.id, att);
+    }
     this.setOwner(r, att);
     r.aff = aff;
     r.rev = 0;
@@ -2031,6 +2056,7 @@ export class Game {
       marches: this.marches.map((m) => ({...m})),
       battles: this.battles.map((b) => ({...b})),
       st: this.st,
+      ex: this.ex ? [...this.ex].map(([v, m]) => [v, [...m]]) : undefined,
     };
   }
   load(d) {
@@ -2113,6 +2139,7 @@ export class Game {
     this.marches = d.marches;
     this.battles = d.battles;
     this.st = d.st;
+    this.ex = this.settings.ext ? new Map((d.ex || []).map(([v, m]) => [v, new Map(m)])) : null;
     this.pend.clear();
     this.trades.clear();
     this.mk = [];

@@ -1,6 +1,6 @@
 # Plano: recompensa de extinção
 
-Branch: `continentes-e-eventos` (criada a partir da v1.28.0). Nada disto está implementado.
+Branch: `recompensa-extincao` (criada a partir da v1.28.0). Fases 1 a 3 implementadas; faltam partidas reais.
 Os números são pontos de partida e precisam ser calibrados com simulações e partidas reais.
 
 ## Princípios
@@ -54,8 +54,10 @@ Cada fase vira um commit testável.
 
 ## Decisões
 
-Já definido: a recompensa é dividida pelos setores tomados em combate e paga quando a nação é extinta.
+Já definido: a recompensa é de **15 de ouro por setor**, dividida pelos setores tomados em combate e paga quando a nação é extinta. O valor pode ser ajustado depois das simulações e partidas reais.
 
-| Pergunta em aberto | Sugestão |
-|---|---|
-| Quanto paga cada setor? | 15 de ouro |
+Não há perguntas em aberto.
+
+## Simulações
+
+8 sementes, só bots, 2 h, médio e difícil, com a opção ligada: de 570 a 730 pagamentos por partida, menos de 1% de todo o ouro ganho, maior pagamento 1380. Sem efeito visível nos bots, que já juntam ouro sem gastar.

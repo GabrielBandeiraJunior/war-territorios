@@ -5393,6 +5393,13 @@ function handle(m) {
         const mg = /Saque em .*?\+(\d+) de ouro/.exec(m.x || '');
         if (mg) goldPop(+mg[1]);
       }
+      {
+        const me = /^💰 Extinção de .*?\+(\d+) de ouro/u.exec(m.x || '');
+        if (me) {
+          goldPop(+me[1]);
+          toast(m.x, null, 'extincao');
+        }
+      }
       log(m.x);
       if (m.x.startsWith('🪂') && m.x.includes('Antiaéreo')) sfx('flak');
       if (m.x.startsWith('★') && humanNat && m.x.includes(nations[humanNat].name)) sfx('capital');
@@ -7107,6 +7114,7 @@ async function createRoom(pre) {
         bots: document.querySelector('#botSeg .on').dataset.b === '1',
         goal: +$('#goal').value,
         fog: document.querySelector('#fogSeg .on').dataset.f === '1',
+        ext: document.querySelector('#extSeg .on').dataset.f === '1',
         botsOnly: document.querySelector('#modeSeg .on').dataset.m === '1',
         sandbox: document.querySelector('#modeSeg .on').dataset.m === '2',
         diff: document.querySelector('#diffSeg .on').dataset.d,
@@ -7801,6 +7809,7 @@ document.querySelectorAll('#pcts button').forEach(
     }),
 );
 document.querySelectorAll('#fogSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#fogSeg button').forEach((x) => x.classList.toggle('on', x === b))));
+document.querySelectorAll('#extSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#extSeg button').forEach((x) => x.classList.toggle('on', x === b))));
 document.querySelectorAll('#diffSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#diffSeg button').forEach((x) => x.classList.toggle('on', x === b))));
 document.querySelectorAll('#modeSeg button').forEach(
   (b) =>
@@ -7843,6 +7852,7 @@ const advSum = () => {
   const on = (s) => $(s + ' .on');
   $('#madvsum').textContent = [
     on('#fogSeg').dataset.f === '1' ? 'Névoa ligada' : 'Sem névoa',
+    ...(on('#extSeg').dataset.f === '1' ? ['Recompensa de extinção'] : []),
     on('#botSeg').dataset.b === '1' ? 'Com bots' : 'Nações neutras',
     'Bots: ' + on('#diffSeg').textContent,
     $('#scSel').selectedOptions[0]?.textContent || '',
