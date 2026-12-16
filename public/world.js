@@ -563,6 +563,7 @@ export function genWorld(seed, wl = 2, sc = '') {
     secName.forEach((n, i) => {
       if (n && regions[i]) regions[i].name = n;
     });
+    for (const g of regions) if (!g.name) g.name = (NAMES[g.nat - 1] || 'Território') + ' (ilhas)'; // setor sem nome na base
     for (let c = 1; c <= NN; c++) {
       const bi = ((ca[c * 2] << 8) | ca[c * 2 + 1]) - 1;
       if (bi >= 0 && remap[bi] >= 0) {
