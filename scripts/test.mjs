@@ -588,5 +588,68 @@ if (!QUICK)
     t('bots: aceitam aliança no difícil', ok2('hard') > 0);
   }
 }
+// eventos mundiais (opção "ev")
+{
+  const run = (g, to) => {
+    while (g.gt < to && !g.over) g.step(0.25);
+  };
+  const off = mk({bots: false});
+  run(off, 700);
+  t('eventos: desligados, nada acontece', off.evs.e === null && !off.ev.some((m) => m.t === 'ev'));
+  const g = mk({bots: false, ev: true});
+  const ro = Math.random;
+  let used = 0;
+  Math.random = () => (used++, ro());
+  g.evTick(0);
+  g.gt = 270.1;
+  g.evTick(270);
+  Math.random = ro;
+  const first = g.evs.e;
+  t('eventos: não usam Math.random', used === 0);
+  t('eventos: 1º anunciado 30 s antes dos 5 min', first && first.t0 === 300 && first.t1 - first.t0 >= 90 && first.t1 - first.t0 <= 150 && !g.evOn());
+  g.gt = 300;
+  t('eventos: começa aos 5 min', !!g.evOn());
+  g.gt = first.t1;
+  g.evTick(first.t1 - 0.25);
+  t('eventos: termina e marca o próximo entre 4 e 6 min depois', g.evs.e === null && g.evs.nx - first.t0 >= 240 && g.evs.nx - first.t0 <= 360);
+  const n = g.nations[1],
+    r = n.secs[0],
+    base = {rec: g.recGold(n), inc: g.income(n)};
+  const all = g.regions.map((x) => x.id);
+  const force = (k) => {
+    g.evForce(k);
+    g.evs.e.ids = g.evs.e.ids ? all : null;
+    delete g.evs.e.set;
+  };
+  const near = (a, b) => Math.abs(a - b) < 1e-6;
+  force('winter');
+  t('inverno: só as tropas caem 25%', near(g.evMul(r, 'army'), 0.75) && g.evMul(r, 'gold') === 1);
+  g.evs.e = null;
+  g.evForce('drought');
+  const dry = g.regions[g.evs.e.ids[0]],
+    wet = g.regions.find((x) => !g.evs.e.ids.includes(x.id));
+  t('seca: ouro e tropas -30% só na região', near(g.evMul(dry, 'gold'), 0.7) && near(g.evMul(dry, 'army'), 0.7) && g.evMul(wet, 'gold') === 1);
+  g.evs.e = null;
+  force('crisis');
+  t('crise: ouro -30% no mundo', near(g.income(n), base.inc * 0.7) && g.evMul(r, 'army') === 1);
+  g.evs.e = null;
+  force('arms');
+  t('corrida armamentista: recrutar 30% mais barato', near(g.recGold(n), base.rec * 0.7));
+  g.evs.e = null;
+  g.evForce('oil');
+  const o = g.regions[g.evs.e.ids[0]],
+    on = g.nations[o.nat],
+    with_ = g.income(on);
+  const ids = g.evs.e.ids;
+  t('petróleo: de 3 a 5 setores', ids.length >= 3 && ids.length <= 5);
+  t('petróleo: bots dão peso extra', g.evBot(o) > 0);
+  t('petróleo: visível com névoa', g.visFor(1)[o.id] === 1);
+  const d = JSON.parse(JSON.stringify(g.dump()));
+  const h = mk({bots: false, ev: true});
+  h.load(d);
+  t('eventos: salvar e carregar mantém o evento', h.evOn() && h.evOn().k === 'oil' && h.evOil(h.regions[o.id]) === 2);
+  g.evs.e = null;
+  t('petróleo: rende ouro extra', with_ > g.income(on) + 1.5 * ids.filter((i) => g.regions[i].nat === on.id).length);
+}
 console.log((bad ? `\n${bad} falha(s), ${ok} ok` : `✔ ${ok} testes passaram`) + (QUICK ? ' (rápido)' : '') + ' em ' + ((Date.now() - T0) / 1000).toFixed(0) + 's');
 process.exit(bad ? 1 : 0);
