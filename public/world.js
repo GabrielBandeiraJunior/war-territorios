@@ -1065,6 +1065,7 @@ export function genWorld(seed, wl = 3, sc = '') {
       g.ter = b;
     }
   }
+  contOf(regions, NAMES);
   let cs = regions.length;
   for (const g of regions) cs = (cs * 31 + g.cells.length * 7 + g.adj.length + g.nat) % 1000000007;
   regions.wg = {reg}; // grade de água (reg<0) usada nas rotas marítimas
@@ -1371,4 +1372,65 @@ export function seaPos(sp, f) {
     y1 = sp.p[2 * k + 1],
     t = c[k] > c[k - 1] ? (d - c[k - 1]) / (c[k] - c[k - 1]) : 0;
   return [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, Math.atan2(y1 - y0, x1 - x0)];
+}
+
+// continentes (recompensa por continente): 0 Am. do Norte, 1 Am. do Sul, 2 Europa, 3 África, 4 Ásia, 5 Oceania; -1 = Antártica (sem recompensa)
+export const CONTS = ['América do Norte', 'América do Sul', 'Europa', 'África', 'Ásia', 'Oceania'];
+const contPos = (lat, lon) => {
+  if (lat < -60) return -1;
+  if (lon > 165 && lat > 45) return 0; // Aleutas
+  if ((lon > 165 || lon < -130) && lat < 30) return 5;
+  if (lon < -30 || (lat > 59 && lon < -10)) return lat > 12.5 || (lat > 7 && lon < -77.3) ? 0 : 1;
+  if (lon > 128 && lat < -1) return 5;
+  if (lon > 110 && lat < -10) return 5;
+  if (lat < (lon < 12 ? 37.5 : 34.5) && lon > -30 && lon < 52 && !(lat > 12 && lon > 34 + Math.max(0, (30 - lat) * 0.55))) return 3;
+  if (lat >= 34.5 && lon > -30 && lon < 60) return 2;
+  return 4;
+};
+// cada setor fica no continente do seu país (decidido pela maior parte do território); a Rússia se divide nos Urais e territórios distantes
+// (ultramar) ficam no continente onde estão. tiny = setor de ilha minúscula (até 5 células de terra): não é exigido para dominar o continente
+const CONT_PAIS = new Set(['Cazaquistão', 'Turcomenistão', 'Uzbequistão', 'Irã', 'Iraque', 'Síria', 'Turquia', 'Egito', 'Espanha', 'Indonésia', 'Panamá']);
+function contOf(R, NAMES) {
+  const ll = (r) => [84 - r.cy * 0.5, r.cx * 0.5 - 180],
+    by = new Map();
+  for (const r of R) {
+    const m = by.get(r.mod) || [0, 0, 0, 0, 0, 0, 0];
+    m[contPos(...ll(r)) + 1] += r.cells.length;
+    by.set(r.mod, m);
+  }
+  const main = new Map();
+  for (const [mod, m] of by) {
+    let b = 0;
+    for (let i = 1; i < 7; i++) if (m[i] > m[b]) b = i;
+    main.set(mod, b - 1);
+  }
+  for (const r of R) {
+    const nm = NAMES[r.mod - 1],
+      [la, lo] = ll(r),
+      pp = contPos(la, lo);
+    let c = main.get(r.mod);
+    if (nm === 'Rússia') c = lo > 0 && lo < 60 ? 2 : 4;
+    else if (pp !== c && pp >= 0 && !CONT_PAIS.has(nm) && !r.adj.some((i) => R[i].mod === r.mod && contPos(...ll(R[i])) === c)) c = pp;
+    r.cont = la < -60 ? -1 : c;
+  }
+  const comp = new Int32Array(R.length).fill(-1),
+    size = [];
+  for (const r of R) {
+    if (comp[r.id] >= 0) continue;
+    const id = size.length,
+      q = [r];
+    let n = 0;
+    comp[r.id] = id;
+    while (q.length) {
+      const a = q.pop();
+      n += a.cells.length;
+      for (const i of a.adj)
+        if (comp[i] < 0) {
+          comp[i] = id;
+          q.push(R[i]);
+        }
+    }
+    size.push(n);
+  }
+  for (const r of R) r.tiny = size[comp[r.id]] <= 5;
 }

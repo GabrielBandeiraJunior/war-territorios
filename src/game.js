@@ -1,10 +1,10 @@
 // Simulação autoritativa (roda só no servidor).
 import {scBan} from '../public/scenarios.js';
-import {genWorld, W, H, SZ, linkOk, seaLink, seaPath, reach, wdx, pfOf, TER} from '../public/world.js';
+import {CONTS, genWorld, W, H, SZ, linkOk, seaAccess, seaLink, seaPath, reach, wdx, pfOf, TER} from '../public/world.js';
 export const DIFF = {
-  easy: {ally: false, dom: 0.5, iv: 2, max: 1, minDiff: 5, ratio: 0.6, mis: 0, prod: 0.85, build: 0.4},
-  med: {ally: false, dom: 1, iv: 1, max: 3, minDiff: 2, ratio: 0.75, mis: 1, prod: 1, build: 1},
-  hard: {ally: true, dom: 1.6, iv: 0.6, max: 5, minDiff: 1, ratio: 0.85, mis: 1.6, prod: 1.15, build: 1},
+  easy: {ally: false, dom: 0.5, iv: 2, max: 1, minDiff: 5, ratio: 0.6, mis: 0, prod: 0.85, build: 0.4, camp: 0.2},
+  med: {ally: false, dom: 1, iv: 1, max: 3, minDiff: 2, ratio: 0.75, mis: 1, prod: 1, build: 1, camp: 0.4},
+  hard: {ally: true, dom: 1.6, iv: 0.6, max: 5, minDiff: 1, ratio: 0.85, mis: 1.6, prod: 1.15, build: 1, camp: 0.2},
 };
 export const COST = {rail: 40, fort: 90, port: 70, silo: 120, aa: 100, radar: 80, air: 110, fab: 130, uni: 150};
 export const SIEGE = {mul: 0.5, drain: 0.003, min: 2, every: 2}; // cerco: setor sem porto rodeado só por setores de nações em guerra com ele rende 50% e perde 0,3%/s das tropas (mínimo 2)
@@ -44,6 +44,9 @@ export const PACT = {t: 360, bonus: 0.1, max: 3}; // PRESENTE (antigo acordo com
 export const AIR = {R: 55, spd: 40, cd: 12, cost: {b: 60, s: 25}, chance: 0.7, spyDur: 25, spyR: 14, kill: 0.4, maxKill: 25, max: 6}; // aeroporto lança bombardeiros (b) e aviões espiões (s)
 export const PARA = {R: AIR.R, spd: 30, aa: 0.35, max: 0.9}; // paraquedistas: saem de um aeroporto até um setor INTERIOR inimigo (alcance R); antiaéreo na região abate aa+nível das tropas (máx. 90%)
 export const MISS = {cost: 40, R: 60, AAR: 30, cd: 25, spd: 25, chance: 0.8, max: 4, win: 60, radarR: 35}; // míssil: custo, alcance máx. (células), alcance do antiaéreo, recarga do silo (s), velocidade, chance de abate
+// recompensa por continente (opção da sala): prêmio único ao dominar (por setor do continente; metade dos setores iniciais de cada um não conta),
+// bônus em ouro a cada 2 min de domínio; setor recebido por troca só conta após 5 min; aliança só soma se tiver 60 s
+export const CONT = {prize: 30, per: 10, tick: 120, trade: 300, ally: 60, every: 2, ai: {from: 0.15, margin: 1.5, after: 300}}; // ai (bots): alvo = continente em que já têm 15%; folga de tropas no ataque; campanha só após 5 min (chance por decisão: DIFF.camp)
 export const RECRUIT = {n: 10, gold: 3, opts: [10, 50, 100, 500, 1000, 2000]}; // recrutamento: até 10 tropas por clique, 3 de ouro cada (sem teto por setor)
 const ROUND = 0.6,
   BATTLE_SPEED_MAX = 40,
@@ -165,8 +168,121 @@ export class Game {
       r.pf = pfOf(r.pop);
       r.popS = r.pop;
     }
+    this.contStart();
     this.refreshAI();
     this.shares();
+  }
+  // ---------- recompensa por continente ----------
+  contStart() {
+    this.ct = null;
+    if (!this.settings.cont) return;
+    this.ctReq = CONTS.map((_, c) => this.regions.filter((r) => r.cont === c && !r.tiny).map((r) => r.id));
+    this.ct = CONTS.map((_, c) => {
+      const init = {};
+      for (const id of this.ctReq[c]) {
+        const n = this.regions[id].nat;
+        init[n] = (init[n] || 0) + 1;
+      }
+      return {own: [], title: [], since: 0, next: 0, init};
+    });
+    this.ctCnt = CONTS.map(() => new Map());
+    this.ctT = 0;
+  }
+  allyAge(a, b) {
+    const e = this.allyExp.get(this.allyKey(a, b));
+    return e === undefined ? -1 : this.gt - (e - ALLY_TIME);
+  }
+  contStep() {
+    if (!this.ct) return;
+    const R = this.regions;
+    this.ctCnt.forEach((m, c) => {
+      m.clear();
+      for (const id of this.ctReq[c]) {
+        const n = R[id].nat;
+        m.set(n, (m.get(n) || 0) + 1);
+      }
+    });
+    this.contGoals();
+    this.ct.forEach((c, k) => {
+      const req = this.ctReq[k],
+        N = req.length,
+        cnt = this.ctCnt[k],
+        grp = [...cnt.keys()].sort((a, b) => a - b);
+      let ok = N > 0 && grp.every((n) => this.nations[n] && this.nations[n].alive);
+      if (ok && grp.length > 1) for (let i = 0; ok && i < grp.length; i++) for (let j = i + 1; ok && j < grp.length; j++) ok = this.allyAge(grp[i], grp[j]) >= CONT.ally;
+      if (ok) for (const id of req) if (this.gt - (R[id].trT ?? -1e9) < CONT.trade) ok = false;
+      if (!ok) {
+        if (c.own.length) {
+          this.emit(null, {t: 'lg', x: '🌍 ' + c.own.map((n) => this.nations[n].name).join(' + ') + ' perdeu o domínio de ' + CONTS[k]});
+          c.own = [];
+          this.emit(null, {t: 'ct', c: k, ...this.contOut(k)});
+        }
+        return;
+      }
+      const pay = (total, why) => {
+        for (const n of grp) {
+          const v = Math.round((total * cnt.get(n)) / N);
+          this.nations[n].gold += v;
+          this.st[n].gold += v;
+          this.emit([n], {t: 'lg', x: '💰 ' + why + ' de ' + CONTS[k] + ': +' + v + ' de ouro'});
+        }
+      };
+      if (c.own.join() === grp.join()) {
+        if (this.gt >= c.next) {
+          c.next += CONT.tick;
+          pay(CONT.per * N, 'Bônus');
+        }
+        return;
+      }
+      c.own = grp;
+      c.since = this.gt;
+      c.next = this.gt + CONT.tick;
+      const names = grp.map((n) => this.nations[n].name).join(' + ');
+      if (grp.some((n) => c.title.includes(n))) {
+        c.title = [...new Set([...c.title, ...grp])];
+        this.emit(null, {t: 'lg', x: '🌍 ' + names + ' retomou ' + CONTS[k] + ' (sem novo prêmio: já tinha o título)'});
+      } else {
+        c.title = grp.slice();
+        const half = grp.reduce((a, n) => a + Math.floor((c.init[n] || 0) / 2), 0);
+        this.emit(null, {t: 'lg', x: '🌍 ' + names + ' dominou ' + CONTS[k] + '!'});
+        pay(CONT.prize * Math.max(0, N - half), 'Prêmio de domínio');
+      }
+      this.emit(null, {t: 'ct', c: k, ...this.contOut(k)});
+    });
+  }
+  // continente-alvo de cada bot: aquele em que já tem a maior parte dos setores (mínimo CONT.ai.from; os já completos ficam de fora)
+  contGoals() {
+    for (const n of this.nations) {
+      if (!n) continue;
+      let goal = -1,
+        best = CONT.ai.from;
+      if (n.ai)
+        this.ctCnt.forEach((m, c) => {
+          const f = (m.get(n.id) || 0) / (this.ctReq[c].length || 1);
+          if (f >= best && f < 1) {
+            best = f;
+            goal = c;
+          }
+        });
+      n.ctGoal = goal;
+    }
+  }
+  contOut(k) {
+    const c = this.ct[k];
+    return {own: c.own, title: c.title, next: c.own.length ? +(c.next - this.gt).toFixed(0) : 0};
+  }
+  contList() {
+    return this.ct ? this.ct.map((_, k) => this.contOut(k)) : null;
+  }
+  // peso extra no alvo dos bots: completar um continente em que já têm 75%, ou quebrar o domínio de outro
+  contW(nat, d) {
+    if (!this.ct || d.cont < 0 || d.tiny) return 0;
+    const N = this.ctReq[d.cont].length,
+      c = this.ct[d.cont];
+    let w = 0;
+    if (N && (this.ctCnt[d.cont].get(nat) || 0) / N >= 0.75) w += 4;
+    if (c.own.length && !c.own.includes(nat)) w += 2;
+    return w;
   }
   // personalidade do bot (sorteada por partida): agressividade, foco em presas fracas, ritmo, economia e gosto por desembarques
   rollPers() {
@@ -535,6 +651,7 @@ export class Game {
     r.warned = 0;
     r.prev = prev;
     r.temper = 0.6 + Math.random();
+    r.trT = undefined;
     r.armies = Math.max(1, b.n);
     r.acc = 0;
     // o trilho nunca é destruído: sobrevive à conquista e passa ao novo dono
@@ -1154,6 +1271,7 @@ export class Game {
       r.calm = 0;
       r.warned = 0;
       r.temper = 0.6 + Math.random();
+      r.trT = this.gt;
     }; // setor trocado: a afinidade é recalculada para o novo dono (não herda a do antigo)
     for (const id of o.give.r) own(id, o.to);
     for (const id of o.get.r) own(id, o.from);
@@ -1423,6 +1541,7 @@ export class Game {
         if (w.armies < this.garrison(w) && this.recruit(w)) return;
       }
     }
+    if (this.ct && n.ctGoal >= 0 && this.gt >= CONT.ai.after && Math.random() < D.camp && this.aiCont(n)) return;
     const attack = () => {
       const c = [],
         lead = this.settings.botsOnly && n.id === this.leadId && n.share > 0.6;
@@ -1439,7 +1558,7 @@ export class Game {
               prey = T && T.cells > 0 ? Math.max(0, Math.min(3, n.cells / T.cells - 1)) * 1.5 : 0; // incentivo: acabar com nações fracas e dominar vizinhas menores
             const land = a.adj.includes(d.id),
               own = d.adj.reduce((k, i) => k + (R[i].nat === n.id ? 1 : 0), 0); // bots compactos: preferem alvos encostados em vários setores seus e evitam o mar quando há alvo por terra
-            c.push([diff + Math.random() * 5 + (d.cap ? 3 : 0) + (fin + prey) * D.dom * P.exp + Math.min(3, own) * 2 - (land ? 0 : 4), a, d, land]);
+            c.push([diff + Math.random() * 5 + (d.cap ? 3 : 0) + this.contW(n.id, d) + (fin + prey) * D.dom * P.exp + Math.min(3, own) * 2 - (land ? 0 : 4), a, d, land]);
           }
         }
       }
@@ -1560,6 +1679,53 @@ export class Game {
     const rest = acts.slice(1).sort(() => Math.random() - 0.5),
       order = Math.random() < (this.settings.botsOnly ? 1 : 0.6) ? [attack, ...rest] : [...rest.slice(0, 2), attack, ...rest.slice(2)];
     for (const f of order) if (f()) return;
+  }
+  // campanha no continente-alvo: recruta em lote (gasta o ouro parado) até ter força para o alvo mais fácil e ataca;
+  // sem alvo por terra, desembarca a partir do porto mais próximo
+  aiCont(n) {
+    const R = this.regions,
+      D = this.D,
+      todo = this.ctReq[n.ctGoal].map((id) => R[id]).filter((d) => d.nat !== n.id && !this.peace(d.nat, n.id));
+    if (!todo.length) return false;
+    const need = (d) => Math.ceil(((d.armies * (d.fort ? 1.5 : 1) * TER[d.ter].def + 4) * CONT.ai.margin) / D.ratio) + 1;
+    let from = null,
+      to = null,
+      bs = Infinity;
+    for (const d of todo)
+      for (const i of d.adj) {
+        const a = R[i];
+        if (a.nat !== n.id || a.rebel) continue;
+        const miss = need(d) - a.armies;
+        if (miss < bs) {
+          bs = miss;
+          from = a;
+          to = d;
+        }
+      }
+    if (!from) {
+      const coast = todo.filter((d) => d.coastal),
+        own = n.secs.filter((a) => a.coastal && !a.rebel),
+        ports = own.filter((a) => a.port);
+      for (const d of coast)
+        for (const a of ports) {
+          const dist = Math.hypot(wdx(a.cx, d.cx), a.cy - d.cy) - a.armies / 100;
+          if (dist < bs && linkOk(R, a, d)) {
+            bs = dist;
+            from = a;
+            to = d;
+          }
+        }
+      if (!from) {
+        // nenhum porto alcança: constrói um no litoral mais próximo do alvo
+        const near = (a) => Math.min(...coast.map((d) => Math.hypot(wdx(a.cx, d.cx), a.cy - d.cy))),
+          a = coast.length && n.gold >= COST.port ? own.filter((x) => !x.port && coast.some((d) => seaAccess(R, x, d))).sort((x, y) => near(x) - near(y))[0] : null;
+        return !!(a && this.build(a, 'port'));
+      }
+    }
+    const want = need(to);
+    if (from.armies >= want) return this.sendTroops(from, to, D.ratio);
+    const amt = RECRUIT.opts.find((v) => v >= want - from.armies) || RECRUIT.opts[RECRUIT.opts.length - 1];
+    return this.recruit(from, amt);
   }
   aiAir(n) {
     if (this.gt < 300 || Math.random() > 0.5 * this.D.mis) return false;
@@ -1835,6 +2001,10 @@ export class Game {
         this.emb.delete(k);
         this.emit(null, {t: 'eb', from: Math.floor(k / 1000), to: k % 1000, v: 0});
       }
+    if (this.ct && (this.ctT = (this.ctT || 0) - dt) <= 0) {
+      this.ctT = CONT.every;
+      this.contStep();
+    }
     this.econAcc += dt;
     if (this.econAcc >= 0.5) {
       this.stepEcon(this.econAcc);
@@ -2031,6 +2201,7 @@ export class Game {
       marches: this.marches.map((m) => ({...m})),
       battles: this.battles.map((b) => ({...b})),
       st: this.st,
+      ct: this.ct ? {ct: this.ct, tr: this.regions.filter((r) => r.trT !== undefined).map((r) => [r.id, r.trT])} : undefined,
     };
   }
   load(d) {
@@ -2113,6 +2284,12 @@ export class Game {
     this.marches = d.marches;
     this.battles = d.battles;
     this.st = d.st;
+    this.contStart();
+    if (this.ct && d.ct) {
+      d.ct.ct.forEach((c, k) => this.ct[k] && Object.assign(this.ct[k], c));
+      for (const r of this.regions) r.trT = undefined;
+      for (const [id, t] of d.ct.tr || []) if (this.regions[id]) this.regions[id].trT = t;
+    }
     this.pend.clear();
     this.trades.clear();
     this.mk = [];
