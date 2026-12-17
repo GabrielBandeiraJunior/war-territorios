@@ -774,7 +774,10 @@ body.picking #mini{left:auto!important;top:auto!important;right:10px!important;b
 body.playing.art #bbar #bbuild{position:static;display:flex;flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;flex:1;width:auto;min-width:0;max-height:none;overflow:visible;margin:0;padding:0;background:none;border:0;box-shadow:none}
 body.playing.art #bbar #bbuild .st{border:0;margin:0;padding:0}
 body.playing.art #bbar #bbuild button{width:auto;min-height:34px;gap:5px}
-body.playing.art #bbar #bbuild .n{display:none}
+body.playing.art #bbar #bbuild button{flex-wrap:wrap;justify-content:center;align-items:center;row-gap:1px;min-height:44px;padding:3px 6px}
+body.playing.art #bbar #bbuild{gap:4px}
+body.playing.art #bbar #bbuild .n{display:block;order:3;flex-basis:100%;text-align:center;font-size:9.5px;line-height:1.1;opacity:.8;letter-spacing:.02em}
+#goneq{width:100%;margin-top:4px;padding:5px 8px;font-size:12px;box-sizing:border-box}
 body.playing.art #bbar #bbuild select{width:auto}
 </style>
 </head>
@@ -808,7 +811,7 @@ body.playing.art #bbar #bbuild select{width:auto}
 <div id="side">
   <div class="panel" id="allies" style="display:none"><h3>ALIADOS</h3><div id="allybody"></div></div>
   <div class="panel" id="conts" style="display:none" title="Domine um continente inteiro (ilhas minúsculas não contam) para ganhar o prêmio; enquanto mantiver, ganha bônus a cada 2 min. Clique para focar."><h3>CONTINENTES</h3><div id="contbody"></div></div>
-  <div class="panel" id="rank"><h3>NAÇÕES</h3><div id="rankbody"></div><button id="gonehd" class="alt" style="display:none"></button><div id="gonebody" style="display:none"></div></div>
+  <div class="panel" id="rank"><h3>NAÇÕES</h3><div id="rankbody"></div><button id="gonehd" class="alt" style="display:none"></button><input id="goneq" class="tx" placeholder="Pesquisar país extinto…" autocomplete="off" style="display:none"><div id="gonebody" style="display:none"></div></div>
 </div>
 
 <div id="selbar">

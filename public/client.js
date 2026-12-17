@@ -6462,16 +6462,22 @@ function updGone() {
     head = `💀 Países extintos (${goneNats.length}) ${goneOpen ? '▾' : '▸'}`;
   hd.style.display = goneNats.length ? '' : 'none';
   body.style.display = goneNats.length && goneOpen ? '' : 'none';
+  $('#goneq').style.display = goneNats.length && goneOpen ? '' : 'none';
   if (hd._h !== head) {
     hd._h = head;
     hd.textContent = head;
   }
-  const html = goneOpen ? goneNats.map((id) => `<div class="rk gone">${flagImg(id)}<span>${nations[id].name}</span></div>`).join('') : '';
+  const nq = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(),
+    q = nq($('#goneq').value.trim()),
+    list = q ? goneNats.filter((id) => nq(nations[id].name).includes(q)) : goneNats,
+    html = goneOpen ? (list.length ? list.map((id) => `<div class="rk gone">${flagImg(id)}<span>${nations[id].name}</span></div>`).join('') : '<div class="rk gone"><span>Nenhum país encontrado</span></div>') : '';
   if (body._h !== html) {
     body._h = html;
     body.innerHTML = html;
   }
 }
+$('#goneq').oninput = updGone;
+$('#goneq').onkeydown = (e) => e.stopPropagation();
 $('#gonehd').onclick = () => {
   goneOpen = !goneOpen;
   updGone();
