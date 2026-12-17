@@ -7,7 +7,7 @@ export const EVT = {
   dur: [90, 150],
   winter: 0.75, // produção de tropas
   winterLat: [45, -35], // inverno do norte acima de 45°; do sul abaixo de -35°
-  drought: 0.7, // ouro e tropas
+  drought: 0.85, // ouro e tropas
   droughtR: 45, // raio da seca, em células do mapa (~22°)
   crisis: 0.7, // ouro
   arms: 0.7, // custo de recrutar
@@ -17,7 +17,7 @@ export const EVT = {
 };
 export const EVS = [
   {k: 'winter', ic: '❄', n: 'Inverno rigoroso', fx: 'tropas −25%', col: '#8fc7ff', veil: '214,236,255', end: 'O inverno acabou'},
-  {k: 'drought', ic: '☀', n: 'Seca', fx: 'ouro e tropas −30%', col: '#ffa347', veil: '214,160,60', end: 'A seca acabou'},
+  {k: 'drought', ic: '☀', n: 'Seca', fx: 'ouro e tropas −15%', col: '#ffa347', veil: '214,160,60', end: 'A seca acabou'},
   {k: 'crisis', ic: '📉', n: 'Crise econômica', fx: 'ouro −30%', col: '#ff7b6e', end: 'A crise acabou'},
   {k: 'oil', ic: '🛢', n: 'Descoberta de petróleo', fx: '+2 de ouro/s por setor', col: '#ffd84a', end: 'O petróleo se esgotou'},
   {k: 'arms', ic: '🏭', n: 'Corrida armamentista', fx: 'recrutar −30%', col: '#b9c4d4', end: 'A corrida armamentista acabou'},
