@@ -7,6 +7,7 @@ import {drawIcon, iconImg, li} from './icons.js';
 import {watchEmojis, drawEmoji} from './emoji.js';
 import {EVS} from './events.js';
 import {eventsUI} from './evui.js';
+import {eggs} from './egg.js';
 // botões de ferramentas e abas do mapa: ícones de traço no mesmo estilo (em vez de emojis coloridos)
 {
   const ic = (el, n) => {
@@ -7760,6 +7761,7 @@ cv.addEventListener(
 addEventListener('resize', () => {
   resize();
 });
+eggs({cam, regionAt});
 addEventListener('keydown', (e) => {
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase(),
