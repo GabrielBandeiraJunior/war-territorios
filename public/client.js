@@ -4078,6 +4078,7 @@ function drawWorld(now) {
           y0 = r.cy * k + cam.y;
         if (x0 < -mg || y0 < -mg || x0 > cw + mg || y0 > ch + mg) continue;
       } // fora da tela: nem calcula
+      let star = GOV.stars && r.cap && k >= 1.5 ? Math.max(10, Math.min(20, k * 1.7)) : 0; // tamanho da estrela da capital (0 = não desenha)
       if (GOV.flags && anch.has(r.id) && k >= 3.5 && nations[r.nat]) {
         const fi = capFlag(r.nat);
         if (fi && fi.complete && fi.naturalWidth) {
@@ -4102,13 +4103,18 @@ function drawWorld(now) {
             ctx.lineWidth = 1;
             ctx.strokeRect(x - fw / 2, y - fh * 0.5, fw, fh);
             ctx.restore();
+            if (star) {
+              // com bandeira, a estrela vai no canto dela (antes a bandeira tomava o lugar e a capital perdia a estrela no zoom)
+              ctx.drawImage(starImg(), x + fw / 2 - star * 0.7, y - fh * 0.5 - star * 0.7, star * 1.4, star * 1.4);
+              star = 0;
+            }
           }
         }
-      } else if (GOV.stars && r.cap && k >= 1.5) {
-        const sz = Math.max(10, Math.min(20, k * 1.7)),
-          x = r.cx * k + cam.x,
-          y = r.cy * k + cam.y - Math.min(14, k * Math.sqrt(r.cells.length) * 0.32) - sz * 0.45;
-        ctx.drawImage(starImg(), x - sz * 0.7, y - sz * 0.7, sz * 1.4, sz * 1.4);
+      }
+      if (star) {
+        const x = r.cx * k + cam.x,
+          y = r.cy * k + cam.y - Math.min(14, k * Math.sqrt(r.cells.length) * 0.32) - star * 0.45;
+        ctx.drawImage(starImg(), x - star * 0.7, y - star * 0.7, star * 1.4, star * 1.4);
       }
       if (r.armies < 0) continue;
       if (viewMode === 'build') {
@@ -5427,6 +5433,13 @@ function handle(m) {
       {
         const mg = /Saque em .*?\+(\d+) de ouro/.exec(m.x || '');
         if (mg) goldPop(+mg[1]);
+      }
+      {
+        const me = /^💰 Extinção de .*?\+(\d+) de ouro/u.exec(m.x || '');
+        if (me) {
+          goldPop(+me[1]);
+          toast(m.x, null, 'extincao');
+        }
       }
       log(m.x);
       if (m.x.startsWith('🪂') && m.x.includes('Antiaéreo')) sfx('flak');
@@ -7344,6 +7357,7 @@ async function createRoom(pre) {
         bots: document.querySelector('#botSeg .on').dataset.b === '1',
         goal: +$('#goal').value,
         fog: document.querySelector('#fogSeg .on').dataset.f === '1',
+        ext: document.querySelector('#extSeg .on').dataset.f === '1',
         cont: document.querySelector('#contSeg .on').dataset.f === '1',
         ev: document.querySelector('#evSeg .on').dataset.f === '1',
         hb: document.querySelector('#hbSeg .on').dataset.f === '1',
@@ -8044,6 +8058,7 @@ document.querySelectorAll('#pcts button').forEach(
 document.querySelectorAll('#contSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#contSeg button').forEach((x) => x.classList.toggle('on', x === b))));
 document.querySelectorAll('#fogSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#fogSeg button').forEach((x) => x.classList.toggle('on', x === b))));
 document.querySelectorAll('#hbSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#hbSeg button').forEach((x) => x.classList.toggle('on', x === b))));
+document.querySelectorAll('#extSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#extSeg button').forEach((x) => x.classList.toggle('on', x === b))));
 document.querySelectorAll('#evSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#evSeg button').forEach((x) => x.classList.toggle('on', x === b))));
 document.querySelectorAll('#diffSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#diffSeg button').forEach((x) => x.classList.toggle('on', x === b))));
 document.querySelectorAll('#modeSeg button').forEach(
@@ -8087,6 +8102,7 @@ const advSum = () => {
   const on = (s) => $(s + ' .on');
   $('#madvsum').textContent = [
     on('#fogSeg').dataset.f === '1' ? 'Névoa ligada' : 'Sem névoa',
+    ...(on('#extSeg').dataset.f === '1' ? ['Recompensa de extinção'] : []),
     ...(on('#contSeg').dataset.f === '1' ? ['Recompensa por continente'] : []),
     on('#evSeg').dataset.f === '1' ? 'Com eventos' : 'Sem eventos',
     ...($('#scSel').value && on('#hbSeg').dataset.f === '1' ? ['Alianças históricas'] : []),

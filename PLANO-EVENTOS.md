@@ -25,7 +25,7 @@ Este plano **não depende de nenhum outro**: não usa a divisão por continentes
 | Evento | Efeito | Onde |
 |---|---|---|
 | ❄ Inverno rigoroso | produção de tropas -25% | setores de latitude alta de um hemisfério |
-| ☀ Seca | ouro e tropas -30% | uma região sorteada do mapa (setores próximos de um ponto) |
+| ☀ Seca | ouro e tropas -15% | uma região sorteada do mapa (setores próximos de um ponto) |
 | 📉 Crise econômica | ouro -30% | mundo todo |
 | 🛢 Descoberta de petróleo | setor rende muito ouro extra | 3 a 5 setores sorteados, visíveis mesmo com névoa |
 | 🏭 Corrida armamentista | recrutar custa 30% menos | mundo todo |
