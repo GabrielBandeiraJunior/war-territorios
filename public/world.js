@@ -1069,7 +1069,13 @@ export function genWorld(seed, wl = 3, sc = '') {
   let cs = regions.length;
   for (const g of regions) cs = (cs * 31 + g.cells.length * 7 + g.adj.length + g.nat) % 1000000007;
   regions.wg = {reg}; // grade de água (reg<0) usada nas rotas marítimas
-  return {NN, NAMES, LAND, reg, disp, regions, nations, natBox, totalLand, cs, sc: SCd ? sc : ''};
+  const blocs = [];
+  if (SCd && SCd.blocs)
+    for (const [bn, keys] of SCd.blocs) {
+      const ids = keys.map((k) => idOf.get((SCd.nat[k] && SCd.nat[k].host) || k)).filter((sl) => sl && nations[sl] && nations[sl].alive);
+      if (ids.length > 1) blocs.push({n: bn, ids});
+    }
+  return {NN, NAMES, LAND, reg, disp, regions, nations, natBox, totalLand, cs, blocs, sc: SCd ? sc : ''};
 }
 /* Setores partidos pela água (wl 3): o voto ponderado do desenho pode jogar pixels da margem para o pedaço do outro lado.
    Fragmento que não é o corpo principal de um pedaço e encosta num irmão (mesmo setor original) passa para o irmão.

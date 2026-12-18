@@ -275,9 +275,23 @@ export class Game {
       r.pf = pfOf(r.pop);
       r.popS = r.pop;
     }
+    this.histAllies();
     this.contStart();
     this.refreshAI();
     this.shares();
+  }
+  // alianças da época (cenários, opção hb): valem desde o início e não expiram
+  histAllies() {
+    if (!this.settings.hb || !this.w.blocs) return;
+    for (const b of this.w.blocs)
+      for (let i = 0; i < b.ids.length; i++)
+        for (let j = i + 1; j < b.ids.length; j++) {
+          const a = b.ids[i],
+            c = b.ids[j];
+          this.nations[a].allies.add(c);
+          this.nations[c].allies.add(a);
+          this.allyExp.set(this.allyKey(a, c), 1e7);
+        }
   }
   // ---------- recompensa por continente ----------
   contStart() {

@@ -178,6 +178,7 @@ export class Room extends DurableObject {
         style: 'pixels',
         fog: bo ? false : !!c.fog,
         cont: !bo && !!c.cont,
+        hb: !!SCN[c.sc] && c.hb !== false, // alianças históricas do cenário (ligadas por padrão)
         ev: !!c.ev, // eventos mundiais (PLANO-EVENTOS.md), desligados por padrão
         botsOnly: bo,
         diff: ['easy', 'med', 'hard'].includes(c.diff) ? c.diff : 'med',

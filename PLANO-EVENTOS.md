@@ -1,6 +1,6 @@
 # Plano: eventos mundiais
 
-Branch: `eventos-mundiais`. Implementado nesta branch (fases 1 a 3); falta a fase 4.
+Status: fases 1 a 3 **na `main`** (PR #3, lançado na v1.28.x como opção da sala). Falta a fase 4 (calibrar com partidas reais).
 Os números são pontos de partida e precisam ser calibrados com simulações e partidas reais.
 
 ## Princípios

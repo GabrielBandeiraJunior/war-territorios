@@ -5,6 +5,7 @@ Jogo de conquista de territórios em tempo real (Cloudflare Worker + Durable Obj
 ## Regras fixas do dono do projeto
 - **Não mude as regras do jogo sem avisar.** Qualquer alteração de regra ou balanceamento (população, economia, bots, vitória, combate) deve ser dita claramente na resposta.
 - **Só faça deploy quando o dono pedir** ("deploy"). Nesse caso: `npm run ship -- "mensagem curta" --release [--minor|--major]` e responda numa linha com a versão + link (https://war-territorios.gbrlbjor.workers.dev).
+- Deploy rápido sem nova versão: `deploy.bat` (usa a última tag do git como versão mostrada no site; `npm run deploy` sozinho mantém o `VER` antigo de `public/build.js`).
 - Commits com `git -c user.name=GabrielBandeiraJunior -c user.email=gabrielbandeirajunior@users.noreply.github.com commit ...`.
 
 ## Versionamento

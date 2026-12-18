@@ -8,6 +8,7 @@
 //  nat  : donos que não são um país atual: {name, host (casa/slot do mapa atual que ele ocupa), fl (bandeira de um país atual parecido)}
 //  pop  : população da época (milhões) do território do país ATUAL que está dentro do recorte
 //  ban  : o que NÃO existia: rail silo aa radar air uni (construções), para (paraquedistas), tech (toda a pesquisa) ou tech:m / tech:r / tech:a
+//  blocs: alianças da época [[nome, [chaves de nação]], ...]; valem com a opção da sala "alianças históricas" (settings.hb)
 //  cap  : capital do dono (regex do nome do setor)
 // Mundo inteiro nos cenários: o país atual que não tem regra própria continua como ele mesmo (povos locais / estados independentes da época);
 // as colônias vão para a metrópole da data. Cortes ("cut") criam setores extras quando uma fronteira da época passa DENTRO de um setor atual.
@@ -403,6 +404,10 @@ export const SCN = {
       ['Itália', /Bologna/, [44.7, 47, 11.6, 13.9], 'Áustria', 'Veneza'], // Veneza passou à Áustria em 1797 (Campo Formio)
       ['Alemanha', /Mecklenburg/, [53.9, 54.8, 12.9, 14.5], 'Suécia', 'Pomerânia Sueca'],
     ],
+    blocs: [
+      ['Segunda Coalizão', ['Reino Unido', 'Império Russo', 'Áustria', 'Império Otomano', 'Reino de Nápoles', 'Portugal']],
+      ['França e satélites', ['França', 'Espanha', 'República Batava', 'Suíça', 'República Cisalpina']],
+    ],
     ban: ['rail', 'silo', 'aa', 'radar', 'air', 'uni', 'para', 'tech'],
     nat: {
       ...NAP_N,
@@ -572,6 +577,10 @@ export const SCN = {
       ['Turquia', null, [40.4, 41.6, 42.0, 43.6], 'Império Russo', 'Kars'], // Kars e Ardahan: russas desde 1878
       ['Arábia Saudita', null, [16, 32, 43, 56], 'Arábia Saudita', 'Nejd'], // o Hejaz era otomano; o Nejd, de Ibn Saud
     ],
+    blocs: [
+      ['Tríplice Aliança e Otomanos', ['Alemanha', 'Áustria-Hungria', 'Itália', 'Império Otomano']],
+      ['Tríplice Entente', ['Reino Unido', 'França', 'Império Russo', 'Sérvia', 'Bélgica', 'Montenegro', 'Japão']],
+    ],
     ban: ['silo', 'aa', 'radar', 'uni', 'para', 'tech'],
     nat: {
       Alemanha: {name: 'Império Alemão'},
@@ -730,6 +739,10 @@ export const SCN = {
       ['Ucrânia', null, [47.7, 48.6, 25.1, 27.5], 'Romênia', 'Bucovina'],
       ['Croácia', null, [44.6, 45.6, 13.4, 14.6], 'Itália', 'Ístria'],
       ['Eslovênia', null, [45.5, 46.2, 13.4, 14.0], 'Itália', 'Gorizia e Trieste'],
+    ],
+    blocs: [
+      ['Eixo', ['Alemanha', 'Itália', 'Japão', 'Hungria', 'Manchukuo']],
+      ['Aliados', ['Reino Unido', 'França', 'Polônia', 'Tchéquia']],
     ],
     ban: ['silo', 'tech:m'],
     nat: {

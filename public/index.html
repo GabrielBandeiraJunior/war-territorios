@@ -294,6 +294,27 @@ html,body{position:fixed;inset:0;width:100%;overscroll-behavior:none;-webkit-tap
   #toasts{bottom:calc(100px + var(--sb))!important}
 }
 
+/* ===== celular na horizontal: ferramentas num botão só, sem tela cheia, lista de nações menor ===== */
+@media (pointer:coarse){
+  #bfull{display:none!important}
+  body.playing #tools button#tmore{display:flex}
+  body.playing #tools:not(.open)>:not(#tmore){display:none!important}
+  body.playing #tools.open{flex-wrap:wrap;justify-content:flex-end;max-width:min(236px,46vw)}
+}
+@media (max-height:520px) and (orientation:landscape){
+  #selhead{flex-wrap:nowrap;gap:6px;padding:calc(4px + var(--st,0px)) 8px 4px}
+  #selbar .big{font-size:14px}#selkick{display:none}
+  #selpickbox{order:0;width:min(210px,28vw);flex:none}
+  #selq{height:34px;padding:0 10px;font-size:13px}
+  #sellist{top:38px;max-height:42vh;font-size:13px}
+  #selgo,#selskip{height:34px;padding:0 10px;font-size:12px}#leave{width:34px;height:34px;font-size:20px}
+  #selcard{width:min(300px,40vw);max-height:calc(100% - 52px);padding:8px 12px;border-radius:0 14px 0 0;align-self:flex-start}
+  .seltop b{font-size:15px}.seltiles{margin-top:4px;gap:5px}.seltiles>div{padding:4px 7px}.seltiles b{font-size:14px}#selhint{display:none}
+}
+#rot{display:none;position:fixed;inset:0;z-index:100;background:#0b1017;color:#e6ebf2;align-items:center;justify-content:center;flex-direction:column;gap:14px;text-align:center;padding:24px;font-size:17px}
+#rot b{font-size:46px}
+@media (pointer:coarse) and (orientation:portrait) and (max-width:760px){body.playing:not(.rotok) #rot,body.picking:not(.rotok) #rot{display:flex}}
+
 /* ===== configurações em modal central ===== */
 #gearbk{display:none;position:fixed;inset:0;background:rgba(2,8,16,.6);z-index:19}
 #gearbox,body.playing #gearbox,body.playing.selown #gearbox{position:fixed!important;left:50%!important;top:50%!important;bottom:auto!important;transform:translate(-50%,-50%);width:min(680px,94vw);max-height:92vh;overflow:auto;z-index:20;padding:22px 26px;border-radius:14px;box-shadow:0 20px 60px #000c}
@@ -559,8 +580,8 @@ body.tt-atlas #scSel{background-color:#1e1710;border-color:#7a6548;color:#f6ebcb
 @media (max-height:520px) and (pointer:coarse){#topstack{right:calc(362px + var(--sr))!important}}
 #mvbar{display:none;position:absolute;left:calc(10px + var(--sl));bottom:calc(46px + var(--sb));z-index:7;align-items:center;gap:8px;padding:4px 8px;font-size:12px}
 #mvbar button{min-height:30px;padding:3px 12px;font-size:13px}#mvtxt{color:#cfe0f2;max-width:46vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-body.tmv:not(.tmvc) #sendp{display:none!important}body.tmv.tmvc #sendp{display:flex!important}
-body.tmv #mvbar.on{display:flex}
+body.tmv:not(.tmvc) #sendp{display:none!important}body:is(.tmv,.pcmv).tmvc #sendp{display:flex!important}
+body:is(.tmv,.pcmv) #mvbar.on{display:flex}
 #mvc{display:none;gap:6px}body.tmvc #mvc{display:flex}#mvc button{min-height:30px;padding:3px 12px;font-size:13px;flex:1}
 
 /* celular: um botão Ações (gaveta com construir/recrutar), cartão do setor recolhido e avisos numa caixinha */
@@ -814,6 +835,8 @@ body.playing.art #bbar #bbuild select{width:auto}
   <div class="panel" id="rank"><h3>NAÇÕES</h3><div id="rankbody"></div><button id="gonehd" class="alt" style="display:none"></button><input id="goneq" class="tx" placeholder="Pesquisar país extinto…" autocomplete="off" style="display:none"><div id="gonebody" style="display:none"></div></div>
 </div>
 
+<div id="rot"><b>⟳</b><div>Gire o celular: o WAR é jogado na <b style="font-size:inherit">horizontal</b>.</div><button class="alt" onclick="document.body.classList.add('rotok')">Jogar assim mesmo</button></div>
+
 <div id="selbar">
   <header id="selhead" class="panel">
     <button id="leave" class="alt" title="Sair da sala" aria-label="Sair da sala">‹</button>
@@ -846,6 +869,7 @@ body.playing.art #bbar #bbuild select{width:auto}
     <details id="madv"><summary><span>Opções avançadas</span><small id="madvsum"></small></summary>
     <div class="mopts">
     <div class="opt"><label>RECOMPENSA POR CONTINENTE</label><div class="seg" id="contSeg"><button class="alt on" data-f="0">Desligada</button><button class="alt" data-f="1">Ligada (ouro ao dominar um continente)</button></div></div>
+    <div class="opt"><label>ALIANÇAS HISTÓRICAS (só em cenários)</label><div class="seg" id="hbSeg"><button class="alt on" data-f="1">Ligadas (Entente, Eixo, Tríplice Aliança…)</button><button class="alt" data-f="0">Desligadas (cada nação por si)</button></div></div>
     <div class="opt"><label>NÉVOA DE GUERRA</label><div class="seg" id="fogSeg"><button class="alt on" data-f="0">Desligada</button><button class="alt" data-f="1">Ligada (tropas inimigas ocultas)</button></div></div>
     <div class="opt"><label>EVENTOS MUNDIAIS</label><div class="seg" id="evSeg"><button class="alt on" data-f="0">Desligados</button><button class="alt" data-f="1">Ligados (inverno, seca, crise, petróleo…)</button></div></div>
     <div class="opt"><label>BOTS</label><div class="seg" id="botSeg"><button class="alt on" data-b="1">Completar nações</button><button class="alt" data-b="0">Nações neutras</button></div></div>
