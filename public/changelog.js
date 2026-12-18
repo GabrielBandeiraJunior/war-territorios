@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.29.0","d":"2026-12-18","t":"Mover no PC, cor local das nacoes, aliancas historicas nos cenarios, celular na horizontal"},
 {"v":"1.28.0","d":"2026-12-16","t":"Lista de países extintos; avisos de ataque agrupados (no máximo 3 na tela); focar numa nação não deixa mais o jogo lento"},
 {"v":"1.27.0","d":"2026-12-16","t":"Setores cortados por água estreita viram setores separados (Mármara, Maracaibo, Delmarva, Hainan); travessia só por mar, saindo de um porto; Naquichevão é setor próprio; mapa desenha mais leve"},
 {"v":"1.26.2","d":"2026-12-16","t":"Setor sem nome ganha nome (Russia ilhas)"},
