@@ -2,7 +2,7 @@
 import {scBan} from '../public/scenarios.js';
 import {CONTS, HIST_END, genWorld, W, H, SZ, linkOk, seaAccess, seaLink, seaPath, reach, wdx, pfOf, TER} from '../public/world.js';
 import {EVT, EVS, evInfo} from '../public/events.js';
-import {ecoMethods, ECO_COST} from './econ.js';
+import {ecoMethods, ECO_COST, climOf} from './econ.js';
 export const DIFF = {
   easy: {ally: false, dom: 0.5, iv: 2, max: 1, minDiff: 5, ratio: 0.6, mis: 0, prod: 0.85, build: 0.4, camp: 0.2},
   med: {ally: false, dom: 1, iv: 1, max: 3, minDiff: 2, ratio: 0.75, mis: 1, prod: 1, build: 1, camp: 0.4},
@@ -614,7 +614,10 @@ export class Game {
       zone = al < 23 ? 0 : al < 50 ? 1 : 2;
     let g = POP.base * (this.settings.sc ? 1 : (POP.cont[r.cont] ?? 1));
     g *= 0.6 + 0.4 * TER[r.ter].eco; // terra fértil cresce mais; deserto e montanha, menos
-    g *= Math.max(0.1, 1 + POP.amp[zone] * this.popSea * (lat >= 0 ? 1 : -1)); // estação: inverno cai, verão sobe (no sul é o oposto)
+    if (this.settings.eco) {
+      const cl = climOf(r); // clima do setor: amplitude sazonal e umidade próprias (interior x litoral, montanha, deserto)
+      g *= Math.max(0.1, 1 + Math.min(0.6, cl.amp / 40) * this.popSea * (cl.north ? 1 : -1)) * (cl.wet < 0.3 ? 0.6 : 1);
+    } else g *= Math.max(0.1, 1 + POP.amp[zone] * this.popSea * (lat >= 0 ? 1 : -1)); // estação: inverno cai, verão sobe (no sul é o oposto)
     const e = this.popEv;
     if (e && this.evHas(e, r)) {
       if (e.k === 'winter') g *= POP.ev.winter;
