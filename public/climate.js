@@ -10,7 +10,7 @@ const lat = (r) => 84 - r.cy * 0.5,
 const inBox = (la, lo, a, b, c, d) => la >= a && la <= b && lo >= c && lo <= d;
 // regiões de interior muito continental (maior amplitude) e de clima marítimo (menor amplitude)
 const contBoxes = [
-  [45, 72, 55, 145, 1.35], // Sibéria e Ásia Central
+  [45, 72, 55, 145, 1.6], // Sibéria e Ásia Central
   [48, 66, -125, -85, 1.25], // interior do Canadá
   [38, 50, -108, -85, 1.15], // planícies dos EUA
   [35, 48, 60, 90, 1.2], // Cazaquistão e Ásia Central
@@ -24,7 +24,7 @@ const marBoxes = [
 const dryBoxes = [
   [15, 32, -18, 36, 0.12], // Saara
   [16, 32, 36, 60, 0.15], // Arábia
-  [36, 46, 80, 118, 0.2], // Taklamakan/Gobi
+  [36, 46, 80, 106, 0.2], // Taklamakan/Gobi
   [-33, -18, 118, 142, 0.15], // Austrália central
   [-30, -17, 12, 26, 0.2], // Namíbia/Kalahari
   [-28, -17, -72, -68, 0.1], // Atacama
@@ -37,6 +37,14 @@ const wetBoxes = [
   [-10, 8, 95, 150, 1.5], // sudeste asiático equatorial
   [20, 32, 85, 100, 1.3], // monção do leste da Índia
 ];
+// correntes quentes e efeitos regionais na temperatura média anual (°C): [lat min, lat max, lon min, lon max, delta]
+const warmBoxes = [
+  [44, 72, -25, 35, 5], // Atlântico Norte (Corrente do Golfo): Europa e Islândia bem mais quentes que a latitude indica
+  [44, 62, 35, 60, 3], // Rússia europeia (ar úmido do Atlântico)
+  [62, 68, -25, -12, 5], // Islândia
+  [50, 62, -140, -125, 3], // costa do Pacífico Norte
+  [30, 46, 125, 145, 1.5], // Japão (Kuroshio)
+];
 export function climate(r) {
   const la = lat(r),
     lo = lon(r),
@@ -44,13 +52,18 @@ export function climate(r) {
   let tm = 27.5 - 0.0085 * al * al; // média anual (°C)
   if (r.ter === 2) tm -= 6;
   if (inBox(la, lo, 28, 40, 78, 104)) tm -= 8; // Planalto Tibetano
+  for (const [a, b, c2, d, dt] of warmBoxes) if (inBox(la, lo, a, b, c2, d)) tm += dt;
   let k = r.coastal ? 0.8 : 1.15;
   for (const [a, b, c, d, f] of contBoxes) if (inBox(la, lo, a, b, c, d)) k *= f;
   for (const [a, b, c, d, f] of marBoxes) if (inBox(la, lo, a, b, c, d)) k *= f;
-  const amp = Math.pow(al / 90, 1.25) * 24 * k; // meia-amplitude anual (°C)
+  let amp = Math.pow(al / 90, 1.25) * 24 * k; // meia-amplitude anual (°C)
   let wet = r.ter === 3 ? 0.15 : r.ter === 4 ? 0.5 : al < 10 ? 1.3 : al < 25 ? 0.9 : 0.8;
   for (const [a, b, c, d, f] of dryBoxes) if (inBox(la, lo, a, b, c, d)) wet = Math.min(wet, f);
   for (const [a, b, c, d, f] of wetBoxes) if (inBox(la, lo, a, b, c, d)) wet = Math.max(wet, f);
+  if (wet < 0.28) {
+    tm += 2.5; // deserto: dias quentes e noites frias, média e amplitude maiores
+    amp *= 1.25;
+  }
   const tmin = tm - amp,
     tmax = tm + amp;
   let cls;

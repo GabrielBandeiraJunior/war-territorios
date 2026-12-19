@@ -8,8 +8,8 @@ import {wdx} from '../public/world.js';
 export const ECO = {
   res: {perPf: 60, regen: 1 / 240, civPerPf: 90, civRegen: 1 / 600, occVol: 0.4}, // reserva por setor (tropas) = 60 x fator de mobilização; enche em 4 min; civis 90 x fator, 10 min
   rec: {res: [1.5, 0.03], civ: [3, 0.08], civGold: 2.2, occGold: 1.5, occTime: 1.5, food: 0.2, max: 4, railTime: 0.7}, // tempo = a + b*tropas (s); civis custam 2,2x e demoram mais; ocupado: +50%
-  food: {prod: 0.05, cons: 0.0006, farm: 0.4, start: 140, cap: 260, att: 0.0012, floor: 12},
-  integ: {cost: 60, cut: 0.25}, // pagar a integração reduz a ocupação a 25%
+  food: {warn: 0.2, prod: 0.05, cons: 0.0006, farm: 0.4, start: 140, cap: 260, att: 0.0012, floor: 12},
+  integ: {cost: 60, iron: 5, cut: 0.25, maxRev: 0.5, occT: 240, minAge: 0.9}, // pagar a integração reduz a ocupação a 25%
   res0: {iron: 40, coal: 30, wood: 50, per: 3}, // estoque inicial: base + 3 por setor
   cap: {iron: 2500, coal: 2500, wood: 2500},
   mineRate: 0.2,
@@ -33,6 +33,19 @@ export const ECO = {
   wx: {every: [45, 90], dur: 100},
 };
 export const ECO_COST = {farm: 60, mine: 90};
+const ECO_NAMES = {
+  farm: 'Fazenda',
+  mine: 'Mina',
+  rail: 'Ferrovia',
+  fort: 'Fortaleza',
+  port: 'Porto',
+  silo: 'Silo',
+  aa: 'Antiaéreo',
+  radar: 'Radar',
+  air: 'Base aérea',
+  fab: 'Fábrica',
+  uni: 'Universidade',
+};
 export const climOf = (r) => r.clim || (r.clim = climate(r));
 const RK = ['iron', 'coal', 'wood'];
 
@@ -84,6 +97,7 @@ export const ecoMethods = {
     let k = moveK(c, this.popSea);
     const w = this.wxOf(b);
     if (w && w.k === 'frio') k *= 0.85;
+    if (!b.rail && !b.port && this.isLake(b)) k *= 0.9; // beira de lago grande: terreno alagadiço, ponte/porto resolvem
     if (!b.rail && this.isRiver(b)) k *= 0.85; // rio principal a atravessar: ferrovia (ponte) anula
     return k;
   },
@@ -182,10 +196,16 @@ export const ecoMethods = {
       n.coal = Math.min(ECO.cap.coal, n.coal + f.coal * dt);
       n.wood = Math.min(ECO.cap.wood, n.wood + f.wood * dt);
       // fome: sem estoque, as tropas grandes se desgastam (menos onde há ferrovia, porto ou aeroporto)
+      const capN = ECO.food.cap * Math.max(1, k);
+      n.scarce = net < 0 && n.food < capN * ECO.food.warn; // estoque baixo e caindo: recrutar custa mais
       n.starve = n.food <= 0.01 && net < 0;
       if (n.starve)
         for (const r of n.secs) if (r.armies > ECO.food.floor) r.armies = Math.max(ECO.food.floor, r.armies - r.armies * ECO.food.att * dt * (r.rail || r.port || r.air ? 0.5 : 1));
       if (n.human) {
+        if (n.scarce && !n.starve && !n.lowW) {
+          n.lowW = 1;
+          this.emit([n.id], {t: 'lg', x: '⚠ Alimentos acabando (menos de 20% do estoque e caindo): recrutar custa +50%. Construa fazendas ou reduza o exército'});
+        } else if (!n.scarce && n.food > capN * ECO.food.warn * 1.5) n.lowW = 0;
         if (n.starve && !n.starveW) {
           n.starveW = 1;
           this.emit([n.id], {t: 'lg', x: '🍞 Sem alimentos! As tropas passam fome e o recrutamento está bloqueado: construa fazendas ou reduza o exército'});
@@ -193,6 +213,7 @@ export const ecoMethods = {
       } else if (n.ai) this.ecoBot(n, dt);
     }
     this.ecoWeather();
+    this.ecoAlerts(dt);
     this.ecoMsgT -= dt;
     if (this.ecoMsgT <= 0) {
       this.ecoMsgT = 2;
@@ -207,7 +228,11 @@ export const ecoMethods = {
     r.q.shift();
     if (it.k === 'b') {
       if (!r[it.b]) r[it.b] = true;
-    } else r.armies += it.n;
+      if (n.human) this.emit([n.id], {t: 'lg', x: '✅ ' + (ECO_NAMES[it.b] || it.b) + ' concluído' + (r.name ? ' em ' + r.name : '')});
+    } else {
+      r.armies += it.n;
+      if (n.human && it.n >= 100) this.emit([n.id], {t: 'lg', x: '🪖 ' + it.n + ' tropas prontas' + (r.name ? ' em ' + r.name : '')});
+    }
   },
   ecoCan(n, cost, rs) {
     if (n.gold < cost) return false;
@@ -222,7 +247,7 @@ export const ecoMethods = {
     if (r.q.filter((x) => x.k !== 'b').length >= ECO.rec.max) return false;
     const w = [10, 50, 100, 500, 1000, 2000].includes(want) ? want : this.recruitN(r),
       occ = this.ecoOcc(r),
-      u = this.recGold(n) * (occ ? ECO.rec.occGold : 1);
+      u = this.recGold(n) * (occ ? ECO.rec.occGold : 1) * (n.scarce ? 1.5 : 1);
     let fr = Math.min(w, Math.floor(r.res)),
       fc = Math.min(w - fr, Math.floor(r.civ));
     if (fr + fc < 1) return false;
@@ -275,14 +300,32 @@ export const ecoMethods = {
     }
     return true;
   },
-  // pagar para integrar um setor ocupado: reduz o tempo de ocupação
+  // integrar um setor ocupado: precisa de estabilidade (agitação baixa), de algum tempo de controle e custa ouro + ferro
   ecoIntegrate(nat, r) {
-    const n = this.nations[nat];
-    if (!r || r.nat !== nat || !(r.occ > 0) || n.gold < ECO.integ.cost) return false;
+    const n = this.nations[nat],
+      say = (x) => n.human && this.emit([nat], {t: 'lg', x});
+    if (!r || r.nat !== nat || !(r.occ > 0)) return false;
+    if ((r.rev || 0) > ECO.integ.maxRev) return (say('🏛 Integração negada: o setor está agitado demais (estabilize antes: guarnição, fortaleza ou pacificação)'), false);
+    if (r.occ > ECO.integ.occT * ECO.integ.minAge) return (say('🏛 Integração negada: o setor foi conquistado há pouco tempo, aguarde mais um pouco'), false);
+    if (n.gold < ECO.integ.cost || n.iron < ECO.integ.iron) return (say('🏛 Integração custa ' + ECO.integ.cost + ' de ouro e ' + ECO.integ.iron + ' de ferro'), false);
     n.gold -= ECO.integ.cost;
+    n.iron -= ECO.integ.iron;
     r.occ *= ECO.integ.cut;
     r.rev = Math.max(0, (r.rev || 0) - 0.1);
     return true;
+  },
+  // avisos agregados (no máximo um por tipo a cada 45 s por nação humana)
+  ecoAlerts(dt) {
+    for (const n of this.nations) {
+      if (!n || !n.human || !n.alive) continue;
+      n._aw = Math.max(0, (n._aw || 0) - dt);
+      if (n._aw > 0) continue;
+      const empty = n.secs.filter((r) => r.res < 1 && !r.rebel && this.ecoResMax(r) > 5).length;
+      if (empty >= 3 || (empty && empty === n.secs.length)) {
+        n._aw = 45;
+        this.emit([n.id], {t: 'lg', x: '🪖 ' + empty + ' setores sem reserva militar: recrutar vai usar civis (mais caro e lento)'});
+      }
+    }
   },
   // bots: constroem fazenda quando a comida está acabando e mina quando falta ferro
   ecoBot(n, dt) {
@@ -294,10 +337,43 @@ export const ecoMethods = {
       const c = n.secs.filter((r) => !r.farm && !r.rebel && !r.q.some((x) => x.b === 'farm')).sort((a, b) => b.pf - a.pf)[0];
       if (c) this.ecoBuild(c, 'farm', ECO_COST);
     }
+    // bots gastam: recrutam a reserva dos setores cheios e constroem defesa/ferrovia quando sobra ouro
+    if (n.gold > 400) {
+      let k = 0;
+      for (const r of n.secs) {
+        if (k >= 10) break;
+        if (r.rebel || r.res < 20 || r.q.length > 1 || n.food < 30) continue;
+        if (this.ecoRecruit(r, 100)) k++;
+      }
+    }
+    if (n.gold > 1500) {
+      const c = n.secs.filter((r) => !r.rebel && r.q.length < 2 && (!r.rail || !r.fort)).sort(() => Math.random() - 0.5)[0];
+      if (c) this.ecoBuild(c, !c.rail ? 'rail' : 'fort', {...ECO_COST, rail: 40, fort: 90});
+    }
     if (n.iron < 25 && n.gold > 200) {
       const c = n.secs.find((r) => !r.mine && !r.rebel && depOf(r).iron + depOf(r).coal > 0 && !r.q.some((x) => x.b === 'mine'));
       if (c) this.ecoBuild(c, 'mine', ECO_COST);
     }
+  },
+  // totais do país para o painel de economia
+  ecoCtl(n) {
+    let res = 0,
+      rmax = 0,
+      civ = 0,
+      cmax = 0,
+      farms = 0,
+      mines = 0,
+      q = 0;
+    for (const r of n.secs) {
+      res += r.res;
+      rmax += this.ecoResMax(r);
+      civ += r.civ;
+      cmax += this.ecoCivMax(r);
+      farms += r.farm ? 1 : 0;
+      mines += r.mine ? 1 : 0;
+      q += r.q.length;
+    }
+    return [Math.floor(res), rmax, Math.floor(civ), cmax, farms, mines, q, n.scarce ? 1 : 0];
   },
   ecoSend() {
     for (const n of this.nations) {
@@ -334,6 +410,8 @@ export const ecoMethods = {
           +((n._f ? n._f.cons : 0) * 60).toFixed(1),
         ],
         sea: +this.popSea.toFixed(2),
+        wx: (this.wx || []).filter((w) => w.until > this.gt).map((w) => [w.id, w.k === 'frio' ? 1 : 2]),
+        ct: this.ecoCtl(n),
         r: rs,
       });
     }

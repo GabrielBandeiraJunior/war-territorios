@@ -1,5 +1,6 @@
 import {climate, tempAt, foodK, depOf} from './climate.js';
 import {LAKES, RIVERS} from './waters.js';
+import {sectorEco, hudEco, ecoModal, WX_ICON} from './ecoui.js';
 import {BUILD, VER} from './build.js';
 import {SINFO, getSRV, getHostBase, initHost} from './host.js';
 import {showNews as showNewsImpl} from './news.js';
@@ -4428,15 +4429,20 @@ function drawWorld(now) {
       if (
         GOV.bicons &&
         rr >= 9 &&
-        (r.farm || r.mine || r.rail || r.fort || r.port || r.silo || r.aa || r.radar || r.air || r.fab || r.uni || r.dam || r.occ || r.rebel || r.revw || r.cerco)
+        (r.wxk || r.farm || r.mine || r.rail || r.fort || r.port || r.silo || r.aa || r.radar || r.air || r.fab || r.uni || r.dam || r.occ || r.rebel || r.revw || r.cerco)
       ) {
         const ks = BLD.filter((b) => r[b[0]]),
-          isz = rr * 0.95,
-          fl = [r.cerco ? '⛓' : '', r.rebel ? '🔥' : r.reva ? '❗' : r.revw ? '⚠' : '', r.occ ? '🏴' : '', r.dam ? '💥' : ''].filter(Boolean),
+          isz = Math.max(rr * 0.95, 13),
+          fl = [r.cerco ? '⛓' : '', r.rebel ? '🔥' : r.reva ? '❗' : r.revw ? '⚠' : '', r.occ ? '🏴' : '', r.dam ? '💥' : '', r.wxk ? WX_ICON[r.wxk] : ''].filter(Boolean),
           gf = outF(r);
         // a fileira inteira de ícones (estados + construções) é uma imagem pronta, reaproveitada por todos os setores com o mesmo conjunto
         const o = stripSprite(fl, ks, isz, gf),
           sk = isz / o.S;
+        // fundo escuro atrás da fileira: os ícones ficam legíveis mesmo sobre cores fortes ou marcadores vizinhos
+        ctx.fillStyle = 'rgba(8,12,20,.62)';
+        ctx.beginPath();
+        ctx.roundRect(x - (o.n * isz) / 2 - 2, y + rr + 7 - isz / 2 - 2, o.n * isz + 4, isz + 4, 4);
+        ctx.fill();
         ctx.drawImage(o.c, x - (o.n * isz) / 2 - o.P * sk, y + rr + 7 - isz / 2 - o.P * sk, (o.n * o.S + 2 * o.P) * sk, (o.S + 2 * o.P) * sk);
       }
     }
@@ -5206,43 +5212,47 @@ function drawWaters() {
   ctx.restore();
 }
 let ECOS = null;
-const ECO_BN = {
-  farm: ['🌾 Construindo Fazenda', 'Aumenta bastante a produção de alimentos do setor.'],
-  mine: ['⛏ Construindo Mina', 'Produz ferro e carvão se o setor tem depósitos.'],
-  rail: ['🚆 Construindo Ferrovia', '+50% de tropas, envio instantâneo entre setores ligados e abastecimento.'],
-  fort: ['🛡 Construindo Fortaleza', 'Defesa +1 e mais tropas no setor.'],
-  port: ['⚓ Construindo Porto', 'Mais ouro, alcance marítimo e abastecimento.'],
-  silo: ['🚀 Construindo Silo', 'Permite lançar mísseis que destroem construções.'],
-  aa: ['📡 Construindo Antiaéreo', 'Abate bombardeiros e mísseis inimigos na região.'],
-  radar: ['📻 Construindo Radar', 'Mostra o que acontece num raio maior.'],
-  air: ['🛫 Construindo Base aérea', 'Permite bombardear e lançar paraquedistas.'],
-  fab: ['🏭 Construindo Fábrica', 'Reduz o custo de recrutar e de mísseis/aviões.'],
-  uni: ['🎓 Construindo Universidade', 'Gera pesquisa para melhorar as tecnologias.'],
-};
-const climOfR = (r) => r._cl || (r._cl = climate(r));
-const fmtQ = (s) => (s >= 60 ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : s + 's');
-function ecoPanel(r, mine) {
-  if (!ecoOn() || !mine || r.eres === undefined) return '';
-  const q = (r.eq || [])
-    .map((x, i) => {
-      const pct = Math.round(x[2] * 100),
-        eta = x[2] > 0 ? 'faltam ' + fmtQ(x[3]) : 'na fila (' + fmtQ(x[3]) + ')',
-        bar = `<div style="height:4px;background:#2a3446;border-radius:2px;margin-top:3px"><div style="height:4px;width:${pct}%;background:#7fd6a0;border-radius:2px"></div></div>`;
-      const nm =
-        x[0] === 'b'
-          ? ECO_BN[x[1]] || [x[1], '']
-          : x[0] === 'r'
-            ? ['🪖 Recrutando ' + x[1] + ' tropas', 'Reservistas do setor: rápido e barato. Chegam como tropas ao terminar.']
-            : ['👷 Recrutando ' + x[1] + ' tropas de civis', 'Civis mobilizados: mais caro e demorado. Chegam como tropas ao terminar.'];
-      return `<div class="row" style="font-size:12px;gap:6px;align-items:flex-start" title="${nm[1]}"><div style="flex:1"><div><b>${nm[0]}</b> · ${pct}% · ${eta}</div><div class="muted" style="font-size:11px">${nm[1]}</div>${bar}</div><button class="alt" data-qc="${i}" title="Cancelar e recuperar parte do custo">✕</button></div>`;
-    })
-    .join('');
-  const st = r.est | 0;
-  return `<div style="font-size:12px;margin-top:4px"><span style="color:${ECO_STC[st]}">● ${ECO_ST[st]}</span> · <span title="Reservistas voluntários do setor: recrutar usa estes primeiro (barato e rápido). Não reduz a população.">🪖 Reserva <b>${r.eres}</b>/${r.eresMax}</span> · <span title="Civis mobilizáveis: custam mais e demoram mais">👷 Civis <b>${r.eciv}</b>/${r.ecivMax}</span>${r.ebf & 1 ? ' · 🌾 Fazenda' : ''}${r.ebf & 2 ? ' · ⛏ Mina' : ''}</div>${r.est === 1 && r.occ > 0 ? `<div class="row"><button class="alt" data-integ title="Paga 60 de ouro: reduz a ocupação a 25%">🏛 Integrar (60)</button></div>` : ''}${q}`;
+const ecoModalOpen = () => !!document.getElementById('ecomodal');
+function refreshEcoModal() {
+  const m = document.getElementById('ecomodal');
+  if (!m || !ECOS) return;
+  const html = ecoModal(ECOS, (id) => regions[id]);
+  if (m._h === html) return;
+  m._h = html;
+  const sc = m.querySelector('.ecob').scrollTop;
+  m.querySelector('.ecob').innerHTML = html;
+  m.querySelector('.ecob').scrollTop = sc;
+  m.querySelectorAll('[data-qc2]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        const [id, i] = b.dataset.qc2.split(':');
+        send({t: 'ecoc', r: +id, i: +i});
+      }),
+  );
+  m.querySelectorAll('[data-go]').forEach(
+    (tr) =>
+      (tr.onclick = () => {
+        const r = regions[+tr.dataset.go];
+        if (r) {
+          selReg = r;
+          toast('Setor selecionado: ' + (r.name || ''));
+        }
+      }),
+  );
 }
-const ECO_ST = ['Nacional', 'Ocupado', 'Integrado', 'Em disputa'],
-  ECO_STC = ['#8fe3a0', '#ffb86b', '#9fd0ff', '#ff7a6a'],
-  ECO_COSTC = {farm: 60, mine: 90};
+function toggleEcoModal() {
+  let m = document.getElementById('ecomodal');
+  if (m) return m.remove();
+  m = document.createElement('div');
+  m.id = 'ecomodal';
+  m.className = 'panel';
+  m.style.cssText =
+    'position:fixed;left:50%;top:80px;transform:translateX(-50%);width:min(620px,94vw);max-height:70vh;z-index:30;display:flex;flex-direction:column;padding:12px 14px';
+  m.innerHTML = '<button class="alt" style="position:absolute;right:8px;top:8px" aria-label="Fechar">✕</button><div class="ecob" style="overflow:auto"></div>';
+  m.querySelector('button').onclick = () => m.remove();
+  document.body.appendChild(m);
+  refreshEcoModal();
+}
 const ecoOn = () => !!(cfg && cfg.eco);
 const build = (r, type) => {
   const L = selAll();
@@ -5622,6 +5632,8 @@ function handle(m) {
     }
     case 'eco': {
       ECOS = m;
+      for (const r of regions) r.wxk = 0;
+      for (const [id, k] of m.wx || []) if (regions[id]) regions[id].wxk = k;
       for (const e of m.r) {
         const r = regions[e[0]];
         if (r) {
@@ -6151,32 +6163,20 @@ function updHud() {
         he.className = 'st';
         he.style.cssText = 'display:inline-flex;gap:10px;align-items:center';
         $('#htime').closest('.st').after(he);
+        const eb = document.createElement('button');
+        eb.id = 'ecobtn';
+        eb.className = 'alt';
+        eb.title = 'Economia do país: recursos, reservas, filas de construção e recrutamento';
+        eb.textContent = '🏛 Economia';
+        eb.onclick = () => toggleEcoModal();
+        he.after(eb);
       }
-      const f = ECOS.f,
-        sg = (v) => (v >= 0 ? '+' : '') + v.toFixed(v % 1 ? 1 : 0),
-        item = (ic, nm, st, rate, tip, bad) => `<span title="${tip}" style="white-space:nowrap;${bad ? 'color:#ff6a5a' : ''}">${ic} <b>${st}</b> <small>${rate}/min</small></span>`;
-      const html =
-        item(
-          '🌾',
-          'Alimentos',
-          f[0],
-          sg(f[4] * 60),
-          `Alimentos: estoque ${f[0]} de ${f[5]}. Produção ${f[10]}/min (setores e fazendas) − consumo das tropas ${f[11]}/min = saldo ${sg(f[4] * 60)}/min. Sem estoque as tropas passam fome.`,
-          f[6],
-        ) +
-        item(
-          '⛓',
-          'Ferro',
-          f[1],
-          sg(f[7]),
-          `Ferro: estoque ${f[1]}, produção ${sg(f[7])}/min. Vem de minas em setores com depósito; usado em fortes, silos, bases aéreas, fábricas...`,
-        ) +
-        item('⚫', 'Carvão', f[2], sg(f[8]), `Carvão: estoque ${f[2]}, produção ${sg(f[8])}/min. Vem de minas em setores com depósito; usado em silos, bases aéreas e fábricas.`) +
-        item('🪵', 'Madeira', f[3], sg(f[9]), `Madeira: estoque ${f[3]}, produção ${sg(f[9])}/min. Vem das florestas; usada em ferrovia, porto, universidade, fazenda e mina.`);
+      const html = hudEco(ECOS);
       if (he._h !== html) {
         he._h = html;
         he.innerHTML = html;
       }
+      if (ecoModalOpen()) refreshEcoModal();
     }
     $('#hinc').textContent = `(+${income(n).toFixed(1)}/s)`;
     $('#htroops').textContent = n.secs.reduce((s, r) => s + Math.floor(r.armies), 0);
@@ -6633,7 +6633,7 @@ function updSector() {
   ${EVUI.sectorLine(r)}
   ${r.cerco ? `<div style="font-size:12px;color:#ffb03a">⛓ <b>Cercado</b>: sem porto e rodeado por inimigos — rende metade e as tropas se esgotam aos poucos.</div>` : ''}
   ${r.rebel ? (r.rarm > 0 ? `<div style="font-size:12px;color:#ff6a5a">🔥 <b>Em revolta</b>: ${r.rarm} rebeldes lutam contra as suas ${Math.floor(r.armies)} tropas. Você pode retirá-las ou mandar reforços; sem sufocar a revolta a tempo, o setor vira país independente.</div>` : '<div style="font-size:12px;color:#ff6a5a">🔥 <b>Em revolta</b>: os rebeldes dominam o setor. Ataque com tropas vizinhas para retomar; se durar demais vira país independente.</div>') : r.revw ? `<div style="font-size:12px;color:#ffc24a">⚠ Agitação ${r.reva ? 'alta' : 'crescente'}: o povo resiste ao domínio estrangeiro. Guarnição, fortaleza e ouro (pacificar) seguram a revolta${mine ? ` · <button class="alt" data-pac style="padding:2px 8px;font-size:11px" ${myGold < Math.ceil(50 * Math.max(0.6, Math.min(1.8, Math.sqrt(r.cells.length / SZ)))) ? 'disabled' : ''} title="Gasta ouro para acalmar o setor por 90 s">☮ Pacificar</button>` : ''}</div>` : ''}
-  ${r.occ ? '<div style="font-size:12px;color:#ffb86b">🏴 Setor ocupado: rende pouco até a ocupação acabar</div>' : ''}${ecoPanel(r, mine)}${r.dam ? `<div style="font-size:12px;color:#ff8a7a">💥 Setor ${r.dam > 1 ? 'muito ' : ''}danificado: produção reduzida${mine ? ` · <button class="alt" data-recon style="padding:2px 8px;font-size:11px" ${myGold < Math.ceil(60 * (r.dam > 1 ? 0.7 : 0.3) * Math.max(0.6, Math.min(1.8, Math.sqrt(r.cells.length / SZ)))) ? 'disabled' : ''}>🛠 Reconstruir</button>` : ''}</div>` : ''}`;
+  ${r.occ ? '<div style="font-size:12px;color:#ffb86b">🏴 Setor ocupado: rende pouco até a ocupação acabar</div>' : ''}${sectorEco(r, mine, ecoOn())}${r.dam ? `<div style="font-size:12px;color:#ff8a7a">💥 Setor ${r.dam > 1 ? 'muito ' : ''}danificado: produção reduzida${mine ? ` · <button class="alt" data-recon style="padding:2px 8px;font-size:11px" ${myGold < Math.ceil(60 * (r.dam > 1 ? 0.7 : 0.3) * Math.max(0.6, Math.min(1.8, Math.sqrt(r.cells.length / SZ)))) ? 'disabled' : ''}>🛠 Reconstruir</button>` : ''}</div>` : ''}`;
   if (!mine && humanNat && !spectOnly) {
     const bs = nations[humanNat].secs.filter((s) => s.air);
     if (bs.length) {
@@ -7699,6 +7699,7 @@ async function createRoom(pre) {
         ext: document.querySelector('#extSeg .on').dataset.f === '1',
         cont: document.querySelector('#contSeg .on').dataset.f === '1',
         ev: document.querySelector('#evSeg .on').dataset.f === '1',
+        eco: document.querySelector('#ecoSeg .on').dataset.f === '1',
         hb: document.querySelector('#hbSeg .on').dataset.f === '1',
         botsOnly: document.querySelector('#modeSeg .on').dataset.m === '1',
         sandbox: document.querySelector('#modeSeg .on').dataset.m === '2',
@@ -8408,6 +8409,7 @@ document.querySelectorAll('#contSeg button').forEach((b) => (b.onclick = () => d
 document.querySelectorAll('#fogSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#fogSeg button').forEach((x) => x.classList.toggle('on', x === b))));
 document.querySelectorAll('#hbSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#hbSeg button').forEach((x) => x.classList.toggle('on', x === b))));
 document.querySelectorAll('#extSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#extSeg button').forEach((x) => x.classList.toggle('on', x === b))));
+document.querySelectorAll('#ecoSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#ecoSeg button').forEach((x) => x.classList.toggle('on', x === b))));
 document.querySelectorAll('#evSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#evSeg button').forEach((x) => x.classList.toggle('on', x === b))));
 document.querySelectorAll('#hbSeg button').forEach((b) => {
   const f = b.onclick;
@@ -8486,6 +8488,7 @@ const advSum = () => {
     ...(on('#extSeg').dataset.f === '1' ? ['Recompensa de extinção'] : []),
     ...(on('#contSeg').dataset.f === '1' ? ['Recompensa por continente'] : []),
     on('#evSeg').dataset.f === '1' ? 'Com eventos' : 'Sem eventos',
+    on('#ecoSeg').dataset.f === '1' ? 'Economia avançada' : 'Economia clássica',
     ...($('#scSel').value && on('#hbSeg').dataset.f === '1' ? ['Alianças históricas'] : []),
     on('#botSeg').dataset.b === '1' ? 'Com bots' : 'Nações neutras',
     'Bots: ' + on('#diffSeg').textContent,
@@ -9008,9 +9011,20 @@ const TUTS = [
     'Este é o <b>seu país</b> (a cor mais destacada). Os números nos setores são as <b>tropas</b>. Clique num setor <b>seu</b> para selecioná-lo.',
     () => selReg && selReg.nat === humanNat,
   ],
-  ['Agora <b>recrute</b> tropas: use o botão de recrutar na barra de baixo (custa ouro 💰). Quanto mais tropas, mais fundo você invade.', () => TUT.did.recruit],
+  [
+    'Agora <b>recrute</b> tropas: use o botão de recrutar na barra de baixo (custa ouro 💰). Quanto mais tropas, mais fundo você invade. Cada setor tem uma <b>reserva</b> de voluntários (🪖, barata e rápida) e <b>civis</b> (👷, mais caro e demorado); recrutar entra numa <b>fila</b> e não reduz a população.',
+    () => TUT.did.recruit,
+  ],
   ['Hora de <b>atacar</b>: com seu setor selecionado, clique num setor <b>vizinho de outra cor</b>. Dica: 1 a 9 e 0 escolhem a porcentagem de tropas enviada.', () => TUT.did.send],
   ['Setores rendem ouro. <b>Construa</b>: selecione um setor seu e clique em <b>Fábrica</b> (mais ouro) ou <b>Fortaleza</b> (defesa) na barra de baixo.', () => TUT.did.build],
+  [
+    'Tropas <b>comem</b>: veja 🌾 <b>alimentos</b> na barra de cima (e ⛓ ferro, ⚫ carvão, 🪵 madeira). Clique em <b>🏛 Economia</b> para ver reservas, recursos e todas as filas do país.',
+    () => ecoModalOpen() || !ecoOn(),
+  ],
+  [
+    'Construa uma <b>Fazenda</b> 🌾 (botão na barra de baixo) para produzir mais comida; <b>Minas</b> ⛏ dão ferro e carvão onde há depósitos. Acompanhe o progresso na fila do setor.',
+    () => !ecoOn() || (humanNat && nations[humanNat].secs.some((r) => r.farm || r.mine)),
+  ],
   [
     'Tecnologia: aperte <b>Q</b> (ou o botão <b>Pesquisa</b>) para ver mísseis, radar e antiaéreo. Pontos vêm de <b>universidades</b>.',
     () => $('#resov').style.display === 'flex' || TUT.did.res,

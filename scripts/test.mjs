@@ -1,5 +1,6 @@
 // Testes automáticos do servidor/jogo: npm test
 import {Game, COST, MISS, AIR, RECRUIT, OCC, TECH, PACT, DAMG, CONT, EXT} from '../src/game.js';
+import {climate, tempAt} from '../public/climate.js';
 import {genWorld, HIST_END, wdx, TER, linkOk, seaPath} from '../public/world.js';
 // --quick: pula as simulações longas de bots (o resto roda igual); as longas usam sorteio com semente fixa (resultado repetível)
 const QUICK = process.argv.includes('--quick'),
@@ -874,6 +875,82 @@ if (!QUICK)
     'eco: fome nunca deixa tropas negativas',
     g.regions.every((x) => x.armies >= 0),
   );
+}
+// salvar e carregar uma partida com economia em andamento (fila, comida, clima) e continuar
+{
+  const g = mk({bots: true, eco: true, seed: 9});
+  const pn = g.nations.find((n) => n && !n.neutral && n.secs.length > 3);
+  pn.gold = 3000;
+  for (const r of pn.secs.slice(0, 3)) {
+    g.recruit(r, 50);
+    g.build(r, 'farm');
+  }
+  for (let k = 0; k < 300; k++) g.step(0.1);
+  const snap = JSON.parse(JSON.stringify(g.dump()));
+  const h = mk({bots: true, eco: true, seed: 9});
+  h.load(snap);
+  const q0 = g.regions.reduce((s, r) => s + r.q.length, 0);
+  t('salvar/carregar eco: filas e comida iguais', h.regions.reduce((s, r) => s + r.q.length, 0) === q0 && Math.abs(h.nations[pn.id].food - pn.food) < 2);
+  for (let k = 0; k < 600; k++) h.step(0.1);
+  t(
+    'salvar/carregar eco: continua sem NaN',
+    h.regions.every((r) => r.res >= 0 && r.civ >= 0 && Number.isFinite(r.armies)) && h.nations.every((n) => !n || n.neutral || Number.isFinite(n.food)),
+  );
+}
+// interface da economia: HTML sem undefined/NaN
+{
+  const ui = await import('../public/ecoui.js');
+  const r = {
+    id: 1,
+    eres: 20,
+    eresMax: 60,
+    eciv: 40,
+    ecivMax: 90,
+    est: 1,
+    occ: 50,
+    ebf: 3,
+    eq: [
+      ['b', 'farm', 0.5, 8],
+      ['r', 10, 0, 2],
+      ['c', 20, 0.1, 5],
+    ],
+  };
+  const html = ui.sectorEco(r, true, true);
+  t('ecoui: painel do setor explica a fila', /Fazenda/.test(html) && /reserva|Reserva/.test(html) && !/undefined|NaN/.test(html));
+  const ctl = ui.hudEco({f: [100, 10, 5, 20, -0.5, 500, 0, 1, 1, 3, 2, 3], ct: [10, 50, 20, 90, 1, 1, 3, 0]});
+  t('ecoui: barra de recursos', /100/.test(ctl) && !/undefined|NaN/.test(ctl));
+  const g2 = ui.ecoModal({f: [100, 10, 5, 20, -0.5, 500, 0, 1, 1, 3, 2, 3], ct: [10, 50, 20, 90, 1, 1, 3, 0], r: [[1, 20, 60, 40, 90, 1, 3, r.eq]]}, (id) => ({
+    name: 'Setor ' + id,
+  }));
+  t('ecoui: painel de economia lista setores e filas', /Setor 1/.test(g2) && /Fazenda/.test(g2) && !/undefined|NaN/.test(g2));
+}
+// calibração do clima: cidades reais (média anual, janeiro e julho em °C)
+{
+  const C = [
+    ['Moscou', 55.7, 37.6, 0, 0, 5.8, -6.5, 19],
+    ['Londres', 51.5, -0.1, 1, 0, 11, 5, 18],
+    ['Nova York', 40.7, -74, 1, 0, 13, 0, 25],
+    ['Cairo', 30, 31.2, 0, 3, 22, 14, 28],
+    ['Manaus', -3.1, -60, 0, 1, 27, 27, 27],
+    ['Sydney', -33.9, 151.2, 1, 0, 18, 23, 12],
+    ['Yakutsk', 62, 129.7, 0, 0, -8, -39, 19],
+    ['Riad', 24.7, 46.7, 0, 3, 26, 15, 36],
+    ['Pequim', 39.9, 116.4, 0, 0, 13, -3, 27],
+    ['Buenos Aires', -34.6, -58.4, 1, 0, 18, 25, 11],
+    ['Chicago', 41.9, -87.6, 0, 0, 10, -5, 24],
+    ['Mumbai', 19.1, 72.9, 1, 0, 27, 24, 28],
+  ];
+  let worst = 0,
+    wn = '';
+  for (const [n, la, lo, co, ter, tm, jan, jul] of C) {
+    const c = climate({cy: (84 - la) * 2, cx: (lo + 180) * 2, coastal: !!co, ter});
+    const e = Math.max(Math.abs(c.tm - tm), Math.abs(tempAt(c, -1) - jan) * 0.7, Math.abs(tempAt(c, 1) - jul) * 0.7);
+    if (e > worst) {
+      worst = e;
+      wn = n;
+    }
+  }
+  t('clima: cidades reais dentro de ~9 °C (pior: ' + wn + ' ' + worst.toFixed(1) + ')', worst <= 9);
 }
 console.log((bad ? `\n${bad} falha(s), ${ok} ok` : `✔ ${ok} testes passaram`) + (QUICK ? ' (rápido)' : '') + ' em ' + ((Date.now() - T0) / 1000).toFixed(0) + 's');
 process.exit(bad ? 1 : 0);
