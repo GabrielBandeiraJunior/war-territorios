@@ -4359,7 +4359,7 @@ const build = (r, type) => {
   const L = selAll();
   if (L.length > 1) {
     // só os setores que podem receber a construção (sem revolta, sem ela já feita, porto só no litoral); os outros são ignorados
-    const ok = L.filter((x) => !x.rebel && !x[type] && !(type === 'port' && !x.coastal));
+    const ok = L.filter((x) => !x.rebel && !x[type] && !(type === 'port' && !x.coastal) && !(type === 'mine' && ecoOn() && !hasDeposit(x)));
     if (ok.length)
       sendMany(
         'build',
@@ -4367,7 +4367,13 @@ const build = (r, type) => {
         {b: type},
       );
     toast(ok.length ? 'Construindo em ' + ok.length + ' de ' + L.length + ' setores selecionados' : 'Nenhum dos setores selecionados pode receber isso');
+  } else if (type === 'mine' && ecoOn() && !hasDeposit(r)) {
+    toast('Sem depósito de ferro ou carvão em ' + rn(r) + '. Mina só funciona onde há depósito: veja o modo de mapa Recursos (cinza = ferro, preto = carvão, azul = ambos).');
   } else send({t: 'build', r: r.id, b: type});
+};
+const hasDeposit = (r) => {
+  const d = depOf(r);
+  return d.iron + d.coal > 0;
 };
 // reconstrói os setores danificados da seleção (ou só o indicado, sem seleção múltipla)
 const reconAll = (r) => {
@@ -5553,6 +5559,8 @@ function updSector() {
       const c = b.dataset.b ? COST[b.dataset.b] : Math.ceil(recN(rb) * recG()),
         poor = b.disabled && gg < c;
       b.classList.toggle('poor', poor);
+      const noDep = ecoOn() && b.dataset.b === 'mine' && !hasDeposit(rb);
+      b.style.opacity = noDep ? 0.45 : '';
       if (poor) {
         b.style.setProperty('--p', Math.max(0, Math.min(100, (gg / c) * 100)) + '%');
         b.title = (b.dataset.t0 || '') + ` — faltam ${c - gg} de ouro`;
@@ -5560,6 +5568,7 @@ function updSector() {
         b.style.removeProperty('--p');
         b.title = b.dataset.t0 || '';
       }
+      if (noDep) b.title = 'Sem depósito de ferro ou carvão neste setor (veja o modo de mapa Recursos)';
     });
   }
   bbTipRefresh();
