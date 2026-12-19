@@ -1,2 +1,2 @@
-export const BUILD='mxv0gns9';
-export const VER='1.35.1';
+export const BUILD='mxv17259';
+export const VER='1.36.0';
