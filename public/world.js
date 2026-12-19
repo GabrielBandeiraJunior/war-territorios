@@ -4,6 +4,7 @@ import {terrainGrid} from './terrain.js';
 import {CITIES} from './cities.js';
 import {SCN, NEUTRAL_KEY} from './scenarios.js';
 import {SEM_MAR} from './semmar.js';
+import {LAKES} from './waters.js';
 // alianças históricas dos cenários: acabam sozinhas aos 10 min de partida (tempo de jogo); o .05 as distingue das alianças dos jogadores
 export const HIST_END = 600.05;
 export const W = 720,
@@ -224,6 +225,44 @@ const mergeFor = (wl, sc) => {
   return MERGE0;
 };
 /* Países em raster fino (FINE× a grade do jogo), já com as fusões de nações pequenas aplicadas. */
+/* Lagos grandes viram água de verdade (layout 4): máscara por varredura dos polígonos de waters.js (1/4 de grau por unidade). */
+export const BIG_LAKE = 24; // área mínima (unidades² de 1/4°): ~6 células de 0,5°; menores ficam só como desenho
+const LKMASK = new Map();
+export function lakeMask(NX, NY) {
+  const key = NX + 'x' + NY;
+  if (LKMASK.has(key)) return LKMASK.get(key);
+  const m = new Uint8Array(NX * NY),
+    sx = 1440 / NX, // x: 360° × 4 unidades; y: 174° × 4 = 696
+    sy = 696 / NY;
+  for (const a of LAKES) {
+    let ar = 0,
+      y0 = 1e9,
+      y1 = -1e9;
+    const n = a.length / 2;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      ar += a[2 * i] * a[2 * j + 1] - a[2 * j] * a[2 * i + 1];
+      y0 = Math.min(y0, a[2 * i + 1]);
+      y1 = Math.max(y1, a[2 * i + 1]);
+    }
+    if (Math.abs(ar) / 2 < BIG_LAKE) continue;
+    for (let v = Math.max(0, Math.floor(y0 / sy - 0.5)); v <= Math.min(NY - 1, Math.ceil(y1 / sy)); v++) {
+      const yy = (v + 0.5) * sy,
+        xs = [];
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n,
+          ya = a[2 * i + 1],
+          yb = a[2 * j + 1];
+        if (ya > yy !== yb > yy) xs.push(a[2 * i] + ((yy - ya) / (yb - ya)) * (a[2 * j] - a[2 * i]));
+      }
+      xs.sort((p, q) => p - q);
+      for (let k = 0; k + 1 < xs.length; k += 2)
+        for (let u = Math.max(0, Math.ceil(xs[k] / sx - 0.5)); u <= Math.min(NX - 1, Math.floor(xs[k + 1] / sx - 0.5)); u++) m[v * NX + u] = 1;
+    }
+  }
+  LKMASK.set(key, m);
+  return m;
+}
 export function fineNations(wl = 2, sc = '') {
   if (!RAW) decodeBaked();
   if (!MERGE) MERGE = mergePlan(RAW);
@@ -231,11 +270,13 @@ export function fineNations(wl = 2, sc = '') {
   const a = b64(FRASTER),
     out = new Uint16Array(W * FINE * H * FINE);
   let p = 0;
+  const LK = wl === 4 ? lakeMask(W * FINE, H * FINE) : null;
   for (let i = 0; i < a.length; i += 2) {
     const id = MG.map[a[i]],
       l = a[i + 1];
     for (let k = 0; k < l; k++) out[p++] = id;
   }
+  if (LK) for (let i = 0; i < out.length; i++) if (LK[i]) out[i] = 0;
   return out;
 }
 /* Nações minúsculas (< MERGE_TINY células) são fundidas com vizinhas pequenas para virarem territórios jogáveis.
@@ -307,6 +348,7 @@ export function genWorld(seed, wl = 3, sc = '') {
   // 3 = atual (setores cortados por água viram setores separados; gerado por scripts/bake-water.mjs)
   const NN = NAMES.length;
   if (!RAW) decodeBaked();
+  const LAKEWATER = wl === 4; // layout 4 = layout 3 com os lagos grandes como água de verdade
   if (wl !== 1 && wl !== 2) wl = 3;
   if (!BREGS[wl]) BREGS[wl] = decRegs(wl === 1 ? RREG1 : RREG3);
   BREG = BREGS[wl];
@@ -320,6 +362,10 @@ export function genWorld(seed, wl = 3, sc = '') {
     reg = new Int16Array(W * H).fill(-1),
     disp = new Uint16Array(W * H);
   LAND.set(RAW);
+  if (LAKEWATER) {
+    const lm = lakeMask(W, H);
+    for (let i = 0; i < W * H; i++) if (lm[i]) LAND[i] = 0;
+  }
   if (wl === 3) for (let i = 0; i < W * H; i++) if (LAND[i] && BREG[i] >= 0) LAND[i] = BNAT[BREG[i]]; // exclaves que ganharam células no layout 3
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (x < 2 || y < 2 || x > W - 3 || y > H - 3) LAND[y * W + x] = 0;
   const MG = mergeFor(wl, sc);
@@ -1172,6 +1218,30 @@ export const linkOk = (regions, a, b) => {
   if (a.adj.includes(b.id)) return true;
   return !!(a.port && a.coastal && b.coastal && seaAccess(regions, a, b));
 }; // pelo mar SÓ saindo de um porto (sem porto não há travessia) e só se houver água ligando os dois litorais
+// Passagem por país aliado: de a até b por terra atravessando setores de aliados (pelo menos um). Vale para atacar um setor inimigo que
+// encosta no corredor, ou para ligar dois setores seus separados por um aliado. allied(natA, natB) diz se são do mesmo país ou aliados.
+export const ALLY_HOPS = 7;
+export function alliedRoute(regions, a, b, allied) {
+  if (!a || !b || a.id === b.id || a.adj.includes(b.id)) return false;
+  const seen = new Set([a.id * 2]);
+  let cur = [[a, 0]];
+  for (let d = 0; d < ALLY_HOPS && cur.length; d++) {
+    const nx = [];
+    for (const [r, hasAlly] of cur)
+      for (const id of r.adj) {
+        const q = regions[id];
+        if (!q || q.rebel || !allied(a.nat, q.nat)) continue;
+        const ha = hasAlly || q.nat !== a.nat ? 1 : 0,
+          key = id * 2 + ha;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        if (ha && q.adj.includes(b.id) && q.id !== b.id) return true;
+        nx.push([q, ha]);
+      }
+    cur = nx;
+  }
+  return false;
+}
 export const wdx = (ax, bx) => {
   let d = bx - ax;
   if (d > W / 2) d -= W;
@@ -1309,13 +1379,27 @@ export const seaAccess = (regions, a, b) => {
   for (const c of ca) if (cb.has(c)) return true;
   return false;
 };
+// Canal do Panamá: quem controla o setor do canal atravessa do Pacífico ao Atlântico sem dar a volta pela América do Sul.
+// Células de água (grade de 0,5°) dos dois lados do canal e a célula de terra que o contém (o setor dono do canal).
+const CANAL = {atl: 148 * W + 200, pac: 150 * W + 201, sec: 150 * W + 200, cost: 2};
+export const canalSector = (regions) => {
+  const wg = regions.wg;
+  if (!wg || wg.reg[CANAL.atl] >= 0 || wg.reg[CANAL.pac] >= 0) return null;
+  const id = wg.reg[CANAL.sec];
+  return id >= 0 ? regions[id] : null;
+};
+const canalOpen = (regions, a) => {
+  const c = canalSector(regions);
+  return !!c && c.nat === a.nat && !c.rebel;
+};
 let ST = null;
 export function seaPath(regions, a, b) {
   // {p:[x0,y0,x1,y1,...] (x "desenrolado", sem pular a borda), c:[distância acumulada], len} ou null se não há rota
   const wg = wComp(regions);
   if (!wg) return null;
   const pc = wg.pc || (wg.pc = new Map()),
-    key = a.id * 65536 + b.id;
+    open = canalOpen(regions, a),
+    key = a.id * 65536 + b.id + (open ? 4294967296 : 0);
   if (pc.has(key)) return pc.get(key);
   const st = straitTo(a, b);
   if (st) {
@@ -1410,6 +1494,15 @@ export function seaPath(regions, a, b) {
           S.g[j] = ng;
           S.par[j] = i;
           push(ng + H0(j), j);
+        }
+      }
+      if (open && (i === CANAL.atl || i === CANAL.pac)) {
+        const j = i === CANAL.atl ? CANAL.pac : CANAL.atl; // o canal: atalho entre os dois oceanos
+        if (S.cl[j] !== v && (S.st[j] !== v || gi + CANAL.cost < S.g[j])) {
+          S.st[j] = v;
+          S.g[j] = gi + CANAL.cost;
+          S.par[j] = i;
+          push(S.g[j] + H0(j), j);
         }
       }
       for (const j of nbDiag(i, reg, lc)) {

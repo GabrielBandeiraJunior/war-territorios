@@ -1,6 +1,6 @@
 // Simulação autoritativa (roda só no servidor).
 import {scBan} from '../public/scenarios.js';
-import {CONTS, HIST_END, genWorld, W, H, SZ, linkOk, seaAccess, seaLink, seaPath, reach, wdx, pfOf, TER} from '../public/world.js';
+import {CONTS, HIST_END, genWorld, W, H, SZ, linkOk, alliedRoute, seaAccess, seaLink, seaPath, reach, wdx, pfOf, TER} from '../public/world.js';
 import {EVT, EVS, evInfo} from '../public/events.js';
 import {ecoMethods, ECO_COST, climOf} from './econ.js';
 export const DIFF = {
@@ -779,6 +779,7 @@ export class Game {
   route(a, b, warn) {
     if (a.adj.includes(b.id)) return 'land';
     if (linkOk(this.regions, a, b)) return seaPath(this.regions, a, b) ? 'sea' : null;
+    if (!this.ban.has('allypass') && alliedRoute(this.regions, a, b, (x, y) => this.allied(x, y))) return 'ally'; // passagem por país aliado
     if (a.air && !this.ban.has('para') && !b.coastal && b.nat !== a.nat && Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy) <= PARA.R) return 'air';
     if (warn && this.nations[a.nat].human)
       this.emit([a.nat], {

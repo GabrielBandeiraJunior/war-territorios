@@ -45,7 +45,7 @@ import {eventsUI} from './evui.js';
 watchEmojis(); // emojis dos textos viram ícones de linha (depois dos botões acima, para não duplicar)
 
 import {SCN, SCN_LIST, scBan} from './scenarios.js';
-import {W, H, HIST_END, CONTS, genWorld, fbm, fineNations, linkOk as _linkOk, seaLink, seaPath, seaPos, reach as _reach, wdx, pfOf, TER, fixPieces} from './world.js';
+import {W, H, HIST_END, CONTS, genWorld, fbm, fineNations, linkOk as _linkOk, alliedRoute, seaLink, seaPath, seaPos, reach as _reach, wdx, pfOf, TER, fixPieces} from './world.js';
 import {blurWin, buildChains, contour, labelPath, upWin} from './mapgeom.js';
 import {copyText, renderPlayers, renderRes, showNews, toggleDip, togglePlayers, initPanelsui} from './panelsui.js';
 import {MV, SBT, bbTipRefresh, mvReset, sbRender, sbSend, toggleHud, updMv, initBuildbar} from './buildbar.js';
@@ -2643,7 +2643,14 @@ function showNatCard(nid, x, y) {
     .join(', ');
   const nt = !!n.neutral; // terra sem dono: sem bandeira, sem tropas, sem relação
   if (nt) vis = 0;
-  natCard.innerHTML = `<div class="nch">${nt ? '' : flagImg(nid)}<div><b>${n.name}</b>${nt ? '<br><small>ninguém governa: é só ocupar</small>' : n.pl ? `<br><small>👤 ${chEsc(n.pl)}</small>` : n.bot ? '<br><small>🤖 bot</small>' : ''}</div></div><div class="ncl"><span>Mundo</span><b>${((n.cells / totalLand) * 100).toFixed(1)}%</b></div><div class="ncl"><span>Setores</span><b>${n.secs.length}</b></div>${vis ? `<div class="ncl"><span>Tropas${vis < n.secs.length ? ' (visíveis)' : ''}</span><b>${tr}</b></div>` : ''}${al && !nt ? `<div class="ncl"><span>Aliados</span><b>${chEsc(al)}</b></div>` : ''}${rel && !nt ? `<div class="ncl"><b>${rel}</b></div>` : ''}`;
+  const hr = hoverReg >= 0 ? regions[hoverReg] : null,
+    secLine =
+      hr && hr.nat === nid && !nt
+        ? `<div class="ncl" style="border-bottom:1px solid #2b4a6c;padding-bottom:4px;margin-bottom:4px"><span>${rn(hr)}${hr.cap ? ' ★' : ''}</span><b>${hr.armies < 0 ? '?' : Math.floor(hr.armies)} tropas</b></div>`
+        : '';
+  natCard.innerHTML =
+    secLine +
+    `<div class="nch">${nt ? '' : flagImg(nid)}<div><b>${n.name}</b>${nt ? '<br><small>ninguém governa: é só ocupar</small>' : n.pl ? `<br><small>👤 ${chEsc(n.pl)}</small>` : n.bot ? '<br><small>🤖 bot</small>' : ''}</div></div><div class="ncl"><span>Mundo</span><b>${((n.cells / totalLand) * 100).toFixed(1)}%</b></div><div class="ncl"><span>Setores</span><b>${n.secs.length}</b></div>${vis ? `<div class="ncl"><span>Tropas${vis < n.secs.length ? ' (visíveis)' : ''}</span><b>${tr}</b></div>` : ''}${al && !nt ? `<div class="ncl"><span>Aliados</span><b>${chEsc(al)}</b></div>` : ''}${rel && !nt ? `<div class="ncl"><b>${rel}</b></div>` : ''}`;
   $('#tip').style.display = 'none';
   natCard.style.display = 'block';
   const w = natCard.offsetWidth,
@@ -4008,7 +4015,7 @@ function toast(msg, btns, key) {
   setTimeout(() => d.remove(), btns ? 30000 : 4500);
 }
 const paraOk = (a, b) => !!(a.air && !BAN.has('para') && !b.coastal && b.nat !== a.nat && !a.adj.includes(b.id) && Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy) <= AIR.R); // paraquedistas: do aeroporto a setor INTERIOR inimigo ao alcance
-const linkOk = (a, b) => _linkOk(regions, a, b) || paraOk(a, b),
+const linkOk = (a, b) => _linkOk(regions, a, b) || paraOk(a, b) || ((!allied(a.nat, b.nat) || a.nat === b.nat) && alliedRoute(regions, a, b, (x, y) => x === y || allied(x, y))),
   reach = (a) => {
     const l = _reach(regions, a);
     if (a.air) for (const b of regions) if (paraOk(a, b)) l.push(b.id);
@@ -4308,9 +4315,13 @@ const sendMany = (t, ids, extra) => {
   for (let i = 0; i < ids.length; i += 150) send({t, rs: ids.slice(i, i + 150), ...extra});
 };
 // rios e lagos: desenhados uma vez numa imagem (6 px por célula) e só reaproveitados a cada quadro (desenhar os polígonos todo quadro custava caro em PC fraco)
-let _wp = null;
+let _wp = null,
+  _wpWl = 0;
 function drawWaters() {
-  if (!_wp) _wp = makeWaterLayer(W, H);
+  if (!_wp || _wpWl !== curWl) {
+    _wp = makeWaterLayer(W, H, 6, curWl === 4);
+    _wpWl = curWl;
+  }
   ctx.drawImage(_wp, 0, 0, W, H);
 }
 let ECOS = null;
@@ -5070,6 +5081,7 @@ function startPlayUI() {
   }
   setPaused(paused);
   document.body.classList.add('playing');
+  document.body.classList.toggle('botsonly', !!cfg.botsOnly); // só bots: sem barra de ouro/tropas/diplomacia (não há o que fazer)
   $('#bbar').style.display = 'flex';
   $('#selbar').style.display = 'none';
   $('#hud').style.display = 'flex';
@@ -6582,7 +6594,7 @@ function toMenu(msg) {
   players = [];
   humanNat = 0;
   snap = null;
-  document.body.classList.remove('playing');
+  document.body.classList.remove('playing', 'botsonly');
   for (const id of ['#selbar', '#hud', '#side', '#bbar']) $(id).style.display = 'none';
   paused = false;
   document.body.classList.remove('paused');
@@ -6876,7 +6888,7 @@ cv.addEventListener('pointermove', (e) => {
   const r = regionAt(e),
     t = $('#tip');
   hoverReg = r ? r.id : -1;
-  if (r && phase !== 'menu' && natCard.style.display !== 'block') {
+  if (r && phase !== 'menu' && natCard.style.display !== 'block' && !(GOV.card && !picking() && phase === 'play')) {
     t.style.display = 'block';
     t.style.left = e.clientX + 14 + 'px';
     t.style.top = e.clientY + 14 + 'px';
@@ -7066,7 +7078,7 @@ cv.addEventListener('pointermove', (e) => {
   if (nid !== ncN) {
     hideNatCard();
     ncN = nid;
-    ncT = setTimeout(() => showNatCard(nid, e.clientX, e.clientY), 380);
+    ncT = setTimeout(() => showNatCard(nid, e.clientX, e.clientY), GOV.card ? 120 : 380);
   } else if (natCard.style.display === 'block') showNatCard(nid, e.clientX, e.clientY);
 });
 cv.addEventListener('pointerdown', hideNatCard);

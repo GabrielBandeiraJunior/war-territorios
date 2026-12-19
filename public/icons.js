@@ -260,7 +260,25 @@ const BI = {
   spy: 'eye',
   missile: 'rocket',
 };
-export const iconImg = (name, px = 16) => `<svg class="li bi" viewBox="0 0 24 24" width="${px}" height="${px}" aria-hidden="true">${G[BI[name]] || ''}</svg>`;
+// cada construção tem a sua cor (nos botões e painéis; no mapa os desenhos já são coloridos)
+const BC = {
+  fab: '#ffb347',
+  uni: '#7fd0ff',
+  farm: '#8fe36a',
+  mine: '#d2a86a',
+  fort: '#a5b0ff',
+  port: '#4fc3f7',
+  rail: '#ff9a8a',
+  silo: '#ff6b6b',
+  aa: '#7de0c8',
+  radar: '#6bffb0',
+  air: '#d6dcff',
+  bomber: '#ff9f5a',
+  spy: '#c79bff',
+  missile: '#ff6b6b',
+};
+export const iconImg = (name, px = 16) =>
+  `<svg class="li bi" style="color:${BC[name] || 'currentColor'}" viewBox="0 0 24 24" width="${px}" height="${px}" aria-hidden="true">${G[BI[name]] || ''}</svg>`;
 // ícones de interface (traço, estilo único) — usados nos botões
 const LP = {
   monitor: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',

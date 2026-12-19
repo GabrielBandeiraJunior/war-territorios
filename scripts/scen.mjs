@@ -5,12 +5,13 @@ import {Game} from '../src/game.js';
 const N = +process.argv[2] || 1,
   LIM = (+process.argv[3] || 300) * 4 * 60;
 const MAPS = [
-  ['Mundo atual', '', 3],
+  ['Mundo atual (lagos de verdade, layout 4)', '', 4],
+  ['Mundo (layout 3)', '', 3],
   ['Mundo sem divisão por água (layout 2)', '', 2],
   ['Mundo antigo (layout 1)', '', 1],
-  ['1803', 'nap', 3],
-  ['1914', 'ww1', 3],
-  ['1938', 'ww2', 3],
+  ['1803', 'nap', 4],
+  ['1914', 'ww1', 4],
+  ['1938', 'ww2', 4],
 ];
 let bad = 0,
   ok = 0;

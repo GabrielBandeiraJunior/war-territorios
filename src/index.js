@@ -185,7 +185,7 @@ export class Room extends DurableObject {
 
         botsOnly: bo,
         diff: ['easy', 'med', 'hard'].includes(c.diff) ? c.diff : 'med',
-        wl: 3,
+        wl: 4,
       }; // wl: layout do mapa (3 = setores cortados por água ficam separados); salas sem wl usam o layout antigo
       this.newGame();
       this.save();

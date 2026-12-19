@@ -1,7 +1,7 @@
 // Testes automáticos do servidor/jogo: npm test
 import {Game, COST, MISS, AIR, RECRUIT, OCC, TECH, PACT, DAMG, CONT, EXT} from '../src/game.js';
 import {climate, tempAt} from '../public/climate.js';
-import {genWorld, HIST_END, wdx, TER, linkOk, seaPath} from '../public/world.js';
+import {genWorld, HIST_END, wdx, TER, linkOk, seaPath, canalSector, alliedRoute} from '../public/world.js';
 // --quick: pula as simulações longas de bots (o resto roda igual); as longas usam sorteio com semente fixa (resultado repetível)
 const QUICK = process.argv.includes('--quick'),
   T0 = Date.now();
@@ -952,5 +952,46 @@ if (!QUICK)
   }
   t('clima: cidades reais dentro de ~9 °C (pior: ' + wn + ' ' + worst.toFixed(1) + ')', worst <= 9);
 }
+/* ---------- passagem por aliado e canal do Panamá (layout 4) ---------- */
+{
+  const g = mk({bots: false, wl: 4}),
+    R = g.regions;
+  // acha a (nação A) — q (aliada B) — b (inimiga C) em fila, com b fora do alcance direto de a
+  let tri = null;
+  for (const a of R) {
+    for (const qi of a.adj) {
+      const q = R[qi];
+      if (q.nat === a.nat) continue;
+      for (const bi of q.adj) {
+        const b = R[bi];
+        if (b.nat !== a.nat && b.nat !== q.nat && !a.adj.includes(b.id) && !g.nations[a.nat].allies.has(b.nat)) {
+          tri = [a, q, b];
+          break;
+        }
+      }
+      if (tri) break;
+    }
+    if (tri) break;
+  }
+  const [a, q, b] = tri;
+  const ally = (x, y) => x === y || g.nations[x].allies.has(y);
+  t('passagem: sem aliança não há corredor', !alliedRoute(R, a, b, ally));
+  g.nations[a.nat].allies.add(q.nat);
+  g.nations[q.nat].allies.add(a.nat);
+  t('passagem: com aliança há corredor pelo país aliado', alliedRoute(R, a, b, ally));
+  a.armies = 100;
+  const n0 = g.marches.length,
+    ok = g.sendTroops(a, b, 0.5);
+  t('passagem: tropas atravessam o aliado e marcham até o inimigo', ok && g.marches.length === n0 + 1 && g.marches[g.marches.length - 1].to === b.id);
+  const cs = canalSector(R);
+  t('canal: setor do canal do Panamá existe', !!cs && /Panam/.test(g.nations[cs.nat].name));
+  const pe = R.find((r) => g.nations[r.nat].name === 'Peru' && r.coastal && r.cx < 260 && r.cy > 160),
+    cu = R.find((r) => g.nations[r.nat].name === 'Cuba' && r.coastal);
+  const p0 = seaPath(R, pe, cu).len;
+  cs.nat = pe.nat;
+  const p1 = seaPath(R, pe, cu).len;
+  t('canal: quem controla o setor atravessa direto do Pacífico ao Atlântico', p1 < p0 * 0.5);
+}
+
 console.log((bad ? `\n${bad} falha(s), ${ok} ok` : `✔ ${ok} testes passaram`) + (QUICK ? ' (rápido)' : '') + ' em ' + ((Date.now() - T0) / 1000).toFixed(0) + 's');
 process.exit(bad ? 1 : 0);

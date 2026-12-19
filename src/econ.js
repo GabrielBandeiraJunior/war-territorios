@@ -346,9 +346,30 @@ export const ecoMethods = {
         if (this.ecoRecruit(r, 100)) k++;
       }
     }
-    if (n.gold > 1500) {
-      const c = n.secs.filter((r) => !r.rebel && r.q.length < 2 && (!r.rail || !r.fort)).sort(() => Math.random() - 0.5)[0];
-      if (c) this.ecoBuild(c, !c.rail ? 'rail' : 'fort', {...ECO_COST, rail: 40, fort: 90});
+    // construções extras (economia avançada): cada bot mantém uma proporção de fazendas, minas, portos, fábricas, universidades e defesas
+    const ALL = {...ECO_COST, rail: 40, fort: 90, port: 70, silo: 120, aa: 100, radar: 80, air: 110, fab: 130, uni: 150};
+    const mine = n.secs.filter((r) => !r.rebel);
+    const cnt = (k) => mine.filter((r) => r[k] || r.q.some((x) => x.b === k)).length,
+      ns = mine.length,
+      free = (f) => mine.filter((r) => r.q.length < 2 && !r[f] && !r.q.some((x) => x.b === f));
+    const pick = (list) => list.sort(() => Math.random() - 0.5)[0];
+    const want = [
+      ['farm', Math.ceil(ns / 7), 150, () => free('farm').sort((x, y) => y.pf - x.pf)],
+      ['mine', Math.ceil(ns / 10), 220, () => free('mine').filter((r) => depOf(r).iron + depOf(r).coal > 0)],
+      ['port', Math.ceil(ns / 12), 260, () => free('port').filter((r) => r.coastal)],
+      ['rail', Math.ceil(ns / 4), 300, () => free('rail')],
+      ['fab', Math.ceil(ns / 14), 420, () => free('fab')],
+      ['uni', Math.ceil(ns / 16), 520, () => free('uni')],
+      ['fort', Math.ceil(ns / 5), 600, () => free('fort')],
+      ['radar', Math.ceil(ns / 20), 800, () => free('radar')],
+      ['aa', Math.ceil(ns / 20), 900, () => free('aa')],
+      ['air', Math.ceil(ns / 30), 1200, () => free('air')],
+      ['silo', this.settings.diff === 'hard' ? Math.ceil(ns / 30) : 0, 1500, () => free('silo')],
+    ];
+    for (const [k, max, minGold, cand] of want) {
+      if (n.gold < minGold || cnt(k) >= max) continue;
+      const c = pick(cand().slice(0, 12));
+      if (c && this.ecoBuild(c, k, ALL)) break; // uma construção por rodada
     }
     if (n.iron < 25 && n.gold > 200) {
       const c = n.secs.find((r) => !r.mine && !r.rebel && depOf(r).iron + depOf(r).coal > 0 && !r.q.some((x) => x.b === 'mine'));
