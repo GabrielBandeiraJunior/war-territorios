@@ -40,7 +40,7 @@ import {eventsUI} from './evui.js';
 watchEmojis(); // emojis dos textos viram ícones de linha (depois dos botões acima, para não duplicar)
 
 import {SCN, SCN_LIST, scBan} from './scenarios.js';
-import {W, H, CONTS, genWorld, fbm, fineNations, linkOk as _linkOk, seaLink, seaPath, seaPos, reach as _reach, wdx, pfOf, TER, fixPieces} from './world.js';
+import {W, H, HIST_END, CONTS, genWorld, fbm, fineNations, linkOk as _linkOk, seaLink, seaPath, seaPos, reach as _reach, wdx, pfOf, TER, fixPieces} from './world.js';
 let _star = null;
 const _cfl = new Map();
 function capFlag(id) {
@@ -5094,7 +5094,7 @@ const truces = new Map(),
   embs = new Map(),
   rn = (r) => r.name || 'setor ' + r.idx,
   peaceC = (a, b) => allied(a, b) || (truces.get(akey(a, b)) || 0) > gt;
-const HISTAL = 1e6; // aliança histórica do cenário: não expira (exp enorme)
+const isHist = (e) => e === HIST_END; // aliança histórica do cenário: acaba sozinha aos 10 min (world.js)
 const allyExp = new Map(); // par "a,b" -> tempo de jogo em que a aliança expira
 const akey = (a, b) => (a < b ? a + ',' + b : b + ',' + a);
 
@@ -6688,15 +6688,15 @@ function updRank() {
     const alH = al
       .map((n) => {
         const left = Math.max(0, Math.ceil((allyExp.get(akey(n.id, humanNat)) || 0) - gt));
-        const hist = left > HISTAL,
-          pc = hist ? 100 : Math.min(100, (left / 600) * 100),
-          low = !hist && left < 60;
+        const hist = isHist(allyExp.get(akey(n.id, humanNat))),
+          pc = Math.min(100, (left / 600) * 100),
+          low = left < 60;
         if (low && !allyWarn.has(n.id)) {
           allyWarn.add(n.id);
-          toast(`⏳ Aliança com <b>${n.name}</b> termina em menos de 1 minuto`);
+          toast(`⏳ Aliança ${hist ? 'histórica ' : ''}com <b>${n.name}</b> termina em menos de 1 minuto`);
         }
         if (!low) allyWarn.delete(n.id);
-        return `<div class="rk al ${low ? 'low' : ''}" data-n="${n.id}"><i style="background:${n.color}"></i><span>${n.name}${n.pl ? ` 👤${n.pl}` : ''} 🤝</span><b>${((n.cells / totalLand) * 100).toFixed(1)}%</b><small>${hist ? '★ histórica' : Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')}</small><u style="width:${pc}%"></u></div>`;
+        return `<div class="rk al ${low ? 'low' : ''}" data-n="${n.id}"><i style="background:${n.color}"></i><span>${n.name}${n.pl ? ` 👤${n.pl}` : ''} 🤝</span><b>${((n.cells / totalLand) * 100).toFixed(1)}%</b><small>${hist ? '★ ' : ''}${Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')}</small><u style="width:${pc}%"></u></div>`;
       })
       .join('');
     const alB = $('#allybody');
@@ -6720,12 +6720,13 @@ function updRank() {
       .map((n) => {
         const al = humanNat && allied(n.id, humanNat) && n.id !== humanNat;
         const left = al ? Math.max(0, Math.ceil((allyExp.get(akey(n.id, humanNat)) || 0) - gt)) : 0,
-          mm = left > HISTAL ? '★' : String(Math.floor(left / 60)),
-          ss = left > HISTAL ? 'histórica' : String(left % 60).padStart(2, '0');
+          hh = al && isHist(allyExp.get(akey(n.id, humanNat))),
+          mm = String(Math.floor(left / 60)),
+          ss = String(left % 60).padStart(2, '0');
         const btn =
           humanNat && n.id !== humanNat
             ? al
-              ? `<button class="alt" disabled title="Aliança não pode ser rompida">${left > HISTAL ? '★ histórica' : mm + ':' + ss}</button>`
+              ? `<button class="alt" disabled title="Aliança não pode ser rompida">${(hh ? '★ ' : '') + mm + ':' + ss}</button>`
               : `<button class="alt" data-a="${n.id}">Aliar</button>`
             : '';
         return `<div class="rk ${n.id === humanNat ? 'me' : ''}" data-n="${n.id}">${flagImg(n.id)}<span>${n.name}${n.pl ? ` 👤${n.pl}` : ''}${al ? ' 🤝' : humanNat && n.id !== humanNat && peaceC(n.id, humanNat) ? ' 🕊' : ''}</span><b>${((n.cells / totalLand) * 100).toFixed(1)}%</b>${btn}</div>`;
@@ -6875,7 +6876,7 @@ function showNatMenu(nid, x, y) {
       ? '<div class="ci">Sua nação</div>'
       : !humanNat
         ? '<div class="ci">Entre numa nação para negociar</div>'
-        : `<button data-o="ally" ${al ? 'disabled' : ''}>${al ? (left > HISTAL ? 'Aliados históricos ★' : 'Aliados · restam ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')) : '🤝 Propor aliança (10 min)'}</button><button data-o="trade" ${embOn(nid) ? 'disabled' : ''}>⇄ Propor troca…${embOn(nid) ? ' (embargo)' : ''}</button><button data-o="pact" ${embOn(nid) || (pacts.get(akey(nid, humanNat)) || 0) > gt || !peaceC(nid, humanNat) ? 'disabled' : ''} title="Presente: +10% de ouro para os dois por 6 min, na hora (sem precisar aceitar). Só com aliados ou cessar-fogo. Até 3 ao mesmo tempo.">${(pacts.get(akey(nid, humanNat)) || 0) > gt ? '🎁 Presente ativo' : '🎁 Presente (+10% ouro)'}</button>` +
+        : `<button data-o="ally" ${al ? 'disabled' : ''}>${al ? (isHist(allyExp.get(akey(nid, humanNat))) ? 'Aliados históricos ★ · acabam em ' : 'Aliados · restam ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')) : '🤝 Propor aliança (10 min)'}</button><button data-o="trade" ${embOn(nid) ? 'disabled' : ''}>⇄ Propor troca…${embOn(nid) ? ' (embargo)' : ''}</button><button data-o="pact" ${embOn(nid) || (pacts.get(akey(nid, humanNat)) || 0) > gt || !peaceC(nid, humanNat) ? 'disabled' : ''} title="Presente: +10% de ouro para os dois por 6 min, na hora (sem precisar aceitar). Só com aliados ou cessar-fogo. Até 3 ao mesmo tempo.">${(pacts.get(akey(nid, humanNat)) || 0) > gt ? '🎁 Presente ativo' : '🎁 Presente (+10% ouro)'}</button>` +
           (al
             ? '<button data-o="aid">🛡 Pedir ajuda militar</button>'
             : (() => {
@@ -9205,7 +9206,6 @@ function renderPlayers() {
 }
 const fmtT = (l) => {
   l = Math.max(0, Math.ceil(l));
-  if (l > HISTAL) return '★ histórica';
   return Math.floor(l / 60) + ':' + String(l % 60).padStart(2, '0');
 };
 function renderDip() {

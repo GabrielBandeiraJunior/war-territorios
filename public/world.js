@@ -3,6 +3,8 @@ import {NAMES, FRASTER, RREG, RNAT, RNAME, RCAP, RCN, RREG1, RNAME1, RCAP1, RREG
 import {terrainGrid} from './terrain.js';
 import {SCN, NEUTRAL_KEY} from './scenarios.js';
 import {SEM_MAR} from './semmar.js';
+// alianças históricas dos cenários: acabam sozinhas aos 10 min de partida (tempo de jogo); o .05 as distingue das alianças dos jogadores
+export const HIST_END = 600.05;
 export const W = 720,
   H = 348,
   SZ = 30,

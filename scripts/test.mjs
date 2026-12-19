@@ -1,6 +1,6 @@
 // Testes automáticos do servidor/jogo: npm test
 import {Game, COST, MISS, AIR, RECRUIT, OCC, TECH, PACT, DAMG, CONT, EXT} from '../src/game.js';
-import {genWorld, wdx, TER, linkOk, seaPath} from '../public/world.js';
+import {genWorld, HIST_END, wdx, TER, linkOk, seaPath} from '../public/world.js';
 // --quick: pula as simulações longas de bots (o resto roda igual); as longas usam sorteio com semente fixa (resultado repetível)
 const QUICK = process.argv.includes('--quick'),
   T0 = Date.now();
@@ -785,6 +785,23 @@ if (!QUICK)
   t('eventos: salvar e carregar mantém o evento', h.evOn() && h.evOn().k === 'oil' && h.evOil(h.regions[o.id]) === 2);
   g.evs.e = null;
   t('petróleo: rende ouro extra', with_ > g.income(on) + 1.5 * ids.filter((i) => g.regions[i].nat === on.id).length);
+}
+{ // alianças históricas: começam ativas, acabam UMA vez aos 10 min e as dos jogadores não são afetadas
+  const g = mk({bots: false, sc: 'ww1', hb: 1});
+  const hist = g.allyPairs().filter((p) => p[2] === HIST_END);
+  t('alianças históricas: começam ativas', hist.length > 0);
+  g.ev.length = 0;
+  g.step(300);
+  t('alianças históricas: seguem aos 5 min', g.allyPairs().filter((p) => p[2] === HIST_END).length === hist.length);
+  const [pa, pb] = (() => { const n = g.nations.filter((x) => x && x.alive && !x.neutral && x.secs.length && !hist.some((h) => h[0] === x.id || h[1] === x.id)); return [n[0].id, n[1].id]; })();
+  g.ally(pa, pb);
+  g.step(310);
+  const msgs = g.ev.filter((m) => m.t === 'lg' && /alianças históricas/.test(m.x));
+  t('alianças históricas: acabam todas aos 10 min', g.allyPairs().filter((p) => p[2] === HIST_END).length === 0 && hist.every((h) => !g.nations[h[0]].allies.has(h[1])));
+  t('alianças históricas: um único aviso', msgs.length === 1);
+  t('alianças históricas: a dos jogadores continua', g.nations[pa].allies.has(pb));
+  g.step(30);
+  t('alianças históricas: sem aviso repetido', g.ev.filter((m) => m.t === 'lg' && /alianças históricas/.test(m.x)).length === 1);
 }
 console.log((bad ? `\n${bad} falha(s), ${ok} ok` : `✔ ${ok} testes passaram`) + (QUICK ? ' (rápido)' : '') + ' em ' + ((Date.now() - T0) / 1000).toFixed(0) + 's');
 process.exit(bad ? 1 : 0);

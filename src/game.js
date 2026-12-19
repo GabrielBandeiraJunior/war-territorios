@@ -1,6 +1,6 @@
 // Simulação autoritativa (roda só no servidor).
 import {scBan} from '../public/scenarios.js';
-import {CONTS, genWorld, W, H, SZ, linkOk, seaAccess, seaLink, seaPath, reach, wdx, pfOf, TER} from '../public/world.js';
+import {CONTS, HIST_END, genWorld, W, H, SZ, linkOk, seaAccess, seaLink, seaPath, reach, wdx, pfOf, TER} from '../public/world.js';
 import {EVT, EVS, evInfo} from '../public/events.js';
 export const DIFF = {
   easy: {ally: false, dom: 0.5, iv: 2, max: 1, minDiff: 5, ratio: 0.6, mis: 0, prod: 0.85, build: 0.4, camp: 0.2},
@@ -312,7 +312,7 @@ export class Game {
     this.refreshAI();
     this.shares();
   }
-  // alianças da época (cenários, opção hb): valem desde o início e não expiram
+  // alianças da época (cenários, opção hb): valem desde o início e acabam sozinhas aos 10 min de partida (HIST_END)
   histAllies() {
     if (!this.settings.hb || !this.w.blocs) return;
     for (const b of this.w.blocs)
@@ -322,7 +322,7 @@ export class Game {
             c = b.ids[j];
           this.nations[a].allies.add(c);
           this.nations[c].allies.add(a);
-          this.allyExp.set(this.allyKey(a, c), 1e7);
+          this.allyExp.set(this.allyKey(a, c), HIST_END);
         }
   }
   // ---------- recompensa por continente ----------
@@ -2229,13 +2229,17 @@ export class Game {
       }
     // sem tropas atacando o setor, o cerco acaba na hora: o defensor segura o setor inteiro (nunca fica metade de cada lado)
     for (const r of this.regions) if (r.sg && !this.battles.some((b) => b.to === r.id && b.nat === r.sg.own)) r.sg = null;
+    let histEnd = false;
     for (const [k, e] of this.allyExp)
       if (e <= this.gt) {
         const a = Math.floor(k / 1000),
           b = k % 1000;
         this.breakAlly(a, b, true);
-        this.emit([a, b], {t: 'lg', x: 'A aliança entre ' + this.nations[a].name + ' e ' + this.nations[b].name + ' expirou'});
+        if (e === HIST_END)
+          histEnd = true; // históricas: um único aviso para todos, no fim
+        else this.emit([a, b], {t: 'lg', x: 'A aliança entre ' + this.nations[a].name + ' e ' + this.nations[b].name + ' expirou'});
       }
+    if (histEnd) this.emit(null, {t: 'lg', x: '🕊 As alianças históricas do cenário terminaram: todos os países estão livres para firmar novas alianças'});
     for (const [k, o] of this.trades) if (o.exp < this.gt) this.trades.delete(k);
     for (const [k, e] of this.truces)
       if (e <= this.gt) {
