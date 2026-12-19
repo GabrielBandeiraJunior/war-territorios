@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.33.2","d":"2026-12-19","t":"Servidor local liga sozinho ao abrir o .exe (porta livre); botão Ligar servidor na barra do servidor"},
 {"v":"1.33.1","d":"2026-12-19","t":"Servidor local liga sozinho ao abrir o .exe (porta livre); botão Ligar servidor na barra do servidor"},
 {"v":"1.33.0","d":"2026-12-19","t":"Economia avançada: reserva, filas, comida e recursos, clima, rios e lagos, painel de economia, florestas e terrenos reais, acessibilidade"},
 {"v":"1.32.0","d":"2026-12-19","t":"Mapa com pixels nítidos ao dar zoom e novo menu inicial"},
