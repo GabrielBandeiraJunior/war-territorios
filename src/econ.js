@@ -1,7 +1,7 @@
 // Economia avançada (opção de sala "eco"): reserva militar por setor, civis, ocupação/integração, recursos (alimentos, ferro, carvão, madeira),
 // fazendas e minas, filas de recrutamento/construção e clima por setor. Os métodos entram na classe Game (mixin, ver game.js).
 // Tudo roda dentro de stepEcon (a cada 0,5 s) e só toca nos setores/nações; nada é recalculado por pixel nem por quadro.
-import {climate, foodK, moveK, tempAt, depOf, riverSectors} from '../public/climate.js';
+import {climate, foodK, moveK, tempAt, depOf, riverSectors, lakeSectors} from '../public/climate.js';
 import {W, H} from '../public/world.js';
 import {wdx} from '../public/world.js';
 
@@ -87,6 +87,18 @@ export const ecoMethods = {
     if (!b.rail && this.isRiver(b)) k *= 0.85; // rio principal a atravessar: ferrovia (ponte) anula
     return k;
   },
+  isLake(r) {
+    return lakeSectors(this.regions.wg.reg, W, H).has(r.id);
+  },
+  // abastecimento: tropas grandes longe de ferrovia/porto/aeroporto (do próprio país ou vizinho) comem mais; lago/rio ajudam (água)
+  ecoSupply(r) {
+    if (r.armies < 40 || r.rail || r.port || r.air) return 1;
+    for (const i of r.adj) {
+      const q = this.regions[i];
+      if (q.nat === r.nat && (q.rail || q.port || q.air)) return 1;
+    }
+    return this.isLake(r) || this.isRiver(r) ? 1.15 : 1.3;
+  },
   isRiver(r) {
     return riverSectors(this.regions.wg.reg, W, H).has(r.id);
   },
@@ -137,7 +149,7 @@ export const ecoMethods = {
         w = this.wxOf(r);
       if (r.occ > 0) r.integ = false;
       else if (!r.integ && r.home !== r.nat && !(r.rev >= 0.3) && !r.rebel) r.integ = true; // tempo de controle + estabilidade
-      let fk = foodK(c, sea) * (this.isRiver(r) ? 1.1 : 1);
+      let fk = foodK(c, sea) * (this.isRiver(r) || this.isLake(r) ? 1.1 : 1);
       if (w) fk *= w.k === 'seca' ? 0.35 : 0.6;
       if (ev && this.evHas(ev, r)) fk *= ev.k === 'drought' ? 0.4 : ev.k === 'winter' ? 0.6 : 1;
       const oc = this.ecoOcc(r) ? 0.5 : 1;
@@ -150,7 +162,7 @@ export const ecoMethods = {
           f.coal += ECO.mineRate * d.coal * oc;
         }
       }
-      f.cons += r.armies * ECO.food.cons;
+      f.cons += r.armies * ECO.food.cons * this.ecoSupply(r);
       // reserva e civis: voltam aos poucos (frio forte atrasa)
       const mx = this.ecoResMax(r),
         cm = this.ecoCivMax(r),

@@ -1,4 +1,4 @@
-import {RIVERS} from './waters.js';
+import {RIVERS, LAKES} from './waters.js';
 // Clima por setor (modelo simples, igual no servidor e no cliente). Estimativa: não usa dados de estações.
 // Temperatura média anual pela latitude; amplitude sazonal cresce com a latitude e com a continentalidade (interior x litoral);
 // montanhas e planaltos são mais frios; umidade por terreno, faixa de latitude e regiões secas conhecidas.
@@ -160,5 +160,31 @@ export function riverSectors(reg, W, H) {
       }
     }
   _rs = {reg, set};
+  return set;
+}
+// setores à beira de lagos grandes (borda do lago): terra mais fértil e com água para abastecer. Só marca; não altera divisas.
+let _ls = null;
+export function lakeSectors(reg, W, H) {
+  if (_ls && _ls.reg === reg) return _ls.set;
+  const set = new Set();
+  for (const a of LAKES) {
+    if (a.length < 40) continue; // só lagos grandes
+    for (let i = 0; i < a.length; i += 2) {
+      const x = Math.floor(a[i] / 4),
+        y = Math.floor(a[i + 1] / 4);
+      for (const [dx, dy] of [
+        [0, 0],
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ]) {
+        const xx = x + dx,
+          yy = y + dy;
+        if (xx >= 0 && xx < W && yy >= 0 && yy < H && reg[yy * W + xx] >= 0) set.add(reg[yy * W + xx]);
+      }
+    }
+  }
+  _ls = {reg, set};
   return set;
 }
