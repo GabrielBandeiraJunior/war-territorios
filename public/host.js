@@ -5,17 +5,17 @@ let SRV = null;
 export const getHostBase = () => hostBaseUrl;
 export const getSRV = () => SRV;
 // uma única consulta (404 no site online = não é servidor local). Falha de rede ou erro 5xx (servidor ocupado, F5 no meio de uma troca)
-// tenta de novo, para o painel do servidor e o botão de atualizar não sumirem por um tropeço.
+// tenta de novo (sem limite), para o painel do servidor e o botão de atualizar não sumirem por um tropeço.
 async function loadInfo() {
-  for (let i = 0; i < 5; i++) {
+  // servidor local reiniciando/atualizando (F5 no meio): continua tentando até ele voltar, em vez de concluir que é o site online
+  for (let i = 0; ; i++) {
     try {
       const r = await fetch('/api/serverinfo', {cache: 'no-store'});
       if (r.ok) return await r.json();
-      if (r.status === 404) return null;
+      if (r.status >= 400 && r.status < 500) return null;
     } catch {}
-    await new Promise((ok) => setTimeout(ok, 500 + i * 500));
+    await new Promise((ok) => setTimeout(ok, Math.min(3000, 400 + i * 400)));
   }
-  return null;
 }
 export const SINFO = loadInfo();
 window.__SINFO = SINFO;
