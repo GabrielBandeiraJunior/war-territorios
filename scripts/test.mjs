@@ -1034,6 +1034,22 @@ if (!QUICK)
     t('recrutar: setor ocupado custa mais (×1,5)', Math.abs(cOcc - 50 * u * ECO.rec.occGold) < 1e-6);
     t('recrutar: a cotação do cliente bate com o cobrado', Math.abs(qNat - cNat) < 1e-6 && Math.abs(qOcc - cOcc) < 1e-6);
   }
+  {
+    // economia avançada no sandbox (recursos infinitos para quem joga) e no só bots (bots constroem e gastam)
+    const sbg = mk({bots: true, wl: 4, eco: true, sandbox: true, sb: {def: 0, ov: {}, inf: 1, spd: 1}}),
+      hn = sbg.nations.find((n) => n && n.alive && n.secs.length > 2 && !n.neutral);
+    hn.human = 'p1';
+    sbg.refreshAI();
+    hn.food = 0;
+    hn.iron = 0;
+    hn.secs[0].res = 0;
+    sbg.sbTick(0.25);
+    t('sandbox + economia: comida, ferro e reservas voltam ao máximo', hn.food > 100 && hn.iron >= 5000 && hn.secs[0].res >= 2);
+    const bg = mk({bots: true, botsOnly: true, wl: 4, eco: true});
+    for (let i = 0; i < 240 * 8; i++) bg.step(0.25);
+    const built = bg.regions.filter((r) => r.nat > 0 && (r.farm || r.mine || r.fab || r.uni)).length;
+    t('só bots + economia: os bots constroem fazendas, minas, fábricas e universidades', built > 10);
+  }
   const cs = canalSector(R);
   t('canal: setor do canal do Panamá existe', !!cs && /Panam/.test(g.nations[cs.nat].name));
   const pe = R.find((r) => g.nations[r.nat].name === 'Peru' && r.coastal && r.cx < 260 && r.cy > 160),

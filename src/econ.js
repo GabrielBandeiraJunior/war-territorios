@@ -79,6 +79,15 @@ export const ecoMethods = {
   ecoOcc(r) {
     return r.occ > 0 || (r.home !== r.nat && !r.integ);
   },
+  // sandbox com recursos infinitos: mantém os estoques e as reservas cheios para quem joga
+  sbEco(n) {
+    n.food = Math.max(n.food, ECO.food.cap * Math.max(1, n.secs.length) * 0.9);
+    for (const k of RK) if (n[k] < 5000) n[k] = 5000;
+    for (const r of n.secs) {
+      r.res = Math.max(r.res, this.ecoResMax(r));
+      r.civ = Math.max(r.civ, this.ecoCivMax(r));
+    }
+  },
   ecoStatus(r) {
     // 0 nacional · 1 ocupado · 2 integrado · 3 em disputa
     if (r.rebel || r.sg || this.battles.some((b) => b.to === r.id)) return 3;

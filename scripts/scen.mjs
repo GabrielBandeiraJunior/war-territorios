@@ -17,7 +17,7 @@ let bad = 0,
   ok = 0;
 for (const [nome, sc, wl] of MAPS) {
   for (let k = 0; k < N; k++) {
-    const g = new Game(7 + k * 13, {wl, sc, bots: true, botsOnly: true, goal: 100}, {emit() {}, elim() {}});
+    const g = new Game(7 + k * 13, {wl, sc, bots: true, botsOnly: true, goal: 100, eco: wl === 4}, {emit() {}, elim() {}});
     g.start();
     const t0 = Date.now();
     let w = null,

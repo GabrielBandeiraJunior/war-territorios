@@ -180,7 +180,7 @@ export class Room extends DurableObject {
         ext: !!c.ext,
         cont: !bo && !!c.cont,
         hb: !!SCN[c.sc] && c.hb !== false, // alianças históricas do cenário (ligadas por padrão)
-        eco: c.eco !== false && !bo && !c.sandbox, // economia avançada (reserva, filas, comida, clima): ligada por padrão na versão futuro
+        eco: c.eco !== false, // economia avançada (reserva, filas, comida, clima): ligada por padrão, inclusive no só bots e no sandbox
         ev: !!c.ev, // eventos mundiais (PLANO-EVENTOS.md), desligados por padrão
 
         botsOnly: bo,

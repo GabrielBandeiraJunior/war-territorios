@@ -464,6 +464,7 @@ export class Game {
     for (const n of this.nations) {
       if (!n || !n.alive || !n.human) continue;
       if (n.gold < 1e6) n.gold = 1e6;
+      if (this.settings.eco) this.sbEco(n); // economia avançada: comida, ferro, carvão, madeira e reservas também infinitos
       for (const r of n.secs) if (r.armies < 500) r.armies = Math.min(500, r.armies + 100 * dt);
     }
   } // tropas "infinitas": cada setor se reabastece rápido (100/s até 500), mas as tropas enviadas saem de verdade // ouro e tropas infinitos para os jogadores
