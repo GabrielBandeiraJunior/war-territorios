@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.34.1","d":"2026-12-19","t":"Painel do servidor não some mais se der F5 enquanto o servidor local atualiza"},
 {"v":"1.34.0","d":"2026-12-19","t":"Lagos grandes como água de verdade, canal do Panamá, passagem por aliados, bots constroem mais, cartão único no mouse, ícones coloridos"},
 {"v":"1.33.4","d":"2026-12-19","t":"Painel do servidor e botão de atualizar não somem mais no F5 (refaz a consulta ao servidor)"},
 {"v":"1.33.3","d":"2026-12-19","t":"Menu inicial mais largo e compacto: usa os lados, opções em 3 colunas, sem rolagem em telas grandes e notebooks"},
