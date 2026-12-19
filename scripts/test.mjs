@@ -786,14 +786,18 @@ if (!QUICK)
   g.evs.e = null;
   t('petróleo: rende ouro extra', with_ > g.income(on) + 1.5 * ids.filter((i) => g.regions[i].nat === on.id).length);
 }
-{ // alianças históricas: começam ativas, acabam UMA vez aos 10 min e as dos jogadores não são afetadas
+{
+  // alianças históricas: começam ativas, acabam UMA vez aos 10 min e as dos jogadores não são afetadas
   const g = mk({bots: false, sc: 'ww1', hb: 1});
   const hist = g.allyPairs().filter((p) => p[2] === HIST_END);
   t('alianças históricas: começam ativas', hist.length > 0);
   g.ev.length = 0;
   g.step(300);
   t('alianças históricas: seguem aos 5 min', g.allyPairs().filter((p) => p[2] === HIST_END).length === hist.length);
-  const [pa, pb] = (() => { const n = g.nations.filter((x) => x && x.alive && !x.neutral && x.secs.length && !hist.some((h) => h[0] === x.id || h[1] === x.id)); return [n[0].id, n[1].id]; })();
+  const [pa, pb] = (() => {
+    const n = g.nations.filter((x) => x && x.alive && !x.neutral && x.secs.length && !hist.some((h) => h[0] === x.id || h[1] === x.id));
+    return [n[0].id, n[1].id];
+  })();
   g.ally(pa, pb);
   g.step(310);
   const msgs = g.ev.filter((m) => m.t === 'lg' && /alianças históricas/.test(m.x));
