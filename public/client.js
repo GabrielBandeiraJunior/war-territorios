@@ -4425,7 +4425,11 @@ function drawWorld(now) {
         ctx.fillText(tx, x, y - rr - 6);
         ctx.fillStyle = CT;
       }
-      if (GOV.bicons && rr >= 9 && (r.rail || r.fort || r.port || r.silo || r.aa || r.radar || r.air || r.fab || r.uni || r.dam || r.occ || r.rebel || r.revw || r.cerco)) {
+      if (
+        GOV.bicons &&
+        rr >= 9 &&
+        (r.farm || r.mine || r.rail || r.fort || r.port || r.silo || r.aa || r.radar || r.air || r.fab || r.uni || r.dam || r.occ || r.rebel || r.revw || r.cerco)
+      ) {
         const ks = BLD.filter((b) => r[b[0]]),
           isz = rr * 0.95,
           fl = [r.cerco ? '⛓' : '', r.rebel ? '🔥' : r.reva ? '❗' : r.revw ? '⚠' : '', r.occ ? '🏴' : '', r.dam ? '💥' : ''].filter(Boolean),
