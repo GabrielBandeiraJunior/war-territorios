@@ -1,5 +1,5 @@
 import {climate, tempAt, foodK, depOf} from './climate.js';
-import {LAKES, RIVERS} from './waters.js';
+import {makeWaterLayer} from './waterlayer.js';
 import {sectorEco, hudEco, ecoModal, WX_ICON} from './ecoui.js';
 import {BUILD, VER} from './build.js';
 import {SINFO, getSRV, getHostBase, initHost} from './host.js';
@@ -5186,30 +5186,11 @@ const sendTroops = (a, b, p) => {
 const sendMany = (t, ids, extra) => {
   for (let i = 0; i < ids.length; i += 150) send({t, rs: ids.slice(i, i + 150), ...extra});
 };
+// rios e lagos: desenhados uma vez numa imagem (6 px por célula) e só reaproveitados a cada quadro (desenhar os polígonos todo quadro custava caro em PC fraco)
 let _wp = null;
 function drawWaters() {
-  if (!_wp) {
-    const L = new Path2D(),
-      R = new Path2D();
-    for (const a of LAKES) {
-      L.moveTo(a[0] / 4, a[1] / 4);
-      for (let i = 2; i < a.length; i += 2) L.lineTo(a[i] / 4, a[i + 1] / 4);
-      L.closePath();
-    }
-    for (const a of RIVERS) {
-      R.moveTo(a[0] / 4, a[1] / 4);
-      for (let i = 2; i < a.length; i += 2) R.lineTo(a[i] / 4, a[i + 1] / 4);
-    }
-    _wp = {L, R};
-  }
-  ctx.save();
-  ctx.fillStyle = 'rgba(70,140,225,.7)';
-  ctx.strokeStyle = 'rgba(100,170,240,.85)';
-  ctx.lineWidth = Math.max(0.18, 0.9 / cam.k);
-  ctx.lineJoin = 'round';
-  ctx.fill(_wp.L);
-  ctx.stroke(_wp.R);
-  ctx.restore();
+  if (!_wp) _wp = makeWaterLayer(W, H);
+  ctx.drawImage(_wp, 0, 0, W, H);
 }
 let ECOS = null;
 const ecoModalOpen = () => !!document.getElementById('ecomodal');
