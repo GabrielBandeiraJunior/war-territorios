@@ -4,9 +4,21 @@ let hostBaseUrl = '';
 let SRV = null;
 export const getHostBase = () => hostBaseUrl;
 export const getSRV = () => SRV;
-export const SINFO = fetch('/api/serverinfo')
-  .then((r) => (r.ok ? r.json() : null))
-  .catch(() => null); // uma única consulta (404 no site online)
+// uma única consulta (404 no site online = não é servidor local). Falha de rede ou erro 5xx (servidor ocupado, F5 no meio de uma troca)
+// tenta de novo, para o painel do servidor e o botão de atualizar não sumirem por um tropeço.
+async function loadInfo() {
+  for (let i = 0; i < 5; i++) {
+    try {
+      const r = await fetch('/api/serverinfo', {cache: 'no-store'});
+      if (r.ok) return await r.json();
+      if (r.status === 404) return null;
+    } catch {}
+    await new Promise((ok) => setTimeout(ok, 500 + i * 500));
+  }
+  return null;
+}
+export const SINFO = loadInfo();
+window.__SINFO = SINFO;
 SINFO.then((j) => {
   SRV = j;
 });

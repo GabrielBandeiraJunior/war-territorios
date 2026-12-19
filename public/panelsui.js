@@ -396,8 +396,7 @@ export function initPanelsui() {
     }; // só no celular/tablet; no PC o botão é o de baixar o .exe
     if (!TOUCH) {
       const pc = $('#showpc');
-      fetch('/api/serverinfo')
-        .then((r) => (r.ok ? r.json() : null))
+      (window.__SINFO || fetch('/api/serverinfo').then((r) => (r.ok ? r.json() : null)))
         .catch(() => null)
         .then((j) => {
           if (!(j && j.local)) pc.style.display = '';
