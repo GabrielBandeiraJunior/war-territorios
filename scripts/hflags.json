@@ -25,7 +25,8 @@
   "Piemonte-Sardenha": "State Flag and War Ensign of the Savoyard States (1816-1848).svg",
   "Reino de Nápoles": "Flag of the Kingdom of the Two Sicilies (1816).svg",
   "Sacro Império (estados alemães)": "Banner of the Holy Roman Emperor without haloes (1400-1806).svg",
-  "Regência de Trípoli": "Maritime flag of Regency of Tripoli (18th century).svg"
+  "Regência de Trípoli": "Maritime flag of Regency of Tripoli (18th century).svg",
+  "Sultanato de Mysore": "Flag of Mysore Hyder Ali & TipuSultan.png"
  },
  "ww1": {
   "Estados Unidos": "Flag of the United States (1912-1959).svg",
@@ -47,7 +48,9 @@
   "Arábia Saudita": "Flag of the Emirate of Nejd and Hasa.svg",
   "Grécia": "Flag of Greece (1822-1978).svg",
   "Império Russo": "Flag of Russia (1914-1917).svg",
-  "Japão": "Flag of Japan (1870–1999).svg"
+  "Japão": "Flag of Japan (1870–1999).svg",
+  "Tibete": "Flag of Tibet.svg",
+  "Omã": "Flag of Muscat.svg"
  },
  "ww2": {
   "Estados Unidos": "Flag of the United States (1912-1959).svg",
@@ -71,6 +74,8 @@
   "Grécia": "Flag of Greece (1822-1978).svg",
   "Iraque": "Flag of Iraq (1924–1959).svg",
   "Arábia Saudita": "Flag of Saudi Arabia (1938–1973).svg",
-  "Mongólia": "Flag of Mongolia (1924–1940).svg"
+  "Mongólia": "Flag of Mongolia (1924–1940).svg",
+  "Tibete": "Flag of Tibet.svg",
+  "Omã": "Flag of Muscat.svg"
  }
 }
