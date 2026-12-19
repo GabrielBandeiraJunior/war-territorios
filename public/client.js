@@ -29,7 +29,7 @@ import {eventsUI} from './evui.js';
   }))
     ic(document.getElementById(id), n);
   document.querySelectorAll('[data-ic]').forEach((el) => el.insertAdjacentHTML('afterbegin', li(el.dataset.ic, 16)));
-  for (const [v, n] of Object.entries({normal: 'map', terrain: 'mountain', build: 'build', troops: 'chart'})) {
+  for (const [v, n] of Object.entries({normal: 'map', terrain: 'mountain', build: 'build', troops: 'chart', dip: 'users', popgr: 'chart', pop: 'users'})) {
     const b = document.querySelector('#vmodes [data-vm=' + v + ']');
     if (b) {
       const t = b.textContent.replace(/^[^\wÀ-ú]+/, '').trim();
@@ -196,7 +196,8 @@ let NN = 0,
   spectOnly = false;
 const LAND = new Uint16Array(W * H),
   reg = new Int16Array(W * H),
-  disp = new Uint16Array(W * H);
+  disp = new Uint16Array(W * H),
+  ORIG = new Uint16Array(W * H); // país de origem da célula (o raster fino de pixels é por país real; LAND, nos cenários, traz o dono do setor)
 let warpX = null,
   warpY = null;
 const bL = new Float32Array(W * H),
@@ -1257,7 +1258,7 @@ function votePix(u, v) {
       y = j0 + (k >> 1);
     if (x < 0 || y < 0 || x >= W || y >= H) continue;
     const cc = y * W + x;
-    if (LAND[cc] !== fn) continue;
+    if (ORIG[cc] !== fn) continue;
     vIds[n] = reg[cc];
     vDs[n] = disp[cc];
     vWs[n] = (k & 1 ? fx : 1 - fx) * (k >> 1 ? fy : 1 - fy) + 1e-6;
@@ -1272,7 +1273,7 @@ function votePix(u, v) {
           y = Math.round(cy) + dy;
         if (x < 0 || y < 0 || x >= W || y >= H) continue;
         const cc = y * W + x;
-        if (!LAND[cc] || (pass === 0 && LAND[cc] !== fn)) continue;
+        if (!LAND[cc] || (pass === 0 && ORIG[cc] !== fn)) continue;
         const d = (x - cx) * (x - cx) + (y - cy) * (y - cy);
         if (d < bd) {
           bd = d;
@@ -3072,7 +3073,9 @@ function showNatCard(nid, x, y) {
     .slice(0, 3)
     .map((a) => a.name)
     .join(', ');
-  natCard.innerHTML = `<div class="nch">${flagImg(nid)}<div><b>${n.name}</b>${n.pl ? `<br><small>👤 ${chEsc(n.pl)}</small>` : n.bot ? '<br><small>🤖 bot</small>' : ''}</div></div><div class="ncl"><span>Mundo</span><b>${((n.cells / totalLand) * 100).toFixed(1)}%</b></div><div class="ncl"><span>Setores</span><b>${n.secs.length}</b></div>${vis ? `<div class="ncl"><span>Tropas${vis < n.secs.length ? ' (visíveis)' : ''}</span><b>${tr}</b></div>` : ''}${al ? `<div class="ncl"><span>Aliados</span><b>${chEsc(al)}</b></div>` : ''}${rel ? `<div class="ncl"><b>${rel}</b></div>` : ''}`;
+  const nt = !!n.neutral; // terra sem dono: sem bandeira, sem tropas, sem relação
+  if (nt) vis = 0;
+  natCard.innerHTML = `<div class="nch">${nt ? '' : flagImg(nid)}<div><b>${n.name}</b>${nt ? '<br><small>ninguém governa: é só ocupar</small>' : n.pl ? `<br><small>👤 ${chEsc(n.pl)}</small>` : n.bot ? '<br><small>🤖 bot</small>' : ''}</div></div><div class="ncl"><span>Mundo</span><b>${((n.cells / totalLand) * 100).toFixed(1)}%</b></div><div class="ncl"><span>Setores</span><b>${n.secs.length}</b></div>${vis ? `<div class="ncl"><span>Tropas${vis < n.secs.length ? ' (visíveis)' : ''}</span><b>${tr}</b></div>` : ''}${al && !nt ? `<div class="ncl"><span>Aliados</span><b>${chEsc(al)}</b></div>` : ''}${rel && !nt ? `<div class="ncl"><b>${rel}</b></div>` : ''}`;
   $('#tip').style.display = 'none';
   natCard.style.display = 'block';
   const w = natCard.offsetWidth,
@@ -3444,9 +3447,18 @@ function stepFx2(dt) {
 /* ---------- tipos de mapa (visões): normal, terrenos, construções, tropas ---------- */
 let viewMode = 'normal',
   prevTheme = null;
-const VMS = ['normal', 'terrain', 'build', 'troops', 'war'],
-  VIC = {normal: '🗺', terrain: '⛰', build: '🏗', troops: '📈', war: '⚔'},
-  VNM = {normal: 'Mapa normal', terrain: 'Terrenos', build: 'Construções', troops: 'Crescimento das tropas', war: 'Guerra: quem ataca quem'};
+const VMS = ['normal', 'terrain', 'build', 'troops', 'war', 'dip', 'popgr', 'pop'],
+  VIC = {normal: '🗺', terrain: '⛰', build: '🏗', troops: '📈', war: '⚔', dip: '🤝', popgr: '🌱', pop: '👥'},
+  VNM = {
+    normal: 'Mapa normal',
+    terrain: 'Terrenos',
+    build: 'Construções',
+    troops: 'Crescimento das tropas',
+    war: 'Guerra: quem ataca quem',
+    dip: 'Diplomático: alianças',
+    popgr: 'Crescimento populacional',
+    pop: 'População atual',
+  };
 const BLD = [
   ['fab', '🏭', 'Fábrica'],
   ['uni', '🎓', 'Universidade'],
@@ -3484,6 +3496,26 @@ function legendHtml() {
     return '<span class="tlh"><b>⚔ Guerra:</b> setas = tropas em marcha, na cor da nação (o número é o tamanho do exército; tracejada = por mar) · <b style="color:#ff6a5a">vermelho</b> = combate em andamento · só aparece o que você enxerga</span>';
   if (viewMode === 'troops')
     return '<span class="tlh" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span>perdendo</span><span class="grad"></span><span>crescendo</span><span class="muted">· tropas por segundo em cada setor</span></span>';
+  if (viewMode === 'popgr')
+    return '<span class="tlh" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span>população caindo</span><span class="grad"></span><span>crescendo mais</span><span class="muted">· % ao minuto: as estações, o clima, eventos e a guerra mudam o ritmo. Cor forte = melhor lugar para recrutar mais tropas.</span></span>';
+  if (viewMode === 'pop')
+    return '<span class="tlh" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span>poucos habitantes</span><span class="grad" style="background:linear-gradient(90deg,rgba(255,150,30,.1),rgba(255,150,30,.9))"></span><span>muito populoso</span><span class="muted">· população atual de cada setor (a cor não depende do crescimento)</span></span>';
+  if (viewMode === 'dip') {
+    const st = dipGroups(),
+      nm = (L) =>
+        L.slice(0, 4)
+          .map((n) => n.name)
+          .join(' + ') + (L.length > 4 ? ' +' + (L.length - 4) : '');
+    return (
+      '<span class="tlh"><b>🤝 Diplomático:</b> países aliados têm a mesma cor; os sem aliança mantêm a cor própria</span>' +
+      (st.groups.length
+        ? st.groups
+            .slice(0, 8)
+            .map((L, i) => `<span class="tli"><i style="background:rgb(${DIPC[i % DIPC.length].join(',')})"></i><b>${nm(L)}</b></span>`)
+            .join('')
+        : '<span class="muted">Nenhuma aliança no momento.</span>')
+    );
+  }
   return '';
 }
 function updLegend() {
@@ -3510,7 +3542,7 @@ function setView(m) {
     setMapTheme(p);
   }
   document.querySelectorAll('#vmodes button').forEach((b) => b.classList.toggle('on', b.dataset.vm === viewMode));
-  $('#bvm').innerHTML = li({normal: 'map', terrain: 'mountain', build: 'build', troops: 'chart', war: 'chart'}[viewMode], 18);
+  $('#bvm').innerHTML = li({normal: 'map', terrain: 'mountain', build: 'build', troops: 'chart', war: 'chart', dip: 'users', popgr: 'chart', pop: 'users'}[viewMode], 18);
   $('#bvm').title = 'Tipo de mapa: ' + VNM[viewMode] + ' (M)';
   updLegend();
   mapDirty = true;
@@ -3539,6 +3571,84 @@ function rateFill(g) {
   const a = Math.min(0.62, (Math.abs(g) / 0.45) * 0.62);
   if (a < 0.04) return null;
   return g > 0 ? `rgba(60,220,110,${a})` : `rgba(255,70,60,${a})`;
+}
+/* ---------- tipos de mapa novos: diplomático, crescimento populacional e população atual ---------- */
+const DIPC = [
+  [59, 130, 246],
+  [239, 68, 68],
+  [34, 197, 94],
+  [245, 158, 11],
+  [168, 85, 247],
+  [20, 184, 166],
+  [236, 72, 153],
+  [132, 204, 22],
+];
+let dipC = {key: '', of: new Map(), groups: []};
+// grupos de aliados (componentes das alianças atuais); cada grupo recebe uma cor, a mesma para todos os membros
+function dipGroups() {
+  const key = [...allyExp.keys()].sort().join(',') + '|' + nations.filter((n) => n && n.secs.length).length;
+  if (dipC.key === key) return dipC;
+  const par = new Map(),
+    find = (x) => {
+      while (par.get(x) !== x) {
+        par.set(x, par.get(par.get(x)));
+        x = par.get(x);
+      }
+      return x;
+    };
+  for (const n of nations) if (n && n.secs.length) par.set(n.id, n.id);
+  for (const n of nations) if (n && par.has(n.id)) for (const a of n.allies) if (par.has(a)) par.set(find(n.id), find(a));
+  const by = new Map();
+  for (const id of par.keys()) {
+    const g = find(id);
+    (by.get(g) || by.set(g, []).get(g)).push(nations[id]);
+  }
+  const groups = [...by.values()]
+    .filter((L) => L.length > 1)
+    .map((L) => L.sort((a, b) => b.cells - a.cells))
+    .sort((a, b) => b.reduce((s, n) => s + n.cells, 0) - a.reduce((s, n) => s + n.cells, 0) || a[0].id - b[0].id);
+  const of = new Map();
+  groups.forEach((L, i) => {
+    const c = DIPC[i % DIPC.length];
+    for (const n of L) of.set(n.id, {i, c});
+  });
+  dipC = {key, of, groups};
+  if (viewMode === 'dip') updLegend();
+  return dipC;
+}
+// escala do mapa de crescimento: o 90º percentil da taxa (em % ao minuto), para o contraste sempre mostrar onde cresce MAIS agora (atualiza 1x/s)
+let _pgs = {t: 0, v: 0.5};
+const popgrScale = () => {
+  const now = performance.now();
+  if (now - _pgs.t > 1000) {
+    const a = regions
+      .filter((r) => r.pg && visible(r))
+      .map((r) => Math.abs(r.pg) * 100)
+      .sort((x, y) => x - y);
+    _pgs = {t: now, v: Math.max(0.4, a.length ? a[Math.floor(a.length * 0.9)] : 0.5)};
+  }
+  return _pgs.v;
+};
+const popMax = () => {
+  let m = 0.01;
+  for (const r of regions) if (r.pop > m && visible(r)) m = r.pop;
+  return m;
+};
+const popTxt = (p) => (p >= 1 ? p.toFixed(1) + ' mi' : Math.round(p * 1000) + ' mil');
+// preenchimento de cada setor nos mapas novos; null = sem destaque
+function viewFill(r, st) {
+  if (viewMode === 'dip') {
+    const d = st.of.get(r.nat);
+    return d ? `rgba(${d.c.join(',')},.72)` : null; // sem aliança: mantém a cor própria do país
+  }
+  if (viewMode === 'popgr') {
+    const g = (r.pg || 0) * 100; // % ao minuto
+    const a = Math.min(0.7, (Math.abs(g) / st.sc) * 0.7);
+    if (a < 0.05) return 'rgba(150,160,175,.12)';
+    return g > 0 ? `rgba(40,220,110,${a})` : `rgba(255,70,60,${a})`;
+  }
+  const a = 0.12 + 0.68 * Math.pow(Math.min(1, r.pop / st.max), 0.5); // população absoluta: mais gente = cor mais forte
+  return `rgba(255,150,30,${a})`;
 }
 // fileira de ícones de um setor (estados + construções) já desenhada: setores com o mesmo conjunto e tamanho dividem a mesma imagem
 const _strip = new Map();
@@ -3698,6 +3808,10 @@ function drawWorld(now) {
       }
       ctx.restore();
     }
+    if (tradePick) {
+      for (const id of tradePick.give) hl(regions[id], 'rgba(255,70,70,.5)');
+      for (const id of tradePick.get) hl(regions[id], 'rgba(60,255,120,.5)');
+    }
     if (GOV.hover && hoverReg >= 0) hl(regions[hoverReg], 'rgba(255,255,255,.12)');
     if (phase === 'play' && GOV.evfx) EVUI.draw(ctx, px, now);
     if (phase === 'play') stripeUpdate(now);
@@ -3745,6 +3859,14 @@ function drawWorld(now) {
       if (!visible(r) || r.armies < 0) continue;
       const f = rateFill(r.gr || 0);
       if (f) hl(r, f);
+    }
+  }
+  if ((viewMode === 'dip' || viewMode === 'popgr' || viewMode === 'pop') && (phase === 'play' || phase === 'over')) {
+    const st = viewMode === 'dip' ? dipGroups() : viewMode === 'pop' ? {max: popMax()} : {sc: popgrScale()};
+    for (const r of regions) {
+      if (!visible(r) || r.armies < 0) continue;
+      const fc = viewFill(r, st);
+      if (fc) hl(r, fc);
     }
   }
   // textos / marcadores em tela
@@ -3914,7 +4036,7 @@ function drawWorld(now) {
           ctx.fillStyle = '#fff';
           drawEmoji(ctx, '🪂', x + rr + 10, y - rr - 2, Math.max(14, rr * 1.5));
         } // paraquedistas: avião de transporte bem visível acima da tropa
-        if (!sp && !para && curSc && TRPI.complete && TRPI.naturalWidth) {
+        if (!sp && !para && curSc && curSc !== 'nap' && TRPI.complete && TRPI.naturalWidth) {
           const ti = {nap: 0, ww1: 1, ww2: 2}[curSc];
           if (ti !== undefined) {
             const ts = Math.max(26, Math.min(60, rr * 3.4)),
@@ -4073,7 +4195,7 @@ function drawWorld(now) {
           y0 = r.cy * k + cam.y;
         if (x0 < -mg || y0 < -mg || x0 > cw + mg || y0 > ch + mg) continue;
       } // fora da tela: nem calcula
-      if (GOV.flags && anch.has(r.id) && k >= 3.5 && nations[r.nat]) {
+      if (GOV.flags && anch.has(r.id) && k >= 3.5 && nations[r.nat] && !nations[r.nat].neutral && viewMode !== 'dip') {
         const fi = capFlag(r.nat);
         if (fi && fi.complete && fi.naturalWidth) {
           const fw = Math.max(22, Math.min(46, k * 3.4)),
@@ -4110,7 +4232,7 @@ function drawWorld(now) {
         drawBuildIcons(r, k, CF);
         continue;
       }
-      if (viewMode === 'terrain') continue; // visão de terrenos: sem números, para ver o mapa limpo
+      if (viewMode === 'terrain' || viewMode === 'dip') continue; // visão de terrenos: sem números, para ver o mapa limpo
       const rr = Math.min(14, k * Math.sqrt(r.cells.length) * 0.32);
       if (rr < (gfx === 'baixo' ? 8 : 6) || ((gfx === 'alto' || gfx === 'ultra') && k < fitK * 1.3)) continue; // no Alto, com a visão mais ampla (zoom mínimo) as quantidades de tropas somem e voltam com um pouco mais de zoom
       if (
@@ -4230,6 +4352,16 @@ function drawWorld(now) {
         const tx = (g > 0 ? '▲' : '▼') + Math.abs(g).toFixed(1);
         ctx.strokeText(tx, x, y - rr - 6);
         ctx.fillStyle = g > 0 ? '#6dff9a' : '#ff7a6e';
+        ctx.fillText(tx, x, y - rr - 6);
+        ctx.fillStyle = CT;
+      }
+      if ((viewMode === 'popgr' || viewMode === 'pop') && rr >= 8) {
+        const tx = viewMode === 'pop' ? popTxt(r.pop) : ((r.pg || 0) >= 0 ? '+' : '−') + Math.abs((r.pg || 0) * 100).toFixed(1) + '%';
+        ctx.font = `700 ${Math.max(9, rr * 0.7)}px system-ui`;
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(0,0,0,.75)';
+        ctx.strokeText(tx, x, y - rr - 6);
+        ctx.fillStyle = viewMode === 'pop' ? '#ffd9a0' : (r.pg || 0) >= 0 ? '#6dff9a' : '#ff7a6e';
         ctx.fillText(tx, x, y - rr - 6);
         ctx.fillStyle = CT;
       }
@@ -4791,7 +4923,7 @@ function stepSieges(dt) {
   for (const r of regions) {
     const s = r.siege;
     if (!s) continue;
-    const rate = Math.max(10, Math.abs(s.target - s.idx) * 3) * dt * (s.conq ? 2 : 1);
+    const rate = s.conq ? Math.max(90, Math.abs(s.target - s.idx) * 8) * dt : Math.max(10, Math.abs(s.target - s.idx) * 3) * dt;
     let mv = Math.max(1, Math.round(rate));
     if (s.idx < s.target) {
       while (mv-- > 0 && s.idx < s.target) flip(s.order[s.idx++], s.own);
@@ -5123,6 +5255,7 @@ async function loadWorld(seed, cs, wl, sc) {
   reg.set(w.reg);
   disp.set(w.disp);
   regions = w.regions;
+  for (let i = 0; i < W * H; i++) ORIG[i] = reg[i] >= 0 ? regions[reg[i]].mod : 0;
   nations = w.nations;
   natBox = w.natBox;
   bornNats = new Set(nations.filter((n) => n && n.secs.length).map((n) => n.id));
@@ -5133,6 +5266,7 @@ async function loadWorld(seed, cs, wl, sc) {
     const an = nations.findIndex((n) => n && n.name === 'Antártica');
     if (an > 0) nations[an].color = 'hsl(205,30%,80%)';
   } // Antártica: gelo neutro (só visual)
+  applyNatColors();
   if (w.cs !== cs) console.warn('mundo diferente do servidor', w.cs, cs);
   await sleep(10);
   buildStatic();
@@ -5304,6 +5438,7 @@ function handle(m) {
         m.pp.forEach((v, i) => {
           regions[i].pop = v / 100;
           regions[i].pf = pfOf(regions[i].pop);
+          regions[i].pg = ((m.pg && m.pg[i]) || 0) / 10000;
         });
       if (phase !== 'play' && phase !== 'over') startPlayUI();
       updHud();
@@ -5336,10 +5471,11 @@ function handle(m) {
         marches = marches.filter((x) => !s.has(x.id));
       }
       if (m.pp)
-        for (const [i, v] of m.pp) {
+        for (const [i, v, gq] of m.pp) {
           const r = regions[i];
           r.pop = v / 100;
           r.pf = pfOf(r.pop);
+          r.pg = (gq || 0) / 10000;
         }
       if (m.techs) techs = m.techs;
       if (m.g !== undefined) {
@@ -5805,7 +5941,7 @@ function updRoomBar() {
       const q = ($('#selq').value || '').toLowerCase();
       const lh =
         nations
-          .filter((n) => n && n.alive && n.secs.length >= 2 && !n.pl && n.name.toLowerCase().includes(q))
+          .filter((n) => n && n.alive && !n.neutral && n.secs.length >= 2 && !n.pl && n.name.toLowerCase().includes(q))
           .sort((a, b) => a.name.localeCompare(b.name))
           .map((n) => `<div data-pk="${n.id}"><span class="dot" style="background:${n.color}"></span> ${n.name} <small>${n.secs.length} setores</small></div>`)
           .join('') || '<div style="cursor:default">Nenhum país livre</div>';
@@ -6087,7 +6223,7 @@ function sbRender() {
   const L = $('#sbl');
   if (!L.contains(document.activeElement)) {
     L.innerHTML = nations
-      .filter((n) => n && n.alive && !n.pl && n.id !== humanNat && !n.human)
+      .filter((n) => n && n.alive && !n.neutral && !n.pl && n.id !== humanNat && !n.human)
       .sort((a, b) => b.cells - a.cells)
       .map((n) => {
         const v = sb.ov[n.id] !== undefined ? sb.ov[n.id] : sb.def;
@@ -6182,7 +6318,7 @@ $('#secinfo').addEventListener('click', (e) => {
   }
 });
 const sheetMq = matchMedia('(max-width:760px) and (min-height:521px)'),
-  artMq = matchMedia('(min-width:1100px) and (min-height:600px)');
+  artMq = matchMedia('(min-width:1100px) and (min-height:600px), (pointer:coarse) and (orientation:landscape)');
 function artLayout() {
   const B = document.body,
     play = B.classList.contains('playing');
@@ -6281,7 +6417,7 @@ function updSector() {
   }<span class="dot" style="background:${n.color}"></span>${n.name} · ${rn(r)}${n.pl ? ` · 👤 ${n.pl}` : n.bot ? ' · 🤖' : ''}</div>
   <div class="sectiles"><div><small>Tropas</small><b>${r.fg ? '?' : Math.floor(r.armies)}</b></div><div><small>População</small><b>${r.pop >= 1 ? r.pop.toFixed(r.pop < 10 ? 1 : 0) + ' mi' : r.pop >= 0.01 ? Math.round(r.pop * 1000) + ' mil' : '~0'}</b></div></div>
   ${r.cap ? `<div style="color:#ffd84a">★ Capital${r.capName ? ' · ' + r.capName : ''} <small class="muted">(+ouro, +tropas; perdê-la custa 25% das tropas e metade do ouro)</small></div>` : ''}
-  <div><span class="poptxt">👥 ~${r.pop >= 1 ? r.pop.toFixed(r.pop < 10 ? 1 : 0) : r.pop >= 0.01 ? Math.round(r.pop * 1000) + ' mil' : 'quase desabitado'}${r.pop >= 1 ? ' mi' : ''} · </span>mobilização ${r.pf < 0.3 ? 'muito lenta' : r.pf < 0.7 ? 'lenta' : r.pf < 1.3 ? 'normal' : 'rápida'}${r.coastal ? ' · litoral' : ''}${r.fg ? ' · 🌫 fora de visão' : ''}</div>
+  <div><span class="poptxt">👥 ~${r.pop >= 1 ? r.pop.toFixed(r.pop < 10 ? 1 : 0) : r.pop >= 0.01 ? Math.round(r.pop * 1000) + ' mil' : 'quase desabitado'}${r.pop >= 1 ? ' mi' : ''} · </span>mobilização ${r.pf < 0.3 ? 'muito lenta' : r.pf < 0.7 ? 'lenta' : r.pf < 1.3 ? 'normal' : 'rápida'}${r.pg && !r.fg ? ` · população ${r.pg > 0 ? '+' : '−'}${Math.abs(r.pg * 100).toFixed(1)}%/min` : ''}${r.coastal ? ' · litoral' : ''}${r.fg ? ' · 🌫 fora de visão' : ''}</div>
   ${
     mine && !r.rebel && r.revp > 0
       ? (() => {
@@ -6467,10 +6603,18 @@ function updGone() {
     hd._h = head;
     hd.textContent = head;
   }
-  const nq = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(),
+  const nq = (t) =>
+      String(t)
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase(),
     q = nq($('#goneq').value.trim()),
     list = q ? goneNats.filter((id) => nq(nations[id].name).includes(q)) : goneNats,
-    html = goneOpen ? (list.length ? list.map((id) => `<div class="rk gone">${flagImg(id)}<span>${nations[id].name}</span></div>`).join('') : '<div class="rk gone"><span>Nenhum país encontrado</span></div>') : '';
+    html = goneOpen
+      ? list.length
+        ? list.map((id) => `<div class="rk gone">${flagImg(id)}<span>${nations[id].name}</span></div>`).join('')
+        : '<div class="rk gone"><span>Nenhum país encontrado</span></div>'
+      : '';
   if (body._h !== html) {
     body._h = html;
     body.innerHTML = html;
@@ -6518,7 +6662,7 @@ function updRank() {
       );
     }
   }
-  const list = nations.filter((n) => n && n.secs.length).sort((a, b) => b.cells - a.cells);
+  const list = nations.filter((n) => n && n.secs.length && !n.neutral).sort((a, b) => b.cells - a.cells);
   const top = list.slice(0, 9);
   const me2 = humanNat ? nations[humanNat] : null;
   if (me2 && me2.secs.length && !top.includes(me2)) top.push(me2);
@@ -6667,6 +6811,84 @@ function hideMenu() {
   cmenu.style.display = 'none';
 }
 const embOn = (nid) => humanNat && ((embs.get(humanNat + '>' + nid) || 0) > gt || (embs.get(nid + '>' + humanNat) || 0) > gt);
+/* cores das nações escolhidas pelo jogador: ficam só neste navegador (ninguém mais vê) */
+let NCOL = {};
+try {
+  NCOL = JSON.parse(localStorage.getItem('war_ncol') || '{}') || {};
+} catch {}
+function applyNatColors() {
+  for (const n of nations) {
+    if (!n) continue;
+    if (n.color0 === undefined) n.color0 = n.color;
+    n.color = NCOL[n.name] || n.color0;
+  }
+}
+function repaintNatColors() {
+  if (!worldReady) return;
+  natRGB = nations.map((n) => (n ? packColor(n.color) : 0));
+  if (fDisp) pixRow = 0;
+  mapDirty = true;
+  try {
+    updRank && updRank();
+  } catch {}
+}
+function setNatColor(nid, hex) {
+  const n = nations[nid];
+  if (!n) return;
+  if (hex) NCOL[n.name] = hex;
+  else delete NCOL[n.name];
+  try {
+    localStorage.setItem('war_ncol', JSON.stringify(NCOL));
+  } catch {}
+  applyNatColors();
+  repaintNatColors();
+}
+const cdlg = document.createElement('div');
+cdlg.id = 'colordlg';
+document.body.appendChild(cdlg);
+function openColorDlg(nid) {
+  const n = nations[nid];
+  if (!n) return;
+  const tmp = document.createElement('canvas').getContext('2d');
+  tmp.fillStyle = n.color;
+  const hx = tmp.fillStyle.startsWith('#') ? tmp.fillStyle : '#808080';
+  const rgb = [1, 3, 5].map((i) => parseInt(hx.slice(i, i + 2), 16));
+  cdlg.innerHTML = `<div class="card ccard"><h2>Cor de ${chEsc(n.name)}</h2><div class="csw" id="csw"></div>${['R', 'G', 'B'].map((k, i) => `<label class="crow"><b>${k}</b><input type="range" min="0" max="255" value="${rgb[i]}" data-cr="${i}"><input type="number" min="0" max="255" value="${rgb[i]}" data-cn="${i}"></label>`).join('')}<label class="crow"><b>#</b><input type="color" id="cpick" value="${hx}"><input id="chex" value="${hx}" maxlength="7"></label><small class="muted">Só você vê essa cor, neste navegador.</small><div class="tbtn" style="display:flex;gap:8px;justify-content:flex-end"><button id="cok">Aplicar</button><button id="cre" class="alt">Cor original</button><button id="cno" class="alt">Fechar</button></div></div>`;
+  cdlg.style.display = 'flex';
+  let cur = hx;
+  const set = (h, from) => {
+    cur = h;
+    const v = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    $('#csw').style.background = h;
+    if (from !== 'r') cdlg.querySelectorAll('[data-cr]').forEach((e, i) => (e.value = v[i]));
+    if (from !== 'n') cdlg.querySelectorAll('[data-cn]').forEach((e, i) => (e.value = v[i]));
+    if (from !== 'h') $('#chex').value = h;
+    $('#cpick').value = h;
+  };
+  const fromRGB = (from) =>
+    '#' +
+    [0, 1, 2]
+      .map((i) =>
+        Math.max(0, Math.min(255, +cdlg.querySelector(from === 'r' ? `[data-cr="${i}"]` : `[data-cn="${i}"]`).value || 0))
+          .toString(16)
+          .padStart(2, '0'),
+      )
+      .join('');
+  cdlg.querySelectorAll('[data-cr]').forEach((e) => (e.oninput = () => set(fromRGB('r'), 'r')));
+  cdlg.querySelectorAll('[data-cn]').forEach((e) => (e.oninput = () => set(fromRGB('n'), 'n')));
+  $('#cpick').oninput = (e) => set(e.target.value);
+  $('#chex').oninput = (e) => /^#[0-9a-f]{6}$/i.test(e.target.value) && set(e.target.value.toLowerCase(), 'h');
+  set(hx);
+  $('#cok').onclick = () => setNatColor(nid, cur);
+  $('#cre').onclick = () => {
+    setNatColor(nid, null);
+    cdlg.style.display = 'none';
+  };
+  $('#cno').onclick = () => (cdlg.style.display = 'none');
+}
+cdlg.addEventListener('pointerdown', (e) => {
+  if (e.target === cdlg) cdlg.style.display = 'none';
+});
 function showNatMenu(nid, x, y) {
   const n = nations[nid];
   if (!n || !n.alive) return hideMenu();
@@ -6676,7 +6898,7 @@ function showNatMenu(nid, x, y) {
   const left = al ? Math.max(0, Math.ceil((allyExp.get(akey(nid, humanNat)) || 0) - gt)) : 0;
   cmenu.innerHTML =
     `<div class="ct"><span class="dot" style="background:${n.color}"></span>${n.name}${n.pl ? ' · 👤 ' + n.pl : n.bot ? ' · 🤖' : ''}</div>` +
-    `<button data-o="focus">${focusNat === nid ? '✖ Tirar foco' : '🎯 Focar nesta nação'}</button>` +
+    `<button data-o="focus">${focusNat === nid ? '✖ Tirar foco' : '🎯 Focar nesta nação'}</button><button data-o="color">🎨 Alterar cor</button>` +
     (mine
       ? '<div class="ci">Sua nação</div>'
       : !humanNat
@@ -6703,6 +6925,10 @@ function showNatMenu(nid, x, y) {
       send({t: 'dip', k, to: nid});
       hideMenu();
     });
+  cmenu.querySelector('[data-o=color]')?.addEventListener('click', () => {
+    hideMenu();
+    openColorDlg(nid);
+  });
   cmenu.querySelector('[data-o=focus]')?.addEventListener('click', () => {
     setFocus(focusNat === nid ? 0 : nid);
     hideMenu();
@@ -6712,7 +6938,8 @@ function showNatMenu(nid, x, y) {
     openTrade(nid);
   });
 }
-function openTrade(other, incoming) {
+let tradePick = null; // escolha de setores da troca direto no mapa: {other, give:Set, get:Set, gg, gr}
+function openTrade(other, incoming, keep) {
   if (!humanNat) return;
   const me2 = nations[humanNat],
     ot = nations[other];
@@ -6727,12 +6954,12 @@ function openTrade(other, incoming) {
       )
       .join('');
   const inc = incoming || null; // proposta recebida: lados invertidos (o que ele dá é o que eu recebo)
-  const mineSel = inc ? inc.get.r : [],
-    theirSel = inc ? inc.give.r : [];
+  const mineSel = inc ? inc.get.r : keep ? keep.g : [],
+    theirSel = inc ? inc.give.r : keep ? keep.r : [];
   tdlg.innerHTML = `<div class="card tcard"><h2>${inc ? 'Proposta de ' + ot.name : 'Troca com ' + ot.name}</h2>
-  <div class="tcols"><div><h4>VOCÊ DÁ</h4><label>Ouro (você tem ${Math.floor(myGold)})<input id="tgg" class="tx" type="number" min="0" value="${inc ? inc.get.g : 0}" ${inc ? 'disabled' : ''}></label><div class="tl">${regList(me2, 'g', mineSel)}</div></div>
-  <div><h4>VOCÊ RECEBE</h4><label>Ouro${inc ? '' : ''}<input id="tgr" class="tx" type="number" min="0" value="${inc ? inc.give.g : 0}" ${inc ? 'disabled' : ''}></label><div class="tl">${regList(ot, 'r', theirSel)}</div></div></div>
-  <div class="tbtn" style="display:flex;gap:8px;justify-content:flex-end">${inc ? '<button id="tok">Aceitar</button><button id="tno" class="alt">Recusar</button>' : '<button id="tok">Enviar proposta</button><button id="tno" class="alt">Cancelar</button>'}</div></div>`;
+  <div class="tcols"><div><h4>VOCÊ DÁ</h4><label>Ouro (você tem ${Math.floor(myGold)})<input id="tgg" class="tx" type="number" min="0" value="${inc ? inc.get.g : keep ? keep.gg : 0}" ${inc ? 'disabled' : ''}></label>${inc ? '' : '<input class="tx ts" data-ts="g" placeholder="Buscar setor…">'}<div class="tl">${regList(me2, 'g', mineSel)}</div></div>
+  <div><h4>VOCÊ RECEBE</h4><label>Ouro${inc ? '' : ''}<input id="tgr" class="tx" type="number" min="0" value="${inc ? inc.give.g : keep ? keep.gr : 0}" ${inc ? 'disabled' : ''}></label>${inc ? '' : '<input class="tx ts" data-ts="r" placeholder="Buscar setor…">'}<div class="tl">${regList(ot, 'r', theirSel)}</div></div></div>
+  <div class="tbtn" style="display:flex;gap:8px;justify-content:flex-end">${inc ? '' : '<button id="tmap" class="alt" title="Fechar esta janela e clicar nos setores direto no mapa">📍 Escolher no mapa</button>'}${inc ? '<button id="tok">Aceitar</button><button id="tno" class="alt">Recusar</button>' : '<button id="tok">Enviar proposta</button><button id="tno" class="alt">Cancelar</button>'}</div></div>`;
   tdlg.style.display = 'flex';
   if (inc) {
     tdlg.querySelectorAll('input[type=checkbox]').forEach((i) => (i.disabled = true));
@@ -6748,6 +6975,18 @@ function openTrade(other, incoming) {
     };
     return;
   }
+  tdlg.querySelectorAll('.ts').forEach((i) => {
+    i.oninput = () => {
+      const q = i.value.trim().toLowerCase();
+      i.nextElementSibling.querySelectorAll('label').forEach((l) => (l.style.display = !q || l.textContent.toLowerCase().includes(q) ? '' : 'none'));
+    };
+  });
+  $('#tmap').onclick = () => {
+    const pick = (k) => [...tdlg.querySelectorAll('[data-' + k + ']:checked')].map((i) => +i.dataset[k]);
+    tradePick = {other, give: new Set(pick('g')), get: new Set(pick('r')), gg: Math.max(0, Math.floor(+$('#tgg').value || 0)), gr: Math.max(0, Math.floor(+$('#tgr').value || 0))};
+    tdlg.style.display = 'none';
+    tradeBar();
+  };
   $('#tok').onclick = () => {
     const pick = (k) => [...tdlg.querySelectorAll('[data-' + k + ']:checked')].map((i) => +i.dataset[k]);
     const give = {g: Math.max(0, Math.floor(+$('#tgg').value || 0)), r: pick('g')},
@@ -6762,6 +7001,28 @@ function openTrade(other, incoming) {
 tdlg.addEventListener('pointerdown', (e) => {
   if (e.target === tdlg) tdlg.style.display = 'none';
 });
+const tpbar = document.createElement('div');
+tpbar.id = 'tpbar';
+document.body.appendChild(tpbar);
+function tradeBar() {
+  if (!tradePick) {
+    tpbar.style.display = 'none';
+    return;
+  }
+  const o = nations[tradePick.other];
+  tpbar.style.display = 'flex';
+  tpbar.innerHTML = `<span>📍 Clique nos setores no mapa: <b style="color:#ff8a8a">seus (você dá: ${tradePick.give.size})</b> e <b style="color:#7dffa0">de ${o ? o.name : 'outro país'} (você recebe: ${tradePick.get.size})</b></span><button id="tpok">Voltar à troca</button><button id="tpno" class="alt">Cancelar</button>`;
+  $('#tpok').onclick = () => {
+    const t = tradePick;
+    tradePick = null;
+    tradeBar();
+    openTrade(t.other, null, {g: [...t.give], r: [...t.get], gg: t.gg, gr: t.gr});
+  };
+  $('#tpno').onclick = () => {
+    tradePick = null;
+    tradeBar();
+  };
+}
 /* ---------- menu / salas ---------- */
 let roomTimer = null;
 const mm = (v) =>
@@ -7208,6 +7469,7 @@ async function createRoom(pre) {
         fog: document.querySelector('#fogSeg .on').dataset.f === '1',
         cont: document.querySelector('#contSeg .on').dataset.f === '1',
         ev: document.querySelector('#evSeg .on').dataset.f === '1',
+        hal: !!$('#scSel').value && document.querySelector('#halSeg .on').dataset.f === '1',
         botsOnly: document.querySelector('#modeSeg .on').dataset.m === '1',
         sandbox: document.querySelector('#modeSeg .on').dataset.m === '2',
         diff: document.querySelector('#diffSeg .on').dataset.d,
@@ -7631,6 +7893,16 @@ cv.addEventListener('pointerup', (e) => {
   hideMenu();
   const r = regionAt(e);
   if (!r) return;
+  if (tradePick) {
+    const s = r.nat === humanNat ? tradePick.give : r.nat === tradePick.other ? tradePick.get : null;
+    if (!s) toast('Escolha setores seus ou de ' + (nations[tradePick.other] || {}).name);
+    else {
+      s.has(r.id) ? s.delete(r.id) : s.add(r.id);
+      tradeBar();
+      mapDirty = true;
+    }
+    return;
+  }
   if (picking()) {
     if (!nations[r.nat].pl || (nations[r.nat].pl && players.find((p) => p.id === me.id && p.nat === r.nat))) send({t: 'pick', nat: r.nat});
     return;
@@ -7905,6 +8177,25 @@ document.querySelectorAll('#pcts button').forEach(
 document.querySelectorAll('#contSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#contSeg button').forEach((x) => x.classList.toggle('on', x === b))));
 document.querySelectorAll('#fogSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#fogSeg button').forEach((x) => x.classList.toggle('on', x === b))));
 document.querySelectorAll('#evSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#evSeg button').forEach((x) => x.classList.toggle('on', x === b))));
+document.querySelectorAll('#halSeg button').forEach(
+  (b) =>
+    (b.onclick = () => {
+      document.querySelectorAll('#halSeg button').forEach((x) => x.classList.toggle('on', x === b));
+      halDesc();
+      advSum();
+    }),
+);
+// alianças históricas: só aparece com cenário escolhido; explica quem é aliado de quem naquele cenário
+function halDesc() {
+  const s = SCN[$('#scSel').value];
+  $('#halOpt').style.display = s && s.blocs ? '' : 'none';
+  if (!s || !s.blocs) return;
+  const on = document.querySelector('#halSeg .on').dataset.f === '1';
+  $('#halDesc').innerHTML = on
+    ? s.blocs.map((b) => `<div style="margin-top:3px"><b>🤝 ${b.name}:</b> ${b.note}</div>`).join('') +
+      '<div style="margin-top:3px">Os membros começam aliados (30 min) e a meta de vitória sobe para o bloco maior não vencer de cara. Os demais países começam sem aliança.</div>'
+    : 'Todos os países começam sem aliança; você forma as suas durante a partida.';
+}
 document.querySelectorAll('#diffSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#diffSeg button').forEach((x) => x.classList.toggle('on', x === b))));
 document.querySelectorAll('#modeSeg button').forEach(
   (b) =>
@@ -7930,10 +8221,23 @@ $('#goal').oninput = () => ($('#goalv').textContent = $('#goal').value);
   ss.innerHTML = SCN_LIST.map(([k, n]) => `<option value="${k}">${n}</option>`).join('');
   const sd = () => {
     const s = SCN[ss.value];
-    $('#scDesc').textContent = s ? '📜 ' + s.date + '. ' + s.desc + ' Dados históricos aproximados.' : '';
+    $('#scDesc').textContent = s
+      ? '📜 ' +
+        s.date +
+        '. ' +
+        s.desc +
+        ' Dados históricos aproximados.' +
+        (s.neutral
+          ? s.neutral.length > 1
+            ? ' Terras que ainda não eram de ninguém (partes da África, Oceania e Antártica) ficam sem dono: qualquer país pode ocupá-las.'
+            : ' A Antártica fica sem dono: qualquer país pode ocupá-la.'
+          : '')
+      : '';
+    halDesc();
   };
   ss.onchange = () => {
     sd();
+    advSum();
     const s = SCN[ss.value];
     if (s && s.goal && +$('#goal').value < s.goal) {
       $('#goal').value = s.goal;
@@ -7952,6 +8256,7 @@ const advSum = () => {
     on('#botSeg').dataset.b === '1' ? 'Com bots' : 'Nações neutras',
     'Bots: ' + on('#diffSeg').textContent,
     $('#scSel').selectedOptions[0]?.textContent || '',
+    ...($('#scSel').value && SCN[$('#scSel').value].blocs ? [on('#halSeg').dataset.f === '1' ? 'Alianças históricas' : 'Sem alianças históricas'] : []),
   ].join(' · ');
 };
 for (const ev of ['click', 'change']) $('#madv').addEventListener(ev, advSum);
@@ -8967,6 +9272,9 @@ if (qr) {
   }
 } // entrada direta vinda da lista de salas de outro PC da rede
 window.__dbg = {
+  get pix() {
+    return {fReg, fDisp, fLand, fNat, LAND, disp, reg, FW, FH, S, W, H, pixFix};
+  },
   showNews,
   get multi() {
     return multi;

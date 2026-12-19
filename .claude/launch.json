@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "war-mp-live",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["local/live.mjs", "--port=8796"],
+      "port": 8796
+    }
+  ]
+}

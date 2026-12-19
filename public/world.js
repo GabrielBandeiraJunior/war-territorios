@@ -1,7 +1,7 @@
 // Gerador de mundo determinístico — usado igual pelo servidor e pelo navegador.
 import {NAMES, FRASTER, RREG, RNAT, RNAME, RCAP, RCN, RREG1, RNAME1, RCAP1, RREG3, RNAT3, RNAME3, RCUT3, RSPLIT3} from './data.js';
 import {terrainGrid} from './terrain.js';
-import {SCN} from './scenarios.js';
+import {SCN, NEUTRAL_KEY} from './scenarios.js';
 import {SEM_MAR} from './semmar.js';
 export const W = 720,
   H = 348,
@@ -368,6 +368,7 @@ export function genWorld(seed, wl = 3, sc = '') {
             break;
           }
       } // regra: regex do nome do setor OU caixa [lat mín, lat máx, lon mín, lon máx]
+      if (SCd.neutral && SCd.neutral.includes(key)) key = NEUTRAL_KEY; // território que ainda não era de ninguém: neutro, qualquer país pode ocupar
       const d = SCd.nat[key],
         hn = (d && d.host) || key,
         sl = idOf.get(hn);
@@ -610,11 +611,12 @@ export function genWorld(seed, wl = 3, sc = '') {
     let other = 0,
       ant = 0;
     for (const g of regions) {
-      if (g.nat === ai) ant += g.cells.length;
+      if (g.mod === ai)
+        ant += g.cells.length; // pelo país de origem do setor (nos cenários a Antártica pode ser "terra sem dono" junto de outros)
       else other += g.cells.length;
     }
     const f = ai && ant ? (0.06 * other) / 0.94 / ant : 1;
-    for (const g of regions) g.wc = g.nat === ai ? g.cells.length * f : g.cells.length;
+    for (const g of regions) g.wc = g.mod === ai ? g.cells.length * f : g.cells.length;
     totalLand = other + ant * f;
   }
   const adj = regions.map(() => new Set());
@@ -634,6 +636,15 @@ export function genWorld(seed, wl = 3, sc = '') {
       adj[r].add(reg[i + W]);
       adj[reg[i + W]].add(r);
     }
+    if (wl === 3 && i < W * H - W)
+      // cantos que se encostam na diagonal também são fronteira: no desenho em pixels eles parecem vizinhos, então as tropas passam por ali
+      for (const dx of [-1, 1]) {
+        const b = x + dx >= 0 && x + dx < W ? reg[i + W + dx] : -1;
+        if (b >= 0 && b !== r) {
+          adj[r].add(b);
+          adj[b].add(r);
+        }
+      }
     if (g_coast(i)) {
       const g = regions[r];
       if (g.coast.length < 400) g.coast.push(i);
@@ -758,6 +769,10 @@ export function genWorld(seed, wl = 3, sc = '') {
         const f = NAMES.indexOf(d.fl) + 1;
         if (f) n.fl = f;
       }
+      if (k === NEUTRAL_KEY) {
+        n.neutral = true; // terras sem dono: sem tropas, sem produção, sem bot; quem chegar primeiro ocupa
+        for (const g of n.secs) g.cap = false;
+      }
     }
   {
     // cores: coloração de grafo em espaço perceptual (Lab): países próximos recebem cores bem distintas, mesmo sem fazer fronteira
@@ -845,8 +860,7 @@ export function genWorld(seed, wl = 3, sc = '') {
       const p = PAL[best];
       nations[id].color = `hsl(${p.h},${p.sa}%,${p.l}%)`;
     }
-    {
-    } // Antártica: gelo neutro (não compete em cor com o resto do mapa)
+    for (const n of nations) if (n && n.neutral) n.color = 'hsl(36,8%,52%)'; // terras sem dono: cinza-areia, fora da paleta das nações
   }
   {
     // população estimada de cada setor (milhões): população real do país distribuída por densidade (clima, latitude, litoral, capital)
@@ -1069,7 +1083,13 @@ export function genWorld(seed, wl = 3, sc = '') {
   let cs = regions.length;
   for (const g of regions) cs = (cs * 31 + g.cells.length * 7 + g.adj.length + g.nat) % 1000000007;
   regions.wg = {reg}; // grade de água (reg<0) usada nas rotas marítimas
-  return {NN, NAMES, LAND, reg, disp, regions, nations, natBox, totalLand, cs, sc: SCd ? sc : ''};
+  // blocos históricos: nomes das chaves do cenário -> id da nação (casa do mapa atual)
+  const blocs = ((SCd && SCd.blocs) || []).map((b) => ({
+    name: b.name,
+    note: b.note,
+    ids: b.members.map((k) => idOf.get((SCd.nat[k] && SCd.nat[k].host) || k)).filter((id) => id && nations[id] && nations[id].secs.length),
+  }));
+  return {NN, NAMES, LAND, reg, disp, regions, nations, natBox, totalLand, cs, sc: SCd ? sc : '', blocs};
 }
 /* Setores partidos pela água (wl 3): o voto ponderado do desenho pode jogar pixels da margem para o pedaço do outro lado.
    Fragmento que não é o corpo principal de um pedaço e encosta num irmão (mesmo setor original) passa para o irmão.

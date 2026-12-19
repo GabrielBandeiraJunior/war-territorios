@@ -41,6 +41,21 @@ export const REV = {
   reb: 0.5,
   fk: 0.02,
 }; // revoltas (branch futuro): descontentamento/s por afinidade [longe, vizinho, natal]; assimilação em 10 min; independência após 10 min de revolta; v1.17: revoltas muito mais raras (só setores recém-conquistados, sem guarnição e com temperamento alto chegam a 100%) e rebeldes mais fracos
+// População dinâmica (v. "Crescimento populacional" nos tipos de mapa): cada setor cresce numa taxa por minuto que depende da região (continente/época),
+// do clima (zona + estação do ano, que inverte entre os hemisférios), de eventos mundiais e da guerra (dano, cerco, ocupação, revolta).
+// Cresce de forma logística até cap x a população inicial; acima disso encolhe devagar.
+export const POP = {
+  base: 0.005, // 0,5% ao minuto (base, antes dos multiplicadores)
+  cap: 1.7,
+  year: 480, // um "ano" do jogo = 8 min: estações de 2 min
+  cont: [0.8, 1, 0.35, 2, 1.1, 0.9], // mundo atual: América do Norte, do Sul, Europa, África, Ásia, Oceania (Europa quase estagnada, África crescendo rápido)
+  amp: [0.15, 0.5, 0.9], // amplitude da estação por zona: tropical (<23°), temperada (<50°), fria
+  war: {dam: 0.05, siege: 0.02, occ: 0.006, rebel: 0.012}, // perdas por minuto (guerra)
+  ev: {winter: 0.4, drought: 0.3, droughtLoss: 0.004, crisis: 0.8},
+  min: -0.08,
+  max: 0.05,
+};
+export const HIST_ALLY_TIME = 1800; // alianças históricas (opção da sala) duram 30 min, depois expiram como qualquer aliança
 export const PACT = {t: 360, bonus: 0.1, max: 3}; // PRESENTE (antigo acordo comercial; só com aliado ou cessar-fogo, sem aceitar): +10% de ouro para cada lado (até 3 acordos), dura 6 min
 export const AIR = {R: 55, spd: 40, cd: 12, cost: {b: 60, s: 25}, chance: 0.7, spyDur: 25, spyR: 14, kill: 0.4, maxKill: 25, max: 6}; // aeroporto lança bombardeiros (b) e aviões espiões (s)
 export const PARA = {R: AIR.R, spd: 30, aa: 0.35, max: 0.9}; // paraquedistas: saem de um aeroporto até um setor INTERIOR inimigo (alcance R); antiaéreo na região abate aa+nível das tropas (máx. 90%)
@@ -72,6 +87,12 @@ export class Game {
     const w = genWorld(seed, (settings && settings.wl) || 1, (settings && settings.sc) || '');
     this.ban = scBan(settings && settings.sc);
     this.w = w;
+    if (settings && settings.hal && w.blocs && w.blocs.length) {
+      // alianças históricas somam a terra do bloco inteiro: a meta sobe para acima do maior bloco (senão alguém venceria no 1º segundo)
+      const mx = Math.max(...w.blocs.map((b) => b.ids.reduce((s, i) => s + w.nations[i].cells, 0) / w.totalLand));
+      if (settings.goal0 === undefined) settings.goal0 = settings.goal;
+      settings.goal = Math.min(90, Math.max(settings.goal0, Math.ceil(mx * 100) + 10));
+    }
     this.regions = w.regions;
     for (const r of this.regions) r.home = r.nat;
     this.encDirty = true;
@@ -89,6 +110,7 @@ export class Game {
     this.ar = [];
     this.pend = new Map();
     this.allyExp = new Map();
+    this.allyAt = new Map(); // início de cada aliança (a duração varia: alianças históricas duram mais)
     this.trades = new Map();
     this.tid = 1;
     this.truces = new Map();
@@ -243,6 +265,7 @@ export class Game {
     this.started = true;
     this.gt = 0;
     this.allyExp.clear();
+    this.allyAt.clear();
     this.trades.clear();
     this.truces.clear();
     this.emb.clear();
@@ -275,9 +298,28 @@ export class Game {
       r.pf = pfOf(r.pop);
       r.popS = r.pop;
     }
+    for (const r of this.regions)
+      if (this.nations[r.nat].neutral) {
+        r.armies = 0; // terra sem dono: sem tropas, só ocupar
+        r.acc = 0;
+      }
+    this.popClock();
+    for (const r of this.regions) r.pgS = r.pg = this.popRate(r); // taxa inicial de crescimento (o cliente a recebe no 1º snapshot)
+    this.histAlly();
     this.contStart();
     this.refreshAI();
     this.shares();
+  }
+  // alianças históricas (opção da sala): os membros de cada bloco do cenário começam aliados entre si
+  histAlly() {
+    if (!this.settings.hal || !this.w.blocs) return;
+    for (const b of this.w.blocs)
+      for (let i = 0; i < b.ids.length; i++)
+        for (let j = i + 1; j < b.ids.length; j++) {
+          const a = b.ids[i],
+            c = b.ids[j];
+          if (this.nations[a].alive && this.nations[c].alive && !this.allied(a, c)) this.ally(a, c, HIST_ALLY_TIME);
+        }
   }
   // ---------- recompensa por continente ----------
   contStart() {
@@ -297,7 +339,9 @@ export class Game {
   }
   allyAge(a, b) {
     const e = this.allyExp.get(this.allyKey(a, b));
-    return e === undefined ? -1 : this.gt - (e - ALLY_TIME);
+    if (e === undefined) return -1;
+    const t0 = this.allyAt.get(this.allyKey(a, b));
+    return t0 === undefined ? this.gt - (e - ALLY_TIME) : this.gt - t0;
   }
   contStep() {
     if (!this.ct) return;
@@ -404,7 +448,7 @@ export class Game {
       sb = S.sandbox && S.sb;
     for (const n of this.nations) {
       if (!n) continue;
-      n.ai = !!(n.alive && !n.human && S.bots && (!sb || (sb.ov[n.id] !== undefined ? sb.ov[n.id] : sb.def)));
+      n.ai = !!(n.alive && !n.human && !n.neutral && S.bots && (!sb || (sb.ov[n.id] !== undefined ? sb.ov[n.id] : sb.def)));
       n.bot = n.ai;
     }
   } // sandbox: o anfitrião liga/desliga os bots (todos ou um a um)
@@ -534,6 +578,44 @@ export class Game {
     const o = [];
     for (const [k, e] of this.pacts) if (e > this.gt) o.push([Math.floor(k / 1000), k % 1000, e]);
     return o;
+  }
+  /* ----- população dinâmica: taxa de crescimento por setor (fração por minuto) ----- */
+  popClock() {
+    const ph = (this.gt / POP.year) * Math.PI * 2;
+    this.popSea = Math.sin(ph - Math.PI / 2); // -1 = inverno do norte (início do ano), +1 = verão do norte
+    this.popEv = this.settings.ev ? this.evOn() : null;
+  }
+  popRate(r) {
+    const lat = 84 - r.cy * 0.5,
+      al = Math.abs(lat),
+      zone = al < 23 ? 0 : al < 50 ? 1 : 2;
+    let g = POP.base * (this.settings.sc ? 1 : (POP.cont[r.cont] ?? 1));
+    g *= 0.6 + 0.4 * TER[r.ter].eco; // terra fértil cresce mais; deserto e montanha, menos
+    g *= Math.max(0.1, 1 + POP.amp[zone] * this.popSea * (lat >= 0 ? 1 : -1)); // estação: inverno cai, verão sobe (no sul é o oposto)
+    const e = this.popEv;
+    if (e && this.evHas(e, r)) {
+      if (e.k === 'winter') g *= POP.ev.winter;
+      else if (e.k === 'drought') g = g * POP.ev.drought - POP.ev.droughtLoss;
+    }
+    if (e && e.k === 'crisis') g *= POP.ev.crisis;
+    if (r.dam > 0) g -= r.dam * POP.war.dam;
+    if (r.sg) g -= POP.war.siege;
+    if (r.occ > 0) g -= POP.war.occ;
+    if (r.rebel) g -= POP.war.rebel;
+    return Math.max(POP.min, Math.min(POP.max, g));
+  }
+  popStep(r, dt) {
+    const p0 = r.pop0 || 0.01,
+      g = this.popRate(r);
+    r.pg = g;
+    if (Math.abs(g - (r.pgS || 0)) > 0.001) this.popD.add(r.id); // o cliente mostra a taxa no mapa "Crescimento populacional"
+    const cap = p0 * POP.cap;
+    let d = (r.pop * g * dt) / 60;
+    if (g > 0) d *= Math.max(0, 1 - r.pop / cap);
+    if (r.pop > cap) d -= (r.pop - cap) * dt * 0.0005;
+    if (r.pop < p0 * 0.999 && !r.sg) d += p0 * dt * 0.0002; // recuperação de perdas (refugiados, combates), como antes: ~1,2% da população inicial por minuto
+    if (r.pop > p0 * REF.max && g <= 0) d -= (r.pop - p0 * REF.max) * dt * 0.0003; // refugiados em excesso se dispersam
+    if (d) this.setPop(r, r.pop + d);
   }
   // refugiados: parte da população foge do setor atacado e vai para os setores vizinhos do mesmo país
   setPop(r, p) {
@@ -744,11 +826,12 @@ export class Game {
     }
     const att = b.nat,
       prev = r.nat,
-      aff = this.affOf(r, att);
+      P0 = this.nations[prev],
+      free = !!P0.neutral, // terra sem dono: ocupar não é saque nem gera revolta de "povo conquistado"
+      aff = free ? 2 : this.affOf(r, att);
     this.st[att].conq++;
     this.st[prev].lost++;
-    const loot = Math.round(OCC.loot * Math.min(1.6, 0.4 + r.pf * 0.6) * sizeF(r)),
-      P0 = this.nations[prev],
+    const loot = free ? 0 : Math.round(OCC.loot * Math.min(1.6, 0.4 + r.pf * 0.6) * sizeF(r)),
       take = Math.min(150, Math.floor(P0.gold * OCC.takeGold));
     P0.gold -= take;
     this.setOwner(r, att);
@@ -757,7 +840,7 @@ export class Game {
     r.cAge = 0;
     r.calm = 0;
     r.warned = 0;
-    r.prev = prev;
+    r.prev = free ? 0 : prev;
     r.temper = 0.6 + Math.random();
     r.trT = undefined;
     r.armies = Math.max(1, b.n);
@@ -774,6 +857,10 @@ export class Game {
     r.dam = Math.min(r.dam || 0, 0.3);
     this.refugees(r, REF.conq);
     this.nations[att].gold += loot + take;
+    if (free) {
+      this.emit([att], {t: 'lg', x: `🏳 Você ocupou ${rn(r)} (terra sem dono)`});
+      return;
+    }
     this.emit([att], {t: 'lg', x: '💰 Saque em ' + rn(r) + ': +' + (loot + take) + ' de ouro (ocupado: rende pouco por 4 min)'});
     this.emit([att], {t: 'lg', x: `Você conquistou ${rn(r)} (${this.nations[prev].name})`});
     this.emit([prev], {t: 'lg', x: `${this.nations[att].name} tomou ${rn(r)} (${this.nations[prev].name})`});
@@ -1068,11 +1155,12 @@ export class Game {
   allyKey(a, b) {
     return a < b ? a * 1000 + b : b * 1000 + a;
   }
-  ally(a, b) {
+  ally(a, b, dur = ALLY_TIME) {
     this.nations[a].allies.add(b);
     this.nations[b].allies.add(a);
-    const e = +(this.gt + ALLY_TIME).toFixed(1);
+    const e = +(this.gt + dur).toFixed(1);
     this.allyExp.set(this.allyKey(a, b), e);
+    this.allyAt.set(this.allyKey(a, b), this.gt);
     this.truces.delete(this.allyKey(a, b));
     this.battles = this.battles.filter((x) => !((x.nat === a && this.regions[x.to].nat === b) || (x.nat === b && this.regions[x.to].nat === a)));
     this.emit(null, {t: 'al', a, b, v: 1, e});
@@ -1085,6 +1173,7 @@ export class Game {
     A.allies.delete(b);
     B.allies.delete(a);
     this.allyExp.delete(this.allyKey(a, b));
+    this.allyAt.delete(this.allyKey(a, b));
     this.emit(null, {t: 'al', a, b, v: 0});
     if (!quiet) this.emit([a, b], {t: 'lg', x: `Aliança rompida: ${A.name} × ${B.name}`});
   }
@@ -1098,7 +1187,7 @@ export class Game {
     const N = this.nations,
       F = N[from],
       T = N[to];
-    if (!T || !F || this.allied(from, to) || !T.alive || !F.alive) return;
+    if (!T || !F || this.allied(from, to) || !T.alive || !F.alive || T.neutral) return;
     if (T.human) {
       if (!F.human && this.gt - (T.lastProp || -99) < 50) return;
       if (F.human) this.emit([from], {t: 'lg', x: `Proposta enviada para ${T.name}`});
@@ -1122,7 +1211,7 @@ export class Game {
     const N = this.nations,
       F = N[from],
       T = N[to];
-    if (!F || !T || from === to || !F.alive || !T.alive) return;
+    if (!F || !T || from === to || !F.alive || !T.alive || T.neutral) return;
     if (k === 'emb') return this.embargo(from, to);
     if (k === 'pact') {
       // presente: só entre aliados ou com cessar-fogo ativo; vale na hora, o outro lado não precisa aceitar
@@ -1970,7 +2059,14 @@ export class Game {
       this.encT = this.gt + 1;
     }
     const mul = this.incMul();
+    this.popClock();
     for (const r of this.regions) {
+      if (this.nations[r.nat].neutral) {
+        // terra sem dono: sem tropas nem produção; só a população segue o clima
+        if (r.armies) r.armies = 0;
+        this.popStep(r, dt);
+        continue;
+      }
       const f = sizeF(r),
         cap = this.capOf(r),
         bm = this.settings.botsOnly ? 1.6 * (this.champ ? (r.nat === this.champ ? 3 : 0.15) : 0.5 + 4 * this.nations[r.nat].share) : 1; // modo só bots: quem tem mais terra produz mais (força o desfecho)
@@ -1979,8 +2075,7 @@ export class Game {
       if (r.cerco && r.armies > SIEGE.min) r.armies = Math.max(SIEGE.min, r.armies - r.armies * SIEGE.drain * dt);
       if (r.occ > 0) r.occ = Math.max(0, r.occ - dt);
       if (r.dam > 0) r.dam = Math.max(0, r.dam - (dt * DAMG.recover) / 60);
-      if (r.pop < r.pop0 * 0.999) this.setPop(r, Math.min(r.pop0, r.pop + r.pop0 * dt * 0.0002));
-      else if (r.pop > r.pop0 * 1.001) this.setPop(r, Math.max(r.pop0, r.pop - r.pop0 * dt * 0.0003)); // a população volta ao normal devagar
+      this.popStep(r, dt);
       if (r.armies < cap) {
         r.acc +=
           ((dt * r.pf) / 6) *
@@ -2039,7 +2134,7 @@ export class Game {
     const goal = this.settings.goal / 100; // sandbox: ninguém vence
     for (let id = 1; id <= this.NN; id++) {
       const n = this.nations[id];
-      if (!n.alive) continue;
+      if (!n.alive || n.neutral) continue;
       let s = n.share;
       for (const a of n.allies) s += this.nations[a].share;
       if (s >= goal - 1e-6) return {win: [id, ...n.allies], lead: id, pct: s};
@@ -2325,6 +2420,7 @@ export class Game {
           : 0,
       ),
       allyExp: [...this.allyExp],
+      allyAt: [...this.allyAt],
       truces: [...this.truces],
       emb: [...this.emb],
       aidCd: [...this.aidCd],
@@ -2409,6 +2505,7 @@ export class Game {
     this.pacts = new Map(d.pacts || []);
     this.popD = new Set();
     this.allyExp = new Map(d.allyExp);
+    this.allyAt = new Map(d.allyAt || []);
     this.truces = new Map(d.truces);
     this.emb = new Map(d.emb);
     this.aidCd = new Map(d.aidCd);

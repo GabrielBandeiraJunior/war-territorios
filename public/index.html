@@ -159,6 +159,8 @@ input.tx{background:#0f2236;border:1px solid #2c425c;color:#fff;padding:8px;bord
 .tcols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .tcols h4{font-size:12px;letter-spacing:.12em;color:#98aec6;margin-bottom:6px}
 .tcols label{display:block;font-size:12.5px;color:#9db4cd}
+#colordlg{display:none;position:fixed;inset:0;z-index:70;background:#000a;align-items:center;justify-content:center}.ccard{width:min(340px,94vw);display:flex;flex-direction:column;gap:8px}.csw{height:44px;border-radius:8px;border:1px solid #2a4a6c}.crow{display:flex;align-items:center;gap:8px}.crow b{width:14px;color:#98aec6}.crow input[type=range]{flex:1}.crow input[type=number],.crow #chex{width:68px}.crow input[type=color]{width:44px;height:30px;padding:0;border:0;background:none}
+.ts{width:100%;margin-top:6px;box-sizing:border-box}#tpbar{display:none;position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:60;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;background:#0d1b2ccc;border:1px solid #2a4a6c;border-radius:10px;padding:8px 12px;font-size:13px;color:#d7e2ef;max-width:96vw;backdrop-filter:blur(6px)}#tpbar button{padding:6px 12px}
 .tl{max-height:260px;overflow:auto;margin-top:8px;border:1px solid #1f3a58;border-radius:6px;padding:4px 6px}
 .tl label{padding:2px 0;cursor:pointer;color:#d7e2ef}
 #end,#lost{justify-content:flex-start;overflow:auto;padding:5vh 10px}#lost{z-index:7}
@@ -779,6 +781,21 @@ body.playing.art #bbar #bbuild{gap:4px}
 body.playing.art #bbar #bbuild .n{display:block;order:3;flex-basis:100%;text-align:center;font-size:9.5px;line-height:1.1;opacity:.8;letter-spacing:.02em}
 #goneq{width:100%;margin-top:4px;padding:5px 8px;font-size:12px;box-sizing:border-box}
 body.playing.art #bbar #bbuild select{width:auto}
+/* celular na horizontal: tela de escolha da nação mais compacta, sem tela cheia e com os botões agrupados */
+@media (max-height:520px) and (orientation:landscape){
+  #selhead{flex-wrap:nowrap;gap:8px;padding:calc(4px + var(--st,0px)) 10px 4px}
+  #selpickbox{order:0;width:210px;flex:none}
+  #selq,#selgo,#selskip{height:36px}
+  #leave{width:36px;height:36px;font-size:22px}
+  #selbar .big{font-size:14px}#selkick{display:none}
+  #sellist{max-height:34vh}
+  #selcard{width:min(330px,44vw);max-height:44vh;border-radius:14px;margin:0 0 6px 6px;padding:8px 12px;gap:4px}
+  #selinvite,#selhint{display:none}
+  .seltop b{font-size:16px}.seltiles{margin-top:4px;gap:4px}.seltiles>div{padding:4px 8px}.seltiles b{font-size:15px}
+  #menuov .card{padding:8px 14px;gap:6px}#menuov .card h1{font-size:20px;margin:0;letter-spacing:.3em}#menuov .card h1::after,#menuov .sub{display:none}
+  #hostinfo{padding:4px 10px}#menuov .mgrid{gap:8px}#menuov .mgrid>*{padding:10px 12px}#menuov .mgrid label,#menuov .mgrid .lb{margin-top:4px}
+}
+@media (pointer:coarse){#bfull{display:none!important}}
 </style>
 </head>
 <body>
@@ -796,7 +813,7 @@ body.playing.art #bbar #bbuild select{width:auto}
 <div id="atlasframe"></div>
 <div id="mvbar" class="panel"><span id="mvtxt"></span><button id="mvgo">➜ Mover</button><button id="mvx" class="alt" style="display:none">✕ Cancelar</button></div>
 <div id="sendp" class="panel"><div class="seg" id="pcts"><button class="alt" data-p="10" title="Tecla 1">10%</button><button class="alt" data-p="20" title="Tecla 2">20%</button><button class="alt" data-p="30" title="Tecla 3">30%</button><button class="alt" data-p="40" title="Tecla 4">40%</button><button class="alt on" data-p="50" title="Tecla 5">50%</button><button class="alt" data-p="60" title="Tecla 6">60%</button><button class="alt" data-p="70" title="Tecla 7">70%</button><button class="alt" data-p="80" title="Tecla 8">80%</button><button class="alt" data-p="90" title="Tecla 9">90%</button><button class="alt" data-p="100" title="Tecla 0">100%</button></div><div id="sendq"><button class="alt" id="qmin" title="Mínimo">1</button><input type="range" id="sendr" min="1" max="2" value="1"><button class="alt" id="qhalf" title="Metade">½</button><button class="alt" id="qmax" title="Máximo">Máx</button></div><div id="sendn"></div><div id="mvc"><button id="mvok">✔ Confirmar</button><button id="mvx2" class="alt">✕ Cancelar</button></div></div>
-<div id="vmodes" class="panel"><button class="alt" data-vm="normal" title="Mapa normal (M alterna)">🗺 Normal</button><button class="alt" data-vm="terrain" title="Terrenos com legenda">⛰ Terrenos</button><button class="alt" data-vm="build" title="Construções">🏗 Construções</button><button class="alt" data-vm="troops" title="Crescimento das tropas">📈 Tropas</button><button class="alt" data-vm="war" title="Guerra: setas das tropas em marcha e combates">⚔ Guerra</button></div>
+<div id="vmodes" class="panel"><button class="alt" data-vm="normal" title="Mapa normal (M alterna)">🗺 Normal</button><button class="alt" data-vm="terrain" title="Terrenos com legenda">⛰ Terrenos</button><button class="alt" data-vm="build" title="Construções">🏗 Construções</button><button class="alt" data-vm="troops" title="Crescimento das tropas">📈 Tropas</button><button class="alt" data-vm="war" title="Guerra: setas das tropas em marcha e combates">⚔ Guerra</button><button class="alt" data-vm="dip" title="Diplomático: países aliados na mesma cor">🤝 Diplomático</button><button class="alt" data-vm="popgr" title="Crescimento populacional: onde a população cresce mais">🌱 Crescimento</button><button class="alt" data-vm="pop" title="População atual: os setores mais populosos em destaque">👥 População</button></div>
 <div id="terleg"></div>
 <div id="bbar" class="panel"><span class="st"><i data-ic="coin" class="ic-gold"></i> <span class="lbl">Ouro</span> <b id="hgold">0</b> <small id="hinc"></small></span><span class="st"><i data-ic="swords"></i> <span class="lbl">Tropas</span> <b id="htroops">0</b></span><button id="bres" class="alt" title="Pesquisa e tecnologia (Q)" data-ic="cap">Pesquisa</button><span class="bsep"></span><button id="actbtn" class="alt" data-ic="sliders">Ações</button><button id="bdip2" class="alt" title="Acordos e relações (G)" data-ic="scroll">Diplomacia</button><span id="arthint">Arraste de um setor seu até o destino</span></div><div id="bbuild" class="panel"></div><div id="bbtip" class="panel"></div>
 <div id="topstack"><div id="evbar" class="panel" style="display:none;order:1"></div><div id="hud" class="panel">
@@ -851,6 +868,7 @@ body.playing.art #bbar #bbuild select{width:auto}
     <div class="opt"><label>BOTS</label><div class="seg" id="botSeg"><button class="alt on" data-b="1">Completar nações</button><button class="alt" data-b="0">Nações neutras</button></div></div>
     <div class="opt"><label>DIFICULDADE DOS BOTS</label><div class="seg" id="diffSeg"><button class="alt" data-d="easy">Fácil</button><button class="alt on" data-d="med">Médio</button><button class="alt" data-d="hard">Difícil</button></div></div>
     <div class="opt"><label>CENÁRIO HISTÓRICO</label><select id="scSel"></select><div class="muted" id="scDesc" style="font-size:12px;margin-top:4px"></div></div>
+    <div class="opt" id="halOpt" style="display:none"><label>ALIANÇAS HISTÓRICAS</label><div class="seg" id="halSeg"><button class="alt on" data-f="1">Sim, como foram na história</button><button class="alt" data-f="0">Não (todos começam sem aliança)</button></div><div class="muted" id="halDesc" style="font-size:12px;margin-top:4px"></div></div>
     </div></details>
   </div></div>
   <div class="seg" id="mextra"><button id="showinst" class="alt" style="display:none" data-ic="phone">Instalar app</button><button id="showpc" class="alt" style="display:none" title="Baixa o instalador do WAR para Windows: ele permite hospedar salas no seu PC para os amigos" data-ic="download">Baixar para PC (hospedar salas)</button><button id="showtut" class="alt" data-ic="cap">Tutorial (3 min)</button><button id="showrank" class="alt" data-ic="trophy">Ranking</button><button id="showhelp" class="alt" data-ic="help">Como jogar</button></div>

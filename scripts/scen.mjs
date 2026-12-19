@@ -8,7 +8,7 @@ const MAPS = [
   ['Mundo atual', '', 3],
   ['Mundo sem divisão por água (layout 2)', '', 2],
   ['Mundo antigo (layout 1)', '', 1],
-  ['1799', 'nap', 3],
+  ['1803', 'nap', 3],
   ['1914', 'ww1', 3],
   ['1938', 'ww2', 3],
 ];

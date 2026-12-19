@@ -11,6 +11,11 @@
 //  cap  : capital do dono (regex do nome do setor)
 // Mundo inteiro nos cenários: o país atual que não tem regra própria continua como ele mesmo (povos locais / estados independentes da época);
 // as colônias vão para a metrópole da data. Cortes ("cut") criam setores extras quando uma fronteira da época passa DENTRO de um setor atual.
+//  neutral : países/donos (chave de "own"/"nat") cujo território ainda não pertencia a ninguém na época: viram "Terras sem dono"
+//            (sem tropas nem produção; qualquer país pode ocupar). A Antártica entra em todos os cenários.
+//  blocs   : alianças históricas {name, note (texto da sala), members (chaves de "nat"/"own")}; na sala com "alianças históricas" ligadas
+//            os membros de cada bloco começam aliados entre si.
+export const NEUTRAL_KEY = 'Terras sem dono';
 const C = (o, ...cs) => Object.fromEntries(cs.map((c) => [c, o]));
 const NAP_W = {
   ...C(
@@ -392,11 +397,11 @@ const WW2_P = {
 export const SCN = {
   nap: {
     name: 'Guerras Napoleônicas',
-    date: '9 de novembro de 1799 (18 Brumário: Napoleão assume o poder na França)',
-    short: 'Napoleônicas 1799',
+    date: '18 de maio de 1803 (a Grã-Bretanha declara guerra à França e rompe a Paz de Amiens)',
+    short: 'Napoleônicas 1803',
     goal: 40, // meta mínima: com o mundo inteiro o maior (Império Russo) começa com ~20%
 
-    desc: 'O mundo inteiro em 1799: impérios europeus e suas colônias, China Qing, Japão, Índia dividida e povos independentes. Sem ferrovias, aviões, mísseis, radar ou pesquisa: só fortalezas, portos e manufaturas.',
+    desc: 'O mundo inteiro em maio de 1803: impérios europeus e suas colônias, China Qing, Japão, Índia dividida e povos independentes. Sem ferrovias, aviões, mísseis, radar ou pesquisa: só fortalezas, portos e manufaturas.',
     world: true,
     popf: 0.12,
     cut: [
@@ -410,7 +415,7 @@ export const SCN = {
       'Sacro Império': {name: 'Sacro Império (estados alemães)', host: 'Tchéquia', fl: 'Alemanha'},
       Baviera: {name: 'Eleitorado da Baviera', host: 'Eslováquia', fl: 'Alemanha'},
       Áustria: {name: 'Monarquia Habsburgo'},
-      Suíça: {name: 'República Helvética'},
+      Suíça: {name: 'Confederação Suíça'}, // Ato de Mediação (fev. 1803)
       'República Batava': {host: 'Países Baixos', fl: 'Países Baixos'},
       'Dinamarca-Noruega': {host: 'Dinamarca', fl: 'Dinamarca'},
       'Império Russo': {host: 'Rússia', fl: 'Rússia'},
@@ -420,17 +425,25 @@ export const SCN = {
       'Regência de Argel': {host: 'Argélia', fl: 'Argélia'},
       'Regência de Túnis': {host: 'Tunísia', fl: 'Tunísia'},
       'Piemonte-Sardenha': {host: 'Eslovênia', fl: 'Itália'},
-      'República Cisalpina': {host: 'Moldávia', fl: 'Itália'},
+      'República Cisalpina': {name: 'República Italiana', host: 'Moldávia', fl: 'Itália'}, // rebatizada em 1802
       'Estados Papais': {host: 'Albânia', fl: 'Itália'},
       'Reino de Nápoles': {host: 'Macedônia do Norte', fl: 'Itália'},
-      Toscana: {host: 'Montenegro', fl: 'Itália'},
+      Toscana: {name: 'Reino da Etrúria', host: 'Montenegro', fl: 'Itália'},
       'Primeiro Emirado Saudita': {host: 'Arábia Saudita', fl: 'Arábia Saudita'},
       'Canatos da Ásia Central': {host: 'Uzbequistão', fl: 'Uzbequistão'},
       'Império Durrani': {host: 'Afeganistão', fl: 'Afeganistão'},
-      Geórgia: {name: 'Reino de Kartli-Kakheti'},
     },
     own: {
       ...NAP_W,
+      'Estados Unidos': [
+        [[54, 90, -180, -130], 'Império Russo'],
+        [[18, 23, -161, -154], 'Havaí'],
+        [[17, 19, -68, -64], 'Espanha'],
+        [[24, 31.5, -88, -79], 'Espanha'],
+        [[29, 49.5, -109, -90], 'França'], // Louisiana: cedida à França pela Espanha (1800), vendida aos EUA só em dezembro de 1803
+        [[0, 90, -90, -60], 'Estados Unidos'],
+        'Espanha',
+      ],
       França: 'França',
       'Reino Unido': 'Reino Unido',
       Irlanda: 'Reino Unido',
@@ -445,7 +458,8 @@ export const SCN = {
       Croácia: 'Áustria',
       Itália: [
         [/Trento/, 'Áustria'],
-        [/Cuneo|Olbia/, 'Piemonte-Sardenha'],
+        [/Cuneo/, 'França'], // o Piemonte foi anexado pela França em 1802
+        [/Olbia/, 'Piemonte-Sardenha'],
         [/Pavia|Bologna/, 'República Cisalpina'],
         [/Pisa/, 'Toscana'],
         [/Perugia|Viterbo/, 'Estados Papais'],
@@ -469,7 +483,7 @@ export const SCN = {
       Iraque: 'Império Otomano',
       Jordânia: 'Império Otomano',
       Kuwait: 'Império Otomano',
-      Egito: 'França', // o Exército do Oriente de Napoleão ocupava o Egito
+      Egito: 'Império Otomano', // os franceses deixaram o Egito em 1801
       Líbia: 'Regência de Trípoli',
       Argélia: 'Regência de Argel',
       Tunísia: 'Regência de Túnis',
@@ -481,7 +495,7 @@ export const SCN = {
       Islândia: 'Dinamarca-Noruega',
       Irã: 'Pérsia',
       Azerbaijão: 'Pérsia',
-      Geórgia: 'Geórgia',
+      Geórgia: 'Império Russo', // anexada pela Rússia em 1801
       Afeganistão: 'Império Durrani',
       Turcomenistão: 'Canatos da Ásia Central',
       Uzbequistão: 'Canatos da Ásia Central',
@@ -868,5 +882,71 @@ export const SCN = {
     },
   },
 };
+// terras sem dono por cenário (ver "neutral" no topo)
+SCN.nap.neutral = [
+  'Antártica', // continente ainda inexplorado
+  // interior e costa da África ainda fora dos mapas europeus (só o litoral tinha feitorias, e essas já têm dono nas regras acima)
+  ...['Congo', 'RD Congo', 'Mali', 'Sudão', 'Níger', 'Chade', 'Namíbia', 'Mauritânia', 'Somália', 'Somaliland', 'Tanzânia', 'Zâmbia', 'Nigéria', 'Rep. Centro-Africana'],
+  ...['Madagáscar', 'Sudão do Sul', 'Camarões', 'Botsuana', 'Quênia', 'Zimbábue', 'Burkina Faso', 'Guiné', 'Costa do Marfim', 'Gabão', 'Uganda', 'Gana', 'Malaui'],
+  ...['Benim', 'Libéria', 'Guiné Equatorial', 'Lesoto', 'Ruanda', 'Burundi', 'Essuatíni', 'Saara Ocidental', 'Togo', 'Djibuti', 'Comores', 'África do Sul'],
+  // Oceania e ilhas do Pacífico ainda não europeizadas
+  ...[
+    'Austrália',
+    'Nova Zelândia',
+    'Papua Nova Guiné',
+    'Ilhas Salomão',
+    'Nova Caledônia',
+    'Fiji',
+    'Vanuatu',
+    'Samoa',
+    'Tonga',
+    'Kiribati',
+    'Tuvalu',
+    'Nauru',
+    'Ilhas Marshall',
+    'Micronésia',
+    'Palau',
+  ],
+];
+SCN.ww1.neutral = ['Antártica'];
+SCN.ww2.neutral = ['Antártica'];
+// alianças históricas por cenário
+SCN.nap.blocs = [
+  {
+    name: 'Reino Unido e aliados',
+    note: 'Reino Unido (que declara guerra em 18 de maio), Portugal (aliado antigo) e o Reino de Nápoles. Rússia, Áustria e Império Otomano ainda são neutros: a Terceira Coalizão só nasce em 1805.',
+    members: ['Reino Unido', 'Reino de Nápoles', 'Portugal'],
+  },
+  {
+    name: 'França e repúblicas-irmãs',
+    note: 'França, República Batava, República Italiana (antiga Cisalpina), Confederação Suíça e a Espanha (aliada desde 1796).',
+    members: ['França', 'República Batava', 'República Cisalpina', 'Suíça', 'Espanha'],
+  },
+];
+SCN.ww1.blocs = [
+  {
+    name: 'Tríplice Aliança / Potências Centrais',
+    note: 'Alemanha, Áustria-Hungria, Itália (membro formal da Tríplice Aliança, mas neutra de fato até 1915) e Império Otomano (aliado desde agosto de 1914).',
+    members: ['Alemanha', 'Áustria-Hungria', 'Itália', 'Império Otomano'],
+  },
+  {
+    name: 'Tríplice Entente',
+    note: 'Reino Unido, França, Império Russo e seus aliados: Sérvia, Bélgica, Montenegro e Japão.',
+    members: ['Reino Unido', 'França', 'Império Russo', 'Sérvia', 'Bélgica', 'Montenegro', 'Japão'],
+  },
+];
+SCN.ww2.blocs = [
+  {
+    name: 'Eixo (Pacto Anti-Comintern)',
+    note: 'Alemanha, Itália e Japão, com o Manchukuo (fantoche japonês) e a Hungria, que se alinhava ao Eixo.',
+    members: ['Alemanha', 'Itália', 'Japão', 'Manchukuo', 'Hungria'],
+  },
+  {
+    name: 'Aliados e países ameaçados',
+    note: 'Reino Unido e França, com a Polônia e a Tchecoslováquia (garantias e tratados militares) e a China, em guerra contra o Japão. A União Soviética e os Estados Unidos ainda ficam de fora.',
+    members: ['Reino Unido', 'França', 'Polônia', 'Tchéquia', 'China'],
+  },
+];
+for (const s of Object.values(SCN)) if (s.neutral) s.nat[NEUTRAL_KEY] = {name: 'Terras sem dono', host: 'Antártica', fl: 'Antártica'};
 export const SCN_LIST = [['', 'Mundo atual (sem cenário)'], ...Object.entries(SCN).map(([k, v]) => [k, v.name + ' (' + v.short.split(' ').pop() + ')'])];
 export const scBan = (sc) => new Set(SCN[sc] ? SCN[sc].ban : []);

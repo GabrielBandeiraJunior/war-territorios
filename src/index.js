@@ -179,6 +179,7 @@ export class Room extends DurableObject {
         fog: bo ? false : !!c.fog,
         cont: !bo && !!c.cont,
         ev: !!c.ev, // eventos mundiais (PLANO-EVENTOS.md), desligados por padrão
+        hal: !!c.hal && !!SCN[c.sc], // alianças históricas do cenário (os blocos começam aliados), desligadas por padrão
         botsOnly: bo,
         diff: ['easy', 'med', 'hard'].includes(c.diff) ? c.diff : 'med',
         wl: 3,
@@ -335,7 +336,7 @@ export class Room extends DurableObject {
     if ((this.phase === 'play' || this.phase === 'over') && p.nat) {
       const n = this.game.nations[p.nat];
       p.leftAt = 0;
-      if (n && n.alive && !n.human) {
+      if (n && n.alive && !n.human && !n.neutral) {
         n.human = p.id;
         this.game.refreshAI();
       } else if (!n || n.human !== p.id) p.nat = 0;
@@ -373,6 +374,7 @@ export class Room extends DurableObject {
       inc: p.nat ? +g.income(g.nations[p.nat]).toFixed(2) : 0,
       tr: g.pactList(),
       pp: g.regions.map((r) => Math.round(r.pop * 100)),
+      pg: g.regions.map((r) => Math.round((r.pg || 0) * 10000)), // taxa de crescimento da população (por minuto, x10000)
       rp: p.nat ? Math.floor(g.nations[p.nat].rp || 0) : 0,
       tk: p.nat ? g.nations[p.nat].tech : null,
       ev: g.evs.e,
@@ -470,7 +472,7 @@ export class Room extends DurableObject {
       case 'pick': {
         if (p.spec) return;
         const id = m.nat | 0;
-        if (!N[id] || !N[id].alive || (N[id].human && N[id].human !== p.id)) return;
+        if (!N[id] || !N[id].alive || N[id].neutral || (N[id].human && N[id].human !== p.id)) return;
         if (this.phase === 'lobby' || this.phase === 'select') {
           for (const q of this.players.values()) if (q !== p && q.nat === id) return;
           p.nat = id;
@@ -812,7 +814,7 @@ export class Room extends DurableObject {
   }
   beginMatch() {
     const g = this.game,
-      free = g.nations.filter((n) => n && n.alive && n.secs.length >= 2 && !n.human);
+      free = g.nations.filter((n) => n && n.alive && !n.neutral && n.secs.length >= 2 && !n.human);
     const taken = new Set([...this.players.values()].map((p) => p.nat).filter(Boolean));
     for (const p of this.players.values()) {
       if (!p.on && !p.nat) continue;
@@ -847,7 +849,8 @@ export class Room extends DurableObject {
     const pp = [...g.popD].map((id) => {
       const r = g.regions[id];
       r.popS = r.pop;
-      return [id, Math.round(r.pop * 100)];
+      r.pgS = r.pg || 0;
+      return [id, Math.round(r.pop * 100), Math.round((r.pg || 0) * 10000)];
     });
     g.popD.clear();
     for (const p of this.players.values()) {
