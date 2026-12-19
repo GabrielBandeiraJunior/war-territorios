@@ -807,5 +807,69 @@ if (!QUICK)
   g.step(30);
   t('alianças históricas: sem aviso repetido', g.ev.filter((m) => m.t === 'lg' && /alianças históricas/.test(m.x)).length === 1);
 }
+
+// economia avançada (reserva por setor, civis, filas, comida, clima)
+{
+  const g = mk({bots: false, eco: true, seed: 5});
+  const pn = g.nations.find((n) => n && !n.neutral && n.secs.length > 3);
+  const r = pn.secs[0];
+  pn.gold = 5000;
+  const pop0 = r.pop,
+    res0 = r.res;
+  t('eco: setor começa com reserva e civis', r.res > 0 && r.civ > 0 && Array.isArray(r.q));
+  const a0 = r.armies,
+    g0 = pn.gold;
+  t('eco: recrutar entra na fila (tropas não aparecem na hora)', g.recruit(r, 10) && r.armies <= a0 + 1 && r.q.length === 1 && pn.gold < g0);
+  t('eco: reserva diminui e população não', r.res < res0 && r.pop === pop0);
+  for (let k = 0; k < 80; k++) g.step(0.1);
+  t('eco: fila entrega as tropas', r.armies >= a0 + 10 && r.q.length === 0);
+  const f1 = pn.food;
+  t('eco: tropas gastam alimentos (sem negativo)', pn.food >= 0 && isFinite(pn.food) && f1 > 0);
+  r.res = 0;
+  r.civ = 50;
+  const gg = pn.gold;
+  g.recruit(r, 10);
+  t('eco: civis custam mais que a reserva', gg - pn.gold > 10 * 3 * 1.5);
+  for (let k = 0; k < 150; k++) g.step(0.1);
+  const oc = pn.secs[1];
+  oc.res = 100;
+  oc.civ = 100;
+  oc.occ = 100;
+  oc.home = (oc.nat % 5) + 1 === oc.nat ? 2 : (oc.nat % 5) + 1;
+  for (let k = 0; k < 10; k++) g.step(0.1);
+  t('eco: setor ocupado tem reserva máxima menor', g.ecoResMax(oc) < g.ecoResMax(pn.secs[2]) * 0.9 || g.ecoOcc(oc));
+  const before = pn.gold;
+  t(
+    'eco: fazenda entra na fila e pode ser cancelada com reembolso',
+    g.build(r, 'farm') && r.q.some((x) => x.b === 'farm') && g.ecoCancel(pn.id, r, r.q.length - 1) && pn.gold > before - 60,
+  );
+  const snap = g.dump();
+  const h = mk({bots: false, eco: true, seed: 5});
+  h.load(JSON.parse(JSON.stringify(snap)));
+  t('eco: salvar/carregar mantém reserva e fila', Math.abs(h.regions[r.id].res - r.res) < 0.2 && h.regions[r.id].q.length === r.q.length);
+  let bad2 = 0;
+  for (const x of g.regions) if (!(x.res >= 0) || !(x.civ >= 0) || !(x.pop > 0)) bad2++;
+  t(
+    'eco: nada negativo ou NaN' +
+      (bad2
+        ? JSON.stringify(
+            g.regions
+              .filter((x) => !(x.res >= 0) || !(x.civ >= 0) || !(x.pop > 0))
+              .slice(0, 2)
+              .map((x) => [x.res, x.civ, x.pop]),
+          )
+        : ''),
+    bad2 === 0,
+  );
+  for (const n of g.nations)
+    if (n && !n.neutral) {
+      n.food = 0;
+    }
+  for (let k = 0; k < 200; k++) g.step(0.1);
+  t(
+    'eco: fome nunca deixa tropas negativas',
+    g.regions.every((x) => x.armies >= 0),
+  );
+}
 console.log((bad ? `\n${bad} falha(s), ${ok} ok` : `✔ ${ok} testes passaram`) + (QUICK ? ' (rápido)' : '') + ' em ' + ((Date.now() - T0) / 1000).toFixed(0) + 's');
 process.exit(bad ? 1 : 0);

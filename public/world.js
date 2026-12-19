@@ -1,6 +1,7 @@
 // Gerador de mundo determinístico — usado igual pelo servidor e pelo navegador.
 import {NAMES, FRASTER, RREG, RNAT, RNAME, RCAP, RCN, RREG1, RNAME1, RCAP1, RREG3, RNAT3, RNAME3, RCUT3, RSPLIT3} from './data.js';
 import {terrainGrid} from './terrain.js';
+import {CITIES} from './cities.js';
 import {SCN, NEUTRAL_KEY} from './scenarios.js';
 import {SEM_MAR} from './semmar.js';
 // alianças históricas dos cenários: acabam sozinhas aos 10 min de partida (tempo de jogo); o .05 as distingue das alianças dos jogadores
@@ -1049,15 +1050,51 @@ export function genWorld(seed, wl = 3, sc = '') {
         const id = idOf.get(nm);
         if (id) P[id] = v;
       }
+    // parcela urbana: cidades reais (Natural Earth) dentro de cada setor; o resto é distribuído pela densidade rural estimada.
+    // Nos cenários históricos as cidades pesam menos (a população era mais rural) e as maiores pesam proporcionalmente menos.
+    const URB = {nap: [0.1, 0.7], ww1: [0.25, 0.8], ww2: [0.3, 0.85]}[sc] || [0.3, 0.8],
+      uw = new Map();
+    for (let k = 0; k < CITIES.length; k += 3) {
+      const cx = Math.min(W - 1, Math.max(0, Math.floor((CITIES[k] / 10 + 180) * 2))),
+        cy = Math.min(H - 1, Math.max(0, Math.floor((84 - CITIES[k + 1] / 10) * 2)));
+      let id = reg[cy * W + cx];
+      for (let d = 1; id < 0 && d <= 2; d++)
+        // cidade litorânea cai na água: procura o setor mais próximo
+        for (const [ox, oy] of [
+          [d, 0],
+          [-d, 0],
+          [0, d],
+          [0, -d],
+          [d, d],
+          [-d, -d],
+          [d, -d],
+          [-d, d],
+        ]) {
+          const x2 = (cx + ox + W) % W,
+            y2 = cy + oy;
+          if (y2 >= 0 && y2 < H && reg[y2 * W + x2] >= 0) {
+            id = reg[y2 * W + x2];
+            break;
+          }
+        }
+      if (id >= 0) uw.set(id, (uw.get(id) || 0) + Math.pow(CITIES[k + 2], URB[1]));
+    }
     const tot = new Map(),
-      dd = new Map();
+      totU = new Map(),
+      dd = new Map(),
+      du = new Map();
     for (const g of regions) {
-      const w = g.cells.length * dens(g);
+      const w = g.cells.length * dens(g),
+        u = uw.get(g.id) || 0;
       dd.set(g, w);
+      du.set(g, u);
       tot.set(g.mod, (tot.get(g.mod) || 0) + w);
+      totU.set(g.mod, (totU.get(g.mod) || 0) + u);
     }
     for (const g of regions) {
-      g.pop = ((P[g.mod] ?? g.cells.length * 0.1) * dd.get(g)) / tot.get(g.mod);
+      const us = totU.get(g.mod) > 0 ? URB[0] : 0, // nações sem nenhuma cidade grande: tudo rural
+        share = (1 - us) * (dd.get(g) / tot.get(g.mod)) + (us ? us * (du.get(g) / totU.get(g.mod)) : 0);
+      g.pop = (P[g.mod] ?? g.cells.length * 0.1) * share;
       g.pop0 = g.pop;
       g.pf = pfOf(g.pop);
     } // fator de mobilização: 1 = setor típico (~2,5 milhões)

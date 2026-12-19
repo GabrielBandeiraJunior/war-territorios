@@ -180,6 +180,7 @@ export class Room extends DurableObject {
         ext: !!c.ext,
         cont: !bo && !!c.cont,
         hb: !!SCN[c.sc] && c.hb !== false, // alianças históricas do cenário (ligadas por padrão)
+        eco: c.eco !== false && !bo && !c.sandbox, // economia avançada (reserva, filas, comida, clima): ligada por padrão na versão futuro
         ev: !!c.ev, // eventos mundiais (PLANO-EVENTOS.md), desligados por padrão
 
         botsOnly: bo,
@@ -622,6 +623,12 @@ export class Room extends DurableObject {
         break;
       case 'tech':
         if (this.phase === 'play' && n && !g.over) g.buyTech(p.nat, m.k);
+        break;
+      case 'ecoc':
+        if (this.phase === 'play' && n && !g.over && g.settings.eco) g.ecoCancel(p.nat, R[m.r | 0], m.i | 0);
+        break;
+      case 'ecoi':
+        if (this.phase === 'play' && n && !g.over && g.settings.eco) g.ecoIntegrate(p.nat, R[m.r | 0]);
         break;
       case 'pacify':
         if (this.phase === 'play' && n && !g.over) g.pacify(p.nat, m.r | 0);

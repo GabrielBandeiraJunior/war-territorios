@@ -2,6 +2,7 @@
 import {scBan} from '../public/scenarios.js';
 import {CONTS, HIST_END, genWorld, W, H, SZ, linkOk, seaAccess, seaLink, seaPath, reach, wdx, pfOf, TER} from '../public/world.js';
 import {EVT, EVS, evInfo} from '../public/events.js';
+import {ecoMethods, ECO_COST} from './econ.js';
 export const DIFF = {
   easy: {ally: false, dom: 0.5, iv: 2, max: 1, minDiff: 5, ratio: 0.6, mis: 0, prod: 0.85, build: 0.4, camp: 0.2},
   med: {ally: false, dom: 1, iv: 1, max: 3, minDiff: 2, ratio: 0.75, mis: 1, prod: 1, build: 1, camp: 0.4},
@@ -308,6 +309,7 @@ export class Game {
     this.popClock();
     for (const r of this.regions) r.pgS = r.pg = this.popRate(r); // taxa inicial de crescimento (o cliente a recebe no 1º snapshot)
     this.histAllies();
+    if (this.settings.eco) this.ecoInit();
     this.contStart();
     this.refreshAI();
     this.shares();
@@ -977,6 +979,7 @@ export class Game {
     const n = this.nations[r.nat];
     if (!n || !n.alive || r.rebel) return false;
     if (this.settings.botsOnly && this.champ && r.nat !== this.champ) return false;
+    if (this.settings.eco) return this.ecoRecruit(r, want);
     const u = this.recGold(n),
       amt = Math.min(RECRUIT.opts.includes(want) ? want : this.recruitN(r), Math.floor(n.gold / u + 1e-9)); // sem limite de tropas por setor ao recrutar
     if (amt < 1) return false;
@@ -1003,6 +1006,7 @@ export class Game {
     if (!n || !n.alive || (this.settings.botsOnly && this.champ && nat !== this.champ)) return 0;
     const rs = this.manyRegs(nat, ids).filter((r) => !r.rebel);
     if (!rs.length) return 0;
+    if (this.settings.eco) return rs.reduce((a, r) => a + (this.ecoRecruit(r, want) ? 1 : 0), 0);
     const u = this.recGold(n),
       avail = Math.floor(n.gold / u + 1e-9),
       wants = rs.map((r) => (RECRUIT.opts.includes(want) ? want : this.recruitN(r))),
@@ -1161,6 +1165,7 @@ export class Game {
     if (had) this.emit([ms.nat, ms.def], {t: 'lg', x: '💥 Míssil de ' + this.nations[ms.nat].name + ' destruiu as construções de ' + this.nations[ms.def].name});
   }
   build(r, type) {
+    if (this.settings.eco) return this.ecoBuild(r, type, {...COST, ...ECO_COST});
     const n = this.nations[r.nat];
     if (
       r.rebel ||
@@ -2086,6 +2091,7 @@ export class Game {
     }
     const mul = this.incMul();
     this.popClock();
+    if (this.settings.eco) this.ecoStep(dt);
     for (const r of this.regions) {
       if (this.nations[r.nat].neutral) {
         // terra sem dono: sem tropas nem produção; só a população segue o clima
@@ -2449,6 +2455,7 @@ export class Game {
             ]
           : 0,
       ),
+      eco: this.settings.eco ? this.ecoDump() : undefined,
       allyExp: [...this.allyExp],
       allyAt: [...this.allyAt],
       truces: [...this.truces],
@@ -2556,6 +2563,10 @@ export class Game {
     this.ar = [];
     this.last.fill(-9);
     this.encDirty = true;
+    if (this.settings.eco) {
+      if (d.eco) this.ecoLoad(d.eco);
+      else this.ecoInit();
+    }
     this.refreshAI();
     this.shares();
   }
@@ -2565,3 +2576,4 @@ export class Game {
     return o;
   }
 }
+Object.assign(Game.prototype, ecoMethods);
