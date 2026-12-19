@@ -42,6 +42,49 @@ for (const f of j.features) {
       }
   }
 }
+// florestas temperadas e subtropicais úmidas (aproximação por regiões reais; não há fonte aberta pequena de cobertura vegetal):
+// só planície vira floresta, com ruído para não formar blocos chapados
+const FOREST = [
+  [-95, -66, 30, 50], // leste da América do Norte
+  [-130, -120, 40, 56], // noroeste do Pacífico
+  [-5, 42, 42, 62], // Europa
+  [100, 135, 24, 48], // leste da Ásia
+  [-52, -40, -30, -18], // Mata Atlântica
+  [-75, -60, -45, -35], // sul do Chile e Argentina
+  [140, 153, -40, -26], // leste da Austrália
+  [165, 178, -47, -35], // Nova Zelândia
+  [28, 36, -34, -22], // leste da África do Sul
+];
+const hsh = (x, y) => {
+  let h = (x * 374761393 + y * 668265263) | 0;
+  h = ((h ^ (h >>> 13)) * 1274126177) | 0;
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};
+const sm = (x, y) => {
+  const fx = Math.floor(x),
+    fy = Math.floor(y),
+    tx = x - fx,
+    ty = y - fy;
+  const a0 = hsh(fx, fy),
+    b0 = hsh(fx + 1, fy),
+    c0 = hsh(fx, fy + 1),
+    d0 = hsh(fx + 1, fy + 1);
+  return a0 + (b0 - a0) * tx + (c0 - a0) * ty + (a0 - b0 - c0 + d0) * tx * ty;
+};
+let nf = 0;
+for (let cy = 0; cy < H; cy++)
+  for (let cx = 0; cx < W; cx++) {
+    const i = cy * W + cx;
+    if (G[i] !== 0) continue;
+    const lo = cx * 0.5 - 180 + 0.25,
+      la = 84 - cy * 0.5 - 0.25;
+    if (!FOREST.some(([x0, x1, y0, y1]) => lo >= x0 && lo <= x1 && la >= y0 && la <= y1)) continue;
+    if (sm(cx / 5, cy / 5) * 0.7 + sm(cx / 2, cy / 2) * 0.3 > 0.42) {
+      G[i] = 1;
+      nf++;
+    }
+  }
+console.log('novas células de floresta', nf);
 const out = [];
 for (let p = 0; p < G.length;) {
   let n = 1;
