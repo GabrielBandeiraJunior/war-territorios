@@ -1,5 +1,6 @@
 import {climate, tempAt, foodK, depOf} from './climate.js';
 import {$, cv} from './dom.js';
+import {initA11y} from './a11y.js';
 import {makeWaterLayer} from './waterlayer.js';
 import {sectorEco, hudEco, ecoModal, WX_ICON} from './ecoui.js';
 import {BUILD, VER} from './build.js';
@@ -4347,11 +4348,22 @@ function toggleEcoModal() {
   m = document.createElement('div');
   m.id = 'ecomodal';
   m.className = 'panel';
+  m.setAttribute('role', 'dialog');
+  m.setAttribute('aria-label', 'Economia do país');
   m.style.cssText =
     'position:fixed;left:50%;top:80px;transform:translateX(-50%);width:min(620px,94vw);max-height:70vh;z-index:30;display:flex;flex-direction:column;padding:12px 14px';
   m.innerHTML = '<button class="alt" style="position:absolute;right:8px;top:8px" aria-label="Fechar">✕</button><div class="ecob" style="overflow:auto"></div>';
-  m.querySelector('button').onclick = () => m.remove();
+  const close = () => {
+    m.remove();
+    document.removeEventListener('keydown', esc);
+    const b = $('#ecobtn');
+    if (b) b.focus();
+  };
+  const esc = (e) => e.key === 'Escape' && close();
+  m.querySelector('button').onclick = close;
+  document.addEventListener('keydown', esc);
   document.body.appendChild(m);
+  m.querySelector('button').focus();
   refreshEcoModal();
 }
 const ecoOn = () => !!(cfg && cfg.eco);
@@ -7078,8 +7090,13 @@ cv.addEventListener(
 addEventListener('resize', () => {
   resize();
 });
+// quem navega com Tab usa Enter/Espaço para apertar o botão em foco; os atalhos do jogo só valem para quem usa o mouse
+let kbNav = false;
+addEventListener('keydown', (e) => e.key === 'Tab' && (kbNav = true), true);
+addEventListener('pointerdown', () => (kbNav = false), true);
 addEventListener('keydown', (e) => {
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (kbNav && (e.key === 'Enter' || e.key === ' ') && ['BUTTON', 'A'].includes(e.target.tagName)) return;
   const k = e.key.toLowerCase(),
     play = phase === 'play';
   if (k === ' ') {
@@ -7785,3 +7802,5 @@ export {
   warpY,
   zoomAt,
 };
+
+initA11y();

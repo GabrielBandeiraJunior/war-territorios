@@ -847,6 +847,11 @@ body.playing.art #bbar #bbuild select{width:auto}
 }
 @media (pointer:coarse){#bfull{display:none!important}}
 #vmodes .eco-only{display:none}body.eco #vmodes .eco-only{display:flex}body.eco.playing #vmodes{top:10px!important;right:140px!important;left:auto!important;gap:3px!important}body.eco.playing #vmodes button{font-size:0!important;gap:0!important;padding:8px 9px!important}body.eco.playing #vmodes button svg,body.eco.playing #vmodes button .li{width:18px;height:18px}
+/* acessibilidade: foco visível no teclado, alvos mínimos de toque e menos movimento para quem pede */
+:focus-visible{outline:2px solid #ffd84a!important;outline-offset:2px}
+button,select{min-height:24px}
+@media (pointer:coarse){#rank button,#ntf button,#sellist button{min-height:32px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
