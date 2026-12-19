@@ -17,3 +17,4 @@ public/index.html
 public/terrain.js
 scripts/bake-*.mjs
 public/cities.js
+public/waters.js

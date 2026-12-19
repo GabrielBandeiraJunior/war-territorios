@@ -761,7 +761,15 @@ export class Game {
     const air = rk === 'air',
       sp = rk === 'sea' ? seaPath(R, a, b) : null,
       dd = sp ? sp.len : Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy); // mar: o trajeto é a rota real pela água
-    const m = {id: this.mid++, from: a.id, to: b.id, n, nat: a.nat, t: 0, dur: Math.max(0.5, air ? dd / PARA.spd : dd / ((sp ? 9 : 14) * TER[b.ter].mv))};
+    const m = {
+      id: this.mid++,
+      from: a.id,
+      to: b.id,
+      n,
+      nat: a.nat,
+      t: 0,
+      dur: Math.max(0.5, air ? dd / PARA.spd : dd / ((sp ? 9 : 14) * TER[b.ter].mv * (this.settings.eco && !air ? this.ecoMove(b) : 1))),
+    };
     if (air) m.k = 'p';
     this.marches.push(m);
     this.mk.push([m.id, m.from, m.to, m.n, m.nat, +m.dur.toFixed(2), air ? 'p' : 0]);

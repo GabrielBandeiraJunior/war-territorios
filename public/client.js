@@ -1,3 +1,5 @@
+import {climate, tempAt, foodK, depOf} from './climate.js';
+import {LAKES, RIVERS} from './waters.js';
 import {BUILD, VER} from './build.js';
 import {SINFO, getSRV, getHostBase, initHost} from './host.js';
 import {showNews as showNewsImpl} from './news.js';
@@ -3466,8 +3468,8 @@ function stepFx2(dt) {
 /* ---------- tipos de mapa (visões): normal, terrenos, construções, tropas ---------- */
 let viewMode = 'normal',
   prevTheme = null;
-const VMS = ['normal', 'terrain', 'build', 'troops', 'war', 'dip', 'popgr', 'pop'],
-  VIC = {normal: '🗺', terrain: '⛰', build: '🏗', troops: '📈', war: '⚔', dip: '🤝', popgr: '🌱', pop: '👥'},
+const VMS = ['normal', 'terrain', 'build', 'troops', 'war', 'dip', 'popgr', 'pop', 'clim', 'rec'],
+  VIC = {normal: '🗺', terrain: '⛰', build: '🏗', troops: '📈', war: '⚔', dip: '🤝', popgr: '🌱', pop: '👥', clim: '🌡', rec: '⛏'},
   VNM = {
     normal: 'Mapa normal',
     terrain: 'Terrenos',
@@ -3477,6 +3479,8 @@ const VMS = ['normal', 'terrain', 'build', 'troops', 'war', 'dip', 'popgr', 'pop
     dip: 'Diplomático: alianças',
     popgr: 'Crescimento populacional',
     pop: 'População atual',
+    clim: 'Clima e temperatura',
+    rec: 'Recursos e alimentos',
   };
 const BLD = [
   ['fab', '🏭', 'Fábrica'],
@@ -3515,6 +3519,10 @@ function legendHtml() {
     return '<span class="tlh"><b>⚔ Guerra:</b> setas = tropas em marcha, na cor da nação (o número é o tamanho do exército; tracejada = por mar) · <b style="color:#ff6a5a">vermelho</b> = combate em andamento · só aparece o que você enxerga</span>';
   if (viewMode === 'troops')
     return '<span class="tlh" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span>perdendo</span><span class="grad"></span><span>crescendo</span><span class="muted">· tropas por segundo em cada setor</span></span>';
+  if (viewMode === 'clim')
+    return '<span class="tlh" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span>gelado</span><span class="grad" style="background:linear-gradient(90deg,#6aa8ff,#9be0c4,#ffe27a,#ff6a3a)"></span><span>muito quente</span> <small>temperatura agora, pela estação e pela região</small></span>';
+  if (viewMode === 'rec')
+    return '<span class="tlh"><b>Verde</b> = terra boa para comida · <b>cinza</b> = ferro · <b>preto</b> = carvão · <b>azul</b> = ambos · ⛏/🌾 = mina/fazenda</span>';
   if (viewMode === 'popgr')
     return '<span class="tlh" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span>população caindo</span><span class="grad"></span><span>crescendo mais</span><span class="muted">· % ao minuto: as estações, o clima, eventos e a guerra mudam o ritmo. Cor forte = melhor lugar para recrutar mais tropas.</span></span>';
   if (viewMode === 'pop')
@@ -3665,6 +3673,29 @@ function viewFill(r, st) {
     const a = Math.min(0.7, (Math.abs(g) / st.sc) * 0.7);
     if (a < 0.05) return 'rgba(150,160,175,.12)';
     return g > 0 ? `rgba(40,220,110,${a})` : `rgba(255,70,60,${a})`;
+  }
+  if (viewMode === 'clim') {
+    const t = tempAt(climOfR(r), ECOS ? ECOS.sea : 0),
+      u = Math.max(0, Math.min(1, (t + 25) / 65));
+    const stops = [
+        [106, 168, 255],
+        [155, 224, 196],
+        [255, 226, 122],
+        [255, 106, 58],
+      ],
+      x = u * 3,
+      i = Math.min(2, Math.floor(x)),
+      f = x - i,
+      cc = stops[i].map((v, k) => Math.round(v + (stops[i + 1][k] - v) * f));
+    return `rgba(${cc.join(',')},.62)`;
+  }
+  if (viewMode === 'rec') {
+    const d = depOf(r),
+      fk = foodK(climOfR(r), ECOS ? ECOS.sea : 0);
+    if (d.iron && d.coal) return 'rgba(90,150,255,.7)';
+    if (d.iron) return 'rgba(190,195,205,.7)';
+    if (d.coal) return 'rgba(30,30,34,.75)';
+    return `rgba(60,200,90,${0.12 + 0.55 * Math.min(1, fk)})`;
   }
   const a = 0.12 + 0.68 * Math.pow(Math.min(1, r.pop / st.max), 0.5); // população absoluta: mais gente = cor mais forte
   return `rgba(255,150,30,${a})`;
@@ -3880,7 +3911,7 @@ function drawWorld(now) {
       if (f) hl(r, f);
     }
   }
-  if ((viewMode === 'dip' || viewMode === 'popgr' || viewMode === 'pop') && (phase === 'play' || phase === 'over')) {
+  if ((viewMode === 'dip' || viewMode === 'popgr' || viewMode === 'pop' || viewMode === 'clim' || viewMode === 'rec') && (phase === 'play' || phase === 'over')) {
     const st = viewMode === 'dip' ? dipGroups() : viewMode === 'pop' ? {max: popMax()} : {sc: popgrScale()};
     for (const r of regions) {
       if (!visible(r) || r.armies < 0) continue;
@@ -3888,6 +3919,8 @@ function drawWorld(now) {
       if (fc) hl(r, fc);
     }
   }
+  // rios e lagos reais (camada só visual; as divisas dos setores não mudam)
+  if (phase === 'play' || phase === 'over' || phase === 'select') drawWaters();
   // textos / marcadores em tela
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.textAlign = 'center';
@@ -5141,7 +5174,33 @@ const sendTroops = (a, b, p) => {
 const sendMany = (t, ids, extra) => {
   for (let i = 0; i < ids.length; i += 150) send({t, rs: ids.slice(i, i + 150), ...extra});
 };
+let _wp = null;
+function drawWaters() {
+  if (!_wp) {
+    const L = new Path2D(),
+      R = new Path2D();
+    for (const a of LAKES) {
+      L.moveTo(a[0] / 4, a[1] / 4);
+      for (let i = 2; i < a.length; i += 2) L.lineTo(a[i] / 4, a[i + 1] / 4);
+      L.closePath();
+    }
+    for (const a of RIVERS) {
+      R.moveTo(a[0] / 4, a[1] / 4);
+      for (let i = 2; i < a.length; i += 2) R.lineTo(a[i] / 4, a[i + 1] / 4);
+    }
+    _wp = {L, R};
+  }
+  ctx.save();
+  ctx.fillStyle = 'rgba(70,140,225,.7)';
+  ctx.strokeStyle = 'rgba(100,170,240,.85)';
+  ctx.lineWidth = Math.max(0.18, 0.9 / cam.k);
+  ctx.lineJoin = 'round';
+  ctx.fill(_wp.L);
+  ctx.stroke(_wp.R);
+  ctx.restore();
+}
 let ECOS = null;
+const climOfR = (r) => r._cl || (r._cl = climate(r));
 const fmtQ = (s) => (s >= 60 ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : s + 's');
 function ecoPanel(r, mine) {
   if (!ecoOn() || !mine || r.eres === undefined) return '';

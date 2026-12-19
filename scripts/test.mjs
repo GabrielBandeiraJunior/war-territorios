@@ -843,6 +843,10 @@ if (!QUICK)
     'eco: fazenda entra na fila e pode ser cancelada com reembolso',
     g.build(r, 'farm') && r.q.some((x) => x.b === 'farm') && g.ecoCancel(pn.id, r, r.q.length - 1) && pn.gold > before - 60,
   );
+  const rv = [...g.regions].filter((x) => g.isRiver(x)).length;
+  t('eco: rios principais marcam setores (sem mudar a divisão)', rv > 20 && rv < g.regions.length * 0.6, rv);
+  const sec = g.regions.find((x) => g.isRiver(x) && !x.rail && x.nat === pn.id);
+  t('eco: clima/rio só deixa a marcha mais lenta (nunca zero)', !sec || (g.ecoMove(sec) > 0.3 && g.ecoMove(sec) <= 1));
   const snap = g.dump();
   const h = mk({bots: false, eco: true, seed: 5});
   h.load(JSON.parse(JSON.stringify(snap)));

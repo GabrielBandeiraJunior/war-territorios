@@ -1,7 +1,8 @@
 // Economia avançada (opção de sala "eco"): reserva militar por setor, civis, ocupação/integração, recursos (alimentos, ferro, carvão, madeira),
 // fazendas e minas, filas de recrutamento/construção e clima por setor. Os métodos entram na classe Game (mixin, ver game.js).
 // Tudo roda dentro de stepEcon (a cada 0,5 s) e só toca nos setores/nações; nada é recalculado por pixel nem por quadro.
-import {climate, foodK, moveK, tempAt} from '../public/climate.js';
+import {climate, foodK, moveK, tempAt, depOf, riverSectors} from '../public/climate.js';
+import {W, H} from '../public/world.js';
 import {wdx} from '../public/world.js';
 
 export const ECO = {
@@ -32,73 +33,6 @@ export const ECO = {
   wx: {every: [45, 90], dur: 100},
 };
 export const ECO_COST = {farm: 60, mine: 90};
-// bacias reais de ferro (i) e carvão (c): [lat, lon, raio em graus]. Estimativa por região, não por jazida.
-const DEP = [
-  ['i', 49, 6, 2.2],
-  ['i', 67.8, 20.2, 2],
-  ['i', 47.9, 33.4, 2],
-  ['i', 55, 60, 3],
-  ['i', 47.5, -92.7, 2.5],
-  ['i', -20, -44, 3],
-  ['i', -22.5, 118, 3.5],
-  ['i', 41, 123, 2.5],
-  ['i', 23.5, 86, 3],
-  ['i', -27.7, 23, 2.5],
-  ['i', 60, 15, 2.5],
-  ['i', 43.3, -3, 1.5],
-  ['i', 53, -67, 3],
-  ['i', 7.5, -63, 3],
-  ['i', 40.5, -78, 2.5],
-  ['i', 54, 59, 2],
-  ['i', 35, 135, 3],
-  ['i', -27, -70, 2.5],
-  ['i', 30, 108, 3],
-  ['i', 58, -100, 2],
-  ['c', 51.4, 7, 2],
-  ['c', 50.2, 19, 2],
-  ['c', 48, 38, 2.5],
-  ['c', 54, 87, 3],
-  ['c', 38, -81, 3],
-  ['c', 51.7, -3.4, 1.5],
-  ['c', 55, -1.6, 1.8],
-  ['c', 53.5, -1.4, 1.5],
-  ['c', -23, 148, 3.5],
-  ['c', -32.9, 150.5, 2],
-  ['c', 37.5, 112.5, 3.5],
-  ['c', 39, 118, 2.5],
-  ['c', 23.5, 86, 3],
-  ['c', -26, 29, 2.5],
-  ['c', 49.8, 73, 3],
-  ['c', 50.4, 3.5, 2],
-  ['c', 50.9, 13, 2],
-  ['c', 41.9, 124, 2.5],
-  ['c', 33.5, 130.7, 2],
-  ['c', -1, 116, 3.5],
-  ['c', 53, -117, 3],
-  ['c', 11, -72.5, 2.5],
-  ['c', 40.5, -108, 3.5],
-  ['c', 38.5, 112, 3],
-  ['c', 43, 90, 3],
-  ['c', 63, 62, 3],
-  ['c', 70, 120, 4],
-  ['c', 46, 30, 1.5],
-];
-const lat = (r) => 84 - r.cy * 0.5,
-  lon = (r) => r.cx * 0.5 - 180;
-export function depOf(r) {
-  if (r.dep) return r.dep;
-  const la = lat(r),
-    lo = lon(r),
-    d = {iron: 0, coal: 0};
-  for (const [k, a, b, rad] of DEP) {
-    const dl = Math.abs(((lo - b + 540) % 360) - 180); // diferença de longitude com volta ao mundo
-    if (Math.hypot(la - a, dl * Math.cos((la * Math.PI) / 180)) <= rad) {
-      const key = k === 'i' ? 'iron' : 'coal';
-      d[key] = Math.min(2, d[key] + 1);
-    }
-  }
-  return (r.dep = d);
-}
 export const climOf = (r) => r.clim || (r.clim = climate(r));
 const RK = ['iron', 'coal', 'wood'];
 
@@ -150,7 +84,11 @@ export const ecoMethods = {
     let k = moveK(c, this.popSea);
     const w = this.wxOf(b);
     if (w && w.k === 'frio') k *= 0.85;
+    if (!b.rail && this.isRiver(b)) k *= 0.85; // rio principal a atravessar: ferrovia (ponte) anula
     return k;
+  },
+  isRiver(r) {
+    return riverSectors(this.regions.wg.reg, W, H).has(r.id);
   },
   wxOf(r) {
     if (!this.wx || !this.wx.length) return null;
@@ -199,7 +137,7 @@ export const ecoMethods = {
         w = this.wxOf(r);
       if (r.occ > 0) r.integ = false;
       else if (!r.integ && r.home !== r.nat && !(r.rev >= 0.3) && !r.rebel) r.integ = true; // tempo de controle + estabilidade
-      let fk = foodK(c, sea);
+      let fk = foodK(c, sea) * (this.isRiver(r) ? 1.1 : 1);
       if (w) fk *= w.k === 'seca' ? 0.35 : 0.6;
       if (ev && this.evHas(ev, r)) fk *= ev.k === 'drought' ? 0.4 : ev.k === 'winter' ? 0.6 : 1;
       const oc = this.ecoOcc(r) ? 0.5 : 1;
