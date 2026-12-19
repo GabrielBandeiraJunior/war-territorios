@@ -26,9 +26,9 @@ Detalhes no `LEIA-ME.txt`. Prefere sem instalar? Baixe o [.zip portátil](https:
 
 Deploy (no PC do Gabriel):
 1. Instale Node 20+
-2. `npm install`
-3. `npx wrangler login`
-4. `npx wrangler deploy`
+2. `npx wrangler login` (uma vez)
+3. Dê dois cliques em **`deploy.bat`**: instala as dependências e publica na Cloudflare com a versão da última tag do git (ex.: `v1.28.1`).
+   Para lançar uma versão nova (commit + tag + .exe), use `npm run ship -- "mensagem" --release` (ver `VERSIONING.md`).
 
 O link `https://war-territorios.<sua-conta>.workers.dev` já serve o jogo e o multiplayer.
 Teste local: `npx wrangler dev`
@@ -54,6 +54,10 @@ Frentes de batalha pulsantes, trens/navios/rotas de pacto animados, cicatrizes e
 
 ### Tipos de mapa (tecla M)
 Normal, Terrenos (com legenda), Construções (ícones das construções e contagem na legenda) e Tropas (calor verde/vermelho + ▲/▼ tropas por segundo em cada setor). Também há o botão 🗺 nas ferramentas e a barra no topo (telas largas).
+
+## Opções da sala (desligadas por padrão, em "Opções avançadas")
+- **Recompensa por continente** (`settings.cont`): dominar um continente inteiro rende bônus; painel e foco no continente; bots disputam.
+- **Eventos mundiais** (`settings.ev`): inverno, seca (−30% de ouro e tropas), crise econômica, petróleo e corrida armamentista, sorteados a cada poucos minutos com aviso prévio. Motor em `src/game.js`, dados em `public/events.js`, tela em `public/evui.js`. Detalhes em `PLANO-EVENTOS.md`.
 
 ## Revoltas em setores
 Setor conquistado tem afinidade com o conquistador: **natal** (nunca revolta), **vizinho** (risco médio) ou **distante/desembarque** (risco alto). O descontentamento sobe com o tempo (⚠ aos 50%, ❗ aos 80%, 🔥 revolta aos 100%) e é reduzido por: guarnição (≥ metade/cheia da capacidade), fortaleza, aliança/trégua com a nação de origem, capital próxima, botão ☮ Pacificar (ouro, calma por 90 s) e assimilação com o tempo (30 min). Setor rebelde: sem ouro, sem recrutar/construir, defendido por rebeldes; retome atacando com tropas vizinhas. Após 5 min vira nação independente (usa vaga de nação eliminada, com cor/bandeira/bot próprios) ou se une a uma nação nascida vizinha. Desligar: `settings.revolts=false`; não ocorre no modo "só bots".

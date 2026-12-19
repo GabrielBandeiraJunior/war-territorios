@@ -1,5 +1,5 @@
 // Testes automáticos do servidor/jogo: npm test
-import {Game, COST, MISS, AIR, RECRUIT, OCC, TECH, PACT, DAMG, CONT} from '../src/game.js';
+import {Game, COST, MISS, AIR, RECRUIT, OCC, TECH, PACT, DAMG, CONT, EXT} from '../src/game.js';
 import {genWorld, wdx, TER, linkOk, seaPath} from '../public/world.js';
 // --quick: pula as simulações longas de bots (o resto roda igual); as longas usam sorteio com semente fixa (resultado repetível)
 const QUICK = process.argv.includes('--quick'),
@@ -571,6 +571,55 @@ if (!QUICK)
     const d2 = g2.marches[g2.marches.length - 1]?.dur;
     t('terreno: marcha para montanha é mais lenta', d1 !== undefined && d2 !== undefined && d2 > d1 * 1.4);
   }
+  // recompensa de extinção
+  {
+    const setup = () => {
+        const g = mk({bots: false, ext: true}),
+          [V, A, B, C] = g.nations.filter((n) => n && n.secs.length >= 5);
+        const take = (n, r) => g.conquer({nat: n.id, n: 5}, r),
+          kill = (n) => [...n.secs].forEach((r) => g.setOwner(r, C.id)), // entrega sem combate (como troca ou revolta)
+          zero = () => [A, B, C].forEach((n) => (n.gold = 0));
+        return {g, V, A, B, C, take, kill, zero, s: [...V.secs]};
+      },
+      one = setup();
+    {
+      const {g, V, A, B, C, take, kill, zero, s} = one;
+      take(A, s[0]);
+      take(V, s[0]);
+      take(B, s[0]);
+      take(A, s[1]);
+      take(A, s[2]);
+      zero();
+      kill(V);
+      t('extinção: paga por setor tomado em combate, a quem o tomou por último', !V.alive && A.gold === 2 * EXT.per && B.gold === EXT.per);
+      t('extinção: setor entregue sem combate não conta', C.gold === 0);
+      g.setOwner(s[3], V.id);
+      V.alive = true;
+      zero();
+      kill(V);
+      t('extinção: nação que renasce recomeça a contagem do zero', A.gold === 0 && B.gold === 0);
+    }
+    {
+      const {g, V, A, B, take, kill, zero, s} = setup();
+      take(A, s[0]);
+      take(B, s[1]);
+      kill(A);
+      zero();
+      kill(V);
+      t('extinção: quem é extinto antes perde a parte', A.gold === 0 && B.gold === EXT.per);
+    }
+    {
+      const {V, A, take, s, g} = setup();
+      take(A, s[0]);
+      const g2 = mk({bots: false, ext: true});
+      g2.load(JSON.parse(JSON.stringify(g.dump())));
+      g2.nations[A.id].gold = 0;
+      [...g2.nations[V.id].secs].forEach((r) => g2.setOwner(r, g2.nations.find((n) => n && n.alive && n.id !== V.id && n.id !== A.id).id));
+      t('extinção: contagem sobrevive a salvar e carregar', g2.nations[A.id].gold === EXT.per);
+    }
+    const off = mk({bots: false});
+    t('extinção: desligada não muda nada', off.ex === null && off.dump().ex === undefined);
+  }
   // recompensa por continente
   {
     const g = mk({bots: false, wl: 3, cont: true}),
@@ -714,7 +763,7 @@ if (!QUICK)
   g.evForce('drought');
   const dry = g.regions[g.evs.e.ids[0]],
     wet = g.regions.find((x) => !g.evs.e.ids.includes(x.id));
-  t('seca: ouro e tropas -30% só na região', near(g.evMul(dry, 'gold'), 0.7) && near(g.evMul(dry, 'army'), 0.7) && g.evMul(wet, 'gold') === 1);
+  t('seca: ouro e tropas -15% só na região', near(g.evMul(dry, 'gold'), 0.85) && near(g.evMul(dry, 'army'), 0.85) && g.evMul(wet, 'gold') === 1);
   g.evs.e = null;
   force('crisis');
   t('crise: ouro -30% no mundo', near(g.income(n), base.inc * 0.7) && g.evMul(r, 'army') === 1);

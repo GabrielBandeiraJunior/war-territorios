@@ -10,6 +10,8 @@ export const DIFF = {
 export const COST = {rail: 40, fort: 90, port: 70, silo: 120, aa: 100, radar: 80, air: 110, fab: 130, uni: 150};
 export const SIEGE = {mul: 0.5, drain: 0.003, min: 2, every: 2}; // cerco: setor sem porto rodeado só por setores de nações em guerra com ele rende 50% e perde 0,3%/s das tropas (mínimo 2)
 export const ENC = {mul: 0.6, max: 2}; // enclaves: setor conquistado fora do bloco da capital rende 60%; bots limitam-se a 2 enclaves
+// recompensa de extinção (opção da sala): quando uma nação é extinta, cada nação ganha ouro por setor que tomou dela em combate
+export const EXT = {per: 15};
 export const OCC = {t: 240, mul: 0.35, loot: 40, takeGold: 0.1}; // ocupação: saque ao conquistar; setor ocupado rende só 35% e volta ao normal em 4 min
 export const FAB = {max: 3, recruit: 0.15, weapon: 0.12}; // fábricas estatais (até 3 contam): -15% no custo de recrutar e -12% no de mísseis/aviões cada
 export const UNI = {rp: 0.6, max: 4}; // universidades: pontos de pesquisa por segundo (até 4 contam)
@@ -55,7 +57,6 @@ export const POP = {
   min: -0.08,
   max: 0.05,
 };
-export const HIST_ALLY_TIME = 1800; // alianças históricas (opção da sala) duram 30 min, depois expiram como qualquer aliança
 export const PACT = {t: 360, bonus: 0.1, max: 3}; // PRESENTE (antigo acordo comercial; só com aliado ou cessar-fogo, sem aceitar): +10% de ouro para cada lado (até 3 acordos), dura 6 min
 export const AIR = {R: 55, spd: 40, cd: 12, cost: {b: 60, s: 25}, chance: 0.7, spyDur: 25, spyR: 14, kill: 0.4, maxKill: 25, max: 6}; // aeroporto lança bombardeiros (b) e aviões espiões (s)
 export const PARA = {R: AIR.R, spd: 30, aa: 0.35, max: 0.9}; // paraquedistas: saem de um aeroporto até um setor INTERIOR inimigo (alcance R); antiaéreo na região abate aa+nível das tropas (máx. 90%)
@@ -87,7 +88,7 @@ export class Game {
     const w = genWorld(seed, (settings && settings.wl) || 1, (settings && settings.sc) || '');
     this.ban = scBan(settings && settings.sc);
     this.w = w;
-    if (settings && settings.hal && w.blocs && w.blocs.length) {
+    if (settings && settings.hb && w.blocs && w.blocs.length) {
       // alianças históricas somam a terra do bloco inteiro: a meta sobe para acima do maior bloco (senão alguém venceria no 1º segundo)
       const mx = Math.max(...w.blocs.map((b) => b.ids.reduce((s, i) => s + w.nations[i].cells, 0) / w.totalLand));
       if (settings.goal0 === undefined) settings.goal0 = settings.goal;
@@ -271,6 +272,7 @@ export class Game {
     this.emb.clear();
     this.aidCd.clear();
     this.initStats();
+    this.ex = this.settings.ext ? new Map() : null; // vítima -> (setor -> quem o tomou dela por último)
     this.pacts.clear();
     this.revInit();
     this.evInit();
@@ -305,20 +307,22 @@ export class Game {
       }
     this.popClock();
     for (const r of this.regions) r.pgS = r.pg = this.popRate(r); // taxa inicial de crescimento (o cliente a recebe no 1º snapshot)
-    this.histAlly();
+    this.histAllies();
     this.contStart();
     this.refreshAI();
     this.shares();
   }
-  // alianças históricas (opção da sala): os membros de cada bloco do cenário começam aliados entre si
-  histAlly() {
-    if (!this.settings.hal || !this.w.blocs) return;
+  // alianças da época (cenários, opção hb): valem desde o início e não expiram
+  histAllies() {
+    if (!this.settings.hb || !this.w.blocs) return;
     for (const b of this.w.blocs)
       for (let i = 0; i < b.ids.length; i++)
         for (let j = i + 1; j < b.ids.length; j++) {
           const a = b.ids[i],
             c = b.ids[j];
-          if (this.nations[a].alive && this.nations[c].alive && !this.allied(a, c)) this.ally(a, c, HIST_ALLY_TIME);
+          this.nations[a].allies.add(c);
+          this.nations[c].allies.add(a);
+          this.allyExp.set(this.allyKey(a, c), 1e7);
         }
   }
   // ---------- recompensa por continente ----------
@@ -486,6 +490,7 @@ export class Game {
       this.gone.add(old.id);
       for (const a of [...old.allies]) this.breakAlly(old.id, a, true);
       this.emit(null, {t: 'lg', x: `${old.name} foi eliminada`});
+      this.extPay(old);
       if (old.human) {
         const h = old.human;
         old.human = 0;
@@ -493,6 +498,22 @@ export class Game {
       }
       old.ai = false;
       old.bot = false;
+    }
+  }
+  // paga a extinção e esquece a nação: se o lugar dela for reaproveitado (independência), tudo recomeça do zero
+  extPay(old) {
+    if (!this.ex) return;
+    const took = new Map();
+    for (const nat of this.ex.get(old.id)?.values() || []) took.set(nat, (took.get(nat) || 0) + 1);
+    this.ex.delete(old.id);
+    for (const m of this.ex.values()) for (const [id, nat] of m) if (nat === old.id) m.delete(id); // quem é extinto perde a parte que tinha
+    for (const [nat, k] of took) {
+      const n = this.nations[nat];
+      if (!n.alive) continue;
+      const v = EXT.per * k;
+      n.gold += v;
+      this.st[nat].gold += v;
+      this.emit([nat], {t: 'lg', x: `💰 Extinção de ${old.name}: +${v} de ouro (${k} ${k > 1 ? 'setores tomados' : 'setor tomado'})`});
     }
   }
   railConnected(a, b) {
@@ -834,6 +855,11 @@ export class Game {
     const loot = free ? 0 : Math.round(OCC.loot * Math.min(1.6, 0.4 + r.pf * 0.6) * sizeF(r)),
       take = Math.min(150, Math.floor(P0.gold * OCC.takeGold));
     P0.gold -= take;
+    if (this.ex) {
+      // antes de setOwner: o último setor também conta na extinção
+      if (!this.ex.has(prev)) this.ex.set(prev, new Map());
+      this.ex.get(prev).set(r.id, att);
+    }
     this.setOwner(r, att);
     r.aff = aff;
     r.rev = 0;
@@ -2427,6 +2453,7 @@ export class Game {
       marches: this.marches.map((m) => ({...m})),
       battles: this.battles.map((b) => ({...b})),
       st: this.st,
+      ex: this.ex ? [...this.ex].map(([v, m]) => [v, [...m]]) : undefined,
       ct: this.ct ? {ct: this.ct, tr: this.regions.filter((r) => r.trT !== undefined).map((r) => [r.id, r.trT])} : undefined,
     };
   }
@@ -2512,6 +2539,7 @@ export class Game {
     this.marches = d.marches;
     this.battles = d.battles;
     this.st = d.st;
+    this.ex = this.settings.ext ? new Map((d.ex || []).map(([v, m]) => [v, new Map(m)])) : null;
     this.contStart();
     if (this.ct && d.ct) {
       d.ct.ct.forEach((c, k) => this.ct[k] && Object.assign(this.ct[k], c));

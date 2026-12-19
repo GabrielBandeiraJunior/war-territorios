@@ -1,6 +1,6 @@
 # Plano: eventos mundiais
 
-Branch: `eventos-mundiais`. Implementado nesta branch (fases 1 a 3); falta a fase 4.
+Status: fases 1 a 3 **na `main`** (PR #3, lançado na v1.28.x como opção da sala). Falta a fase 4 (calibrar com partidas reais).
 Os números são pontos de partida e precisam ser calibrados com simulações e partidas reais.
 
 ## Princípios
@@ -25,7 +25,7 @@ Este plano **não depende de nenhum outro**: não usa a divisão por continentes
 | Evento | Efeito | Onde |
 |---|---|---|
 | ❄ Inverno rigoroso | produção de tropas -25% | setores de latitude alta de um hemisfério |
-| ☀ Seca | ouro e tropas -30% | uma região sorteada do mapa (setores próximos de um ponto) |
+| ☀ Seca | ouro e tropas -15% | uma região sorteada do mapa (setores próximos de um ponto) |
 | 📉 Crise econômica | ouro -30% | mundo todo |
 | 🛢 Descoberta de petróleo | setor rende muito ouro extra | 3 a 5 setores sorteados, visíveis mesmo com névoa |
 | 🏭 Corrida armamentista | recrutar custa 30% menos | mundo todo |

@@ -31,7 +31,7 @@ Sem `--release` o site é publicado mas **nenhuma versão do .exe** é criada e 
 ## Histórico
 
 - `v1.0.0` até `v1.0.55`: antes deste documento, toda release subia só o PATCH, mesmo com mudanças grandes (Antártica e mapa redondo, bandeiras reais, layouts, temas, mapa histórico etc. estão nessa faixa). Esses números **não são renumerados** (as releases já existem e o atualizador do .exe depende da ordem).
-- A partir de agora vale a tabela acima. Em geral o próximo número após `1.0.55` é `1.1.0` (recursos novos acumulados), via `--minor`.
+- Depois de `1.0.55` passou a valer a tabela acima (`1.1.0` em diante). Última versão lançada: **`v1.28.1`** (conferir com `git describe --tags --abbrev=0`).
 
 ## Regras para o Claude (e para quem mantém o projeto)
 

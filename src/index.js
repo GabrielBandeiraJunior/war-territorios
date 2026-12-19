@@ -177,9 +177,11 @@ export class Room extends DurableObject {
         sc: SCN[c.sc] ? String(c.sc) : '',
         style: 'pixels',
         fog: bo ? false : !!c.fog,
+        ext: !!c.ext,
         cont: !bo && !!c.cont,
+        hb: !!SCN[c.sc] && c.hb !== false, // alianças históricas do cenário (ligadas por padrão)
         ev: !!c.ev, // eventos mundiais (PLANO-EVENTOS.md), desligados por padrão
-        hal: !!c.hal && !!SCN[c.sc], // alianças históricas do cenário (os blocos começam aliados), desligadas por padrão
+
         botsOnly: bo,
         diff: ['easy', 'med', 'hard'].includes(c.diff) ? c.diff : 'med',
         wl: 3,

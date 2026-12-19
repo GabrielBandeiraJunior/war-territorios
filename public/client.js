@@ -1047,6 +1047,11 @@ const C_LAND = 0xff3c2816,
   C_WHITE = 0xfffbf7f4,
   C_COAST = 0xff180d05;
 function packColor(css) {
+  const hx = /^#([0-9a-f]{6})$/i.exec(css);
+  if (hx) {
+    const v = parseInt(hx[1], 16);
+    return (0xff000000 | ((v & 255) << 16) | (v & 0xff00) | (v >> 16)) >>> 0;
+  } // cor própria do jogador: usada como está
   const m = /hsl\((\d+),(\d+)%,(\d+)%\)/.exec(css);
   if (!m) return C_LAND;
   const atl = mapTheme === 'atlas'; // mapa histórico: cores dessaturadas, como tinta antiga
@@ -2908,7 +2913,7 @@ function flagCanvas(id) {
     s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
     return s / 4294967296;
   };
-  const m = n && /hsl\((\d+)/.exec(n.color),
+  const m = n && /hsl\((\d+)/.exec(n.color0 || n.color),
     hue = m ? +m[1] : R() * 360,
     A = n ? n.color : '#888',
     B = `hsl(${(hue + 150) % 360},62%,42%)`,
@@ -4195,6 +4200,7 @@ function drawWorld(now) {
           y0 = r.cy * k + cam.y;
         if (x0 < -mg || y0 < -mg || x0 > cw + mg || y0 > ch + mg) continue;
       } // fora da tela: nem calcula
+      let star = GOV.stars && r.cap && k >= 1.5 ? Math.max(10, Math.min(20, k * 1.7)) : 0; // tamanho da estrela da capital (0 = não desenha)
       if (GOV.flags && anch.has(r.id) && k >= 3.5 && nations[r.nat] && !nations[r.nat].neutral && viewMode !== 'dip') {
         const fi = capFlag(r.nat);
         if (fi && fi.complete && fi.naturalWidth) {
@@ -4219,13 +4225,18 @@ function drawWorld(now) {
             ctx.lineWidth = 1;
             ctx.strokeRect(x - fw / 2, y - fh * 0.5, fw, fh);
             ctx.restore();
+            if (star) {
+              // com bandeira, a estrela vai no canto dela (antes a bandeira tomava o lugar e a capital perdia a estrela no zoom)
+              ctx.drawImage(starImg(), x + fw / 2 - star * 0.7, y - fh * 0.5 - star * 0.7, star * 1.4, star * 1.4);
+              star = 0;
+            }
           }
         }
-      } else if (GOV.stars && r.cap && k >= 1.5) {
-        const sz = Math.max(10, Math.min(20, k * 1.7)),
-          x = r.cx * k + cam.x,
-          y = r.cy * k + cam.y - Math.min(14, k * Math.sqrt(r.cells.length) * 0.32) - sz * 0.45;
-        ctx.drawImage(starImg(), x - sz * 0.7, y - sz * 0.7, sz * 1.4, sz * 1.4);
+      }
+      if (star) {
+        const x = r.cx * k + cam.x,
+          y = r.cy * k + cam.y - Math.min(14, k * Math.sqrt(r.cells.length) * 0.32) - star * 0.45;
+        ctx.drawImage(starImg(), x - star * 0.7, y - star * 0.7, star * 1.4, star * 1.4);
       }
       if (r.armies < 0) continue;
       if (viewMode === 'build') {
@@ -5069,6 +5080,7 @@ const truces = new Map(),
   embs = new Map(),
   rn = (r) => r.name || 'setor ' + r.idx,
   peaceC = (a, b) => allied(a, b) || (truces.get(akey(a, b)) || 0) > gt;
+const HISTAL = 1e6; // aliança histórica do cenário: não expira (exp enorme)
 const allyExp = new Map(); // par "a,b" -> tempo de jogo em que a aliança expira
 const akey = (a, b) => (a < b ? a + ',' + b : b + ',' + a);
 
@@ -5266,7 +5278,7 @@ async function loadWorld(seed, cs, wl, sc) {
     const an = nations.findIndex((n) => n && n.name === 'Antártica');
     if (an > 0) nations[an].color = 'hsl(205,30%,80%)';
   } // Antártica: gelo neutro (só visual)
-  applyNatColors();
+  applyColOv();
   if (w.cs !== cs) console.warn('mundo diferente do servidor', w.cs, cs);
   await sleep(10);
   buildStatic();
@@ -5556,6 +5568,13 @@ function handle(m) {
       {
         const mg = /Saque em .*?\+(\d+) de ouro/.exec(m.x || '');
         if (mg) goldPop(+mg[1]);
+      }
+      {
+        const me = /^💰 Extinção de .*?\+(\d+) de ouro/u.exec(m.x || '');
+        if (me) {
+          goldPop(+me[1]);
+          toast(m.x, null, 'extincao');
+        }
       }
       log(m.x);
       if (m.x.startsWith('🪂') && m.x.includes('Antiaéreo')) sfx('flak');
@@ -6287,9 +6306,10 @@ function mvReset() {
   MV.to = null;
 }
 function updMv() {
-  const t = TOUCH && phase === 'play' && humanNat && !spectOnly;
+  const t = phase === 'play' && humanNat && !spectOnly; // Mover vale no celular e no PC (PC: classe pcmv, sem o resto do layout de celular)
   if (!t || (MV.on && (!MV.from || MV.from.nat !== humanNat))) mvReset();
-  document.body.classList.toggle('tmv', !!t);
+  document.body.classList.toggle('tmv', !!t && TOUCH);
+  document.body.classList.toggle('pcmv', !!t && !TOUCH);
   document.body.classList.toggle('tmvc', !!(t && MV.on && MV.to));
   const bar = $('#mvbar');
   if (!bar) return;
@@ -6299,10 +6319,19 @@ function updMv() {
   if (show) {
     $('#mvgo').style.display = MV.on ? 'none' : '';
     $('#mvx').style.display = MV.on ? '' : 'none';
-    $('#mvtxt').textContent = MV.on ? 'Toque no setor de destino (' + rn(MV.from) + ' →)' : rn(selReg);
+    $('#mvtxt').textContent = MV.on ? (TOUCH ? 'Toque' : 'Clique') + ' no setor de destino (' + rn(MV.from) + ' →) — arraste e dê zoom no mapa à vontade' : rn(selReg);
   }
 }
-setInterval(updMv, 200);
+let orLock = false;
+setInterval(() => {
+  updMv();
+  if (!orLock && TOUCH && phase === 'play') {
+    orLock = true;
+    try {
+      screen.orientation.lock('landscape').catch(() => {});
+    } catch {}
+  } // trava na horizontal quando o navegador deixa (senão aparece o aviso para girar)
+}, 200);
 /* ===== disposição dos painéis: cartão do setor + barras (computador) e folha inferior (celular) ===== */
 $('#bdip2').onclick = () => $('#bdip').click();
 // esconder o HUD para ver o mapa inteiro (tecla V ou botão do olho); vale só até o fim da partida
@@ -6357,6 +6386,12 @@ $('#mvgo').onclick = () => {
     updMv();
   }
 };
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && MV.on) {
+    mvReset();
+    updMv();
+  }
+});
 $('#mvx').onclick = $('#mvx2').onclick = () => {
   mvReset();
   updMv();
@@ -6639,14 +6674,15 @@ function updRank() {
     const alH = al
       .map((n) => {
         const left = Math.max(0, Math.ceil((allyExp.get(akey(n.id, humanNat)) || 0) - gt));
-        const pc = Math.min(100, (left / 600) * 100),
-          low = left < 60;
+        const hist = left > HISTAL,
+          pc = hist ? 100 : Math.min(100, (left / 600) * 100),
+          low = !hist && left < 60;
         if (low && !allyWarn.has(n.id)) {
           allyWarn.add(n.id);
           toast(`⏳ Aliança com <b>${n.name}</b> termina em menos de 1 minuto`);
         }
         if (!low) allyWarn.delete(n.id);
-        return `<div class="rk al ${low ? 'low' : ''}" data-n="${n.id}"><i style="background:${n.color}"></i><span>${n.name}${n.pl ? ` 👤${n.pl}` : ''} 🤝</span><b>${((n.cells / totalLand) * 100).toFixed(1)}%</b><small>${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}</small><u style="width:${pc}%"></u></div>`;
+        return `<div class="rk al ${low ? 'low' : ''}" data-n="${n.id}"><i style="background:${n.color}"></i><span>${n.name}${n.pl ? ` 👤${n.pl}` : ''} 🤝</span><b>${((n.cells / totalLand) * 100).toFixed(1)}%</b><small>${hist ? '★ histórica' : Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')}</small><u style="width:${pc}%"></u></div>`;
       })
       .join('');
     const alB = $('#allybody');
@@ -6670,12 +6706,12 @@ function updRank() {
       .map((n) => {
         const al = humanNat && allied(n.id, humanNat) && n.id !== humanNat;
         const left = al ? Math.max(0, Math.ceil((allyExp.get(akey(n.id, humanNat)) || 0) - gt)) : 0,
-          mm = String(Math.floor(left / 60)),
-          ss = String(left % 60).padStart(2, '0');
+          mm = left > HISTAL ? '★' : String(Math.floor(left / 60)),
+          ss = left > HISTAL ? 'histórica' : String(left % 60).padStart(2, '0');
         const btn =
           humanNat && n.id !== humanNat
             ? al
-              ? `<button class="alt" disabled title="Aliança não pode ser rompida">${mm}:${ss}</button>`
+              ? `<button class="alt" disabled title="Aliança não pode ser rompida">${left > HISTAL ? '★ histórica' : mm + ':' + ss}</button>`
               : `<button class="alt" data-a="${n.id}">Aliar</button>`
             : '';
         return `<div class="rk ${n.id === humanNat ? 'me' : ''}" data-n="${n.id}">${flagImg(n.id)}<span>${n.name}${n.pl ? ` 👤${n.pl}` : ''}${al ? ' 🤝' : humanNat && n.id !== humanNat && peaceC(n.id, humanNat) ? ' 🕊' : ''}</span><b>${((n.cells / totalLand) * 100).toFixed(1)}%</b>${btn}</div>`;
@@ -6811,84 +6847,6 @@ function hideMenu() {
   cmenu.style.display = 'none';
 }
 const embOn = (nid) => humanNat && ((embs.get(humanNat + '>' + nid) || 0) > gt || (embs.get(nid + '>' + humanNat) || 0) > gt);
-/* cores das nações escolhidas pelo jogador: ficam só neste navegador (ninguém mais vê) */
-let NCOL = {};
-try {
-  NCOL = JSON.parse(localStorage.getItem('war_ncol') || '{}') || {};
-} catch {}
-function applyNatColors() {
-  for (const n of nations) {
-    if (!n) continue;
-    if (n.color0 === undefined) n.color0 = n.color;
-    n.color = NCOL[n.name] || n.color0;
-  }
-}
-function repaintNatColors() {
-  if (!worldReady) return;
-  natRGB = nations.map((n) => (n ? packColor(n.color) : 0));
-  if (fDisp) pixRow = 0;
-  mapDirty = true;
-  try {
-    updRank && updRank();
-  } catch {}
-}
-function setNatColor(nid, hex) {
-  const n = nations[nid];
-  if (!n) return;
-  if (hex) NCOL[n.name] = hex;
-  else delete NCOL[n.name];
-  try {
-    localStorage.setItem('war_ncol', JSON.stringify(NCOL));
-  } catch {}
-  applyNatColors();
-  repaintNatColors();
-}
-const cdlg = document.createElement('div');
-cdlg.id = 'colordlg';
-document.body.appendChild(cdlg);
-function openColorDlg(nid) {
-  const n = nations[nid];
-  if (!n) return;
-  const tmp = document.createElement('canvas').getContext('2d');
-  tmp.fillStyle = n.color;
-  const hx = tmp.fillStyle.startsWith('#') ? tmp.fillStyle : '#808080';
-  const rgb = [1, 3, 5].map((i) => parseInt(hx.slice(i, i + 2), 16));
-  cdlg.innerHTML = `<div class="card ccard"><h2>Cor de ${chEsc(n.name)}</h2><div class="csw" id="csw"></div>${['R', 'G', 'B'].map((k, i) => `<label class="crow"><b>${k}</b><input type="range" min="0" max="255" value="${rgb[i]}" data-cr="${i}"><input type="number" min="0" max="255" value="${rgb[i]}" data-cn="${i}"></label>`).join('')}<label class="crow"><b>#</b><input type="color" id="cpick" value="${hx}"><input id="chex" value="${hx}" maxlength="7"></label><small class="muted">Só você vê essa cor, neste navegador.</small><div class="tbtn" style="display:flex;gap:8px;justify-content:flex-end"><button id="cok">Aplicar</button><button id="cre" class="alt">Cor original</button><button id="cno" class="alt">Fechar</button></div></div>`;
-  cdlg.style.display = 'flex';
-  let cur = hx;
-  const set = (h, from) => {
-    cur = h;
-    const v = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-    $('#csw').style.background = h;
-    if (from !== 'r') cdlg.querySelectorAll('[data-cr]').forEach((e, i) => (e.value = v[i]));
-    if (from !== 'n') cdlg.querySelectorAll('[data-cn]').forEach((e, i) => (e.value = v[i]));
-    if (from !== 'h') $('#chex').value = h;
-    $('#cpick').value = h;
-  };
-  const fromRGB = (from) =>
-    '#' +
-    [0, 1, 2]
-      .map((i) =>
-        Math.max(0, Math.min(255, +cdlg.querySelector(from === 'r' ? `[data-cr="${i}"]` : `[data-cn="${i}"]`).value || 0))
-          .toString(16)
-          .padStart(2, '0'),
-      )
-      .join('');
-  cdlg.querySelectorAll('[data-cr]').forEach((e) => (e.oninput = () => set(fromRGB('r'), 'r')));
-  cdlg.querySelectorAll('[data-cn]').forEach((e) => (e.oninput = () => set(fromRGB('n'), 'n')));
-  $('#cpick').oninput = (e) => set(e.target.value);
-  $('#chex').oninput = (e) => /^#[0-9a-f]{6}$/i.test(e.target.value) && set(e.target.value.toLowerCase(), 'h');
-  set(hx);
-  $('#cok').onclick = () => setNatColor(nid, cur);
-  $('#cre').onclick = () => {
-    setNatColor(nid, null);
-    cdlg.style.display = 'none';
-  };
-  $('#cno').onclick = () => (cdlg.style.display = 'none');
-}
-cdlg.addEventListener('pointerdown', (e) => {
-  if (e.target === cdlg) cdlg.style.display = 'none';
-});
 function showNatMenu(nid, x, y) {
   const n = nations[nid];
   if (!n || !n.alive) return hideMenu();
@@ -6903,7 +6861,7 @@ function showNatMenu(nid, x, y) {
       ? '<div class="ci">Sua nação</div>'
       : !humanNat
         ? '<div class="ci">Entre numa nação para negociar</div>'
-        : `<button data-o="ally" ${al ? 'disabled' : ''}>${al ? 'Aliados · restam ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') : '🤝 Propor aliança (10 min)'}</button><button data-o="trade" ${embOn(nid) ? 'disabled' : ''}>⇄ Propor troca…${embOn(nid) ? ' (embargo)' : ''}</button><button data-o="pact" ${embOn(nid) || (pacts.get(akey(nid, humanNat)) || 0) > gt || !peaceC(nid, humanNat) ? 'disabled' : ''} title="Presente: +10% de ouro para os dois por 6 min, na hora (sem precisar aceitar). Só com aliados ou cessar-fogo. Até 3 ao mesmo tempo.">${(pacts.get(akey(nid, humanNat)) || 0) > gt ? '🎁 Presente ativo' : '🎁 Presente (+10% ouro)'}</button>` +
+        : `<button data-o="ally" ${al ? 'disabled' : ''}>${al ? (left > HISTAL ? 'Aliados históricos ★' : 'Aliados · restam ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')) : '🤝 Propor aliança (10 min)'}</button><button data-o="trade" ${embOn(nid) ? 'disabled' : ''}>⇄ Propor troca…${embOn(nid) ? ' (embargo)' : ''}</button><button data-o="pact" ${embOn(nid) || (pacts.get(akey(nid, humanNat)) || 0) > gt || !peaceC(nid, humanNat) ? 'disabled' : ''} title="Presente: +10% de ouro para os dois por 6 min, na hora (sem precisar aceitar). Só com aliados ou cessar-fogo. Até 3 ao mesmo tempo.">${(pacts.get(akey(nid, humanNat)) || 0) > gt ? '🎁 Presente ativo' : '🎁 Presente (+10% ouro)'}</button>` +
           (al
             ? '<button data-o="aid">🛡 Pedir ajuda militar</button>'
             : (() => {
@@ -6927,7 +6885,7 @@ function showNatMenu(nid, x, y) {
     });
   cmenu.querySelector('[data-o=color]')?.addEventListener('click', () => {
     hideMenu();
-    openColorDlg(nid);
+    openColorPick(nid);
   });
   cmenu.querySelector('[data-o=focus]')?.addEventListener('click', () => {
     setFocus(focusNat === nid ? 0 : nid);
@@ -6939,6 +6897,108 @@ function showNatMenu(nid, x, y) {
   });
 }
 let tradePick = null; // escolha de setores da troca direto no mapa: {other, give:Set, get:Set, gg, gr}
+/* ---------- cor própria das nações (só neste navegador, ninguém mais vê) ---------- */
+let colOv = {};
+try {
+  colOv = JSON.parse(localStorage.getItem('war_colov') || '{}') || {};
+} catch {}
+function applyColOv() {
+  for (const n of nations) {
+    if (!n) continue;
+    if (n.color0 === undefined) n.color0 = n.color;
+    n.color = colOv[n.name] || n.color0;
+  }
+}
+function refreshColors() {
+  applyColOv();
+  natRGB = nations.map((n) => (n ? packColor(n.color) : 0));
+  if (fDisp) {
+    buildTerShade();
+    pixRow = 0;
+  }
+  hiRow = -1;
+  mapDirty = true;
+  try {
+    updRank();
+  } catch {}
+}
+function openColorPick(nid) {
+  const n = nations[nid];
+  if (!n) return;
+  const toHex = (css) => {
+    const [r, g, b] = cssRGB(css);
+    return '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
+  };
+  const ini = toHex(n.color);
+  let dlg = $('#colordlg');
+  if (!dlg) {
+    dlg = document.createElement('div');
+    dlg.id = 'colordlg';
+    dlg.style.cssText = 'position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55)';
+    document.body.appendChild(dlg);
+  }
+  const ch = (k, v) =>
+    `<label style="display:flex;align-items:center;gap:8px;margin:6px 0"><b style="width:14px">${k}</b><input type="range" min="0" max="255" value="${v}" data-c="${k}" style="flex:1"><input type="number" min="0" max="255" value="${v}" data-n="${k}" class="tx" style="width:64px"></label>`;
+  const v0 = [1, 3, 5].map((i) => parseInt(ini.substr(i, 2), 16));
+  dlg.innerHTML = `<div class="card" style="min-width:280px;max-width:92vw"><h2>Cor de ${n.name}</h2><p style="opacity:.7;margin:0 0 8px">Só você vê essa cor.</p>
+  <div style="display:flex;gap:10px;align-items:center"><input type="color" id="cpk" value="${ini}" style="width:64px;height:48px;padding:0;border:0;background:none"><div id="cpv" style="flex:1;height:48px;border-radius:8px;background:${ini}"></div></div>
+  ${ch('R', v0[0])}${ch('G', v0[1])}${ch('B', v0[2])}
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button id="cpr" class="alt">Restaurar</button><button id="cpc" class="alt">Cancelar</button><button id="cpo">OK</button></div></div>`;
+  dlg.style.display = 'flex';
+  const val = () => [...dlg.querySelectorAll('[data-c]')].map((i) => +i.value);
+  const hex = () =>
+    '#' +
+    val()
+      .map((v) => v.toString(16).padStart(2, '0'))
+      .join('');
+  const upd = () => {
+    $('#cpv').style.background = hex();
+    $('#cpk').value = hex();
+  };
+  dlg.querySelectorAll('[data-c]').forEach((i) =>
+    i.addEventListener('input', () => {
+      dlg.querySelector('[data-n=' + i.dataset.c + ']').value = i.value;
+      upd();
+    }),
+  );
+  dlg.querySelectorAll('[data-n]').forEach((i) =>
+    i.addEventListener('input', () => {
+      const v = Math.max(0, Math.min(255, +i.value || 0));
+      dlg.querySelector('[data-c=' + i.dataset.n + ']').value = v;
+      upd();
+    }),
+  );
+  $('#cpk').addEventListener('input', (e) => {
+    const h = e.target.value;
+    ['R', 'G', 'B'].forEach((k, j) => {
+      const v = parseInt(h.substr(1 + j * 2, 2), 16);
+      dlg.querySelector('[data-c=' + k + ']').value = v;
+      dlg.querySelector('[data-n=' + k + ']').value = v;
+    });
+    upd();
+  });
+  const close = () => (dlg.style.display = 'none');
+  $('#cpc').onclick = close;
+  dlg.onclick = (e) => {
+    if (e.target === dlg) close();
+  };
+  $('#cpr').onclick = () => {
+    delete colOv[n.name];
+    try {
+      localStorage.setItem('war_colov', JSON.stringify(colOv));
+    } catch {}
+    refreshColors();
+    close();
+  };
+  $('#cpo').onclick = () => {
+    colOv[n.name] = hex();
+    try {
+      localStorage.setItem('war_colov', JSON.stringify(colOv));
+    } catch {}
+    refreshColors();
+    close();
+  };
+}
 function openTrade(other, incoming, keep) {
   if (!humanNat) return;
   const me2 = nations[humanNat],
@@ -7467,9 +7527,10 @@ async function createRoom(pre) {
         bots: document.querySelector('#botSeg .on').dataset.b === '1',
         goal: +$('#goal').value,
         fog: document.querySelector('#fogSeg .on').dataset.f === '1',
+        ext: document.querySelector('#extSeg .on').dataset.f === '1',
         cont: document.querySelector('#contSeg .on').dataset.f === '1',
         ev: document.querySelector('#evSeg .on').dataset.f === '1',
-        hal: !!$('#scSel').value && document.querySelector('#halSeg .on').dataset.f === '1',
+        hb: document.querySelector('#hbSeg .on').dataset.f === '1',
         botsOnly: document.querySelector('#modeSeg .on').dataset.m === '1',
         sandbox: document.querySelector('#modeSeg .on').dataset.m === '2',
         diff: document.querySelector('#diffSeg .on').dataset.d,
@@ -7717,7 +7778,7 @@ cv.addEventListener('pointerdown', (e) => {
     drag.marq = {x: e.clientX, y: e.clientY, base, sh: e.shiftKey, n: -1};
     return;
   }
-  if (e.button === 0 && phase === 'play' && humanNat && !spectOnly && e.pointerType === 'mouse' && !TOUCH) {
+  if (e.button === 0 && phase === 'play' && humanNat && !spectOnly && e.pointerType === 'mouse' && !TOUCH && !MV.on) {
     const r0 = regionAt(e);
     if (r0 && r0.nat === humanNat && (e.pointerType === 'mouse' || selReg === r0)) {
       drag.order = r0;
@@ -8176,25 +8237,27 @@ document.querySelectorAll('#pcts button').forEach(
 );
 document.querySelectorAll('#contSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#contSeg button').forEach((x) => x.classList.toggle('on', x === b))));
 document.querySelectorAll('#fogSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#fogSeg button').forEach((x) => x.classList.toggle('on', x === b))));
+document.querySelectorAll('#hbSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#hbSeg button').forEach((x) => x.classList.toggle('on', x === b))));
+document.querySelectorAll('#extSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#extSeg button').forEach((x) => x.classList.toggle('on', x === b))));
 document.querySelectorAll('#evSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#evSeg button').forEach((x) => x.classList.toggle('on', x === b))));
-document.querySelectorAll('#halSeg button').forEach(
-  (b) =>
-    (b.onclick = () => {
-      document.querySelectorAll('#halSeg button').forEach((x) => x.classList.toggle('on', x === b));
-      halDesc();
-      advSum();
-    }),
-);
-// alianças históricas: só aparece com cenário escolhido; explica quem é aliado de quem naquele cenário
+document.querySelectorAll('#hbSeg button').forEach((b) => {
+  const f = b.onclick;
+  b.onclick = () => {
+    f();
+    halDesc();
+  };
+});
+// alianças históricas: explica quem é aliado de quem no cenário escolhido
 function halDesc() {
-  const s = SCN[$('#scSel').value];
-  $('#halOpt').style.display = s && s.blocs ? '' : 'none';
-  if (!s || !s.blocs) return;
-  const on = document.querySelector('#halSeg .on').dataset.f === '1';
-  $('#halDesc').innerHTML = on
-    ? s.blocs.map((b) => `<div style="margin-top:3px"><b>🤝 ${b.name}:</b> ${b.note}</div>`).join('') +
-      '<div style="margin-top:3px">Os membros começam aliados (30 min) e a meta de vitória sobe para o bloco maior não vencer de cara. Os demais países começam sem aliança.</div>'
-    : 'Todos os países começam sem aliança; você forma as suas durante a partida.';
+  const el = $('#halDesc'),
+    s = SCN[$('#scSel').value];
+  if (!el) return;
+  const on = document.querySelector('#hbSeg .on').dataset.f === '1';
+  el.innerHTML =
+    s && s.blocs && on
+      ? s.blocs.map(([n, ks]) => `<div style="margin-top:3px"><b>🤝 ${n}:</b> ${ks.map((k) => (s.nat[k] && s.nat[k].name) || k).join(', ')}</div>`).join('') +
+        '<div style="margin-top:3px">Os membros começam aliados e a meta de vitória sobe para o bloco maior não vencer de cara.</div>'
+      : '';
 }
 document.querySelectorAll('#diffSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#diffSeg button').forEach((x) => x.classList.toggle('on', x === b))));
 document.querySelectorAll('#modeSeg button').forEach(
@@ -8251,12 +8314,13 @@ const advSum = () => {
   const on = (s) => $(s + ' .on');
   $('#madvsum').textContent = [
     on('#fogSeg').dataset.f === '1' ? 'Névoa ligada' : 'Sem névoa',
+    ...(on('#extSeg').dataset.f === '1' ? ['Recompensa de extinção'] : []),
     ...(on('#contSeg').dataset.f === '1' ? ['Recompensa por continente'] : []),
     on('#evSeg').dataset.f === '1' ? 'Com eventos' : 'Sem eventos',
+    ...($('#scSel').value && on('#hbSeg').dataset.f === '1' ? ['Alianças históricas'] : []),
     on('#botSeg').dataset.b === '1' ? 'Com bots' : 'Nações neutras',
     'Bots: ' + on('#diffSeg').textContent,
     $('#scSel').selectedOptions[0]?.textContent || '',
-    ...($('#scSel').value && SCN[$('#scSel').value].blocs ? [on('#halSeg').dataset.f === '1' ? 'Alianças históricas' : 'Sem alianças históricas'] : []),
   ].join(' · ');
 };
 for (const ev of ['click', 'change']) $('#madv').addEventListener(ev, advSum);
@@ -9127,6 +9191,7 @@ function renderPlayers() {
 }
 const fmtT = (l) => {
   l = Math.max(0, Math.ceil(l));
+  if (l > HISTAL) return '★ histórica';
   return Math.floor(l / 60) + ':' + String(l % 60).padStart(2, '0');
 };
 function renderDip() {
