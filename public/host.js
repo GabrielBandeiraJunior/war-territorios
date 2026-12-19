@@ -232,12 +232,45 @@ export function initHost({$, toast, copyText, getCfg, getPhase, VER}) {
     host.insertAdjacentHTML(
       'beforeend',
       '<div>' +
+        btn('srvon', '● Servidor ligado') +
         btn('srvstatus', '📊 Status') +
         (j.version && j.version !== 'dev' ? btn('srvrestart', '↻ Reiniciar servidor') + btn('quitsrv', '⏻ Encerrar servidor') : '') +
         '</div>',
     );
     host.style.display = 'block';
     $('#srvstatus').onclick = openStatus;
+    {
+      // botão fixo de ligar: com o servidor no ar fica verde e apagado; se ele cair, vira "Ligar servidor" e tenta subir de novo
+      const on = $('#srvon');
+      let up = true;
+      const paintOn = () => {
+        on.textContent = up ? '● Servidor ligado' : '⏻ Ligar servidor';
+        on.style.cssText += ';' + (up ? 'opacity:.7;cursor:default;color:#7dffb0' : 'opacity:1;cursor:pointer;color:#05230f;background:#2fd66f');
+        on.disabled = up;
+        on.setAttribute('aria-label', up ? 'Servidor ligado' : 'Ligar servidor');
+      };
+      paintOn();
+      on.onclick = async () => {
+        if (up) return;
+        on.disabled = true;
+        on.textContent = 'Ligando…';
+        await jpost('/api/start');
+        await sleep(2500);
+        const i = await jget('/api/serverinfo');
+        if (i && !i.standby) return void location.reload();
+        if (i && i.standby) return void location.replace('/');
+        toast('Não consegui ligar. Abra o WAR-Servidor de novo.');
+        paintOn();
+      };
+      setInterval(async () => {
+        const i = await jget('/api/serverinfo');
+        const nu = !!(i && !i.standby);
+        if (nu !== up) {
+          up = nu;
+          paintOn();
+        }
+      }, 5000);
+    }
     if ($('#srvrestart')) $('#srvrestart').onclick = () => runAction('restart');
     if ($('#quitsrv')) $('#quitsrv').onclick = () => runAction('quit');
     host.querySelectorAll('[data-cp]').forEach((b) => (b.onclick = () => copyText(b.dataset.cp)));

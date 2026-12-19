@@ -19,17 +19,11 @@ export const LIVE = hasArg('--live');
 export const NO_OPEN = hasArg('--no-open') || !!process.env.WAR_NO_OPEN; // WAR_NO_OPEN: testes e scripts nunca abrem janela
 export const RETRY = hasArg('--retry');
 export const TAKEOVER = (ARGS.find((a) => a.startsWith('--takeover=')) || '').slice(11);
-// Ao abrir o .exe (atalho, instalador) o servidor NÃO liga sozinho: abre a tela inicial com o botão "Ligar servidor" (AUTO_START).
-// Scripts, testes e reinícios internos (--no-open, --retry, --takeover, --live, --standby, --start ou --port=) continuam como antes.
-export const FIRST_RUN =
-  (!!process.env.WAR_FIRST_RUN || (!!sea && !process.env.WAR_NO_OPEN)) &&
-  !hasArg('--start') &&
-  !hasArg('--standby') &&
-  !hasArg('--no-open') &&
-  !RETRY &&
-  !TAKEOVER &&
-  !LIVE &&
-  !PORT_ARG; // WAR_FIRST_RUN: só para testar fora do .exe
+// Ao abrir o .exe (atalho, instalador) o servidor LIGA sozinho, numa porta livre (a partir de 8787). Scripts, testes e reinícios internos
+// (--no-open, --retry, --takeover, --live, --standby, --start ou --port=) continuam como antes.
+const OPENED_BY_USER = !!sea && !process.env.WAR_NO_OPEN && !hasArg('--start') && !hasArg('--standby') && !hasArg('--no-open') && !RETRY && !TAKEOVER && !LIVE && !PORT_ARG;
+// FIRST_RUN (tela inicial com o botão "Ligar servidor") só existe para teste: WAR_FIRST_RUN=1
+export const FIRST_RUN = !!process.env.WAR_FIRST_RUN && !hasArg('--start') && !hasArg('--standby') && !hasArg('--no-open') && !RETRY && !TAKEOVER && !LIVE && !PORT_ARG;
 export const STANDBY = hasArg('--standby') || FIRST_RUN;
 
 // portas que já têm alguém escutando (qualquer endereço): netstat, para não cair em cima de outro programa
@@ -52,7 +46,7 @@ export function freePort(from = 8787) {
   for (let p = from; p < from + 200; p++) if (!used.has(p)) return p;
   return from;
 }
-export const PORT = PORT_ARG || (FIRST_RUN ? freePort(8787) : 8787);
+export const PORT = PORT_ARG || (FIRST_RUN || OPENED_BY_USER ? freePort(8787) : 8787);
 
 export const VERSION = typeof __WAR_VERSION__ !== 'undefined' ? __WAR_VERSION__ : 'dev';
 export const REPO = 'GabrielBandeiraJunior/war-territorios';
