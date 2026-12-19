@@ -321,7 +321,18 @@ export const ecoMethods = {
         ]);
       this.emit([n.id], {
         t: 'eco',
-        f: [Math.floor(n.food), Math.floor(n.iron), Math.floor(n.coal), Math.floor(n.wood), +n.fnet.toFixed(2), ECO.food.cap * Math.max(1, n.secs.length), n.starve ? 1 : 0],
+        f: [
+          Math.floor(n.food),
+          Math.floor(n.iron),
+          Math.floor(n.coal),
+          Math.floor(n.wood),
+          +n.fnet.toFixed(2),
+          ECO.food.cap * Math.max(1, n.secs.length),
+          n.starve ? 1 : 0,
+          ...['iron', 'coal', 'wood'].map((k) => +((n._f ? n._f[k] : 0) * 60).toFixed(1)),
+          +((n._f ? n._f.prod : 0) * 60).toFixed(1),
+          +((n._f ? n._f.cons : 0) * 60).toFixed(1),
+        ],
         sea: +this.popSea.toFixed(2),
         r: rs,
       });

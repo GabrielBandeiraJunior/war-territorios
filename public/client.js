@@ -5200,15 +5200,36 @@ function drawWaters() {
   ctx.restore();
 }
 let ECOS = null;
+const ECO_BN = {
+  farm: ['🌾 Construindo Fazenda', 'Aumenta bastante a produção de alimentos do setor.'],
+  mine: ['⛏ Construindo Mina', 'Produz ferro e carvão se o setor tem depósitos.'],
+  rail: ['🚆 Construindo Ferrovia', '+50% de tropas, envio instantâneo entre setores ligados e abastecimento.'],
+  fort: ['🛡 Construindo Fortaleza', 'Defesa +1 e mais tropas no setor.'],
+  port: ['⚓ Construindo Porto', 'Mais ouro, alcance marítimo e abastecimento.'],
+  silo: ['🚀 Construindo Silo', 'Permite lançar mísseis que destroem construções.'],
+  aa: ['📡 Construindo Antiaéreo', 'Abate bombardeiros e mísseis inimigos na região.'],
+  radar: ['📻 Construindo Radar', 'Mostra o que acontece num raio maior.'],
+  air: ['🛫 Construindo Base aérea', 'Permite bombardear e lançar paraquedistas.'],
+  fab: ['🏭 Construindo Fábrica', 'Reduz o custo de recrutar e de mísseis/aviões.'],
+  uni: ['🎓 Construindo Universidade', 'Gera pesquisa para melhorar as tecnologias.'],
+};
 const climOfR = (r) => r._cl || (r._cl = climate(r));
 const fmtQ = (s) => (s >= 60 ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : s + 's');
 function ecoPanel(r, mine) {
   if (!ecoOn() || !mine || r.eres === undefined) return '';
   const q = (r.eq || [])
-    .map(
-      (x, i) =>
-        `<div class="row" style="font-size:12px;gap:6px"><span style="flex:1">${x[0] === 'b' ? '🏗 ' + x[1] : x[0] === 'r' ? '🪖 ' + x[1] + ' (reserva)' : '👷 ' + x[1] + ' (civis)'} · ${Math.round(x[2] * 100)}% · ${fmtQ(x[3])}</span><button class="alt" data-qc="${i}" title="Cancelar e recuperar parte do custo">✕</button></div>`,
-    )
+    .map((x, i) => {
+      const pct = Math.round(x[2] * 100),
+        eta = x[2] > 0 ? 'faltam ' + fmtQ(x[3]) : 'na fila (' + fmtQ(x[3]) + ')',
+        bar = `<div style="height:4px;background:#2a3446;border-radius:2px;margin-top:3px"><div style="height:4px;width:${pct}%;background:#7fd6a0;border-radius:2px"></div></div>`;
+      const nm =
+        x[0] === 'b'
+          ? ECO_BN[x[1]] || [x[1], '']
+          : x[0] === 'r'
+            ? ['🪖 Recrutando ' + x[1] + ' tropas', 'Reservistas do setor: rápido e barato. Chegam como tropas ao terminar.']
+            : ['👷 Recrutando ' + x[1] + ' tropas de civis', 'Civis mobilizados: mais caro e demorado. Chegam como tropas ao terminar.'];
+      return `<div class="row" style="font-size:12px;gap:6px;align-items:flex-start" title="${nm[1]}"><div style="flex:1"><div><b>${nm[0]}</b> · ${pct}% · ${eta}</div><div class="muted" style="font-size:11px">${nm[1]}</div>${bar}</div><button class="alt" data-qc="${i}" title="Cancelar e recuperar parte do custo">✕</button></div>`;
+    })
     .join('');
   const st = r.est | 0;
   return `<div style="font-size:12px;margin-top:4px"><span style="color:${ECO_STC[st]}">● ${ECO_ST[st]}</span> · <span title="Reservistas voluntários do setor: recrutar usa estes primeiro (barato e rápido). Não reduz a população.">🪖 Reserva <b>${r.eres}</b>/${r.eresMax}</span> · <span title="Civis mobilizáveis: custam mais e demoram mais">👷 Civis <b>${r.eciv}</b>/${r.ecivMax}</span>${r.ebf & 1 ? ' · 🌾 Fazenda' : ''}${r.ebf & 2 ? ' · ⛏ Mina' : ''}</div>${r.est === 1 && r.occ > 0 ? `<div class="row"><button class="alt" data-integ title="Paga 60 de ouro: reduz a ocupação a 25%">🏛 Integrar (60)</button></div>` : ''}${q}`;
@@ -6117,11 +6138,30 @@ function updHud() {
         he = document.createElement('span');
         he.id = 'heco';
         he.className = 'st';
-        $('#hgold').closest('.st').after(he);
+        he.style.cssText = 'display:inline-flex;gap:10px;align-items:center';
+        $('#htime').closest('.st').after(he);
       }
       const f = ECOS.f,
-        net = f[4];
-      const html = `<span title="Alimentos do país (as tropas comem; fazendas produzem). Sem comida as tropas passam fome." style="${f[6] ? 'color:#ff6a5a' : ''}">🌾 <b>${f[0]}</b> <small>${net >= 0 ? '+' : ''}${net.toFixed(1)}/s</small></span> <span title="Ferro (minas)">⛓ <b>${f[1]}</b></span> <span title="Carvão (minas)">⚫ <b>${f[2]}</b></span> <span title="Madeira (florestas)">🪵 <b>${f[3]}</b></span>`;
+        sg = (v) => (v >= 0 ? '+' : '') + v.toFixed(v % 1 ? 1 : 0),
+        item = (ic, nm, st, rate, tip, bad) => `<span title="${tip}" style="white-space:nowrap;${bad ? 'color:#ff6a5a' : ''}">${ic} <b>${st}</b> <small>${rate}/min</small></span>`;
+      const html =
+        item(
+          '🌾',
+          'Alimentos',
+          f[0],
+          sg(f[4] * 60),
+          `Alimentos: estoque ${f[0]} de ${f[5]}. Produção ${f[10]}/min (setores e fazendas) − consumo das tropas ${f[11]}/min = saldo ${sg(f[4] * 60)}/min. Sem estoque as tropas passam fome.`,
+          f[6],
+        ) +
+        item(
+          '⛓',
+          'Ferro',
+          f[1],
+          sg(f[7]),
+          `Ferro: estoque ${f[1]}, produção ${sg(f[7])}/min. Vem de minas em setores com depósito; usado em fortes, silos, bases aéreas, fábricas...`,
+        ) +
+        item('⚫', 'Carvão', f[2], sg(f[8]), `Carvão: estoque ${f[2]}, produção ${sg(f[8])}/min. Vem de minas em setores com depósito; usado em silos, bases aéreas e fábricas.`) +
+        item('🪵', 'Madeira', f[3], sg(f[9]), `Madeira: estoque ${f[3]}, produção ${sg(f[9])}/min. Vem das florestas; usada em ferrovia, porto, universidade, fazenda e mina.`);
       if (he._h !== html) {
         he._h = html;
         he.innerHTML = html;
