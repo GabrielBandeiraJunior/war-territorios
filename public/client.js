@@ -3492,6 +3492,8 @@ const BLD = [
   ['aa', '📡', 'Antiaéreo'],
   ['radar', '📻', 'Radar'],
   ['air', '🛫', 'Base aérea'],
+  ['farm', '🌾', 'Fazenda'],
+  ['mine', '⛏', 'Mina'],
 ];
 const pctS = (v) => {
   const p = Math.round((v - 1) * 100);
@@ -5433,6 +5435,7 @@ function staleReload() {
 async function onInit(m) {
   verCheck(m.ver);
   cfg = m.cfg;
+  document.body.classList.toggle('eco', !!(cfg && cfg.eco));
   recReset();
   paused = false;
   style = 'pixels';
@@ -5617,7 +5620,11 @@ function handle(m) {
       ECOS = m;
       for (const e of m.r) {
         const r = regions[e[0]];
-        if (r) [, r.eres, r.eresMax, r.eciv, r.ecivMax, r.est, r.ebf, r.eq] = e;
+        if (r) {
+          [, r.eres, r.eresMax, r.eciv, r.ecivMax, r.est, r.ebf, r.eq] = e;
+          r.farm = !!(r.ebf & 1);
+          r.mine = !!(r.ebf & 2);
+        }
       }
       break;
     }
@@ -6617,7 +6624,7 @@ function updSector() {
         })()
       : ''
   }
-  <div class="muted" style="font-size:12px">${r.rail ? iconImg('rail', 14) + ' Trilho ' : ''}${r.fort ? iconImg('fort', 14) + ' Fortaleza ' : ''}${r.port ? iconImg('port', 14) + ' Porto ' : ''}${r.silo ? iconImg('silo', 14) + ' Silo ' : ''}${r.aa ? iconImg('aa', 14) + ' Antiaéreo ' : ''}${r.radar ? iconImg('radar', 14) + ' Radar ' : ''}${r.air ? iconImg('air', 14) + ' Aeroporto ' : ''}${r.fab ? iconImg('fab', 14) + ' Fábrica estatal ' : ''}${r.uni ? iconImg('uni', 14) + ' Universidade' : ''}${!r.rail && !r.fort && !r.port && !r.silo && !r.aa && !r.radar && !r.air && !r.fab && !r.uni ? 'Sem construções' : ''}</div>
+  <div class="muted" style="font-size:12px">${r.rail ? iconImg('rail', 14) + ' Trilho ' : ''}${r.fort ? iconImg('fort', 14) + ' Fortaleza ' : ''}${r.port ? iconImg('port', 14) + ' Porto ' : ''}${r.silo ? iconImg('silo', 14) + ' Silo ' : ''}${r.aa ? iconImg('aa', 14) + ' Antiaéreo ' : ''}${r.radar ? iconImg('radar', 14) + ' Radar ' : ''}${r.air ? iconImg('air', 14) + ' Aeroporto ' : ''}${r.fab ? iconImg('fab', 14) + ' Fábrica estatal ' : ''}${r.uni ? iconImg('uni', 14) + ' Universidade ' : ''}${r.farm ? iconImg('farm', 14) + ' Fazenda ' : ''}${r.mine ? iconImg('mine', 14) + ' Mina' : ''}${!r.farm && !r.mine && !r.rail && !r.fort && !r.port && !r.silo && !r.aa && !r.radar && !r.air && !r.fab && !r.uni ? 'Sem construções' : ''}</div>
   <div class="muted" style="font-size:12px">${terTxt(r)}</div>
   ${EVUI.sectorLine(r)}
   ${r.cerco ? `<div style="font-size:12px;color:#ffb03a">⛓ <b>Cercado</b>: sem porto e rodeado por inimigos — rende metade e as tropas se esgotam aos poucos.</div>` : ''}

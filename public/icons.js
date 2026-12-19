@@ -74,6 +74,22 @@ const UNI = [
   L('M11 24 H17 V50 H11Z M22 24 H28 V50 H22Z M36 24 H42 V50 H36Z M47 24 H53 V50 H47Z', '#efe6c8'),
   L('M32 11 a4 4 0 1 0 .01 0 Z', '#c0392b', null),
 ];
+const FARM = [
+  L('M4 56 H60 V60 H4Z', '#6b8f3a'),
+  L('M8 54 V30 L22 18 L36 30 V54 Z', '#c0392b'),
+  L('M16 54 V40 H28 V54Z', '#f1e3c0', null),
+  L('M18 30 a4 4 0 1 0 .01 0 Z', '#f1e3c0', null),
+  {d: 'M44 54 V30 M50 54 V26 M56 54 V32', s: '#e0b94a', w: 2.5},
+  L('M41 34 Q44 28 44 30 Q47 32 44 36Z M47 30 Q50 22 50 26 Q53 28 50 32Z M53 36 Q56 30 56 32 Q59 34 56 38Z', '#f2cf5a', null, 1),
+];
+const MINE = [
+  L('M2 58 H62 V62 H2Z', '#6a7480'),
+  L('M6 58 V34 Q32 6 58 34 V58 Z', '#7b6a58'),
+  L('M18 58 V40 Q32 26 46 40 V58 Z', '#262c35', null),
+  L('M14 58 V38 M50 58 V38 M14 38 H50', '#8a5a2b', O, 3),
+  {d: 'M30 20 L42 8 M36 6 Q46 4 50 12', s: '#cfd6df', w: 3},
+  L('M24 56 H40 V58 H24Z', '#ffd84a', null),
+];
 const FORT = [
   L('M6 58 V24 H13 V16 H19 V24 H25 V16 H31 V24 H33 V16 H39 V24 H45 V16 H51 V24 H58 V58 Z', '#a58b6d'),
   L('M24 58 V40 Q32 31 40 40 V58 Z', '#4a3b2d'),
@@ -143,6 +159,8 @@ export const ICONS = {
   spy: SPY,
   fab: FAB,
   uni: UNI,
+  farm: FARM,
+  mine: MINE,
   fort: FORT,
   port: PORT,
   rail: RAIL,
@@ -229,6 +247,8 @@ export function drawIcon(ctx, name, x, y, px, ang = 0, shadow = true) {
 const BI = {
   fab: 'factory',
   uni: 'cap',
+  farm: 'wheat',
+  mine: 'pick',
   fort: 'shield',
   port: 'anchor',
   rail: 'train',
