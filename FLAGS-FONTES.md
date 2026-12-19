@@ -1,0 +1,68 @@
+# Bandeiras históricas: fontes (Wikimedia Commons)
+
+Cada arquivo está em domínio público ou sob licença livre; confira a página de cada um.
+
+- nap · Estados Unidos: https://commons.wikimedia.org/wiki/File:Flag_of_the_United_States_(1795%E2%80%931818).svg
+- nap · Espanha: https://commons.wikimedia.org/wiki/File:Flag_of_Spain_(1785%E2%80%931873%2C_1875%E2%80%931931).svg
+- nap · Portugal: https://commons.wikimedia.org/wiki/File:Flag_of_Portugal_(1750)_(variant).svg
+- nap · China (Dinastia Qing): https://commons.wikimedia.org/wiki/File:Flag_of_China_(1862%E2%80%931889).svg
+- nap · Império Mogol e estados do norte: https://commons.wikimedia.org/wiki/File:Alam_of_the_Mughal_Empire.svg
+- nap · Confederação Sikh: https://commons.wikimedia.org/wiki/File:Sikh_Empire_flag.svg
+- nap · Regência de Argel: https://commons.wikimedia.org/wiki/File:Flag_of_Regency_of_Algiers.svg
+- nap · Regência de Túnis: https://commons.wikimedia.org/wiki/File:Flag_of_the_Beylik_of_Tunis_(1831%E2%80%931881)_and_Tunisia_(1881%E2%80%931959).svg
+- nap · Marrocos: https://commons.wikimedia.org/wiki/File:Flag_of_Morocco_(1666%E2%80%931915).svg
+- nap · Pérsia (Qajar): https://commons.wikimedia.org/wiki/File:Civil_flag_of_Persia_(1907%E2%80%931933).svg
+- nap · Confederação Maratha: https://commons.wikimedia.org/wiki/File:Flag_of_the_Maratha_Empire.svg
+- nap · Império Durrani: https://commons.wikimedia.org/wiki/File:Flag_of_the_Durrani_Kingdom.svg
+- nap · Reino do Havaí: https://commons.wikimedia.org/wiki/File:Flag_of_Hawaii.svg
+- nap · Eleitorado da Baviera: https://commons.wikimedia.org/wiki/File:Flag_of_Bavaria_(lozengy).svg
+- nap · Confederação Suíça: https://commons.wikimedia.org/wiki/File:Flag_of_the_Helvetic_Republic_(German).svg
+- nap · Estados Papais: https://commons.wikimedia.org/wiki/File:Flag_of_the_Papal_States_(1825-1870).svg
+- nap · Reino da Etrúria: https://commons.wikimedia.org/wiki/File:Flag_of_the_Kingdom_of_Etruria.svg
+- nap · República Italiana: https://commons.wikimedia.org/wiki/File:Flag_of_the_Italian_Republic_(Napoleonic)_with_coat_of_arms.svg
+- nap · Monarquia Habsburgo: https://commons.wikimedia.org/wiki/File:Flag_of_the_Habsburg_Monarchy.svg
+- nap · Prússia: https://commons.wikimedia.org/wiki/File:Civil_flag_of_Prussia_1701-1935.svg
+- nap · Império Otomano: https://commons.wikimedia.org/wiki/File:Flag_of_the_Ottoman_Empire_(1844%E2%80%931922).svg
+- nap · Tailândia: https://commons.wikimedia.org/wiki/File:Flag_of_Thailand_(1817).svg
+- nap · Piemonte-Sardenha: https://commons.wikimedia.org/wiki/File:State_Flag_and_War_Ensign_of_the_Savoyard_States_(1816-1848).svg
+- ww1 · Estados Unidos: https://commons.wikimedia.org/wiki/File:Flag_of_the_United_States_(1912-1959).svg
+- ww1 · Brasil: https://commons.wikimedia.org/wiki/File:Flag_of_Brazil_(1889%E2%80%931960).svg
+- ww1 · China: https://commons.wikimedia.org/wiki/File:Flag_of_China_(1912%E2%80%931928).svg
+- ww1 · Espanha: https://commons.wikimedia.org/wiki/File:Flag_of_Spain_(1785%E2%80%931873%2C_1875%E2%80%931931).svg
+- ww1 · Itália: https://commons.wikimedia.org/wiki/File:Flag_of_Italy_(1861%E2%80%931946).svg
+- ww1 · Império Otomano: https://commons.wikimedia.org/wiki/File:Flag_of_the_Ottoman_Empire_(1844%E2%80%931922).svg
+- ww1 · Império Alemão: https://commons.wikimedia.org/wiki/File:Flag_of_Germany_(1867%E2%80%931918).svg
+- ww1 · Áustria-Hungria: https://commons.wikimedia.org/wiki/File:Flag_of_Austria-Hungary_(1867%E2%80%931918).svg
+- ww1 · Sérvia: https://commons.wikimedia.org/wiki/File:Flag_of_Serbia_(1882%E2%80%931918).svg
+- ww1 · Albânia: https://commons.wikimedia.org/wiki/File:Flag_of_the_Principality_of_Albania_(1914).svg
+- ww1 · Canadá: https://commons.wikimedia.org/wiki/File:Canadian_Red_Ensign_crown(1868%E2%80%931921).svg
+- ww1 · África do Sul: https://commons.wikimedia.org/wiki/File:Red_Ensign_of_South_Africa_(1912%E2%80%931951).svg
+- ww1 · Etiópia: https://commons.wikimedia.org/wiki/File:Flag_of_Ethiopia_(1897%E2%80%931974).svg
+- ww1 · Afeganistão: https://commons.wikimedia.org/wiki/File:Flag_of_Afghanistan_(1901%E2%80%931919).svg
+- ww1 · México: https://commons.wikimedia.org/wiki/File:Flag_of_Mexico_(1893%E2%80%931916).svg
+- ww1 · Mongólia: https://commons.wikimedia.org/wiki/File:Flag_of_Bogd_Khaanate_Mongolia.svg
+- ww1 · Arábia Saudita: https://commons.wikimedia.org/wiki/File:Flag_of_the_Emirate_of_Nejd_and_Hasa.svg
+- ww1 · Grécia: https://commons.wikimedia.org/wiki/File:Flag_of_Greece_(1822-1978).svg
+- ww1 · Império Russo: https://commons.wikimedia.org/wiki/File:Flag_of_Russia_(1914-1917).svg
+- ww1 · Japão: https://commons.wikimedia.org/wiki/File:Flag_of_Japan_(1870%E2%80%931999).svg
+- ww2 · Estados Unidos: https://commons.wikimedia.org/wiki/File:Flag_of_the_United_States_(1912-1959).svg
+- ww2 · União Soviética: https://commons.wikimedia.org/wiki/File:Flag_of_the_Soviet_Union_(1936_%E2%80%93_1955).svg
+- ww2 · Alemanha (Terceiro Reich): https://commons.wikimedia.org/wiki/File:Flag_of_Germany_(1935%E2%80%931945).svg
+- ww2 · Itália: https://commons.wikimedia.org/wiki/File:Flag_of_Italy_(1861%E2%80%931946).svg
+- ww2 · China: https://commons.wikimedia.org/wiki/File:Flag_of_the_Republic_of_China.svg
+- ww2 · Manchukuo (Estado fantoche japonês): https://commons.wikimedia.org/wiki/File:Flag_of_Manchukuo.svg
+- ww2 · Espanha: https://commons.wikimedia.org/wiki/File:Bandera_de_la_Rep%C3%BAblica_Espa%C3%B1ola_(1931-1939).svg
+- ww2 · Egito: https://commons.wikimedia.org/wiki/File:Flag_of_Egypt_(1922-1958).svg
+- ww2 · Irã: https://commons.wikimedia.org/wiki/File:State_flag_of_Iran_(1933%E2%80%931964).svg
+- ww2 · Afeganistão: https://commons.wikimedia.org/wiki/File:Flag_of_Afghanistan_(1931%E2%80%931973).svg
+- ww2 · Tchecoslováquia: https://commons.wikimedia.org/wiki/File:Flag_of_Czechoslovakia.svg
+- ww2 · Iugoslávia: https://commons.wikimedia.org/wiki/File:Flag_of_Yugoslavia_(1918%E2%80%931941).svg
+- ww2 · Brasil: https://commons.wikimedia.org/wiki/File:Flag_of_Brazil_(1889%E2%80%931960).svg
+- ww2 · Canadá: https://commons.wikimedia.org/wiki/File:Flag_of_Canada_(1921%E2%80%931957).svg
+- ww2 · Austrália: https://commons.wikimedia.org/wiki/File:Flag_of_Australia_(converted).svg
+- ww2 · África do Sul: https://commons.wikimedia.org/wiki/File:Flag_of_South_Africa_(1928%E2%80%931994%2C_dark_colors).svg
+- ww2 · Albânia: https://commons.wikimedia.org/wiki/File:Flag_of_Albania_(1934%E2%80%931939).svg
+- ww2 · Japão: https://commons.wikimedia.org/wiki/File:Flag_of_Japan_(1870%E2%80%931999).svg
+- ww2 · Grécia: https://commons.wikimedia.org/wiki/File:Flag_of_Greece_(1822-1978).svg
+- ww2 · Iraque: https://commons.wikimedia.org/wiki/File:Flag_of_Iraq_(1924%E2%80%931959).svg
+- ww2 · Arábia Saudita: https://commons.wikimedia.org/wiki/File:Flag_of_Saudi_Arabia_(1938%E2%80%931973).svg

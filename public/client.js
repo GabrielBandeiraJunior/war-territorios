@@ -3000,6 +3000,17 @@ function flagCanvas(id) {
   _flagC.set(id, c);
   return c;
 }
+let HF = null; // bandeiras da época de cada cenário (hflags.js: {cenário: {nome da nação: webp}})
+import('./hflags.js')
+  .then((m) => {
+    HF = m.HFLAGS;
+    _flagU.clear();
+    try {
+      updRank();
+      updHud();
+    } catch {}
+  })
+  .catch(() => {});
 let FL = null; // bandeiras reais (arquivo à parte, carregado depois do jogo para não atrasar a abertura)
 import('./flags.js')
   .then((m) => {
@@ -3024,8 +3035,9 @@ const flagURL = (id) => {
   let u = _flagU.get(id);
   if (!u) {
     const n = nations[id],
+      hb = HF && n && n.fl !== -1 && curSc && HF[curSc] && HF[curSc][n.name],
       iso = FL && n && FL.FLAG_ISO[(n.fl || id) - 1],
-      b = iso && FL.FLAGS[iso];
+      b = hb || (iso && FL.FLAGS[iso]);
     u = b ? 'data:image/webp;base64,' + b : flagCanvas(id).toDataURL();
     if (b || !FL || (n && n.fl === -1)) _flagU.set(id, u);
   }
