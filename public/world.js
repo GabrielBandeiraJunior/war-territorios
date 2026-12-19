@@ -1155,6 +1155,52 @@ const nb4 = (i) => {
     y = (i / W) | 0;
   return [x > 0 ? i - 1 : i + W - 1, x < W - 1 ? i + 1 : i - W + 1, y > 0 ? i - W : -1, y < H - 1 ? i + W : -1];
 };
+// diagonais de água: valem se as duas células ao lado são água, ou se são terra de MASSAS DE TERRA DIFERENTES (canal mais fino que a grade, como o Dover);
+// quina de terra da mesma massa continua bloqueando
+const landLabels = (reg) => {
+  const N = W * H,
+    lc = new Int32Array(N).fill(-1),
+    q = new Int32Array(N);
+  let k = 0;
+  for (let s = 0; s < N; s++) {
+    if (reg[s] < 0 || lc[s] >= 0) continue;
+    let h = 0,
+      t = 0;
+    q[t++] = s;
+    lc[s] = k;
+    while (h < t) {
+      const i = q[h++];
+      for (const j of nb4(i))
+        if (j >= 0 && reg[j] >= 0 && lc[j] < 0) {
+          lc[j] = k;
+          q[t++] = j;
+        }
+    }
+    k++;
+  }
+  return lc;
+};
+const nbDiag = (i, reg, lc) => {
+  const x = i % W,
+    y = (i / W) | 0,
+    out = [],
+    xl = x > 0 ? i - 1 : i + W - 1,
+    xr = x < W - 1 ? i + 1 : i - W + 1;
+  for (const dy of [-1, 1]) {
+    const yy = y + dy;
+    if (yy < 0 || yy >= H) continue;
+    const v = i + dy * W;
+    for (const hx of [xl, xr]) {
+      const d = hx + dy * W;
+      if (reg[d] >= 0) continue;
+      const lv = reg[v] >= 0,
+        lh = reg[hx] >= 0;
+      if (!lv && !lh) out.push(d);
+      else if (lv && lh && lc[v] !== lc[hx]) out.push(d);
+    }
+  }
+  return out;
+};
 const wComp = (regions) => {
   const wg = regions.wg;
   if (!wg) return null;
@@ -1162,7 +1208,9 @@ const wComp = (regions) => {
   const {reg} = wg,
     N = W * H,
     comp = new Int32Array(N).fill(-1),
-    q = new Int32Array(N);
+    q = new Int32Array(N),
+    lc = landLabels(reg);
+  wg.lc = lc;
   let k = 0;
   for (let s = 0; s < N; s++) {
     if (reg[s] >= 0 || comp[s] >= 0) continue;
@@ -1174,6 +1222,11 @@ const wComp = (regions) => {
       const i = q[h++];
       for (const j of nb4(i))
         if (j >= 0 && reg[j] < 0 && comp[j] < 0) {
+          comp[j] = k;
+          q[t++] = j;
+        }
+      for (const j of nbDiag(i, reg, lc))
+        if (comp[j] < 0) {
           comp[j] = k;
           q[t++] = j;
         }
@@ -1237,7 +1290,7 @@ export function seaPath(regions, a, b) {
     pc.set(key, res);
     return res;
   }
-  const {reg, comp} = wg,
+  const {reg, comp, lc} = wg,
     N = W * H;
   if (!ST) ST = {g: new Float32Array(N), st: new Int32Array(N), cl: new Int32Array(N), par: new Int32Array(N), tg: new Int32Array(N), ver: 0};
   const S = ST,
@@ -1313,6 +1366,16 @@ export function seaPath(regions, a, b) {
       for (const j of nb4(i)) {
         if (j < 0 || reg[j] >= 0 || S.cl[j] === v) continue;
         const ng = gi + 1;
+        if (S.st[j] !== v || ng < S.g[j]) {
+          S.st[j] = v;
+          S.g[j] = ng;
+          S.par[j] = i;
+          push(ng + H0(j), j);
+        }
+      }
+      for (const j of nbDiag(i, reg, lc)) {
+        if (S.cl[j] === v) continue;
+        const ng = gi + 1.4142;
         if (S.st[j] !== v || ng < S.g[j]) {
           S.st[j] = v;
           S.g[j] = ng;

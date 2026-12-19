@@ -25,6 +25,9 @@ Cada arquivo está em domínio público ou sob licença livre; confira a página
 - nap · Império Otomano: https://commons.wikimedia.org/wiki/File:Flag_of_the_Ottoman_Empire_(1844%E2%80%931922).svg
 - nap · Tailândia: https://commons.wikimedia.org/wiki/File:Flag_of_Thailand_(1817).svg
 - nap · Piemonte-Sardenha: https://commons.wikimedia.org/wiki/File:State_Flag_and_War_Ensign_of_the_Savoyard_States_(1816-1848).svg
+- nap · Reino de Nápoles: https://commons.wikimedia.org/wiki/File:Flag_of_the_Kingdom_of_the_Two_Sicilies_(1816).svg
+- nap · Sacro Império (estados alemães): https://commons.wikimedia.org/wiki/File:Banner_of_the_Holy_Roman_Emperor_without_haloes_(1400-1806).svg
+- nap · Regência de Trípoli: https://commons.wikimedia.org/wiki/File:Maritime_flag_of_Regency_of_Tripoli_(18th_century).svg
 - ww1 · Estados Unidos: https://commons.wikimedia.org/wiki/File:Flag_of_the_United_States_(1912-1959).svg
 - ww1 · Brasil: https://commons.wikimedia.org/wiki/File:Flag_of_Brazil_(1889%E2%80%931960).svg
 - ww1 · China: https://commons.wikimedia.org/wiki/File:Flag_of_China_(1912%E2%80%931928).svg
@@ -66,3 +69,4 @@ Cada arquivo está em domínio público ou sob licença livre; confira a página
 - ww2 · Grécia: https://commons.wikimedia.org/wiki/File:Flag_of_Greece_(1822-1978).svg
 - ww2 · Iraque: https://commons.wikimedia.org/wiki/File:Flag_of_Iraq_(1924%E2%80%931959).svg
 - ww2 · Arábia Saudita: https://commons.wikimedia.org/wiki/File:Flag_of_Saudi_Arabia_(1938%E2%80%931973).svg
+- ww2 · Mongólia: https://commons.wikimedia.org/wiki/File:Flag_of_Mongolia_(1924%E2%80%931940).svg

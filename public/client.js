@@ -44,10 +44,12 @@ import {W, H, CONTS, genWorld, fbm, fineNations, linkOk as _linkOk, seaLink, sea
 let _star = null;
 const _cfl = new Map();
 function capFlag(id) {
+  const u = flagURL(id); // a URL muda quando as bandeiras reais/da época terminam de carregar ou o cenário troca: refaz a imagem
   let i = _cfl.get(id);
-  if (!i) {
+  if (!i || i._u !== u) {
     i = new Image();
-    i.src = flagURL(id);
+    i._u = u;
+    i.src = u;
     _cfl.set(id, i);
   }
   return i;
