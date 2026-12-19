@@ -7,7 +7,7 @@
 import http from 'node:http';
 import net from 'node:net';
 import {spawn} from 'node:child_process';
-import {PORT, VERSION, EXE_DIR, relaunch, selfArgs, localUrl, INTERNAL_HEADER, CSRF_HEADER, hostOnly} from './config.mjs';
+import {PORT, FIRST_RUN, VERSION, EXE_DIR, relaunch, selfArgs, localUrl, INTERNAL_HEADER, CSRF_HEADER, hostOnly} from './config.mjs';
 import {S} from './state.mjs';
 import {lastErrorLine} from './log.mjs';
 
@@ -221,24 +221,24 @@ export function toStandby() {
   setTimeout(() => process.exit(0), 300);
 }
 
-const STANDBY_HTML = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WAR — servidor encerrado</title>
+const standbyHtml = () => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WAR — servidor local</title>
 <body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0b1118;color:#fff;font:16px system-ui;text-align:center">
-<div><h1 style="margin:0 0 8px">WAR</h1><p id="m" style="opacity:.8;margin:0 0 22px">Servidor encerrado. As partidas acabaram.</p>
-<button id="b" style="padding:12px 26px;font-size:17px;font-weight:800;border:0;border-radius:999px;background:linear-gradient(180deg,#7dffb0,#2fd66f);color:#05230f;cursor:pointer">⏻ Religar servidor</button>
+<div><h1 style="margin:0 0 8px">WAR</h1><p id="m" style="opacity:.8;margin:0 0 22px;max-width:440px">${FIRST_RUN ? 'O servidor do WAR está desligado. Ligue quando quiser criar salas ou jogar com amigos (ele escolhe uma porta livre sozinho).' : 'Servidor encerrado. As partidas acabaram.'}</p>
+<button id="b" style="padding:12px 26px;font-size:17px;font-weight:800;border:0;border-radius:999px;background:linear-gradient(180deg,#7dffb0,#2fd66f);color:#05230f;cursor:pointer">⏻ ${FIRST_RUN ? 'Ligar servidor' : 'Religar servidor'}</button>
 <button id="x" style="padding:12px 18px;font-size:14px;border:1px solid #3a4a5c;border-radius:999px;background:none;color:#9db4cd;cursor:pointer">Fechar de vez</button></div>
 <script>
 const $=i=>document.getElementById(i),m=$("m");
 $("b").onclick=async()=>{
-  $("b").disabled=true;m.textContent="Religando o servidor…";
+  $("b").disabled=true;m.textContent="Ligando o servidor…";
   try{await fetch("/api/start",{method:"POST",headers:{"x-war":"1"}})}catch(e){}
   let n=0;
   const t=setInterval(()=>{
     n++;
     fetch("/api/serverinfo",{cache:"no-store"}).then(r=>r.json()).then(j=>{
       if(j&&!j.standby){clearInterval(t);location.replace("/")}
-      else if(j&&j.err){clearInterval(t);m.textContent="Não consegui religar: "+j.err;$("b").disabled=false}
+      else if(j&&j.err){clearInterval(t);m.textContent="Não consegui ligar: "+j.err;$("b").disabled=false}
     }).catch(()=>{});
-    if(n>60){clearInterval(t);m.textContent="Não consegui religar. Abra o WAR-Servidor de novo.";$("b").disabled=false}
+    if(n>60){clearInterval(t);m.textContent="Não consegui ligar. Abra o WAR-Servidor de novo.";$("b").disabled=false}
   },500);
 };
 $("x").onclick=()=>{fetch("/api/quit",{method:"POST",headers:{"x-war":"1"}}).catch(()=>{});document.body.textContent="Pode fechar esta janela."};
@@ -263,7 +263,7 @@ export const standbyHandler = (req, res) => {
       return;
     }
     res.writeHead(200, {'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store'});
-    res.end(STANDBY_HTML);
+    res.end(standbyHtml());
   } catch {
     try {
       res.writeHead(500);

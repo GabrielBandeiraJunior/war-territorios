@@ -9,6 +9,8 @@ QUEM HOSPEDA (anfitriao)
 2. De dois cliques em WAR-Servidor.exe.
    - Se o Windows perguntar sobre o Firewall, clique em PERMITIR (redes privadas e publicas).
    - O Windows pode avisar "editor desconhecido": clique em "Mais informacoes" > "Executar assim mesmo".
+   O servidor NAO liga sozinho: abre uma tela com o botao "Ligar servidor". Ao clicar, ele escolhe uma porta livre
+   (a 8787 se estiver livre; se outro programa usar, a proxima) e abre o jogo.
 3. A janela preta mostra o IP e a PORTA para os amigos. O navegador abre sozinho na pagina do jogo,
    que tambem mostra, no topo do menu, o IP e a porta com botao "Copiar link".
 4. Crie a sala e envie o link aos amigos. Deixe a janela preta aberta durante a partida.

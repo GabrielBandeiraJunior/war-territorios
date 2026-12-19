@@ -350,6 +350,11 @@ S.server.on('error', (e) => {
 });
 
 S.server.listen(PORT, '0.0.0.0', () => {
+  if (STANDBY) {
+    console.log('\n  WAR — servidor desligado. Abra http://localhost:' + PORT + ' e clique em "Ligar servidor".\n');
+    if (!NO_OPEN) openApp();
+    return;
+  }
   const a = addrs();
   const rad = a.filter((x) => x.kind === 'radmin');
   const lan = a.filter((x) => x.kind !== 'radmin');

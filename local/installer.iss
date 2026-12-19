@@ -50,7 +50,7 @@ Name: "{autodesktop}\WAR - Servidor"; Filename: "{app}\WAR-Servidor.exe"; Workin
 [Run]
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""WAR Servidor"""; Flags: runhidden; Tasks: firewall
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""WAR Servidor"" dir=in action=allow program=""{app}\WAR-Servidor.exe"" enable=yes profile=any"; Flags: runhidden; StatusMsg: "Liberando no Firewall..."; Tasks: firewall
-Filename: "{app}\WAR-Servidor.exe"; Description: "Abrir o servidor do WAR agora"; Flags: nowait postinstall skipifsilent; WorkingDir: "{app}"
+Filename: "{app}\WAR-Servidor.exe"; Description: "Abrir o WAR agora (você liga o servidor na tela inicial)"; Flags: nowait postinstall skipifsilent; WorkingDir: "{app}"
 
 [UninstallRun]
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""WAR Servidor"""; Flags: runhidden; RunOnceId: "DelFw"

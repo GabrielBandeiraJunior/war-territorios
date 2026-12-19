@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import {execFileSync} from 'node:child_process';
 import {createRequire} from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -13,12 +14,45 @@ try {
 
 export const ARGS = process.argv.slice(2);
 export const hasArg = (flag) => ARGS.includes(flag);
-export const PORT = +((ARGS.find((a) => a.startsWith('--port=')) || '').slice(7) || process.env.PORT) || 8787;
-export const STANDBY = hasArg('--standby');
+const PORT_ARG = +((ARGS.find((a) => a.startsWith('--port=')) || '').slice(7) || process.env.PORT) || 0;
 export const LIVE = hasArg('--live');
 export const NO_OPEN = hasArg('--no-open') || !!process.env.WAR_NO_OPEN; // WAR_NO_OPEN: testes e scripts nunca abrem janela
 export const RETRY = hasArg('--retry');
 export const TAKEOVER = (ARGS.find((a) => a.startsWith('--takeover=')) || '').slice(11);
+// Ao abrir o .exe (atalho, instalador) o servidor NÃO liga sozinho: abre a tela inicial com o botão "Ligar servidor" (AUTO_START).
+// Scripts, testes e reinícios internos (--no-open, --retry, --takeover, --live, --standby, --start ou --port=) continuam como antes.
+export const FIRST_RUN =
+  (!!process.env.WAR_FIRST_RUN || (!!sea && !process.env.WAR_NO_OPEN)) &&
+  !hasArg('--start') &&
+  !hasArg('--standby') &&
+  !hasArg('--no-open') &&
+  !RETRY &&
+  !TAKEOVER &&
+  !LIVE &&
+  !PORT_ARG; // WAR_FIRST_RUN: só para testar fora do .exe
+export const STANDBY = hasArg('--standby') || FIRST_RUN;
+
+// portas que já têm alguém escutando (qualquer endereço): netstat, para não cair em cima de outro programa
+function listeningPorts() {
+  try {
+    const out = execFileSync('netstat', ['-ano', '-p', 'TCP'], {encoding: 'utf8', timeout: 4000, windowsHide: true});
+    const s = new Set();
+    for (const l of out.split(/\r?\n/)) {
+      const m = l.match(/^\s*TCP\s+\S+:(\d+)\s+\S+\s+LISTENING/i);
+      if (m) s.add(+m[1]);
+    }
+    return s;
+  } catch {
+    return new Set();
+  }
+}
+// primeira porta livre a partir de 8787 (a própria 8787 se estiver livre)
+export function freePort(from = 8787) {
+  const used = listeningPorts();
+  for (let p = from; p < from + 200; p++) if (!used.has(p)) return p;
+  return from;
+}
+export const PORT = PORT_ARG || (FIRST_RUN ? freePort(8787) : 8787);
 
 export const VERSION = typeof __WAR_VERSION__ !== 'undefined' ? __WAR_VERSION__ : 'dev';
 export const REPO = 'GabrielBandeiraJunior/war-territorios';
@@ -54,5 +88,10 @@ export const hostOnly = (req) => isLoop(req) && csrfOk(req);
 
 // como este mesmo programa é aberto de novo (no .exe ou com node)
 export const relaunch = (args) => (sea ? [process.execPath, args] : [process.execPath, [process.argv[1], ...args]]);
+// (selfArgs fica abaixo de PORT, que já existe aqui)
 const DROP_ON_RESPAWN = new Set(['--no-open', '--retry', '--standby']);
-export const selfArgs = (extra = []) => [...ARGS.filter((x) => x.startsWith('--') && !DROP_ON_RESPAWN.has(x) && !x.startsWith('--takeover=')), ...extra];
+export const selfArgs = (extra = []) => [
+  ...ARGS.filter((x) => x.startsWith('--') && !DROP_ON_RESPAWN.has(x) && !x.startsWith('--takeover=') && x !== '--start'),
+  ...(ARGS.some((x) => x.startsWith('--port=')) ? [] : ['--port=' + PORT]), // a porta escolhida na 1ª abertura vale para quem sobe depois
+  ...extra,
+];

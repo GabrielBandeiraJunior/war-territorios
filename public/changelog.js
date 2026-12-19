@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.30.1","d":"2026-12-19","t":"Servidor local só liga pelo botão na tela inicial e escolhe porta livre"},
 {"v":"1.30.0","d":"2026-12-19","t":"Napoleônicas 1803, terras sem dono, mapas diplomático/população, troca pelo mapa, celular horizontal, correções"},
 {"v":"1.29.0","d":"2026-12-18","t":"Mover no PC, cor local das nacoes, aliancas historicas nos cenarios, celular na horizontal"},
 {"v":"1.28.0","d":"2026-12-16","t":"Lista de países extintos; avisos de ataque agrupados (no máximo 3 na tela); focar numa nação não deixa mais o jogo lento"},
