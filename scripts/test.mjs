@@ -983,6 +983,18 @@ if (!QUICK)
   const n0 = g.marches.length,
     ok = g.sendTroops(a, b, 0.5);
   t('passagem: tropas atravessam o aliado e marcham até o inimigo', ok && g.marches.length === n0 + 1 && g.marches[g.marches.length - 1].to === b.id);
+  {
+    const ant = R.filter((r) => r.cy > 288),
+      donos = new Set(ant.map((r) => g.nations[r.nat].name));
+    t(
+      'antártica: dividida entre vários países, sem país próprio',
+      ant.length > 30 && donos.size >= 6 && !donos.has('Antártica') && ['Argentina', 'Chile', 'Austrália', 'Noruega'].every((n) => donos.has(n)),
+    );
+    t(
+      'antártica: o layout antigo ainda tem a Antártica como país',
+      genWorld(5, 3).regions.some((r) => r.cy > 288 && genWorld(5, 3).nations[r.nat].name === 'Antártica'),
+    );
+  }
   const cs = canalSector(R);
   t('canal: setor do canal do Panamá existe', !!cs && /Panam/.test(g.nations[cs.nat].name));
   const pe = R.find((r) => g.nations[r.nat].name === 'Peru' && r.coastal && r.cx < 260 && r.cy > 160),

@@ -227,6 +227,25 @@ const mergeFor = (wl, sc) => {
 /* Países em raster fino (FINE× a grade do jogo), já com as fusões de nações pequenas aplicadas. */
 /* Lagos grandes viram água de verdade (layout 4): máscara por varredura dos polígonos de waters.js (1/4 de grau por unidade). */
 export const BIG_LAKE = 24; // área mínima (unidades² de 1/4°): ~6 células de 0,5°; menores ficam só como desenho
+// Antártica dividida entre os países que reivindicam (layout 4, sem cenário): faixas de longitude simplificadas (Tratado Antártico).
+// O trecho sem reivindicação (Terra de Marie Byrd, que os EUA reservam o direito de reivindicar) fica com os Estados Unidos.
+const ANT_CLAIMS = [
+  [-180, -150, 'Nova Zelândia'],
+  [-150, -90, 'Estados Unidos'],
+  [-90, -62, 'Chile'],
+  [-62, -52, 'Argentina'],
+  [-52, -20, 'Reino Unido'],
+  [-20, 45, 'Noruega'],
+  [45, 136, 'Austrália'],
+  [136, 142, 'França'],
+  [142, 160, 'Austrália'],
+  [160, 181, 'Nova Zelândia'],
+];
+const antClaimIds = () => ANT_CLAIMS.map(([a, b, n]) => [a, b, NAMES.indexOf(n) + 1]);
+const antOwner = (ids, lon) => {
+  for (const [a, b, id] of ids) if (lon >= a && lon < b) return id;
+  return 0;
+};
 const LKMASK = new Map();
 export function lakeMask(NX, NY) {
   const key = NX + 'x' + NY;
@@ -277,6 +296,12 @@ export function fineNations(wl = 2, sc = '') {
     for (let k = 0; k < l; k++) out[p++] = id;
   }
   if (LK) for (let i = 0; i < out.length; i++) if (LK[i]) out[i] = 0;
+  if (wl === 4 && !sc) {
+    const ai = NAMES.indexOf('Antártica') + 1,
+      ids = antClaimIds(),
+      FWf = W * FINE;
+    for (let i = 0; i < out.length; i++) if (out[i] === ai) out[i] = antOwner(ids, ((i % FWf) + 0.5) / (FINE * 2) - 180) || ai;
+  }
   return out;
 }
 /* Nações minúsculas (< MERGE_TINY células) são fundidas com vizinhas pequenas para virarem territórios jogáveis.
@@ -366,10 +391,16 @@ export function genWorld(seed, wl = 3, sc = '') {
     const lm = lakeMask(W, H);
     for (let i = 0; i < W * H; i++) if (lm[i]) LAND[i] = 0;
   }
+  const ANTDIV = LAKEWATER && !sc; // layout 4 sem cenário: a Antártica é dividida entre os países
   if (wl === 3) for (let i = 0; i < W * H; i++) if (LAND[i] && BREG[i] >= 0) LAND[i] = BNAT[BREG[i]]; // exclaves que ganharam células no layout 3
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (x < 2 || y < 2 || x > W - 3 || y > H - 3) LAND[y * W + x] = 0;
   const MG = mergeFor(wl, sc);
   for (let i = 0; i < W * H; i++) if (LAND[i]) LAND[i] = MG.map[LAND[i]];
+  if (ANTDIV) {
+    const ai = NAMES.indexOf('Antártica') + 1,
+      ids = antClaimIds();
+    for (let i = 0; i < W * H; i++) if (LAND[i] === ai) LAND[i] = antOwner(ids, (i % W) * 0.5 - 179.75) || ai;
+  }
   const N4 = (c, f) => {
     const x = c % W;
     if (x > 0) f(c - 1);
@@ -659,13 +690,14 @@ export function genWorld(seed, wl = 3, sc = '') {
     const ai = NAMES.indexOf('Antártica') + 1;
     let other = 0,
       ant = 0;
+    const isAnt = (g) => g.mod === ai || (ANTDIV && g.cells.reduce((s, c) => s + ((c / W) | 0), 0) / g.cells.length > 288); // latitude abaixo de 60°S
     for (const g of regions) {
-      if (g.mod === ai)
+      if (isAnt(g))
         ant += g.cells.length; // pelo país de origem do setor (nos cenários a Antártica pode ser "terra sem dono" junto de outros)
       else other += g.cells.length;
     }
     const f = ai && ant ? (0.06 * other) / 0.94 / ant : 1;
-    for (const g of regions) g.wc = g.mod === ai ? g.cells.length * f : g.cells.length;
+    for (const g of regions) g.wc = isAnt(g) ? g.cells.length * f : g.cells.length;
     totalLand = other + ant * f;
   }
   const adj = regions.map(() => new Set());
