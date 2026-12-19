@@ -825,7 +825,7 @@ body.playing.nohud button#showhud{display:flex;position:fixed;right:10px;bottom:
 .seltiles>div{background:rgba(0,0,0,.28);border-radius:8px;padding:8px 10px}body.light .seltiles>div{background:#e3edf7}
 .seltiles small{display:block;font-size:11px;opacity:.65}.seltiles b{font:700 18px var(--ox);font-variant-numeric:tabular-nums}
 #selsub{font-size:13px}#selhint{font-size:12px;opacity:.65}
-#selinvite{display:flex;flex-wrap:wrap;gap:6px;align-items:center}#link{flex:1 0 100%;font-size:11px;word-break:break-all;opacity:.7}
+#selinvite{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:flex-end;max-width:min(620px,48vw)}#link{flex:1 0 100%;font-size:11px;word-break:break-all;opacity:.7;text-align:right}
 #selinvite button{padding:6px 10px;font-size:12px}
 body.picking #tools{left:auto!important;right:10px!important;bottom:10px!important;justify-content:flex-end}
 body.picking #mini{left:auto!important;top:auto!important;right:10px!important;bottom:62px!important}
@@ -833,7 +833,7 @@ body.picking #mini{left:auto!important;top:auto!important;right:10px!important;b
   #selbar{padding:0;gap:0}
   #selhead{flex-wrap:wrap;gap:8px;border-radius:0 0 14px 14px;padding:calc(8px + var(--st,0px)) 10px 8px}
   #seltitle{flex:1}#selbar .big{font-size:16px}
-  #selpickbox{order:9;width:100%}
+  #selpickbox{order:9;width:100%}#selinvite{max-width:100%;order:8;justify-content:flex-start}#link{text-align:left}
   #selgo,#selskip{font-size:13px;padding:0 12px}
   #selcard{width:100%;max-height:44vh;border-radius:16px 16px 0 0;padding:12px 14px calc(12px + var(--sb,0px));gap:8px}
   .seltop b{font-size:18px}.seltiles{margin-top:8px}
@@ -910,6 +910,7 @@ button,select{min-height:24px}
   <header id="selhead" class="panel">
     <button id="leave" class="alt" title="Sair da sala" aria-label="Sair da sala">‹</button>
     <div id="seltitle"><div id="selkick"></div><div class="big" id="selmsg"></div></div>
+    <div id="selinvite"><span id="link"></span><button id="copy" class="alt">Copiar link</button><button id="invite" class="alt" data-ic="phone">Convidar</button></div>
     <div id="selpickbox"><input id="selq" class="tx" placeholder="Buscar nação" aria-label="Buscar nação" autocomplete="off"><div id="sellist" tabindex="-1" class="panel"></div></div>
     <button id="selskip" class="alt">Começar agora</button><button id="selgo">Iniciar partida</button>
   </header>
@@ -917,7 +918,6 @@ button,select{min-height:24px}
     <div id="selnat"></div>
     <div id="selsub"></div>
     <div id="selhint"></div>
-    <div id="selinvite"><span id="link"></span><button id="copy" class="alt">Copiar link</button><button id="invite" class="alt" data-ic="phone">Convidar</button></div>
   </aside>
 </div>
 
