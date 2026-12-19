@@ -2455,7 +2455,7 @@ function renderMap() {
     g.stroke(landPath);
   } else {
     pixUpdate();
-    g.imageSmoothingEnabled = true;
+    g.imageSmoothingEnabled = cam.k / S < 1; // ampliando os pixels finos: sem suavizar (bordas nítidas); reduzindo: suaviza
     g.imageSmoothingQuality = 'high';
     if (glOn) {
     } else if (hiOk && hiC && hiBuilt && hiBuilt.x === cam.x && hiBuilt.y === cam.y && hiBuilt.k === cam.k) {

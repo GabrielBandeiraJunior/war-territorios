@@ -119,6 +119,36 @@ body.playing #tools{bottom:66px}body.playing #mini{bottom:112px}body.playing #ch
   .mgrid{gap:22px}.mcol{padding:18px 22px 20px;gap:13px}
   #menuwrap{padding:20px 40px 24px;max-height:97vh}#menuwrap h1{font-size:46px}
 }
+/* menu inicial: cabeçalho com atalhos, barra do nome, Jogar (1/3) + Criar sala (2/3) */
+#mhead{display:flex;flex-direction:column;align-items:center;gap:8px}
+#mname{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:rgba(127,160,200,.08);border:1px solid rgba(127,160,200,.28);border-radius:12px;padding:10px 14px}
+#mname .mnic{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;background:#423000;border:1px solid #f7be1d;color:#ffdf9a;flex:none}
+#mname .mntx{flex:1;display:flex;flex-direction:column;min-width:150px;gap:2px}#mname .mntx b{font-size:13px;letter-spacing:.1em}#mname .mntx small{color:#98aec6;font-size:12px}
+#mname input{width:min(340px,100%)}
+.mhrow{display:flex;align-items:center;justify-content:space-between;gap:12px}.mhrow button{flex:1}.mhs{color:#98aec6;font-size:12px}.mdesc{font-size:12px;margin:0}
+.mrow3{display:flex;flex-direction:column;gap:14px}
+.mbox{background:rgba(127,160,200,.08);border:1px solid rgba(127,160,200,.28);border-radius:10px;padding:10px 12px}
+@media (min-width:900px){
+  #mhead{flex-direction:row;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;padding-bottom:8px;border-bottom:1px solid rgba(127,160,200,.28)}
+  #mhead .mtitle{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap}
+  #menuwrap #mhead h1{font-size:40px;margin:0;letter-spacing:.25em}#menuwrap #mhead h1::after{display:none}
+  #menuwrap #mhead .sub{margin:0;text-align:left}
+  #mhead #mextra{margin:0;justify-content:flex-end;gap:8px;flex-wrap:wrap}#mhead #mextra button{flex:0 0 auto;padding:8px 14px;font-size:13px}
+  .mgrid{grid-template-columns:1fr 2fr}
+  .mrow3{display:grid;grid-template-columns:4fr 5fr 3fr;gap:16px;align-items:end}
+  .mhrow .mh{border:0;padding:0}.mhrow{border-bottom:1px solid #1f3a58;padding-bottom:10px}
+  #menuwrap #mcreate #create{flex:none;margin:0;min-height:0!important;padding:10px 22px;font-size:15px}
+  #menuwrap #mplay #showrooms{min-height:0!important}
+  #madv>summary{font-weight:700}
+  #menuwrap #madv .mopts{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;padding:6px 0 4px}#menuwrap #madv .mopts .seg button{font-size:12px;padding:8px 6px}
+}
+@media (max-height:520px) and (orientation:landscape){
+  #mhead{flex-direction:row;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+  #mhead .mtitle{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}#menuwrap #mhead h1{font-size:26px;margin:0;letter-spacing:.2em}#menuwrap #mhead h1::after{display:none}#menuwrap #mhead .sub{margin:0;font-size:11px;text-align:left}
+  #mhead #mextra{margin:0;gap:5px;flex-wrap:wrap}#mhead #mextra button{flex:0 0 auto;padding:5px 9px;font-size:12px;min-height:0}
+  .mdesc,.mhs,#mname .mntx small,#mname .mnic{display:none}#mname{padding:6px 10px}#mname .mntx{min-width:90px}
+  .mhrow{gap:8px}.mhrow #create{min-height:0!important;padding:8px 12px!important;font-size:14px!important}
+}
 .opt{display:flex;flex-direction:column;gap:6px}.opt label{font-size:12px;letter-spacing:.1em;color:#98aec6;font-weight:700}
 .seg{display:flex;gap:6px}.seg button{flex:1}
 #pcts{flex-wrap:wrap}#pcts button{min-width:44px;padding:7px 4px}
@@ -870,31 +900,31 @@ body.playing.art #bbar #bbuild select{width:auto}
 
 <div id="menuov" class="overlay">
   <div class="card" id="menuwrap">
-    <h1>WAR</h1><div class="sub">conquista de territórios em tempo real · multiplayer <span id="vtag" style="opacity:.6"></span></div>
+    <div id="mhead"><div class="mtitle"><h1>WAR</h1><div class="sub">conquista de territórios em tempo real · multiplayer <span id="vtag" style="opacity:.6"></span></div></div>
+    <div class="seg" id="mextra"><button id="showinst" class="alt" style="display:none" data-ic="phone">Instalar app</button><button id="showpc" class="alt" style="display:none" title="Baixa o instalador do WAR para Windows: ele permite hospedar salas no seu PC para os amigos" data-ic="download">Baixar para PC</button><button id="showtut" class="alt" data-ic="cap">Tutorial (3 min)</button><button id="showrank" class="alt" data-ic="trophy">Ranking</button><button id="showhelp" class="alt" data-ic="help">Como jogar</button></div></div>
     <div id="menumsg" style="text-align:center;color:#ffd84a;font-size:13px"></div>
     <div id="hostinfo" style="display:none"></div>
-  <div class="mgrid"><div class="mcol" id="mplay"><h3 class="mh">Jogar</h3>
-    <div class="opt"><label>SEU NOME</label><input id="pname" class="tx" maxlength="16" placeholder="Jogador"></div>
+  <div id="mname"><span class="mnic" data-ic="user"></span><div class="mntx"><b>SEU NOME</b><small>Aparece para os outros jogadores na sala e no ranking.</small></div><input id="pname" class="tx" maxlength="16" placeholder="Jogador"></div>
+  <div class="mgrid"><div class="mcol" id="mplay"><div class="mhrow"><h3 class="mh">Jogar</h3><small class="mhs">Entrar em partida</small></div>
+    <p class="mdesc muted">Conecte-se a uma sala aberta na rede ou informe o código de convite recebido do anfitrião.</p>
     <button id="showrooms" style="padding:11px">Entrar em sala já existente</button>
     <div class="opt"><label>ENTRAR POR CÓDIGO</label><div style="display:flex;gap:6px"><input id="code" class="tx" maxlength="12" placeholder="código da sala"><button id="joincode">Entrar</button></div></div>
-  </div><div class="mcol" id="mcreate"><h3 class="mh">Criar sala</h3>
-    <div class="opt"><label>NOME DA SALA</label><input id="roomName" class="tx" value="Sala de guerra" maxlength="24"></div>
-    <div class="opt"><label>MODO DE JOGO</label><div class="seg" id="modeSeg"><button class="alt on" data-m="0">Normal</button><button class="alt" data-m="1">Só bots (assistir até 100%)</button><button class="alt" data-m="2" title="Modo de teste: ouro e tropas infinitos, você controla os bots, sem vitória" data-ic="flask">Sandbox (teste)</button></div></div>
-    <div class="opt"><label>META DE VITÓRIA: <span id="goalv">40</span>% DO MUNDO</label><input type="range" id="goal" min="25" max="80" value="40"></div>
-    <button id="create" style="padding:12px;font-size:16px">Criar sala</button>
-    <details id="madv"><summary><span>Opções avançadas</span><small id="madvsum"></small></summary>
+  </div><div class="mcol" id="mcreate"><div class="mhrow"><h3 class="mh">Criar sala</h3><button id="create">Criar sala</button></div>
+    <div class="mrow3"><div class="opt"><label>NOME DA SALA</label><input id="roomName" class="tx" value="Sala de guerra" maxlength="24"></div>
+    <div class="opt"><label>MODO DE JOGO</label><div class="seg" id="modeSeg"><button class="alt on" data-m="0">Normal</button><button class="alt" data-m="1" title="Só bots: você assiste até alguém chegar a 100%">Só bots</button><button class="alt" data-m="2" title="Modo de teste: ouro e tropas infinitos, você controla os bots, sem vitória" data-ic="flask">Sandbox</button></div></div>
+    <div class="opt"><label>META DE VITÓRIA: <span id="goalv">40</span>% DO MUNDO</label><input type="range" id="goal" min="25" max="80" value="40"></div></div>
+    <details id="madv" open><summary><span>Opções avançadas</span><small id="madvsum"></small></summary>
     <div class="mopts">
     <div class="opt"><label>RECOMPENSA POR CONTINENTE</label><div class="seg" id="contSeg"><button class="alt on" data-f="0">Desligada</button><button class="alt" data-f="1">Ligada (ouro ao dominar um continente)</button></div></div>
-    <div class="opt"><label>ALIANÇAS HISTÓRICAS (só em cenários)</label><div class="seg" id="hbSeg"><button class="alt on" data-f="1">Ligadas (Entente, Eixo, Tríplice Aliança…)</button><button class="alt" data-f="0">Desligadas (cada nação por si)</button></div><div id="halDesc" class="muted" style="font-size:12px;margin-top:4px"></div></div>
     <div class="opt"><label>NÉVOA DE GUERRA</label><div class="seg" id="fogSeg"><button class="alt on" data-f="0">Desligada</button><button class="alt" data-f="1">Ligada (tropas inimigas ocultas)</button></div></div>
     <div class="opt"><label>RECOMPENSA DE EXTINÇÃO</label><div class="seg" id="extSeg"><button class="alt on" data-f="0">Desligada</button><button class="alt" data-f="1">Ligada (ouro quando uma nação é extinta)</button></div></div>
     <div class="opt"><label>EVENTOS MUNDIAIS</label><div class="seg" id="evSeg"><button class="alt on" data-f="0">Desligados</button><button class="alt" data-f="1">Ligados (inverno, seca, crise, petróleo…)</button></div></div>
     <div class="opt"><label>BOTS</label><div class="seg" id="botSeg"><button class="alt on" data-b="1">Completar nações</button><button class="alt" data-b="0">Nações neutras</button></div></div>
     <div class="opt"><label>DIFICULDADE DOS BOTS</label><div class="seg" id="diffSeg"><button class="alt" data-d="easy">Fácil</button><button class="alt on" data-d="med">Médio</button><button class="alt" data-d="hard">Difícil</button></div></div>
-    <div class="opt"><label>CENÁRIO HISTÓRICO</label><select id="scSel"></select><div class="muted" id="scDesc" style="font-size:12px;margin-top:4px"></div></div>
+    <div class="opt mbox"><label>ALIANÇAS HISTÓRICAS (só em cenários)</label><div class="seg" id="hbSeg"><button class="alt on" data-f="1">Ligadas (Entente, Eixo, Tríplice Aliança…)</button><button class="alt" data-f="0">Desligadas (cada nação por si)</button></div><div id="halDesc" class="muted" style="font-size:12px;margin-top:4px"></div></div>
+    <div class="opt mbox"><label>CENÁRIO HISTÓRICO</label><select id="scSel"></select><div class="muted" id="scDesc" style="font-size:12px;margin-top:4px"></div></div>
     </div></details>
   </div></div>
-  <div class="seg" id="mextra"><button id="showinst" class="alt" style="display:none" data-ic="phone">Instalar app</button><button id="showpc" class="alt" style="display:none" title="Baixa o instalador do WAR para Windows: ele permite hospedar salas no seu PC para os amigos" data-ic="download">Baixar para PC (hospedar salas)</button><button id="showtut" class="alt" data-ic="cap">Tutorial (3 min)</button><button id="showrank" class="alt" data-ic="trophy">Ranking</button><button id="showhelp" class="alt" data-ic="help">Como jogar</button></div>
   </div>
 </div>
 <button id="updbtn" style="display:none"></button>
@@ -936,7 +966,7 @@ body.playing.art #bbar #bbuild select{width:auto}
 (function(){function box(t){var b=document.getElementById('diagbox');if(!b){b=document.createElement('div');b.id='diagbox';b.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:99999;background:#7a1020;color:#fff;font:12px/1.4 monospace;padding:8px 10px;border-radius:6px;white-space:pre-wrap;user-select:text';document.body.appendChild(b)}b.textContent+=t+'\n'}
 window.addEventListener('error',function(e){box('ERRO: '+(e.message||'?')+(e.filename?' ('+e.filename.split('/').pop()+':'+e.lineno+')':''))});
 window.addEventListener('unhandledrejection',function(e){box('ERRO: '+(e.reason&&e.reason.message||e.reason))});
-setTimeout(function(){if(!window.__dbg)box('O script do jogo não terminou de iniciar. Tente Ctrl+Shift+R; se continuar, tire foto desta mensagem.')},6000)})();</script>
+var t0=Date.now(),iv=setInterval(function(){var b=document.getElementById('diagbox');if(window.__dbg){clearInterval(iv);if(b&&b.textContent.indexOf('não terminou')>=0&&b.textContent.split('\n').filter(Boolean).length===1)b.remove();return}if(Date.now()-t0>25000){clearInterval(iv);box('O script do jogo não terminou de iniciar. Tente Ctrl+Shift+R; se continuar, tire foto desta mensagem.')}},500)})();</script>
 <script type="module" src="/client.js"></script>
 </body>
 </html>
