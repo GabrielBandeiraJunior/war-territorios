@@ -20,9 +20,15 @@ for (const f of j.features) {
   if (!to) continue;
   const polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates;
   for (const poly of polys) {
-    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    let x0 = 1e9,
+      x1 = -1e9,
+      y0 = 1e9,
+      y1 = -1e9;
     for (const [lo, la] of poly[0]) {
-      x0 = Math.min(x0, lo); x1 = Math.max(x1, lo); y0 = Math.min(y0, la); y1 = Math.max(y1, la);
+      x0 = Math.min(x0, lo);
+      x1 = Math.max(x1, lo);
+      y0 = Math.min(y0, la);
+      y1 = Math.max(y1, la);
     }
     for (let cy = Math.max(0, Math.floor((84 - y1) * 2)); cy <= Math.min(H - 1, Math.ceil((84 - y0) * 2)); cy++)
       for (let cx = Math.max(0, Math.floor((x0 + 180) * 2)); cx <= Math.min(W - 1, Math.ceil((x1 + 180) * 2)); cx++) {
@@ -37,14 +43,18 @@ for (const f of j.features) {
   }
 }
 const out = [];
-for (let p = 0; p < G.length; ) {
+for (let p = 0; p < G.length;) {
   let n = 1;
   while (p + n < G.length && G[p + n] === G[p] && n < 255) n++;
   out.push(n, G[p]);
   p += n;
 }
-const src = fs.readFileSync(new URL('../public/terrain.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n').split('\n');
-src[0] = '// Gerado por scripts/bake-terrain.mjs (elevação real: tiles terrarium/Mapzen) e ajustado por scripts/patch-terrain.mjs (desertos e tundra reais: Natural Earth). Não editar à mão.';
+const src = fs
+  .readFileSync(new URL('../public/terrain.js', import.meta.url), 'utf8')
+  .replace(/\r\n/g, '\n')
+  .split('\n');
+src[0] =
+  '// Gerado por scripts/bake-terrain.mjs (elevação real: tiles terrarium/Mapzen) e ajustado por scripts/patch-terrain.mjs (desertos e tundra reais: Natural Earth). Não editar à mão.';
 src[2] = "const B64='" + Buffer.from(out).toString('base64') + "';";
 fs.writeFileSync(new URL('../public/terrain.js', import.meta.url), src.join('\r\n'));
 const cnt = [0, 0, 0, 0, 0];
