@@ -21,9 +21,11 @@ Opção de sala **Economia avançada** (ligada por padrão na `futuro`; "Desliga
 | Cidades (população urbana) | Natural Earth populated places (domínio público) | população **atual** das cidades usada só como peso relativo; cenários históricos reduzem o peso urbano (1803: 10%, 1914: 25%, 1938: 30%) |
 | Lagos e rios | Natural Earth 50m | camada visual + marcação de setores; não altera divisas |
 | Desertos e tundra | Natural Earth 50m geography regions | só planície/floresta viram deserto/tundra |
-| Florestas | **aproximação** por regiões + ruído | não há fonte aberta pequena de cobertura vegetal |
+| Florestas | NASA MODIS MCD12C1 (cobertura do solo IGBP, domínio público) | célula de 0,5° vira floresta se ≥40% da terra dela é floresta (só em planície); `scripts/patch-terrain.mjs <regioes.geojson> <forest.bin>` |
 | Clima | modelo próprio | calibrado em 12 cidades reais (erro dentro de ~9 °C no teste) |
 | Depósitos de ferro/carvão | lista de bacias reais (raio em graus) | aproximação regional |
+
+O `client.js` foi dividido em módulos (`mapgeom`, `panelsui`, `buildbar`, `chatui`, `viewfill`, `worldfx`, `ecoui`, `waterlayer`, `dom`); eles leem o estado do `client.js` por importação circular e o código que roda ao carregar fica numa função `initXxx()` chamada de lá.
 
 Scripts: `scripts/bake-cities.mjs`, `bake-waters.mjs`, `patch-terrain.mjs`, `bake-hflags.mjs`, `bench-eco.mjs`.
 

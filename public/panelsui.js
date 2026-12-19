@@ -1,0 +1,531 @@
+// Módulo extraído de client.js (pesquisa, jogadores e diplomacia). Usa o estado do client.js por importação circular (ligações vivas).
+import {$} from './dom.js';
+import {initHost} from './host.js';
+import {VER} from './build.js';
+import {sfx} from './audio.js';
+import {showNews as showNewsImpl} from './news.js';
+import {
+  TECH,
+  TOUCH,
+  TUT,
+  TUTS,
+  akey,
+  allyExp,
+  cfg,
+  embs,
+  focusCore,
+  gt,
+  humanNat,
+  join,
+  me,
+  myRp,
+  myTk,
+  natBox,
+  nations,
+  pacts,
+  pct,
+  phase,
+  players,
+  send,
+  showNatMenu,
+  techBan,
+  toast,
+  totalLand,
+  truces,
+  tutEnd,
+  tutShow,
+  tutStart,
+} from './client.js';
+import {chEsc, gearShow, qr} from './chatui.js';
+
+/* servidor hospedado num PC (WAR-Servidor.exe): mostra IP e porta para os amigos conectarem, por exemplo pelo Radmin VPN */
+/* servidor hospedado num PC (WAR-Servidor.exe): endereços, status, reiniciar/encerrar/atualizar com aviso -> host.js */
+function copyText(t) {
+  const done = (ok) => toast(ok ? 'Copiado: ' + t : 'Copie manualmente: ' + t);
+  const old = () => {
+    let ok = false;
+    const a = document.createElement('textarea');
+    a.value = t;
+    a.style.cssText = 'position:fixed;opacity:0';
+    document.body.appendChild(a);
+    a.select();
+    try {
+      ok = document.execCommand('copy');
+    } catch {}
+    a.remove();
+    return ok;
+  };
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(t).then(
+        () => done(true),
+        () => done(old()),
+      );
+      return;
+    }
+  } catch {}
+  done(old());
+}
+
+// pesquisa: árvore de tecnologia (universidades geram pontos)
+const RDATA = {
+  m: {
+    ico: '🚀',
+    nome: 'Mísseis',
+    desc: 'Mísseis destroem as construções do setor-alvo e causam dano à produção. Cada silo lança um por vez. Pesquisar aumenta o alcance e reduz a recarga.',
+    lv: [
+      ['60', '25 s'],
+      ['72', '21 s'],
+      ['86', '17 s'],
+      ['100', '13 s'],
+    ],
+    val: (l) => 'alcance ' + l[0] + ' · recarga ' + l[1],
+    unl: null,
+  },
+  r: {
+    ico: '📻',
+    nome: 'Radar',
+    desc: 'O radar revela os setores (e as tropas) dentro do alcance, mesmo com a névoa de guerra. O nível 1 libera a construção Radar (80 de ouro); os próximos aumentam o raio.',
+    lv: [['35'], ['45'], ['58'], ['72']],
+    val: (l) => 'raio de visão ' + l[0],
+    unl: 'Libera a construção Radar',
+  },
+  a: {
+    ico: '📡',
+    nome: 'Antiaéreo',
+    desc: 'O antiaéreo derruba mísseis que chegam em setores seus ou de aliados dentro do alcance. O nível 1 libera a construção Antiaéreo (100 de ouro); os próximos aumentam o alcance e a chance de abate.',
+    lv: [
+      ['30', '+0%'],
+      ['38', '+5%'],
+      ['46', '+10%'],
+      ['55', '+15%'],
+    ],
+    val: (l) => 'alcance ' + l[0] + ' · abate ' + l[1],
+    unl: 'Libera a construção Antiaéreo',
+  },
+};
+
+let resSel = null;
+
+const resTip = (() => {
+  let t = document.getElementById('rtip');
+  if (!t) {
+    t = document.createElement('div');
+    t.id = 'rtip';
+    document.body.appendChild(t);
+  }
+  return t;
+})();
+
+function resDetail(k, l) {
+  const d = RDATA[k],
+    lv = l | 0,
+    cur = myTk[k] | 0,
+    cost = lv > 0 ? TECH[k].cost[lv - 1] : 0;
+  const st =
+    lv === 0
+      ? 'Nível inicial (todo país já começa com isso).'
+      : lv <= cur
+        ? '✔ Já pesquisado.'
+        : lv === cur + 1
+          ? myRp >= cost
+            ? 'Disponível: você tem pontos suficientes.'
+            : 'Faltam ' + Math.ceil(cost - myRp) + ' ponto(s) de pesquisa.'
+          : 'Bloqueado: pesquise o nível ' + (lv - 1) + ' antes.';
+  return (
+    '<b>' +
+    d.ico +
+    ' ' +
+    d.nome +
+    ' · ' +
+    (lv ? 'nível ' + lv : 'base') +
+    '</b><br>' +
+    d.val(d.lv[lv]) +
+    (lv === 1 && d.unl ? ' · <i>' + d.unl + '</i>' : '') +
+    '<br><span class="rst">' +
+    st +
+    '</span>'
+  );
+}
+
+function renderRes() {
+  const nU = humanNat ? nations[humanNat].secs.filter((s) => s.uni).length : 0,
+    inc = Math.min(4, nU) * 0.6;
+  const node = (k, l) => {
+    const d = RDATA[k],
+      cur = myTk[k] | 0,
+      cost = l ? TECH[k].cost[l - 1] : 0;
+    const cls = l === 0 || l <= cur ? 'done' : l === cur + 1 ? (myRp >= cost ? 'next ok' : 'next') : 'lock',
+      sel = resSel && resSel.k === k && resSel.l === l ? ' sel' : '';
+    const pct = l === cur + 1 && cost ? Math.min(100, (myRp / cost) * 100) : 0;
+    return (
+      '<button class="rn ' +
+      cls +
+      sel +
+      '" data-k="' +
+      k +
+      '" data-l="' +
+      l +
+      '" style="--p:' +
+      pct +
+      '%"><span class="rl">' +
+      (l ? 'Nv ' + l : 'Base') +
+      '</span><b>' +
+      d.lv[l][0] +
+      (k === 'm' || k === 'a' ? '' : '') +
+      '</b><span class="rc">' +
+      (l === 0 || l <= cur ? '✔' : cost + ' pts') +
+      '</span></button>'
+    );
+  };
+  const line = (k, l) => '<i class="rline' + ((myTk[k] | 0) >= l ? ' on' : '') + '"></i>';
+  const sel = resSel && !techBan(resSel.k) ? resSel : {k: ['m', 'r', 'a'].find((k) => !techBan(k)) || 'm', l: 0};
+  $('#resbody').innerHTML =
+    '<div class="rtop"><div class="rpts"><span>Pontos de pesquisa</span><b>' +
+    Math.floor(myRp) +
+    '</b></div><div class="rhow">' +
+    (nU
+      ? '🎓 ' + nU + ' universidade' + (nU > 1 ? 's' : '') + ' geram <b>+' + inc.toFixed(1) + '/s</b>' + (nU > 4 ? ' (só 4 contam)' : '')
+      : '🎓 Construa <b>universidades</b> (150 de ouro, no painel do setor) para gerar pontos. Cada uma dá +0,6/s, até 4.') +
+    '</div></div>' +
+    '<div class="rtree"><div class="rcol0"><div class="rroot" data-tip="Os pontos vêm das universidades. Gaste-os nos três ramos abaixo, sempre do nível mais baixo para o mais alto.">🎓<br><small>Pesquisa</small></div></div><div class="rbranches">' +
+    ['m', 'r', 'a']
+      .filter((k) => !techBan(k))
+      .map(
+        (k) =>
+          '<div class="rbr"><div class="rbn" data-tip="' +
+          RDATA[k].desc.replace(/"/g, '&quot;') +
+          '"><span>' +
+          RDATA[k].ico +
+          '</span><b>' +
+          RDATA[k].nome +
+          '</b></div><i class="rline on"></i>' +
+          [0, 1, 2, 3].map((l) => (l ? line(k, l) : '') + node(k, l)).join('') +
+          '</div>',
+      )
+      .join('') +
+    '</div></div>' +
+    '<div class="rdet"><div id="rdtxt">' +
+    resDetail(sel.k, sel.l) +
+    '</div><button id="rbuy" class="rbuy">Pesquisar</button></div>' +
+    '<div class="rleg"><span class="lg d"></span>pesquisado <span class="lg n"></span>disponível <span class="lg l"></span>bloqueado — passe o mouse nos itens para ver o que cada um faz; clique para selecionar e pesquisar.</div>';
+  const rb = $('#rbuy'),
+    cur = myTk[sel.k] | 0,
+    cost = sel.l ? TECH[sel.k].cost[sel.l - 1] : 0,
+    can = sel.l === cur + 1 && myRp >= cost;
+  rb.style.display = sel.l === cur + 1 ? '' : 'none';
+  rb.disabled = !can;
+  rb.textContent = can ? 'Pesquisar ' + RDATA[sel.k].nome + ' nível ' + sel.l + ' · ' + cost + ' pontos' : 'Faltam ' + Math.max(0, Math.ceil(cost - myRp)) + ' pontos';
+  rb.onclick = () => {
+    if (can) {
+      send({t: 'tech', k: sel.k});
+      sfx('tech');
+    }
+  };
+  $('#resbody')
+    .querySelectorAll('.rn')
+    .forEach((n) => {
+      const k = n.dataset.k,
+        l = +n.dataset.l;
+      n.onclick = () => {
+        resSel = {k, l};
+        renderRes();
+      };
+      n.onmouseenter = (e) => {
+        resTip.innerHTML = resDetail(k, l);
+        resTip.style.display = 'block';
+      };
+      n.onmousemove = (e) => {
+        resTip.style.left = Math.min(innerWidth - 250, e.clientX + 14) + 'px';
+        resTip.style.top = e.clientY + 16 + 'px';
+      };
+      n.onmouseleave = () => {
+        resTip.style.display = 'none';
+      };
+    });
+  $('#resbody')
+    .querySelectorAll('[data-tip]')
+    .forEach((n) => {
+      n.onmouseenter = () => {
+        resTip.textContent = n.dataset.tip;
+        resTip.style.display = 'block';
+      };
+      n.onmousemove = (e) => {
+        resTip.style.left = Math.min(innerWidth - 250, e.clientX + 14) + 'px';
+        resTip.style.top = e.clientY + 16 + 'px';
+      };
+      n.onmouseleave = () => {
+        resTip.style.display = 'none';
+      };
+    });
+}
+
+function renderPlayers() {
+  if ($('#plov').style.display !== 'flex') return;
+  const rows = players.slice().sort((a, b) => !!b.nat - !!a.nat || (b.nat ? nations[b.nat].cells : 0) - (a.nat ? nations[a.nat].cells : 0) || a.name.localeCompare(b.name));
+  $('#plbody').innerHTML = rows.length
+    ? rows
+        .map((p) => {
+          const n = p.nat ? nations[p.nat] : null,
+            pc = n && totalLand ? ((n.cells / totalLand) * 100).toFixed(1) + '%' : '';
+          return `<div class="pr ${p.id === me.id ? 'me' : ''} ${p.on === false ? 'off' : ''}" data-n="${p.nat || 0}"><i style="background:${n ? n.color : '#6b7f95'}"></i><div><b>${chEsc(p.name)}</b>${p.host ? ' ★' : ''}<small><span class="on ${p.on === false ? 'x' : ''}"></span>${p.on === false ? 'desconectado' : 'online'} · ${p.spec ? 'espectador' : n ? (n.alive && n.secs.length ? 'comanda ' + n.name : n.name + ' (eliminado)') : 'escolhendo país'}</small></div><span class="pct">${pc}</span></div>`;
+        })
+        .join('')
+    : '<div class="muted">Sem jogadores.</div>';
+  $('#plbody')
+    .querySelectorAll('.pr')
+    .forEach(
+      (el) =>
+        (el.onclick = () => {
+          const id = +el.dataset.n;
+          if (id && natBox[id] && nations[id].secs.length) {
+            focusCore(id);
+            $('#plov').style.display = 'none';
+          }
+        }),
+    );
+}
+
+const fmtT = (l) => {
+  l = Math.max(0, Math.ceil(l));
+  return Math.floor(l / 60) + ':' + String(l % 60).padStart(2, '0');
+};
+
+function renderDip() {
+  const el = $('#dipbody');
+  if (!el || !humanNat) return;
+  const me0 = humanNat,
+    other = (a, b) => (a === me0 ? b : a);
+  const sec = (title, arr) => `<div><h4>${title}</h4>${arr.length ? arr.join('') : '<div class="dn">Nenhum</div>'}</div>`;
+  const row = (nid, txt, tag) => {
+    const n = nations[nid];
+    return `<div class="dr" data-n="${nid}"><i style="background:${n.color}"></i><b>${n.name}${n.pl ? ' · 👤 ' + chEsc(n.pl) : ''}</b><small>${txt}</small><button class="alt" data-m="${nid}" title="Abrir diplomacia">⚙</button></div>`;
+  };
+  const mine = (m) => [...m].filter(([k]) => k.split(',').map(Number).includes(me0));
+  const al = [...nations[me0].allies].map((id) => row(id, '⏳ ' + fmtT((allyExp.get(akey(id, me0)) || 0) - gt)));
+  const pc = mine(pacts).map(([k, e]) => {
+    const [a, b] = k.split(',').map(Number);
+    return row(other(a, b), '⏳ ' + fmtT(e - gt));
+  });
+  const tc = mine(truces)
+    .filter(([k, e]) => e > gt)
+    .map(([k, e]) => {
+      const [a, b] = k.split(',').map(Number);
+      return row(other(a, b), '⏳ ' + fmtT(e - gt));
+    });
+  const eo = [],
+    ei = [];
+  for (const [k, e] of embs) {
+    const [f, t] = k.split('>').map(Number);
+    if (e <= gt) continue;
+    if (f === me0) eo.push(row(t, '⏳ ' + fmtT(e - gt)));
+    else if (t === me0) ei.push(row(f, '⏳ ' + fmtT(e - gt)));
+  }
+  el.innerHTML = sec('🤝 ALIANÇAS', al) + sec('🎁 PRESENTES ATIVOS', pc) + sec('🕊 CESSAR-FOGO', tc) + sec('🚫 EMBARGOS QUE VOCÊ IMPÔS', eo) + sec('⛔ EMBARGOS CONTRA VOCÊ', ei);
+  el.querySelectorAll('.dr').forEach(
+    (d) =>
+      (d.onclick = (e) => {
+        const id = +d.dataset.n;
+        if (e.target.closest('button')) {
+          const b = e.target.closest('button').getBoundingClientRect();
+          $('#dipov').style.display = 'none';
+          showNatMenu(id, b.left, b.bottom);
+          return;
+        }
+        if (nations[id].secs.length) {
+          focusCore(id);
+          $('#dipov').style.display = 'none';
+        }
+      }),
+  );
+}
+
+const toggleDip = () => {
+  const o = $('#dipov');
+  if (o.style.display === 'flex') {
+    o.style.display = 'none';
+    return;
+  }
+  if (!humanNat) return;
+  renderDip();
+  o.style.display = 'flex';
+};
+
+const togglePlayers = () => {
+  const o = $('#plov');
+  if (o.style.display === 'flex') {
+    o.style.display = 'none';
+    return;
+  }
+  o.style.display = 'flex';
+  renderPlayers();
+};
+
+const showNews = (force) => showNewsImpl(VER, force);
+
+export function initPanelsui() {
+  setInterval(() => {
+    if (!TUT || TUT.auto || phase !== 'play') return;
+    const i = TUT.step;
+    if (i >= TUTS.length - 1 || TUT.wait) return;
+    let ok = false;
+    try {
+      ok = TUTS[i][1]();
+    } catch {}
+    if (ok) {
+      TUT.wait = 1;
+      $('#tut').classList.add('ok');
+      $('#tuttxt').innerHTML = '✔ Muito bem!';
+      setTimeout(() => {
+        if (TUT) {
+          TUT.wait = 0;
+          tutShow(i + 1);
+        }
+      }, 1100);
+    }
+  }, 400);
+
+  // ---------- instalar como app (PWA): atalho na tela inicial sem barra do navegador ----------
+  {
+    const standalone = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    let defer = null;
+    const btn = $('#showinst');
+    const show = () => {
+      if (!standalone && TOUCH) btn.style.display = '';
+    }; // só no celular/tablet; no PC o botão é o de baixar o .exe
+    if (!TOUCH) {
+      const pc = $('#showpc');
+      fetch('/api/serverinfo')
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null)
+        .then((j) => {
+          if (!(j && j.local)) pc.style.display = '';
+        });
+      pc.onclick = () => {
+        window.open('https://github.com/GabrielBandeiraJunior/war-territorios/releases/latest/download/WAR-Instalador.exe', '_blank', 'noopener');
+        toast('⬇ Baixando o instalador do WAR para Windows. Depois de instalar, abra o WAR para hospedar salas.');
+      };
+    }
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('/sw.js').catch(() => {});
+    addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      defer = e;
+      show();
+    });
+    addEventListener('appinstalled', () => {
+      btn.style.display = 'none';
+      defer = null;
+    });
+    if (TOUCH) show(); // no celular o botão aparece sempre (no iOS não há evento de instalação: mostramos o passo a passo)
+    btn.onclick = async () => {
+      if (defer) {
+        defer.prompt();
+        try {
+          await defer.userChoice;
+        } catch {}
+        defer = null;
+        return;
+      }
+      $('#insttxt').innerHTML = ios
+        ? 'No <b>iPhone/iPad</b> (use o <b>Safari</b>):<br>1. Toque no botão <b>Compartilhar</b> (quadrado com seta para cima, na barra de baixo).<br>2. Role e toque em <b>Adicionar à Tela de Início</b>.<br>3. Toque em <b>Adicionar</b>.<br><br>Depois é só abrir o ícone <b>WAR</b>: o jogo abre em tela cheia, sem barra do navegador.'
+        : 'No <b>Android</b> (Chrome):<br>1. Toque nos <b>três pontinhos ⋮</b> no canto do navegador.<br>2. Toque em <b>Instalar app</b> (ou <b>Adicionar à tela inicial</b>).<br>3. Confirme.<br><br>Depois é só abrir o ícone <b>WAR</b>: o jogo abre em tela cheia, sem barra do navegador.';
+      $('#instov').style.display = 'flex';
+    };
+    $('#instclose').onclick = () => {
+      $('#instov').style.display = 'none';
+    };
+  }
+
+  $('#showtut').onclick = tutStart;
+
+  $('#tutskip').onclick = tutEnd;
+
+  initHost({$, toast, copyText, getCfg: () => cfg, getPhase: () => phase, VER});
+
+  $('#bdip').onclick = toggleDip;
+
+  $('#dipclose').onclick = () => {
+    $('#dipov').style.display = 'none';
+  };
+
+  setInterval(() => {
+    if ($('#dipov').style.display === 'flex') renderDip();
+  }, 1000);
+
+  $('#bplay').onclick = togglePlayers;
+
+  $('#plclose').onclick = () => {
+    $('#plov').style.display = 'none';
+  };
+
+  $('#bres').onclick = () => {
+    const o = $('#resov');
+    if (o.style.display === 'flex') {
+      o.style.display = 'none';
+      return;
+    }
+    renderRes();
+    o.style.display = 'flex';
+  };
+
+  $('#resclose').onclick = () => {
+    $('#resov').style.display = 'none';
+  };
+
+  // só um painel por vez: abrir ajuda/pesquisa/jogadores/diplomacia/engrenagem/ações fecha os outros (evita janelas empilhadas)
+  {
+    const OV = ['helpov', 'resov', 'plov', 'dipov', 'gearbox'];
+    const ob = new MutationObserver((ms) => {
+      for (const m of ms) {
+        const e = m.target;
+        if (e.style.display !== 'flex') continue;
+        for (const id of OV)
+          if (id !== e.id) {
+            const o = document.getElementById(id);
+            if (o && o.style.display === 'flex') {
+              if (id === 'gearbox') gearShow(false);
+              else o.style.display = 'none';
+            }
+          }
+        if (e.id === 'gearbox' || e.id === 'helpov' || e.id === 'resov' || e.id === 'plov' || e.id === 'dipov') document.getElementById('actdrawer').classList.remove('on');
+      }
+    });
+    for (const id of OV) {
+      const o = document.getElementById(id);
+      o && ob.observe(o, {attributes: true, attributeFilter: ['style']});
+    }
+    const ad = document.getElementById('actbtn');
+    ad &&
+      ad.addEventListener('click', () => {
+        if (document.getElementById('actdrawer').classList.contains('on')) {
+          for (const id of OV) {
+            const o = document.getElementById(id);
+            if (o && o.style.display === 'flex') {
+              if (id === 'gearbox') gearShow(false);
+              else o.style.display = 'none';
+            }
+          }
+        }
+      });
+  }
+  // novidades (news.js)
+  setTimeout(showNews, 900);
+
+  if (qr) {
+    $('#menumsg').innerHTML = `Convite para a sala <b>${qr}</b>`;
+    $('#code').value = qr;
+  }
+
+  {
+    const Q2 = new URLSearchParams(location.search);
+    if (qr && Q2.get('go') === '1') {
+      const nm = (Q2.get('nm') || '').slice(0, 16);
+      if (nm && !$('#pname').value) $('#pname').value = nm;
+      history.replaceState(null, '', location.pathname + '?r=' + encodeURIComponent(qr));
+      setTimeout(() => join(qr, Q2.get('spec') === '1'), 50);
+    }
+  }
+}
+
+export {copyText, renderPlayers, renderRes, showNews, toggleDip, togglePlayers};
