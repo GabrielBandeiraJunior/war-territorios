@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>WAR — Como funciona a economia avançada</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #0b1118;
+        color: #e6edf5;
+        font-family:
+          system-ui,
+          -apple-system,
+          Segoe UI,
+          sans-serif;
+      }
+      main {
+        max-width: 820px;
+        margin: 0 auto;
+        padding: 18px 14px 40px;
+      }
+      h1 {
+        font-size: 22px;
+        margin: 6px 0 4px;
+      }
+      p.lead {
+        color: #9fb0c3;
+        margin: 0 0 14px;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      a {
+        color: #ffd84a;
+      }
+      svg {
+        width: 100%;
+        height: auto;
+        display: block;
+      }
+      .t {
+        font-size: 13px;
+        fill: currentColor;
+      }
+      .h {
+        font-size: 14px;
+        font-weight: 600;
+        fill: currentColor;
+      }
+      .s {
+        font-size: 11.5px;
+        fill: currentColor;
+        opacity: 0.75;
+      }
+      .ln {
+        stroke: currentColor;
+        stroke-width: 1.2;
+        fill: none;
+        opacity: 0.6;
+      }
+      .b {
+        stroke-width: 1;
+        stroke: currentColor;
+        stroke-opacity: 0.35;
+      }
+      .g {
+        fill: rgba(60, 170, 110, 0.18);
+      }
+      .y {
+        fill: rgba(230, 170, 40, 0.2);
+      }
+      .u {
+        fill: rgba(70, 140, 230, 0.18);
+      }
+      .r {
+        fill: rgba(230, 80, 70, 0.18);
+      }
+      .p {
+        fill: rgba(150, 100, 220, 0.18);
+      }
+      .gr {
+        fill: rgba(128, 128, 128, 0.16);
+      }
+      footer {
+        color: #6f8196;
+        font-size: 12px;
+        margin-top: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Como funciona a economia avançada</h1>
+      <p class="lead">
+        Mapa de tudo o que existe e para que cada coisa serve. Vale quando a opção de sala <b>Economia avançada</b> está ligada (desligada = jogo clássico). Detalhes e números em
+        <code>PLANO-ECONOMIA.md</code>. <a href="/">Voltar ao jogo</a>
+      </p>
+      <svg viewBox="0 0 760 980" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Diagrama da economia avançada" style="color: #e6edf5">
+        <defs>
+          <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M1 1L9 5L1 9" fill="none" stroke="currentColor" stroke-width="1.5" />
+          </marker>
+        </defs>
+
+        <text class="h" x="20" y="24">1. O mundo decide o que cada setor rende</text>
+        <rect class="b gr" x="20" y="36" width="720" height="86" rx="8" />
+        <text class="t" x="36" y="58">🌡 Clima (latitude, estação, altitude, correntes) · ⛰ Terreno (floresta, deserto, tundra, montanha) · 🌊 Rio / lago</text>
+        <text class="s" x="36" y="78">Mudam a população, a comida do setor e a velocidade da marcha (rio ×0,85 · lago ×0,9, sem ferrovia/porto).</text>
+        <text class="s" x="36" y="96">Eventos: frio intenso 🥶 e seca 🌵 aparecem no mapa e pioram a comida. Depósitos de ferro/carvão ficam em bacias reais.</text>
+        <text class="s" x="36" y="112">Modos de mapa: Clima e temperatura · Recursos e alimentos.</text>
+
+        <text class="h" x="20" y="146">2. Cada setor seu tem</text>
+        <rect class="b g" x="20" y="156" width="230" height="104" rx="8" />
+        <text class="h" x="34" y="178">👥 População</text>
+        <text class="s" x="34" y="198">Cresce com o clima e a densidade.</text>
+        <text class="s" x="34" y="214">Dá ouro e sustenta as outras duas.</text>
+        <text class="s" x="34" y="230">Recrutar NÃO a reduz.</text>
+        <rect class="b y" x="265" y="156" width="230" height="104" rx="8" />
+        <text class="h" x="279" y="178">🪖 Reserva</text>
+        <text class="s" x="279" y="198">Voluntários: enche em ~4 min.</text>
+        <text class="s" x="279" y="214">Recrutar usa a reserva primeiro:</text>
+        <text class="s" x="279" y="230">barato e rápido.</text>
+        <rect class="b u" x="510" y="156" width="230" height="104" rx="8" />
+        <text class="h" x="524" y="178">👷 Civis</text>
+        <text class="s" x="524" y="198">Mobilizáveis: ~10 min para encher.</text>
+        <text class="s" x="524" y="214">Só entram quando a reserva acaba:</text>
+        <text class="s" x="524" y="230">2,2× o ouro e mais demorado.</text>
+
+        <text class="h" x="20" y="296">3. Tudo entra numa fila do setor (máx. 4 recrutas / 6 obras)</text>
+        <rect class="b p" x="20" y="306" width="350" height="136" rx="8" />
+        <text class="h" x="34" y="328">⚔ Recrutamento → vira tropas</text>
+        <text class="s" x="34" y="348">Custa ouro + comida (0,2 por tropa).</text>
+        <text class="s" x="34" y="364">Tempo: ~1,5 s + 0,03 s por tropa (reserva).</text>
+        <text class="s" x="34" y="380">Ferrovia acelera 30%. Comida baixa: custo +50%.</text>
+        <text class="s" x="34" y="396">Setor ocupado: custo ×1,5 e tempo ×1,5.</text>
+        <text class="s" x="34" y="412">Tropas servem para atacar e defender setores.</text>
+        <text class="s" x="34" y="428">Cancelar devolve 70% (49% se já começou).</text>
+        <rect class="b p" x="390" y="306" width="350" height="136" rx="8" />
+        <text class="h" x="404" y="328">🏗 Construções (ouro + recurso + tempo)</text>
+        <text class="s" x="404" y="348">🌾 Fazenda → mais comida ⛏ Mina → ferro/carvão*</text>
+        <text class="s" x="404" y="364">🚆 Ferrovia → +50% tropas, envio rápido, abastece</text>
+        <text class="s" x="404" y="380">🛡 Fortaleza → defesa ⚓ Porto → ouro e mar</text>
+        <text class="s" x="404" y="396">🚀 Silo, 📡 Antiaéreo, 📻 Radar, 🛫 Aeroporto</text>
+        <text class="s" x="404" y="412">🏭 Fábrica → ouro/custos 🎓 Universidade → pesquisa</text>
+        <text class="s" x="404" y="428">*só onde há depósito (modo Recursos)</text>
+
+        <text class="h" x="20" y="474">4. Recursos do país (barra de cima) — de onde vêm e onde gastam</text>
+        <rect class="b g" x="20" y="484" width="170" height="124" rx="8" />
+        <text class="h" x="34" y="506">🌾 Alimentos</text>
+        <text class="s" x="34" y="526">Vêm: setores + fazendas</text>
+        <text class="s" x="34" y="542">Gastam: tropas comem</text>
+        <text class="s" x="34" y="558">e recrutar custa comida.</text>
+        <text class="s" x="34" y="578">&lt;20% do estoque: aviso</text>
+        <text class="s" x="34" y="594">e recrutar +50%.</text>
+        <rect class="b gr" x="205" y="484" width="170" height="124" rx="8" />
+        <text class="h" x="219" y="506">⛓ Ferro</text>
+        <text class="s" x="219" y="526">Vem: minas com depósito</text>
+        <text class="s" x="219" y="542">Gasta: fortaleza, silo,</text>
+        <text class="s" x="219" y="558">aeroporto, fábrica e</text>
+        <text class="s" x="219" y="574">integrar setor (5).</text>
+        <rect class="b gr" x="390" y="484" width="170" height="124" rx="8" />
+        <text class="h" x="404" y="506">⚫ Carvão</text>
+        <text class="s" x="404" y="526">Vem: minas com depósito</text>
+        <text class="s" x="404" y="542">Gasta: silo, aeroporto,</text>
+        <text class="s" x="404" y="558">fábrica.</text>
+        <rect class="b y" x="575" y="484" width="165" height="124" rx="8" />
+        <text class="h" x="589" y="506">🪵 Madeira</text>
+        <text class="s" x="589" y="526">Vem: florestas</text>
+        <text class="s" x="589" y="542">Gasta: ferrovia, porto,</text>
+        <text class="s" x="589" y="558">universidade, fazenda</text>
+        <text class="s" x="589" y="574">e mina.</text>
+
+        <text class="h" x="20" y="636">5. Fome e abastecimento</text>
+        <rect class="b r" x="20" y="646" width="720" height="84" rx="8" />
+        <text class="t" x="36" y="668">Estoque de comida zerado → tropas grandes se desgastam e recrutar é bloqueado.</text>
+        <text class="s" x="36" y="688">Tropas ≥ 40 num setor sem ferrovia/porto/aeroporto comem +30% (+15% perto de rio/lago).</text>
+        <text class="s" x="36" y="706">Ferrovia, porto e aeroporto reduzem o desgaste pela metade e levam suprimento.</text>
+        <text class="s" x="36" y="722">Alertas: comida acabando · vários setores sem reserva · obra concluída.</text>
+
+        <text class="h" x="20" y="764">6. Conquista e integração</text>
+        <rect class="b y" x="20" y="774" width="330" height="84" rx="8" />
+        <text class="t" x="34" y="796">Nacional → Ocupado → Integrado</text>
+        <text class="s" x="34" y="816">Setor tomado fica Ocupado: rende menos,</text>
+        <text class="s" x="34" y="832">pode revoltar. Integrar: 60 ouro + 5 ferro,</text>
+        <text class="s" x="34" y="848">setor estável e algum tempo de controle.</text>
+        <rect class="b r" x="370" y="774" width="370" height="84" rx="8" />
+        <text class="t" x="384" y="796">Em disputa</text>
+        <text class="s" x="384" y="816">Setor sob ataque/revolta: não produz</text>
+        <text class="s" x="384" y="832">direito. Defenda com tropas e fortaleza.</text>
+        <text class="s" x="384" y="848">Perder todos os setores = nação extinta.</text>
+
+        <text class="h" x="20" y="892">7. Onde mexer na tela</text>
+        <rect class="b u" x="20" y="902" width="720" height="62" rx="8" />
+        <text class="t" x="34" y="924">Barra de cima: recursos + botão 🏛 Economia (totais, filas com cancelar, lista de setores).</text>
+        <text class="s" x="34" y="944">Painel do setor: reserva, civis, fila, botão Integrar. Barra de baixo: Recrutar, Fazenda, Mina e demais obras.</text>
+        <text class="s" x="34" y="958">Opção de sala "Economia avançada" liga/desliga tudo isso (desligada = jogo clássico).</text>
+      </svg>
+      <footer>Versão futura do WAR (ainda não publicada).</footer>
+    </main>
+  </body>
+</html>

@@ -7588,7 +7588,7 @@ const TUTS = [
   ['Hora de <b>atacar</b>: com seu setor selecionado, clique num setor <b>vizinho de outra cor</b>. Dica: 1 a 9 e 0 escolhem a porcentagem de tropas enviada.', () => TUT.did.send],
   ['Setores rendem ouro. <b>Construa</b>: selecione um setor seu e clique em <b>Fábrica</b> (mais ouro) ou <b>Fortaleza</b> (defesa) na barra de baixo.', () => TUT.did.build],
   [
-    'Tropas <b>comem</b>: veja 🌾 <b>alimentos</b> na barra de cima (e ⛓ ferro, ⚫ carvão, 🪵 madeira). Clique em <b>🏛 Economia</b> para ver reservas, recursos e todas as filas do país.',
+    'Tropas <b>comem</b>: veja 🌾 <b>alimentos</b> na barra de cima (e ⛓ ferro, ⚫ carvão, 🪵 madeira). Clique em <b>🏛 Economia</b> para ver reservas, recursos e todas as filas do país. <a href="/economia.html" target="_blank" rel="noopener" style="color:#ffd84a">Ver o diagrama de como tudo funciona</a>.',
     () => ecoModalOpen() || !ecoOn(),
   ],
   [
