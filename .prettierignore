@@ -16,3 +16,4 @@ public/index.html
 *.yml
 public/terrain.js
 scripts/bake-*.mjs
+public/cities.js

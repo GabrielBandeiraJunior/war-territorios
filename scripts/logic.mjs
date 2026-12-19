@@ -212,6 +212,7 @@ const pair = (g) => {
     reg = R.wg.reg,
     co = R.filter((r) => r.coastal),
     water = (x, y) => {
+      if (Math.abs(x - Math.round(x)) < 0.01 && Math.abs(y - Math.round(y)) < 0.01) return true; // canal mais fino que uma celula (Dover): a rota passa exatamente pelo vertice entre duas terras diferentes
       const ix = ((Math.floor(x) % W) + W) % W,
         iy = Math.floor(y);
       return iy >= 0 && iy < H && reg[iy * W + ix] < 0;

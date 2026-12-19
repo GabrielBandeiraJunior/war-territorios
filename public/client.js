@@ -5141,6 +5141,23 @@ const sendTroops = (a, b, p) => {
 const sendMany = (t, ids, extra) => {
   for (let i = 0; i < ids.length; i += 150) send({t, rs: ids.slice(i, i + 150), ...extra});
 };
+let ECOS = null;
+const fmtQ = (s) => (s >= 60 ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : s + 's');
+function ecoPanel(r, mine) {
+  if (!ecoOn() || !mine || r.eres === undefined) return '';
+  const q = (r.eq || [])
+    .map(
+      (x, i) =>
+        `<div class="row" style="font-size:12px;gap:6px"><span style="flex:1">${x[0] === 'b' ? '🏗 ' + x[1] : x[0] === 'r' ? '🪖 ' + x[1] + ' (reserva)' : '👷 ' + x[1] + ' (civis)'} · ${Math.round(x[2] * 100)}% · ${fmtQ(x[3])}</span><button class="alt" data-qc="${i}" title="Cancelar e recuperar parte do custo">✕</button></div>`,
+    )
+    .join('');
+  const st = r.est | 0;
+  return `<div style="font-size:12px;margin-top:4px"><span style="color:${ECO_STC[st]}">● ${ECO_ST[st]}</span> · <span title="Reservistas voluntários do setor: recrutar usa estes primeiro (barato e rápido). Não reduz a população.">🪖 Reserva <b>${r.eres}</b>/${r.eresMax}</span> · <span title="Civis mobilizáveis: custam mais e demoram mais">👷 Civis <b>${r.eciv}</b>/${r.ecivMax}</span>${r.ebf & 1 ? ' · 🌾 Fazenda' : ''}${r.ebf & 2 ? ' · ⛏ Mina' : ''}</div>${r.est === 1 && r.occ > 0 ? `<div class="row"><button class="alt" data-integ title="Paga 60 de ouro: reduz a ocupação a 25%">🏛 Integrar (60)</button></div>` : ''}${q}`;
+}
+const ECO_ST = ['Nacional', 'Ocupado', 'Integrado', 'Em disputa'],
+  ECO_STC = ['#8fe3a0', '#ffb86b', '#9fd0ff', '#ff7a6a'],
+  ECO_COSTC = {farm: 60, mine: 90};
+const ecoOn = () => !!(cfg && cfg.eco);
 const build = (r, type) => {
   const L = selAll();
   if (L.length > 1) {
@@ -5513,6 +5530,14 @@ function handle(m) {
         myRp = m.rp;
         myTk = m.tk || myTk;
         if (ch && $('#resov').style.display === 'flex') renderRes();
+      }
+      break;
+    }
+    case 'eco': {
+      ECOS = m;
+      for (const e of m.r) {
+        const r = regions[e[0]];
+        if (r) [, r.eres, r.eresMax, r.eciv, r.ecivMax, r.est, r.ebf, r.eq] = e;
       }
       break;
     }
@@ -6027,6 +6052,22 @@ function updHud() {
   if (n) {
     $('#hnat').innerHTML = `${flagImg(humanNat)}<b>${n.name}</b>`;
     $('#hgold').textContent = Math.floor(myGold);
+    if (ecoOn() && ECOS) {
+      let he = $('#heco');
+      if (!he) {
+        he = document.createElement('span');
+        he.id = 'heco';
+        he.className = 'st';
+        $('#hgold').closest('.st').after(he);
+      }
+      const f = ECOS.f,
+        net = f[4];
+      const html = `<span title="Alimentos do país (as tropas comem; fazendas produzem). Sem comida as tropas passam fome." style="${f[6] ? 'color:#ff6a5a' : ''}">🌾 <b>${f[0]}</b> <small>${net >= 0 ? '+' : ''}${net.toFixed(1)}/s</small></span> <span title="Ferro (minas)">⛓ <b>${f[1]}</b></span> <span title="Carvão (minas)">⚫ <b>${f[2]}</b></span> <span title="Madeira (florestas)">🪵 <b>${f[3]}</b></span>`;
+      if (he._h !== html) {
+        he._h = html;
+        he.innerHTML = html;
+      }
+    }
     $('#hinc').textContent = `(+${income(n).toFixed(1)}/s)`;
     $('#htroops').textContent = n.secs.reduce((s, r) => s + Math.floor(r.armies), 0);
     let s = n.cells / totalLand;
@@ -6482,7 +6523,7 @@ function updSector() {
   ${EVUI.sectorLine(r)}
   ${r.cerco ? `<div style="font-size:12px;color:#ffb03a">⛓ <b>Cercado</b>: sem porto e rodeado por inimigos — rende metade e as tropas se esgotam aos poucos.</div>` : ''}
   ${r.rebel ? (r.rarm > 0 ? `<div style="font-size:12px;color:#ff6a5a">🔥 <b>Em revolta</b>: ${r.rarm} rebeldes lutam contra as suas ${Math.floor(r.armies)} tropas. Você pode retirá-las ou mandar reforços; sem sufocar a revolta a tempo, o setor vira país independente.</div>` : '<div style="font-size:12px;color:#ff6a5a">🔥 <b>Em revolta</b>: os rebeldes dominam o setor. Ataque com tropas vizinhas para retomar; se durar demais vira país independente.</div>') : r.revw ? `<div style="font-size:12px;color:#ffc24a">⚠ Agitação ${r.reva ? 'alta' : 'crescente'}: o povo resiste ao domínio estrangeiro. Guarnição, fortaleza e ouro (pacificar) seguram a revolta${mine ? ` · <button class="alt" data-pac style="padding:2px 8px;font-size:11px" ${myGold < Math.ceil(50 * Math.max(0.6, Math.min(1.8, Math.sqrt(r.cells.length / SZ)))) ? 'disabled' : ''} title="Gasta ouro para acalmar o setor por 90 s">☮ Pacificar</button>` : ''}</div>` : ''}
-  ${r.occ ? '<div style="font-size:12px;color:#ffb86b">🏴 Setor ocupado: rende pouco até a ocupação acabar</div>' : ''}${r.dam ? `<div style="font-size:12px;color:#ff8a7a">💥 Setor ${r.dam > 1 ? 'muito ' : ''}danificado: produção reduzida${mine ? ` · <button class="alt" data-recon style="padding:2px 8px;font-size:11px" ${myGold < Math.ceil(60 * (r.dam > 1 ? 0.7 : 0.3) * Math.max(0.6, Math.min(1.8, Math.sqrt(r.cells.length / SZ)))) ? 'disabled' : ''}>🛠 Reconstruir</button>` : ''}</div>` : ''}`;
+  ${r.occ ? '<div style="font-size:12px;color:#ffb86b">🏴 Setor ocupado: rende pouco até a ocupação acabar</div>' : ''}${ecoPanel(r, mine)}${r.dam ? `<div style="font-size:12px;color:#ff8a7a">💥 Setor ${r.dam > 1 ? 'muito ' : ''}danificado: produção reduzida${mine ? ` · <button class="alt" data-recon style="padding:2px 8px;font-size:11px" ${myGold < Math.ceil(60 * (r.dam > 1 ? 0.7 : 0.3) * Math.max(0.6, Math.min(1.8, Math.sqrt(r.cells.length / SZ)))) ? 'disabled' : ''}>🛠 Reconstruir</button>` : ''}</div>` : ''}`;
   if (!mine && humanNat && !spectOnly) {
     const bs = nations[humanNat].secs.filter((s) => s.air);
     if (bs.length) {
@@ -6525,6 +6566,7 @@ function updSector() {
       `<button data-b="fort" ${has('fort') || g < COST.fort ? 'disabled' : ''} title="Fortaleza ${COST.fort}: defesa +1 e mais tropas">${iconImg('fort', 15)}<span class="n"> Fortaleza</span> ${COST.fort}</button>` +
       `<button data-b="port" ${noPort || g < COST.port ? 'disabled' : ''} title="Porto ${COST.port}: ouro e alcance marítimo">${iconImg('port', 15)}<span class="n"> Porto</span> ${COST.port}</button></div>
     <div class="row"><button data-b="silo" ${has('silo') || g < COST.silo ? 'disabled' : ''} title="Silo ${COST.silo}. Lança mísseis que destroem construções (alcance ${tkR(humanNat, 'm')})">${iconImg('silo', 15)}<span class="n"> Silo</span> ${COST.silo}</button>${myTk.a > 0 || rb.aa ? `<button data-b="aa" ${has('aa') || g < COST.aa ? 'disabled' : ''} title="Antiaéreo ${COST.aa}. Abate mísseis contra setores seus e aliados num raio de ${tkR(humanNat, 'a')}">${iconImg('aa', 15)}<span class="n"> Antiaéreo</span> ${COST.aa}</button>` : ''}${myTk.r > 0 || rb.radar ? `<button data-b="radar" ${has('radar') || g < COST.radar ? 'disabled' : ''} title="Radar ${COST.radar}. Revela setores inimigos num raio de ${tkR(humanNat, 'r')} (útil com névoa de guerra)">${iconImg('radar', 15)}<span class="n"> Radar</span> ${COST.radar}</button>` : ''}<button data-b="air" ${has('air') || g < COST.air ? 'disabled' : ''} title="Aeroporto ${COST.air}. Lança bombardeiros e aviões espiões (alcance ${AIR.R})">${iconImg('air', 15)}<span class="n"> Aeroporto</span> ${COST.air}</button></div>
+    ${ecoOn() ? `<div class="row"><button data-b="farm" ${has('farm') || g < 60 ? 'disabled' : ''} title="Fazenda 60 de ouro + 6 madeira: produz bastante alimento">🌾<span class="n"> Fazenda</span> 60</button><button data-b="mine" ${has('mine') || g < 90 ? 'disabled' : ''} title="Mina 90 de ouro + 8 madeira: produz ferro/carvão se o setor tem depósitos">⛏<span class="n"> Mina</span> 90</button></div>` : ''}
     <div class="row"><button data-b="fab" ${has('fab') || g < COST.fab ? 'disabled' : ''} title="Fábrica estatal ${COST.fab}: -15% no custo de recrutar e -12% nos mísseis/aviões (até 3 fábricas). Alvo prioritário de bombas!">${iconImg('fab', 15)}<span class="n"> Fábrica</span> ${COST.fab}</button><button data-b="uni" ${has('uni') || g < COST.uni ? 'disabled' : ''} title="Universidade ${COST.uni}: gera pontos de pesquisa para a árvore de tecnologia (🎓 no canto)">${iconImg('uni', 15)}<span class="n"> Universidade</span> ${COST.uni}</button></div>
     <div style="font-size:11px;color:#7c93ad;margin-top:6px">Trilho: +50% tropas e envio instantâneo entre setores ligados. Fortaleza: defesa +1 e mais tropas. Porto: ouro e alcance marítimo.</div>`;
   }
@@ -6544,6 +6586,8 @@ function updSector() {
     el.querySelectorAll('[data-recon]').forEach((b) => (b.onclick = () => reconAll(r)));
     el.querySelectorAll('[data-ms]').forEach((b) => (b.onclick = () => send({t: 'missile', r: r.id})));
     el.querySelectorAll('[data-air]').forEach((b) => (b.onclick = () => send({t: 'air', r: r.id, k: b.dataset.air})));
+    el.querySelectorAll('[data-qc]').forEach((b) => (b.onclick = () => send({t: 'ecoc', r: r.id, i: +b.dataset.qc})));
+    el.querySelectorAll('[data-integ]').forEach((b) => (b.onclick = () => send({t: 'ecoi', r: r.id})));
     el.querySelectorAll('[data-take]').forEach((b) => (b.onclick = () => send({t: 'pick', nat: +b.dataset.take})));
   }
   if (bb._h !== sigB) {
