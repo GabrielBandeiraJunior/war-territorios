@@ -88,3 +88,35 @@ export function ecoModal(E, regionOf) {
 }
 // aviso de clima no setor: 1 frio intenso, 2 seca
 export const WX_ICON = {1: '🥶', 2: '🌵'};
+
+// ---- custo de recrutar (precisa bater com ECO.rec em src/econ.js; há um teste que confere) ----
+export const REC = {occGold: 1.5, civGold: 2.2, scarce: 1.5};
+const f1 = (x) => (Math.round(x * 10) / 10).toString().replace('.', ',');
+// w tropas pedidas num setor: primeiro a reserva (preço normal), o resto com civis (mais caros); setor ocupado e comida escassa encarecem tudo
+export function recQuote(r, w, base, scarce) {
+  const occ = r.est === 1 || !!r.occ,
+    u = base * (occ ? REC.occGold : 1) * (scarce ? REC.scarce : 1),
+    fr = Math.min(w, r.eres | 0),
+    fc = Math.min(w - fr, r.eciv | 0);
+  return {w, fr, fc, u, uc: u * REC.civGold, occ, scarce: !!scarce, cost: fr * u + fc * u * REC.civGold};
+}
+// explicação do preço (dica do botão Recrutar e linha no painel do setor)
+export function recTip(q) {
+  const why = [q.occ ? 'setor ocupado ×' + f1(REC.occGold) : '', q.scarce ? 'comida escassa ×' + f1(REC.scarce) : ''].filter(Boolean).join(', ');
+  return (
+    '🪖 Reservistas: ' +
+    f1(q.u) +
+    ' de ouro cada' +
+    ' · 👷 Civis: ' +
+    f1(q.uc) +
+    ' cada (×' +
+    f1(REC.civGold) +
+    ')' +
+    (why ? ' · ' + why : '') +
+    (q.w ? ' — este pedido: ' + q.fr + ' reservistas + ' + q.fc + ' civis = ' + Math.ceil(q.cost) + ' de ouro' : '')
+  );
+}
+export function recLine(q) {
+  const col = q.occ ? '#ffb86b' : '#9db4cd';
+  return `<div style="font-size:11.5px;margin:2px 0 4px;color:${col}" title="${recTip(q)}"><b>Custo por tropa:</b> 🪖 ${f1(q.u)} <span style="opacity:.8">(reserva)</span> · 👷 ${f1(q.uc)} <span style="opacity:.8">(civil)</span>${q.occ ? ' · 🏴 ocupado: +50%' : ''}${q.scarce ? ' · 🌾 comida escassa: +50%' : ''}</div>`;
+}

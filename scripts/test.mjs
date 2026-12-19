@@ -1,6 +1,8 @@
 // Testes automáticos do servidor/jogo: npm test
 import {Game, COST, MISS, AIR, RECRUIT, OCC, TECH, PACT, DAMG, CONT, EXT} from '../src/game.js';
 import {climate, tempAt} from '../public/climate.js';
+import {ECO} from '../src/econ.js';
+import {REC, recQuote} from '../public/ecoui.js';
 import {genWorld, HIST_END, wdx, TER, linkOk, seaPath, canalSector, alliedRoute} from '../public/world.js';
 // --quick: pula as simulações longas de bots (o resto roda igual); as longas usam sorteio com semente fixa (resultado repetível)
 const QUICK = process.argv.includes('--quick'),
@@ -994,6 +996,43 @@ if (!QUICK)
       'antártica: o layout antigo ainda tem a Antártica como país',
       genWorld(5, 3).regions.some((r) => r.cy > 288 && genWorld(5, 3).nations[r.nat].name === 'Antártica'),
     );
+  }
+  {
+    // custo de recrutar: o do cliente (recQuote) bate com o cobrado pelo servidor; civis e setor ocupado custam mais
+    t('recrutar: constantes de custo do cliente = servidor', REC.occGold === ECO.rec.occGold && REC.civGold === ECO.rec.civGold && REC.scarce === 1.5);
+    const ge = mk({bots: false, wl: 4, eco: true}),
+      nat = ge.nations.find((n) => n && n.alive && n.secs.length > 3 && !n.neutral),
+      [s1, s2] = nat.secs;
+    nat.gold = 1e6;
+    nat.food = 1e6;
+    nat.scarce = false;
+    let lastQ = 0;
+    const cost = (r, res, civ, w) => {
+      r.res = res;
+      r.civ = civ;
+      r.q.length = 0;
+      const g0 = nat.gold;
+      lastQ = quote(r, w); // cotação do cliente, antes de gastar a reserva
+      ge.ecoRecruit(r, w);
+      return g0 - nat.gold;
+    };
+    s1.home = nat.id;
+    s1.occ = 0;
+    s1.integ = true;
+    s2.home = -1;
+    s2.integ = false;
+    s2.occ = 5;
+    const u = ge.recGold(nat);
+    const quote = (r, w) => recQuote({eres: r.res | 0, eciv: r.civ | 0, est: ge.ecoStatus(r), occ: r.occ}, w, u, false).cost;
+    const cNat = cost(s1, 100, 100, 50),
+      qNat = lastQ,
+      cCiv = cost(s1, 0, 100, 50),
+      cOcc = cost(s2, 100, 100, 50),
+      qOcc = lastQ;
+    t('recrutar: reservista de setor nacional custa o preço base', Math.abs(cNat - 50 * u) < 1e-6);
+    t('recrutar: civil custa mais que reservista (×2,2)', Math.abs(cCiv - 50 * u * ECO.rec.civGold) < 1e-6);
+    t('recrutar: setor ocupado custa mais (×1,5)', Math.abs(cOcc - 50 * u * ECO.rec.occGold) < 1e-6);
+    t('recrutar: a cotação do cliente bate com o cobrado', Math.abs(qNat - cNat) < 1e-6 && Math.abs(qOcc - cOcc) < 1e-6);
   }
   const cs = canalSector(R);
   t('canal: setor do canal do Panamá existe', !!cs && /Panam/.test(g.nations[cs.nat].name));

@@ -2,7 +2,7 @@ import {climate, tempAt, foodK, depOf} from './climate.js';
 import {$, cv} from './dom.js';
 import {initA11y} from './a11y.js';
 import {makeWaterLayer} from './waterlayer.js';
-import {sectorEco, hudEco, ecoModal, WX_ICON} from './ecoui.js';
+import {sectorEco, hudEco, ecoModal, WX_ICON, recQuote, recTip, recLine} from './ecoui.js';
 import {BUILD, VER} from './build.js';
 import {SINFO, getSRV, getHostBase, initHost} from './host.js';
 import {showNews as showNewsImpl} from './news.js';
@@ -198,6 +198,12 @@ try {
   recSel = +localStorage.getItem('war_recn') || 0;
   if (!RECRUIT.opts.includes(recSel)) recSel = 0;
 } catch {}
+// custo real de recrutar neste setor (economia avançada: reserva, civis, ocupação e comida escassa)
+const recQ = (r, w) => (ecoOn() && ECOS && r.eres !== undefined ? recQuote(r, w, recG(), ECOS.sc) : null),
+  recCost = (r) => {
+    const q = recQ(r, recN(r));
+    return q ? Math.ceil(q.cost) : Math.ceil(recN(r) * recG());
+  };
 const recN = (r) => (recSel ? Math.max(1, Math.min(recSel, Math.floor(Math.floor(myGold) / recG()))) : recN0(r));
 let NN = 0,
   regions = [],
@@ -5515,7 +5521,7 @@ function updSector() {
   else if (mineB) {
     const g = Math.floor(myGold);
     bh =
-      `<span class="st" class="muted" style="font-size:12px">${li('pin', 14)} ${rn(rb)}</span><div class="row"><select id="rcsel" title="Quantas tropas recrutar por clique"><option value="0">Auto</option>${RECRUIT.opts.map((o) => `<option value="${o}" ${o === recSel ? 'selected' : ''}>+${o}</option>`).join('')}</select><button data-rc ${g < recG() ? 'disabled' : ''} title="Recrutar: compra tropas para este setor (${RECRUIT.gold} de ouro cada, sem limite por setor). Auto = depende da população do setor; ou escolha +10 a +2000 (limitado pelo seu ouro).">${li('swords', 15)}<span class="n"> Recrutar</span> +${recN(rb)} · ${EVUI.recMul() < 1 ? `<b style="color:#6ee787" title="Corrida armamentista">${Math.ceil(recN(rb) * recG())} ▼30%</b>` : Math.ceil(recN(rb) * recG())} ${li('coin', 14)}</button></div>${(() => {
+      `<span class="st" class="muted" style="font-size:12px">${li('pin', 14)} ${rn(rb)}</span><div class="row"><select id="rcsel" title="Quantas tropas recrutar por clique"><option value="0">Auto</option>${RECRUIT.opts.map((o) => `<option value="${o}" ${o === recSel ? 'selected' : ''}>+${o}</option>`).join('')}</select><button data-rc ${g < recG() ? 'disabled' : ''} title="Recrutar: compra tropas para este setor (${recQ(rb, recN(rb)) ? recTip(recQ(rb, recN(rb))) : RECRUIT.gold + ' de ouro cada, sem limite por setor'}). Auto = depende da população do setor; ou escolha +10 a +2000 (limitado pelo seu ouro).">${li('swords', 15)}<span class="n"> Recrutar</span> +${recN(rb)} · ${EVUI.recMul() < 1 ? `<b style="color:#6ee787" title="Corrida armamentista">${recCost(rb)} ▼30%</b>` : recCost(rb)} ${li('coin', 14)}</button></div>${recQ(rb, recN(rb)) ? recLine(recQ(rb, recN(rb))) : ''}${(() => {
         const dm = mOn ? mSel.filter((x) => x.dam > 0.03) : [];
         return dm.length
           ? `<div class="row"><button class="alt" data-recall title="Reconstrói de uma vez todos os setores danificados da seleção (cada um custa ouro)">🛠 Reconstruir ${dm.length} danificados</button></div>`
@@ -5580,7 +5586,7 @@ function updSector() {
   if (mineB) {
     const gg = Math.floor(myGold);
     bb.querySelectorAll('[data-b],[data-rc]').forEach((b) => {
-      const c = b.dataset.b ? COST[b.dataset.b] : Math.ceil(recN(rb) * recG()),
+      const c = b.dataset.b ? COST[b.dataset.b] : recCost(rb),
         poor = b.disabled && gg < c;
       b.classList.toggle('poor', poor);
       const noDep = ecoOn() && b.dataset.b === 'mine' && !hasDeposit(rb);

@@ -431,6 +431,7 @@ export const ecoMethods = {
           +((n._f ? n._f.cons : 0) * 60).toFixed(1),
         ],
         sea: +this.popSea.toFixed(2),
+        sc: n.scarce ? 1 : 0,
         wx: (this.wx || []).filter((w) => w.until > this.gt).map((w) => [w.id, w.k === 'frio' ? 1 : 2]),
         ct: this.ecoCtl(n),
         r: rs,
