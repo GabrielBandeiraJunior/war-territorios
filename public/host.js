@@ -11,7 +11,15 @@ async function loadInfo() {
   for (let i = 0; ; i++) {
     try {
       const r = await fetch('/api/serverinfo', {cache: 'no-store'});
-      if (r.ok) return await r.json();
+      if (r.ok) {
+        const j = await r.json();
+        // servidor em espera ("Encerrado"/trocando de processo) ou antigo cedendo a porta: ainda não é o servidor de verdade (não tem endereços); espera ele voltar
+        if (j && (j.standby || (j.local && !j.addrs) || (j.old && i < 25))) {
+          await new Promise((ok) => setTimeout(ok, 700));
+          continue;
+        }
+        return j;
+      }
       if (r.status >= 400 && r.status < 500) return null;
     } catch {}
     await new Promise((ok) => setTimeout(ok, Math.min(3000, 400 + i * 400)));
@@ -203,8 +211,9 @@ export function initHost({$, toast, copyText, getCfg, getPhase, VER}) {
   /* ---------- painel "Servidor hospedado neste PC" ---------- */
   SINFO.then((j) => {
     if (!j || !j.local) return;
-    const rad = j.addrs.filter((a) => a.kind === 'radmin');
-    const oth = j.addrs.filter((a) => a.kind !== 'radmin');
+    const addrs = j.addrs || [];
+    const rad = addrs.filter((a) => a.kind === 'radmin');
+    const oth = addrs.filter((a) => a.kind !== 'radmin');
     const main = rad[0] || oth[0];
     if (main) hostBaseUrl = 'http://' + main.ip + ':' + j.port;
     {
