@@ -1,2 +1,2 @@
-export const BUILD='mxumdgpg';
-export const VER='1.32.0';
+export const BUILD='mxux912k';
+export const VER='1.33.0';
