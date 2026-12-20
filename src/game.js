@@ -3,6 +3,7 @@ import {scBan} from '../public/scenarios.js';
 import {CONTS, HIST_END, genWorld, W, H, SZ, linkOk, alliedRoute, seaAccess, seaLink, seaPath, reach, wdx, pfOf, TER} from '../public/world.js';
 import {EVT, EVS, evInfo} from '../public/events.js';
 import {ecoMethods, ECO_COST, climOf} from './econ.js';
+import {navyMethods} from './navy.js';
 export const DIFF = {
   easy: {ally: false, dom: 0.5, iv: 2, max: 1, minDiff: 5, ratio: 0.6, mis: 0, prod: 0.85, build: 0.4, camp: 0.2},
   med: {ally: false, dom: 1, iv: 1, max: 3, minDiff: 2, ratio: 0.75, mis: 1, prod: 1, build: 1, camp: 0.4},
@@ -61,7 +62,7 @@ export const POP = {
 export const PACT = {t: 360, bonus: 0.1, max: 3}; // PRESENTE (antigo acordo comercial; só com aliado ou cessar-fogo, sem aceitar): +10% de ouro para cada lado (até 3 acordos), dura 6 min
 export const AIR = {R: 55, spd: 40, cd: 12, cost: {b: 60, s: 25}, chance: 0.7, spyDur: 25, spyR: 14, kill: 0.4, maxKill: 25, max: 6}; // aeroporto lança bombardeiros (b) e aviões espiões (s)
 export const PARA = {R: AIR.R, spd: 30, aa: 0.35, max: 0.9}; // paraquedistas: saem de um aeroporto até um setor INTERIOR inimigo (alcance R); antiaéreo na região abate aa+nível das tropas (máx. 90%)
-export const MISS = {cost: 40, R: 60, AAR: 30, cd: 25, spd: 25, chance: 0.8, max: 4, win: 60, radarR: 35}; // míssil: custo, alcance máx. (células), alcance do antiaéreo, recarga do silo (s), velocidade, chance de abate
+export const MISS = {oil: 15, cost: 40, R: 60, AAR: 30, cd: 25, spd: 25, chance: 0.8, max: 4, win: 60, radarR: 35}; // míssil: custo, alcance máx. (células), alcance do antiaéreo, recarga do silo (s), velocidade, chance de abate
 // recompensa por continente (opção da sala): prêmio único ao dominar (por setor do continente; metade dos setores iniciais de cada um não conta),
 // bônus em ouro a cada 2 min de domínio; setor recebido por troca só conta após 5 min; aliança só soma se tiver 60 s
 export const CONT = {prize: 30, per: 10, tick: 120, trade: 300, ally: 60, every: 2, ai: {from: 0.15, margin: 1.5, after: 300}}; // ai (bots): alvo = continente em que já têm 15%; folga de tropas no ataque; campanha só após 5 min (chance por decisão: DIFF.camp)
@@ -106,6 +107,8 @@ export class Game {
     this.gt = 0;
     this.marches = [];
     this.missiles = [];
+    this.ships = []; // marinha (navy.js)
+    this.sid = 1;
     this.battles = [];
     this.mid = 1;
     this.mk = [];
@@ -266,6 +269,8 @@ export class Game {
   start() {
     this.started = true;
     this.gt = 0;
+    this.ships = [];
+    this.sid = 1;
     this.allyExp.clear();
     this.allyAt.clear();
     this.trades.clear();
@@ -464,7 +469,7 @@ export class Game {
     for (const n of this.nations) {
       if (!n || !n.alive || !n.human) continue;
       if (n.gold < 1e6) n.gold = 1e6;
-      if (this.settings.eco) this.sbEco(n); // economia avançada: comida, ferro, carvão, madeira e reservas também infinitos
+      if (this.settings.eco) this.sbEco(n); // economia avançada: comida, ferro, carvão, madeira, petróleo e reservas também infinitos
       for (const r of n.secs) if (r.armies < 500) r.armies = Math.min(500, r.armies + 100 * dt);
     }
   } // tropas "infinitas": cada setor se reabastece rápido (100/s até 500), mas as tropas enviadas saem de verdade // ouro e tropas infinitos para os jogadores
@@ -772,6 +777,7 @@ export class Game {
       dur: Math.max(0.5, air ? dd / PARA.spd : dd / ((sp ? 9 : 14) * TER[b.ter].mv * (this.settings.eco && !air ? this.ecoMove(b) : 1))),
     };
     if (air) m.k = 'p';
+    if (sp) m.sea = 1; // travessia real pela água (só estas podem ser atingidas por navios)
     this.marches.push(m);
     this.mk.push([m.id, m.from, m.to, m.n, m.nat, +m.dur.toFixed(2), air ? 'p' : 0]);
     return true;
@@ -1059,13 +1065,17 @@ export class Game {
         lv = this.tl(N, 'a');
       if (Math.hypot(wdx(a.cx, to.cx), a.cy - to.cy) <= TECH.a.R[lv]) b = Math.max(b, TECH.a.chance[lv]);
     }
-    return b;
+    return Math.max(b, this.shipShield(to, def));
   }
   launchMissile(nat, toId) {
     const R = this.regions,
       to = Number.isInteger(toId) ? R[toId] : null,
       n = this.nations[nat];
     if (!to || !n || !n.alive || to.nat === nat || this.peace(to.nat, nat) || n.gold < this.wcost(n, MISS.cost)) return false;
+    if (this.ecoOn() && n.oil < MISS.oil) {
+      this.emit([nat], {t: 'lg', x: '🚀 Míssil exige ' + MISS.oil + ' de petróleo'});
+      return false;
+    }
     n.mq = (n.mq || []).filter((t) => t > this.gt - MISS.win);
     if (n.mq.length >= MISS.max) {
       this.emit([nat], {t: 'lg', x: '🚀 Limite de ' + MISS.max + ' mísseis por minuto atingido'});
@@ -1083,6 +1093,7 @@ export class Game {
     }
     if (!best) return false;
     n.gold -= this.wcost(n, MISS.cost);
+    if (this.ecoOn()) n.oil -= MISS.oil;
     n.mq.push(this.gt);
     best.cd = this.gt + TECH.m.cd[this.tl(n, 'm')];
     const def = to.nat;
@@ -1765,6 +1776,7 @@ export class Game {
       secs = n.secs,
       P = this.pz(n);
     if (!secs.length) return;
+    if (this.navyAI(n)) return;
     if (secs.some((x) => x.rebel || x.rev >= 0.4) && Math.random() < 0.9) {
       // reage a revoltas: retoma rebeldes, pacifica e reforça a guarnição
       for (const x of secs)
@@ -2217,6 +2229,7 @@ export class Game {
       }
     }
     for (const m of this.marches) m.t += dt;
+    this.navyStep(dt);
     if (this.missiles.length) {
       for (const q of this.missiles) q.t += dt;
       const done = this.missiles.filter((q) => q.t >= q.dur);
@@ -2474,6 +2487,8 @@ export class Game {
       truces: [...this.truces],
       emb: [...this.emb],
       aidCd: [...this.aidCd],
+      ships: this.ships.map((x) => ({...x, pa: undefined, wx: undefined, wy: undefined})),
+      sid: this.sid,
       marches: this.marches.map((m) => ({...m})),
       battles: this.battles.map((b) => ({...b})),
       st: this.st,
@@ -2561,6 +2576,8 @@ export class Game {
     this.emb = new Map(d.emb);
     this.aidCd = new Map(d.aidCd);
     this.marches = d.marches;
+    this.ships = d.ships || [];
+    this.sid = d.sid || 1;
     this.battles = d.battles;
     this.st = d.st;
     this.ex = this.settings.ext ? new Map((d.ex || []).map(([v, m]) => [v, new Map(m)])) : null;
@@ -2589,4 +2606,4 @@ export class Game {
     return o;
   }
 }
-Object.assign(Game.prototype, ecoMethods);
+Object.assign(Game.prototype, ecoMethods, navyMethods);

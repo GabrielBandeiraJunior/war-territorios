@@ -1606,6 +1606,158 @@ export function seaPath(regions, a, b) {
   pc.set(key, res);
   return res;
 }
+// rota de um navio entre dois pontos de água quaisquer (A* na grade, só por água, suavizada): {p,c,len} ou null (terra ou mares separados)
+export function waterRoute(regions, x0, y0, x1, y1) {
+  const wg = wComp(regions);
+  if (!wg) return null;
+  const {reg, comp, lc} = wg,
+    N = W * H,
+    cell = (x, y) => {
+      const ix = ((Math.floor(x) % W) + W) % W,
+        iy = Math.floor(y);
+      return iy < 0 || iy >= H ? -1 : iy * W + ix;
+    },
+    a = cell(x0, y0),
+    b = cell(x1, y1);
+  if (a < 0 || b < 0 || reg[a] >= 0 || reg[b] >= 0 || comp[a] !== comp[b]) return null;
+  const water = (x, y) => {
+    const i = cell(x, y);
+    return i >= 0 && reg[i] < 0;
+  };
+  const los = (p, q) => {
+    const dx = q[0] - p[0],
+      dy = q[1] - p[1],
+      n = Math.ceil(Math.hypot(dx, dy) * 4);
+    let ox = p[0],
+      oy = p[1];
+    for (let s = 1; s <= n; s++) {
+      const x = p[0] + (dx * s) / n,
+        y = p[1] + (dy * s) / n;
+      if (!water(x, y)) return false;
+      if (Math.floor(x) !== Math.floor(ox) && Math.floor(y) !== Math.floor(oy) && (!water(x, oy) || !water(ox, y))) return false;
+      ox = x;
+      oy = y;
+    }
+    return true;
+  };
+  let P;
+  if (los([x0, y0], [x0 + wdx(x0, x1), y1]))
+    P = [
+      [x0, y0],
+      [x0 + wdx(x0, x1), y1],
+    ];
+  else {
+    const g = new Float32Array(N).fill(1e9),
+      par = new Int32Array(N).fill(-1),
+      cl = new Uint8Array(N),
+      gx = (b % W) + 0.5,
+      gy = ((b / W) | 0) + 0.5,
+      h = (i) => Math.hypot(wdx((i % W) + 0.5, gx), ((i / W) | 0) + 0.5 - gy),
+      hf = [],
+      hi = [];
+    const push = (f, i) => {
+      let k = hf.length;
+      hf.push(f);
+      hi.push(i);
+      while (k > 0) {
+        const q = (k - 1) >> 1;
+        if (hf[q] <= f) break;
+        hf[k] = hf[q];
+        hi[k] = hi[q];
+        k = q;
+      }
+      hf[k] = f;
+      hi[k] = i;
+    };
+    const pop = () => {
+      const ri = hi[0],
+        lf = hf.pop(),
+        li = hi.pop(),
+        n = hf.length;
+      if (n) {
+        let k = 0;
+        for (;;) {
+          let c = 2 * k + 1;
+          if (c >= n) break;
+          if (c + 1 < n && hf[c + 1] < hf[c]) c++;
+          if (hf[c] >= lf) break;
+          hf[k] = hf[c];
+          hi[k] = hi[c];
+          k = c;
+        }
+        hf[k] = lf;
+        hi[k] = li;
+      }
+      return ri;
+    };
+    g[a] = 0;
+    push(h(a), a);
+    let found = false;
+    while (hf.length) {
+      const i = pop();
+      if (cl[i]) continue;
+      cl[i] = 1;
+      if (i === b) {
+        found = true;
+        break;
+      }
+      for (const [j, w] of [
+        ...nb4(i)
+          .filter((j) => j >= 0 && reg[j] < 0)
+          .map((j) => [j, 1]),
+        ...nbDiag(i, reg, lc).map((j) => [j, 1.4142]),
+      ]) {
+        if (cl[j] || g[i] + w >= g[j]) continue;
+        g[j] = g[i] + w;
+        par[j] = i;
+        push(g[j] + h(j), j);
+      }
+    }
+    if (!found) return null;
+    const idx = [];
+    for (let i = b; i !== -1; i = par[i]) idx.push(i);
+    idx.reverse();
+    let px = (idx[0] % W) + 0.5,
+      pr = idx[0] % W;
+    const Q = [[px, ((idx[0] / W) | 0) + 0.5]];
+    for (let k = 1; k < idx.length; k++) {
+      const x = idx[k] % W;
+      px += wdx(pr, x);
+      pr = x;
+      Q.push([px, ((idx[k] / W) | 0) + 0.5]);
+    }
+    P = [Q[0]];
+    let i = 0;
+    while (i < Q.length - 1) {
+      let j = Math.min(Q.length - 1, i + 120);
+      while (j > i + 1 && !los(Q[i], Q[j])) j--;
+      P.push(Q[j]);
+      i = j;
+    }
+    P[0] = [x0, y0]; // começa e termina nos pontos exatos (mesma célula)
+    P[P.length - 1] = [Q[Q.length - 1][0] - 0.5 + (x1 - Math.floor(x1)), y1];
+  }
+  const fp = [],
+    c = [0];
+  let len = 0;
+  for (let k = 0; k < P.length; k++) {
+    fp.push(P[k][0], P[k][1]);
+    if (k) {
+      len += Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]);
+      c.push(len);
+    }
+  }
+  return {p: fp, c, len};
+}
+// mar (componente de água) de uma célula: -1 se for terra
+export function waterComp(regions, x, y) {
+  const wg = wComp(regions);
+  if (!wg) return -1;
+  const iy = Math.floor(y);
+  if (iy < 0 || iy >= H) return -1;
+  const i = iy * W + (((Math.floor(x) % W) + W) % W);
+  return wg.reg[i] >= 0 ? -1 : wg.comp[i];
+}
 export function seaPos(sp, f) {
   // posição (x,y) e ângulo a uma fração f do trajeto
   if (sp.p.length < 4) return [sp.p[0], sp.p[1], 0]; // rota de 1 ponto (baía/estreito de 1 célula)

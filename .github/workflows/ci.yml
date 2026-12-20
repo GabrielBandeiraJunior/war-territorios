@@ -24,6 +24,7 @@ jobs:
           for f in public/client.js public/world.js public/data.js src/index.js src/game.js local/*.mjs; do node --check "$f"; done
       - run: node scripts/semmar.mjs
       - run: node scripts/logic.mjs
+      - run: node scripts/navy.mjs
       - run: node scripts/test.mjs --quick
       - run: node scripts/lifecycle.mjs
 

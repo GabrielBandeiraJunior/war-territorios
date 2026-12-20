@@ -10,20 +10,21 @@ export const ECO = {
   rec: {res: [1.5, 0.03], civ: [3, 0.08], civGold: 2.2, occGold: 1.5, occTime: 1.5, food: 0.2, max: 4, railTime: 0.7}, // tempo = a + b*tropas (s); civis custam 2,2x e demoram mais; ocupado: +50%
   food: {warn: 0.2, prod: 0.05, cons: 0.0006, farm: 0.4, start: 140, cap: 260, att: 0.0012, floor: 12},
   integ: {cost: 60, iron: 5, cut: 0.25, maxRev: 0.5, occT: 240, minAge: 0.9}, // pagar a integração reduz a ocupação a 25%
-  res0: {iron: 40, coal: 30, wood: 50, per: 3}, // estoque inicial: base + 3 por setor
-  cap: {iron: 2500, coal: 2500, wood: 2500},
+  res0: {iron: 40, coal: 30, wood: 50, oil: 20, per: 3}, // estoque inicial: base + 3 por setor
+  cap: {iron: 2500, coal: 2500, wood: 2500, oil: 2500},
   mineRate: 0.2,
+  oilEv: 0.25, // petróleo extra por segundo de cada setor com jorro (evento Petróleo)
   wood: {forest: 0.03, base: 0.004},
-  base: {iron: 0.03, coal: 0.03}, // comércio mínimo: ninguém trava por falta total de depósitos
+  base: {iron: 0.03, coal: 0.03, oil: 0.02}, // comércio mínimo: ninguém trava por falta total de depósitos
   // construção: segundos e recursos extras (além do ouro de COST)
   B: {
     rail: {t: 12, r: {iron: 5, wood: 3}},
     fort: {t: 15, r: {iron: 10}},
     port: {t: 15, r: {wood: 6}},
-    silo: {t: 25, r: {iron: 12, coal: 6}},
+    silo: {t: 25, r: {iron: 12, coal: 6, oil: 8}},
     aa: {t: 18, r: {iron: 8}},
     radar: {t: 15, r: {iron: 6}},
-    air: {t: 25, r: {iron: 12, coal: 6}},
+    air: {t: 25, r: {iron: 12, coal: 6, oil: 6}},
     fab: {t: 25, r: {iron: 10, coal: 8}},
     uni: {t: 30, r: {wood: 6}},
     farm: {t: 15, r: {wood: 6}},
@@ -35,7 +36,7 @@ export const ECO = {
 export const ECO_COST = {farm: 60, mine: 90};
 const ECO_NAMES = {
   farm: 'Fazenda',
-  mine: 'Mina',
+  mine: 'Mina/poço',
   rail: 'Ferrovia',
   fort: 'Fortaleza',
   port: 'Porto',
@@ -47,7 +48,7 @@ const ECO_NAMES = {
   uni: 'Universidade',
 };
 export const climOf = (r) => r.clim || (r.clim = climate(r));
-const RK = ['iron', 'coal', 'wood'];
+const RK = ['iron', 'coal', 'wood', 'oil'];
 
 export const ecoMethods = {
   ecoOn() {
@@ -64,6 +65,7 @@ export const ecoMethods = {
       n.iron = ECO.res0.iron + ECO.res0.per * k;
       n.coal = ECO.res0.coal + ECO.res0.per * k;
       n.wood = ECO.res0.wood + ECO.res0.per * k;
+      n.oil = ECO.res0.oil;
       n.fnet = 0;
     }
     for (const r of this.regions) {
@@ -163,7 +165,7 @@ export const ecoMethods = {
     const sea = this.popSea,
       N = this.nations,
       ev = this.popEv;
-    for (const n of N) if (n) n._f = {prod: 0, cons: 0, iron: ECO.base.iron, coal: ECO.base.coal, wood: 0};
+    for (const n of N) if (n) n._f = {prod: 0, cons: 0, iron: ECO.base.iron, coal: ECO.base.coal, wood: 0, oil: ECO.base.oil};
     for (const r of this.regions) {
       const n = N[r.nat];
       if (!n || n.neutral) continue;
@@ -183,7 +185,9 @@ export const ecoMethods = {
           const d = depOf(r);
           f.iron += ECO.mineRate * d.iron * oc;
           f.coal += ECO.mineRate * d.coal * oc;
+          f.oil += ECO.mineRate * d.oil * oc; // mina em setor com petróleo = poço
         }
+        if (this.evOil(r) > 0) f.oil += ECO.oilEv * oc; // jorro do evento: também rende petróleo
       }
       f.cons += r.armies * ECO.food.cons * this.ecoSupply(r);
       // reserva e civis: voltam aos poucos (frio forte atrasa)
@@ -204,6 +208,7 @@ export const ecoMethods = {
       n.iron = Math.min(ECO.cap.iron, n.iron + f.iron * dt);
       n.coal = Math.min(ECO.cap.coal, n.coal + f.coal * dt);
       n.wood = Math.min(ECO.cap.wood, n.wood + f.wood * dt);
+      n.oil = Math.min(ECO.cap.oil, n.oil + f.oil * dt);
       // fome: sem estoque, as tropas grandes se desgastam (menos onde há ferrovia, porto ou aeroporto)
       const capN = ECO.food.cap * Math.max(1, k);
       n.scarce = net < 0 && n.food < capN * ECO.food.warn; // estoque baixo e caindo: recrutar custa mais
@@ -285,7 +290,7 @@ export const ecoMethods = {
     if (!B || !cost || !n || r.rebel || n.neutral || this.ban.has(type) || r[type]) return false;
     if (r.q.some((x) => x.k === 'b' && x.b === type) || r.q.filter((x) => x.k === 'b').length >= 6) return false;
     if ((type === 'radar' && !this.tl(n, 'r')) || (type === 'aa' && !this.tl(n, 'a')) || (type === 'port' && !r.coastal)) return false;
-    if (type === 'mine' && !(depOf(r).iron + depOf(r).coal)) return false; // sem depósito, sem mina
+    if (type === 'mine' && !(depOf(r).iron + depOf(r).coal + depOf(r).oil)) return false; // sem depósito, sem mina
     if (!this.ecoCan(n, cost, B.r)) return false;
     n.gold -= cost;
     for (const k of RK) if (B.r[k]) n[k] -= B.r[k];
@@ -380,8 +385,12 @@ export const ecoMethods = {
       const c = pick(cand().slice(0, 12));
       if (c && this.ecoBuild(c, k, ALL)) break; // uma construção por rodada
     }
+    if (n.oil < 40 && n.gold > 200) {
+      const c = n.secs.find((r) => !r.mine && !r.rebel && depOf(r).oil > 0 && !r.q.some((x) => x.b === 'mine')); // bots também perfuram: navios e mísseis precisam de petróleo
+      if (c) this.ecoBuild(c, 'mine', ECO_COST);
+    }
     if (n.iron < 25 && n.gold > 200) {
-      const c = n.secs.find((r) => !r.mine && !r.rebel && depOf(r).iron + depOf(r).coal > 0 && !r.q.some((x) => x.b === 'mine'));
+      const c = n.secs.find((r) => !r.mine && !r.rebel && depOf(r).iron + depOf(r).coal + depOf(r).oil > 0 && !r.q.some((x) => x.b === 'mine'));
       if (c) this.ecoBuild(c, 'mine', ECO_COST);
     }
   },
@@ -438,6 +447,8 @@ export const ecoMethods = {
           ...['iron', 'coal', 'wood'].map((k) => +((n._f ? n._f[k] : 0) * 60).toFixed(1)),
           +((n._f ? n._f.prod : 0) * 60).toFixed(1),
           +((n._f ? n._f.cons : 0) * 60).toFixed(1),
+          Math.floor(n.oil), // [12] estoque de petróleo
+          +((n._f ? n._f.oil : 0) * 60).toFixed(1), // [13] produção/min
         ],
         sea: +this.popSea.toFixed(2),
         sc: n.scarce ? 1 : 0,
@@ -450,7 +461,7 @@ export const ecoMethods = {
   ecoDump() {
     return {
       r: this.regions.map((r) => [Math.round(r.res * 10) / 10, Math.round(r.civ * 10) / 10, (r.farm ? 1 : 0) | (r.mine ? 2 : 0) | (r.integ ? 4 : 0), r.q]),
-      n: this.nations.map((n) => (n ? [Math.round(n.food), Math.round(n.iron), Math.round(n.coal), Math.round(n.wood)] : 0)),
+      n: this.nations.map((n) => (n ? [Math.round(n.food), Math.round(n.iron), Math.round(n.coal), Math.round(n.wood), Math.round(n.oil)] : 0)),
       wx: this.wx,
     };
   },
@@ -471,6 +482,7 @@ export const ecoMethods = {
       if (!n) return;
       const s = d.n[i] || [0, 0, 0, 0];
       [n.food, n.iron, n.coal, n.wood] = s;
+      n.oil = s[4] ?? ECO.res0.oil;
       n.fnet = 0;
     });
   },

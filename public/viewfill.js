@@ -134,6 +134,7 @@ function viewFill(r, st) {
   if (viewMode === 'rec') {
     const d = depOf(r),
       fk = foodK(climOfR(r), ECOS ? ECOS.sea : 0);
+    if (d.oil) return 'rgba(255,170,30,.78)'; // petróleo
     if (d.iron && d.coal) return 'rgba(90,150,255,.7)';
     if (d.iron) return 'rgba(190,195,205,.7)';
     if (d.coal) return 'rgba(30,30,34,.75)';

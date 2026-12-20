@@ -27,7 +27,7 @@ await build({
 });
 const pub = path.join(here, '..', 'public'),
   assets = {};
-for (const f of fs.readdirSync(pub)) if (/^[\w.-]+\.(html|js|png|webp|ico|webmanifest|woff2)$/.test(f)) assets[f] = path.join(pub, f); // tudo de public/ (exceto _headers)
+for (const f of fs.readdirSync(pub)) if (/^[\w.-]+\.(html|js|png|webp|ico|webmanifest|woff2|ogg)$/.test(f)) assets[f] = path.join(pub, f); // tudo de public/ (exceto _headers)
 fs.writeFileSync(
   path.join(dist, 'sea-config.json'),
   JSON.stringify({main: path.join(dist, 'server.cjs'), output: path.join(dist, 'sea.blob'), disableExperimentalSEAWarning: true, assets}),

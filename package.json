@@ -16,6 +16,7 @@
     "live": "node local/live.mjs",
     "fuzz": "node scripts/fuzz.mjs 6 25",
     "logic": "node scripts/logic.mjs",
+    "navy": "node scripts/navy.mjs",
     "rules": "node scripts/rules.mjs",
     "mp": "node scripts/mp.mjs",
     "ux": "node scripts/ux.mjs",

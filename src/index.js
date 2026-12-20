@@ -26,6 +26,29 @@ const zip = async (txt) => new Uint8Array(await new Response(new Blob([txt]).str
 const unzip = async (u8) => new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
 
 /* ---------------- Lobby: lista de salas ---------------- */
+const SB_ACT = new Set([
+  'send',
+  'retreat',
+  'build',
+  'air',
+  'tech',
+  'ecoc',
+  'ecoi',
+  'pacify',
+  'recon',
+  'shipb',
+  'shipg',
+  'shipx',
+  'missile',
+  'recruit',
+  'prop',
+  'acc',
+  'trade',
+  'tra',
+  'dip',
+  'dpa',
+  'trn',
+]); // ordens que o anfitrião do sandbox dá em nome do país controlado
 export class Lobby extends DurableObject {
   rooms = new Map();
   saveAt = 0;
@@ -172,7 +195,7 @@ export class Room extends DurableObject {
         name: clean(c.name, 24) || 'Sala',
         bots: bo || !!c.sandbox || !!c.bots,
         sandbox: !bo && !!c.sandbox,
-        sb: !bo && c.sandbox ? {def: 0, ov: {}, inf: 1, spd: 1} : undefined,
+        sb: !bo && c.sandbox ? {def: 0, ov: {}, inf: 1, spd: 1, god: 1} : undefined,
         goal: bo ? 100 : Math.max(SCN[c.sc] ? SCN[c.sc].goal || 0 : 0, 25, Math.min(80, +c.goal || 40)),
         sc: SCN[c.sc] ? String(c.sc) : '',
         style: 'pixels',
@@ -383,6 +406,7 @@ export class Room extends DurableObject {
       ev: g.evs.e,
       techs: g.nations.map((n) => (n && n.tech ? [n.tech.m, n.tech.r, n.tech.a] : 0)),
       ct: g.contList(),
+      sh: g.shipList(),
     };
   }
   reportLobby(del, idle) {
@@ -409,7 +433,35 @@ export class Room extends DurableObject {
     this.ctx.waitUntil(stub.fetch('https://lobby/update', {method: 'POST', body: JSON.stringify(body)}).catch(() => {}));
   }
   /* ----- mensagens do cliente ----- */
+  // sandbox: o anfitrião pode "controlar" qualquer país; nas ordens de jogo ele age como esse país (p.nat vale o do país controlado só durante a mensagem)
   onMsg(p, ws, raw) {
+    const sb = p.host && this.cfg.sandbox && this.cfg.sb,
+      t = sb && (sb.ctl || sb.god) && typeof raw === 'string' && raw.length <= 1500 ? /"t":"(\w+)"/.exec(raw) : null;
+    let c = 0;
+    if (t && SB_ACT.has(t[1])) {
+      c = sb.ctl;
+      if (sb.god) {
+        // modo "todos os países": o país que age é o que vem em `as` ou, na falta, o dono do setor da ordem
+        let m = null;
+        try {
+          m = JSON.parse(raw);
+        } catch {}
+        const R = this.game.regions,
+          r = m && (R[m.from | 0] || R[m.r | 0] || (Array.isArray(m.rs) && R[m.rs[0] | 0]));
+        c = (m && m.as | 0) || (r && r.nat) || c;
+      }
+    }
+    const cn = c ? this.game.nations[c] : null;
+    if (!cn || !cn.alive || cn.neutral || p.nat === c) return this.onMsg0(p, ws, raw);
+    const real = p.nat;
+    p.nat = c;
+    try {
+      this.onMsg0(p, ws, raw);
+    } finally {
+      p.nat = real;
+    }
+  }
+  onMsg0(p, ws, raw) {
     const now = Date.now();
     if (now - p.t > 1000) {
       p.t = now;
@@ -491,6 +543,12 @@ export class Room extends DurableObject {
             this.beginMatch();
             break;
           }
+          if (this.cfg.sandbox && this.cfg.sb && this.cfg.sb.god && this.players.size === 1) {
+            // sandbox sozinho com o controle de todos os países: não precisa escolher país
+            for (const q of this.players.values()) q.spec = true;
+            this.beginMatch();
+            break;
+          }
           this.phase = 'select';
           this.selT = SELECT_TIME;
           this.broadcastPl();
@@ -513,6 +571,20 @@ export class Room extends DurableObject {
             case 'inf':
               sb.inf = v;
               break;
+            case 'god':
+              sb.god = v;
+              break;
+            case 'ctl': {
+              // controlar outro país (0 = voltar ao meu): o bot dele fica desligado enquanto eu o controlo
+              const id = m.nat | 0,
+                tn = N[id];
+              if (sb.ctl) delete sb.ov[sb.ctl];
+              if (tn && tn.alive && !tn.neutral && !tn.human) {
+                sb.ctl = id;
+                sb.ov[id] = 0;
+              } else sb.ctl = 0;
+              break;
+            }
             case 'ev':
               ok = g.evForce(String(m.v0 || ''));
               break;
@@ -641,6 +713,15 @@ export class Room extends DurableObject {
             if (r && r.nat === p.nat) g.reconstruct(r);
           }
         }
+        break;
+      case 'shipb':
+        if (this.phase === 'play' && n && !g.over) g.buildShip(p.nat, m.r | 0);
+        break;
+      case 'shipg':
+        if (this.phase === 'play' && n && !g.over) g.moveShip(p.nat, m.id | 0, m.r === undefined ? null : m.r | 0, +m.x, +m.y);
+        break;
+      case 'shipx':
+        if (this.phase === 'play' && n && !g.over) g.scuttle(p.nat, m.id | 0);
         break;
       case 'missile':
         if (this.phase === 'play' && n && !g.over) g.launchMissile(p.nat, m.r | 0);

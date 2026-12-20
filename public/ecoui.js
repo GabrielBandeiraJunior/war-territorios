@@ -4,7 +4,7 @@ export const ECO_ST = ['Nacional', 'Ocupado', 'Integrado', 'Em disputa'];
 export const ECO_STC = ['#8fe3a0', '#ffb86b', '#9fd0ff', '#ff7a6a'];
 export const ECO_BN = {
   farm: ['🌾 Construindo Fazenda', 'Aumenta bastante a produção de alimentos do setor.'],
-  mine: ['⛏ Construindo Mina', 'Produz ferro e carvão se o setor tem depósitos.'],
+  mine: ['⛏ Construindo Mina/poço', 'Produz ferro, carvão e petróleo conforme os depósitos do setor.'],
   rail: ['🚆 Construindo Ferrovia', '+50% de tropas, envio instantâneo entre setores ligados e abastecimento.'],
   fort: ['🛡 Construindo Fortaleza', 'Defesa +1 e mais tropas no setor.'],
   port: ['⚓ Construindo Porto', 'Mais ouro, alcance marítimo e abastecimento.'],
@@ -59,6 +59,14 @@ export function hudEco(E) {
       `Ferro: estoque ${f[1]}, produção ${sg(f[7])}/min. Vem de minas em setores com depósito; usado em fortes, silos, bases aéreas, fábricas e na integração de setores.`,
     ) +
     item('⚫', f[2], sg(f[8]), `Carvão: estoque ${f[2]}, produção ${sg(f[8])}/min. Vem de minas em setores com depósito; usado em silos, bases aéreas e fábricas.`) +
+    (f[12] === undefined
+      ? ''
+      : item(
+          '🛢',
+          f[12],
+          sg(f[13]),
+          `Petróleo: estoque ${f[12]}, produção ${sg(f[13])}/min. Vem de minas/poços em setores com petróleo (modo de mapa Recursos, laranja) e de jorros do evento Petróleo. Gasto: navios (construção e combustível ao navegar), mísseis, silos e bases aéreas. Sem petróleo os navios andam à metade da velocidade.`,
+        )) +
     item('🪵', f[3], sg(f[9]), `Madeira: estoque ${f[3]}, produção ${sg(f[9])}/min. Vem das florestas; usada em ferrovia, porto, universidade, fazenda e mina.`)
   );
 }

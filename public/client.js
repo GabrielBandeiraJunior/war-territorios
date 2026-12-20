@@ -12,6 +12,7 @@ import {drawIcon, iconImg, li} from './icons.js';
 import {watchEmojis, drawEmoji} from './emoji.js';
 import {EVS} from './events.js';
 import {eventsUI} from './evui.js';
+import {navyInit, navyLoad, navySet, navyShot, navyDraw, navyPanel, navyPicking, navyPickAt, navyHover, navySound, navyCancel, navyCfg, navyDbg} from './navyui.js';
 // botões de ferramentas e abas do mapa: ícones de traço no mesmo estilo (em vez de emojis coloridos)
 {
   const ic = (el, n) => {
@@ -2884,7 +2885,7 @@ function legendHtml() {
   if (viewMode === 'clim')
     return '<span class="tlh" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span>gelado</span><span class="grad" style="background:linear-gradient(90deg,#6aa8ff,#9be0c4,#ffe27a,#ff6a3a)"></span><span>muito quente</span> <small>temperatura agora, pela estação e pela região</small></span>';
   if (viewMode === 'rec')
-    return '<span class="tlh"><b>Verde</b> = terra boa para comida · <b>cinza</b> = ferro · <b>preto</b> = carvão · <b>azul</b> = ambos · ⛏/🌾 = mina/fazenda</span>';
+    return '<span class="tlh"><b>Verde</b> = terra boa para comida · <b>cinza</b> = ferro · <b>preto</b> = carvão · <b>azul</b> = ambos · <b>laranja</b> = petróleo · ⛏/🌾 = mina(poço)/fazenda</span>';
   if (viewMode === 'popgr')
     return '<span class="tlh" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span>população caindo</span><span class="grad"></span><span>crescendo mais</span><span class="muted">· % ao minuto: as estações, o clima, eventos e a guerra mudam o ritmo. Cor forte = melhor lugar para recrutar mais tropas.</span></span>';
   if (viewMode === 'pop')
@@ -3245,6 +3246,7 @@ function drawWorld(now) {
         }
       }
     }
+    navyDraw(ctx, {k, cam, now, cw, ch, hoverReg});
     {
       const sr = inspectReg || selReg;
       if (sr && sr.nat === humanNat && (sr.silo || sr.aa || sr.radar || sr.air)) {
@@ -3955,6 +3957,8 @@ let paused = false,
   worldReady = false,
   cfg = {},
   isHost = false,
+  godNat = 0, // país em foco no modo sandbox "todos os países"
+  realNat = 0, // nação do próprio jogador (humanNat muda quando o anfitrião controla outro país no sandbox)
   botSet = new Set();
 const picking = () => phase === 'room' || phase === 'select';
 const takenNats = () => players.filter((p) => p.nat && p.id !== me.id).map((p) => p.nat);
@@ -4278,7 +4282,19 @@ const allyExp = new Map(); // par "a,b" -> tempo de jogo em que a aliança expir
 const akey = (a, b) => (a < b ? a + ',' + b : b + ',' + a);
 
 /* ---------- rede ---------- */
+// sandbox "todos os países": o anfitrião dá ordens por qualquer país; humanNat é o país em foco (muda ao tocar num setor de outro país)
+const godOn = () => !!(cfg && cfg.sandbox && isHost && cfg.sb && cfg.sb.god && phase === 'play');
+function godFocus(n) {
+  if (!n || n === humanNat) return;
+  humanNat = godNat = n;
+  selReg = null;
+  inspectReg = null;
+  multi.clear();
+  mapDirty = true;
+  updSector();
+}
 const send = (o) => {
+  if (godOn() && humanNat && o.t !== 'sb' && o.t !== 'chat') o.as = humanNat;
   if (ws && ws.readyState === 1) ws.send(JSON.stringify(o));
   if (TUT) tutSeen(o);
 };
@@ -4397,12 +4413,16 @@ const build = (r, type) => {
       );
     toast(ok.length ? 'Construindo em ' + ok.length + ' de ' + L.length + ' setores selecionados' : 'Nenhum dos setores selecionados pode receber isso');
   } else if (type === 'mine' && ecoOn() && !hasDeposit(r)) {
-    toast('Sem depósito de ferro ou carvão em ' + rn(r) + '. Mina só funciona onde há depósito: veja o modo de mapa Recursos (cinza = ferro, preto = carvão, azul = ambos).');
+    toast(
+      'Sem depósito de ferro, carvão ou petróleo em ' +
+        rn(r) +
+        '. Mina/poço só funciona onde há depósito: veja o modo de mapa Recursos (cinza = ferro, preto = carvão, azul = ambos, laranja = petróleo).',
+    );
   } else send({t: 'build', r: r.id, b: type});
 };
 const hasDeposit = (r) => {
   const d = depOf(r);
-  return d.iron + d.coal > 0;
+  return d.iron + d.coal + d.oil > 0;
 };
 // reconstrói os setores danificados da seleção (ou só o indicado, sem seleção múltipla)
 const reconAll = (r) => {
@@ -4439,6 +4459,22 @@ let curWl = 0,
   curSc = '',
   BAN = new Set();
 bindAudio({sc: () => curSc, atk: () => underAtk}); // audio.js
+// marinha: ligações do navyui.js com o estado do jogo
+navyInit({
+  send: (m) => send(m),
+  toast: (x) => toast(x),
+  ring: (x, y, c, n) => ring(x, y, c, n),
+  sc: () => curSc,
+  human: () => humanNat,
+  nations: () => nations,
+  regions: () => regions,
+  phase: () => phase,
+  view: () => ({cam, cw, ch}),
+  dirty: () => (mapDirty = true),
+  flag: (id) => capFlag(id),
+  flagImg: (id) => flagImg(id),
+});
+setInterval(navyPanel, 400);
 const SHIPIMG = {};
 for (const k of ['sail', 'modern', 'steamer', 'freighter']) SHIPIMG[k] = new Image();
 // imagens do jogo (WebP) só são baixadas ao entrar numa partida: o menu abre mais leve
@@ -4448,6 +4484,7 @@ function loadSprites() {
   _sprL = true;
   TRPI.src = 'troops.png';
   FXI.src = 'fx.webp';
+  navyLoad();
   for (const k in SHIPIMG) SHIPIMG[k].src = 'ship-' + k + '.webp';
 } // navios (Kenney, CC0): veleiro (1799), vapor (1914), cargueiro de guerra (1938), moderno no resto
 function drawShip(x, y, px, ang) {
@@ -4644,8 +4681,13 @@ function handle(m) {
         nations[id].bot = botSet.has(id);
       }
       for (const p of players) if (p.nat) nations[p.nat].pl = p.name;
-      humanNat = mine ? mine.nat : 0;
-      if (mine) spectOnly = !!mine.spec;
+      realNat = mine ? mine.nat : 0;
+      humanNat = cfg.sandbox && isHost && cfg.sb && cfg.sb.ctl ? cfg.sb.ctl : realNat;
+      if (cfg.sandbox && isHost && cfg.sb && cfg.sb.god && m.phase === 'play') {
+        // todos os países: segue no país em foco (o primeiro, se ainda não há)
+        humanNat = godNat || (godNat = (nations.filter((n) => n && n.alive && !n.neutral).sort((a, b) => b.cells - a.cells)[0] || {}).id || 0);
+      }
+      if (mine) spectOnly = !!mine.spec && !(cfg.sandbox && isHost && cfg.sb && cfg.sb.god);
       if (picking()) selNat = humanNat;
       const np = m.phase === 'lobby' ? 'room' : m.phase;
       if (np === 'play' && phase !== 'play' && phase !== 'over') {
@@ -4690,6 +4732,7 @@ function handle(m) {
       for (const [i, nm] of m.nn || []) renameNat(i, nm);
       gt = m.gt;
       for (const e of m.regs) applyReg(e, true);
+      navySet(m.sh);
       for (const n of nations) if (n) n.allies.clear();
       allyExp.clear();
       for (const [a, b, e] of m.al) {
@@ -4810,10 +4853,24 @@ function handle(m) {
     case 'ev':
       EVUI.set(m.e, false);
       break;
-    case 'sb':
+    case 'sb': {
+      const was = humanNat;
       cfg.sb = m.sb;
+      if (isHost && cfg.sandbox && phase === 'play') {
+        humanNat = cfg.sb.god ? godNat || humanNat : cfg.sb.ctl || realNat;
+        if (cfg.sb.god) spectOnly = false;
+      }
+      if (humanNat !== was) {
+        selReg = null;
+        inspectReg = null;
+        multi.clear();
+        mapDirty = true;
+        updSector();
+        toast(humanNat === realNat ? '🧪 Você voltou ao seu país' : '🧪 Agora você controla <b>' + nations[humanNat].name + '</b>');
+      }
       sbRender();
       break;
+    }
     case 'chat':
       chAdd(m);
       break;
@@ -4822,6 +4879,14 @@ function handle(m) {
       for (const x of m.h) chat.log.unshift(x);
       chat.log.sort((a, b) => a.ts - b.ts);
       if (chat.open) chRender();
+      break;
+    case 'sh':
+      navySet(m.l);
+      break;
+    case 'sf':
+      navyShot(m);
+      navySound(m);
+      if (m.k !== 2 && m.n === humanNat) sfx('flak');
       break;
     case 'ms': {
       if (regions[m.f] && regions[m.f].nat === humanNat) sfx('launch');
@@ -4854,6 +4919,7 @@ function handle(m) {
           toast(m.x, null, 'extincao');
         }
       }
+      if (m.x.startsWith('⚓ Sem rota') || m.x.startsWith('⚓ Posto inválido')) toast(m.x);
       log(m.x);
       if (m.x.startsWith('🪂') && m.x.includes('Antiaéreo')) sfx('flak');
       if (m.x.startsWith('★') && humanNat && m.x.includes(nations[humanNat].name)) sfx('capital');
@@ -5532,8 +5598,9 @@ function updSector() {
       `<button data-b="fort" ${has('fort') || g < COST.fort ? 'disabled' : ''} title="Fortaleza ${COST.fort}: defesa +1 e mais tropas">${iconImg('fort', 15)}<span class="n"> Fortaleza</span> ${COST.fort}</button>` +
       `<button data-b="port" ${noPort || g < COST.port ? 'disabled' : ''} title="Porto ${COST.port}: ouro e alcance marítimo">${iconImg('port', 15)}<span class="n"> Porto</span> ${COST.port}</button></div>
     <div class="row"><button data-b="silo" ${has('silo') || g < COST.silo ? 'disabled' : ''} title="Silo ${COST.silo}. Lança mísseis que destroem construções (alcance ${tkR(humanNat, 'm')})">${iconImg('silo', 15)}<span class="n"> Silo</span> ${COST.silo}</button>${myTk.a > 0 || rb.aa ? `<button data-b="aa" ${has('aa') || g < COST.aa ? 'disabled' : ''} title="Antiaéreo ${COST.aa}. Abate mísseis contra setores seus e aliados num raio de ${tkR(humanNat, 'a')}">${iconImg('aa', 15)}<span class="n"> Antiaéreo</span> ${COST.aa}</button>` : ''}${myTk.r > 0 || rb.radar ? `<button data-b="radar" ${has('radar') || g < COST.radar ? 'disabled' : ''} title="Radar ${COST.radar}. Revela setores inimigos num raio de ${tkR(humanNat, 'r')} (útil com névoa de guerra)">${iconImg('radar', 15)}<span class="n"> Radar</span> ${COST.radar}</button>` : ''}<button data-b="air" ${has('air') || g < COST.air ? 'disabled' : ''} title="Aeroporto ${COST.air}. Lança bombardeiros e aviões espiões (alcance ${AIR.R})">${iconImg('air', 15)}<span class="n"> Aeroporto</span> ${COST.air}</button></div>
-    ${ecoOn() ? `<div class="row"><button data-b="farm" ${has('farm') || g < 60 ? 'disabled' : ''} title="Fazenda 60 de ouro + 6 madeira: produz bastante alimento">🌾<span class="n"> Fazenda</span> 60</button><button data-b="mine" ${has('mine') || g < 90 ? 'disabled' : ''} title="Mina 90 de ouro + 8 madeira: produz ferro/carvão se o setor tem depósitos">⛏<span class="n"> Mina</span> 90</button></div>` : ''}
+    ${ecoOn() ? `<div class="row"><button data-b="farm" ${has('farm') || g < 60 ? 'disabled' : ''} title="Fazenda 60 de ouro + 6 madeira: produz bastante alimento">🌾<span class="n"> Fazenda</span> 60</button><button data-b="mine" ${has('mine') || g < 90 ? 'disabled' : ''} title="Mina/poço 90 de ouro + 8 madeira: produz ferro, carvão e petróleo conforme os depósitos do setor">⛏<span class="n"> Mina/poço</span> 90</button></div>` : ''}
     <div class="row"><button data-b="fab" ${has('fab') || g < COST.fab ? 'disabled' : ''} title="Fábrica estatal ${COST.fab}: -15% no custo de recrutar e -12% nos mísseis/aviões (até 3 fábricas). Alvo prioritário de bombas!">${iconImg('fab', 15)}<span class="n"> Fábrica</span> ${COST.fab}</button><button data-b="uni" ${has('uni') || g < COST.uni ? 'disabled' : ''} title="Universidade ${COST.uni}: gera pontos de pesquisa para a árvore de tecnologia (🎓 no canto)">${iconImg('uni', 15)}<span class="n"> Universidade</span> ${COST.uni}</button></div>
+    ${shipBtn(rb, g)}
     <div style="font-size:11px;color:#7c93ad;margin-top:6px">Trilho: +50% tropas e envio instantâneo entre setores ligados. Fortaleza: defesa +1 e mais tropas. Porto: ouro e alcance marítimo.</div>`;
   }
   // só refaz o DOM quando algo mudou: recriar os botões a cada 0,25 s fazia o toque/clique se perder (no celular era preciso tocar várias vezes)
@@ -5572,6 +5639,7 @@ function updSector() {
     bb.querySelectorAll('[data-b]').forEach((b) => (b.onclick = () => build(rb, b.dataset.b)));
     bb.querySelectorAll('[data-rc]').forEach((b) => (b.onclick = () => recruit(rb)));
     bb.querySelectorAll('[data-recall]').forEach((b) => (b.onclick = () => reconAll(rb)));
+    bb.querySelectorAll('[data-ship]').forEach((b) => (b.onclick = () => send({t: 'shipb', r: rb.id})));
     const rs = bb.querySelector('#rcsel');
     if (rs)
       rs.onchange = () => {
@@ -5598,12 +5666,24 @@ function updSector() {
         b.style.removeProperty('--p');
         b.title = b.dataset.t0 || '';
       }
-      if (noDep) b.title = 'Sem depósito de ferro ou carvão neste setor (veja o modo de mapa Recursos)';
+      if (noDep) b.title = 'Sem depósito de ferro, carvão ou petróleo neste setor (veja o modo de mapa Recursos)';
     });
   }
   bbTipRefresh();
 }
 const allyWarn = new Set();
+// navio de guerra da era (marinha, branch futuro): construído em setor com porto; depois o jogador escolhe o setor que ele guarda (painel Frota)
+function shipBtn(rb, g) {
+  if (BAN.has('navy') || !rb.port || !rb.coastal) return '';
+  const c = navyCfg(),
+    ex = ecoOn()
+      ? ' + ' +
+        Object.entries(c.eco)
+          .map(([a, b]) => b + ' ' + {iron: 'ferro', coal: 'carvão', wood: 'madeira', oil: 'petróleo'}[a])
+          .join(' + ')
+      : '';
+  return `<div class="row"><button data-ship ${g < c.cost ? 'disabled' : ''} title="${c.name} (${c.ship}) ${c.cost} de ouro${ex}. Guarda um setor litorâneo à sua escolha: afunda navios e transportes inimigos e bombardeia tropas no litoral (alcance ${c.R}).">⚓<span class="n"> ${c.name}</span> ${c.cost}</button></div>`;
+}
 // recompensa por continente: estado vindo do servidor ({own, title, next} por continente) e quadro no painel lateral
 let ctState = null;
 function ctApply(k, e, quiet) {
@@ -6800,6 +6880,10 @@ cv.addEventListener('pointerdown', (e) => {
     clearTimeout(lp);
     return;
   }
+  if (e.button === 0 && godOn()) {
+    const g0 = regionAt(e);
+    if (g0 && g0.nat > 0 && !(nations[g0.nat] && nations[g0.nat].neutral)) godFocus(g0.nat);
+  }
   drag = {x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false, btn: e.button, order: null};
   if (e.button === 0 && (e.ctrlKey || e.shiftKey) && e.pointerType === 'mouse' && phase === 'play' && humanNat && !spectOnly) {
     // Ctrl/Shift+arrastar = quadrado de seleção (Ctrl substitui, Shift soma); Shift+clique = marca/desmarca um setor
@@ -6982,6 +7066,10 @@ cv.addEventListener('pointerup', (e) => {
   if (d.btn !== 0) return;
   hideMenu();
   const r = regionAt(e);
+  if (navyPicking()) {
+    navyPickAt(e, cam, r);
+    return;
+  }
   if (!r) return;
   if (tradePick) {
     const s = r.nat === humanNat ? tradePick.give : r.nat === tradePick.other ? tradePick.get : null;
@@ -7070,6 +7158,7 @@ cv.addEventListener('mouseleave', () => {
 });
 cv.addEventListener('pointermove', (e) => {
   if (e.pointerType === 'touch' || !worldReady) return;
+  navyHover(e, cam);
   const r = regionAt(e);
   themedCursor(r);
   if (!GOV.card || phase === 'menu' || picking() || drag || ord) {
@@ -7130,6 +7219,7 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (k === 'escape') {
+    if (navyCancel()) return;
     if (focusNat || focusCont >= 0) setFocus(0);
     mvReset();
     selReg = null;
@@ -7627,7 +7717,7 @@ const TUTS = [
     () => ecoModalOpen() || !ecoOn(),
   ],
   [
-    'Construa uma <b>Fazenda</b> 🌾 (botão na barra de baixo) para produzir mais comida; <b>Minas</b> ⛏ dão ferro e carvão onde há depósitos. Acompanhe o progresso na fila do setor.',
+    'Construa uma <b>Fazenda</b> 🌾 (botão na barra de baixo) para produzir mais comida; <b>Minas</b> ⛏ dão ferro, carvão e petróleo onde há depósitos. Acompanhe o progresso na fila do setor.',
     () => !ecoOn() || (humanNat && nations[humanNat].secs.some((r) => r.farm || r.mine)),
   ],
   [
@@ -7664,6 +7754,7 @@ function tutEnd() {
 }
 initPanelsui(); // entrada direta vinda da lista de salas de outro PC da rede
 window.__dbg = {
+  navyDbg,
   get pix() {
     return {fReg, fDisp, fLand, fNat, LAND, disp, reg, FW, FH, S, W, H, pixFix};
   },
@@ -7734,6 +7825,7 @@ window.__dbg = {
 // ligações usadas pelos módulos extraídos (importação circular)
 export {
   BAN,
+  realNat,
   BI,
   BLD,
   BLW,
