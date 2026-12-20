@@ -579,7 +579,7 @@ export const SCN = {
     name: 'Primeira Guerra Mundial',
     date: '28 de julho de 1914 (Áustria-Hungria declara guerra à Sérvia)',
     short: '1ª Guerra 1914',
-    goal: 40, // o maior (Império Russo) começa com ~22% do mundo
+    goal: 40, // o maior (Reino Unido, com os domínios) começa com ~26% do mundo
 
     desc: 'O mundo inteiro em 1914: impérios coloniais e as potências da guerra. Há ferrovias e aviões; ainda não existem mísseis, radar, antiaéreo, paraquedistas nem pesquisa.',
     world: true,
@@ -608,6 +608,10 @@ export const SCN = {
       Irlanda: 'Reino Unido',
       Egito: 'Reino Unido',
       Kuwait: 'Reino Unido',
+      Canadá: 'Reino Unido', // domínios: em 1914 a política externa era de Londres (rosa no mapa de referência)
+      Austrália: 'Reino Unido',
+      'Nova Zelândia': 'Reino Unido',
+      'África do Sul': 'Reino Unido',
       França: [[/Vosges/, 'Alemanha'], 'França'], // Alsácia-Lorena era alemã
       Argélia: 'França',
       Tunísia: 'França',

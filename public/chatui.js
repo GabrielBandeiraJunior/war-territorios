@@ -3,6 +3,7 @@ import {$, cv} from './dom.js';
 import {SCN} from './scenarios.js';
 import {AU, sfx, auCtx} from './audio.js';
 import {li} from './icons.js';
+import {CREDITS} from './credits.js';
 import {
   BAN,
   cfg,
@@ -96,6 +97,7 @@ const GTABS = [
   ['aud', 'volume', 'Áudio'],
   ['play', 'gamepad', 'Jogabilidade'],
   ['ui', 'layout', 'Interface'],
+  ['cred', 'help', 'Créditos'],
 ];
 
 let gtab = 'gfx';
@@ -219,6 +221,17 @@ export function initChatui() {
     .querySelectorAll('.gtb')
     .forEach((b) => (b.onclick = () => gearTab(b.dataset.t)));
 
+  {
+    const esc = (x) => String(x).replace(/[&<>"]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
+    const row = (t, au, lic, u) =>
+      `<div class="gs" style="display:block"><a style="color:#8ec5ff" href="${esc(u)}" target="_blank" rel="noopener noreferrer"><b>${esc(t)}</b></a><br><small>${esc(au)}${lic ? ' · ' + (CREDITS.lic[lic] ? `<a style="color:#8ec5ff" href="${CREDITS.lic[lic]}" target="_blank" rel="noopener noreferrer">${esc(lic)}</a>` : esc(lic)) : ''}</small></div>`;
+    $('#credlist').innerHTML =
+      '<div class="gl">Arte de terceiros (CC-BY: atribuição)</div>' +
+      CREDITS.by.map(([t, au, lic, u]) => row(t, au, lic, u)).join('') +
+      '<div class="gl" style="margin-top:10px">Domínio público (CC0)</div>' +
+      CREDITS.cc0.map(([t, au, u]) => row(t, au, 'CC0', u)).join('') +
+      '<div class="gs"><small>Obrigado aos artistas. Fonte: OpenGameArt.org.</small></div>';
+  }
   gearTab('gfx');
 
   $('#bgear').onclick = () => gearShow($('#gearbox').style.display === 'none');
