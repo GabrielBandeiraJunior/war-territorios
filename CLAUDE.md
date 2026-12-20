@@ -12,6 +12,8 @@ Jogo de conquista de territórios em tempo real (Cloudflare Worker + Durable Obj
 Usamos `MAJOR.MINOR.PATCH`. **Leia `VERSIONING.md` antes de publicar** e escolha o nível: correção/ajuste pequeno = patch (padrão), recurso novo = `--minor`, mudança grande/incompatível = `--major`.
 
 ## Testes
+- **Automação (economiza tokens): depois de qualquer mudança rode `npm run check`** (~1 min: formato, sintaxe, semmar, lógica, marinha/petróleo, test:quick, ciclo de vida). Mexeu em interface, mapa, marinha ou economia? Rode `npm run check:ui` (~4 min, navegador sem janela: layout em 5 tamanhos e 3 temas, fluxo do navio nos 4 cenários, petróleo). Antes de publicar: `npm run check:full`. A saída só mostra o resumo e o que falhou: não repita testes à mão nem faça capturas de tela se o `check` passou; só investigue as etapas com ✘. Prints de falha ficam em `scripts/ui-out/FALHA-*.png`.
+- Ao criar recurso novo, acrescente a verificação automática dele em `scripts/navy.mjs`/`scripts/test.mjs` (regras) ou `scripts/e2e.mjs` (navegador), em vez de testar manualmente.
 - `npm run test:quick` (~10 s, o que rodar sempre), `npm test` (completo, ~3 min; as simulações longas de bots usam semente fixa), `node scripts/logic.mjs`, `node scripts/scen.mjs` (cenários, ~4 min), `npm run fuzz`.
 - `npm run lifecycle`: ciclo de vida do servidor local com processos reais (assumir a porta sem fechar salas, encerrar/religar, reiniciar, avisos, log). `npm run semmar`: confere a lista de países sem mar.
 - `node scripts/ui.mjs` abre o jogo no Edge/Chrome (precisa do Edge ou Chrome); é um pouco instável (sala aleatória: os testes de arrastar e o do celular falham de vez em quando).
