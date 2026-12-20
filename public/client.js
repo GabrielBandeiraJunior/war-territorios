@@ -2931,7 +2931,7 @@ function setView(m) {
     prevTheme = null;
     setMapTheme(p);
   }
-  document.querySelectorAll('#vmodes button').forEach((b) => b.classList.toggle('on', b.dataset.vm === viewMode));
+  document.querySelectorAll('#vmodes button[data-vm]').forEach((b) => b.classList.toggle('on', b.dataset.vm === viewMode));
   $('#bvm').innerHTML = li({normal: 'map', terrain: 'mountain', build: 'build', troops: 'chart', war: 'chart', dip: 'users', popgr: 'chart', pop: 'users'}[viewMode], 18);
   $('#bvm').title = 'Tipo de mapa: ' + VNM[viewMode] + ' (M)';
   updLegend();
@@ -5439,6 +5439,26 @@ function artLayout() {
   const B = document.body,
     play = B.classList.contains('playing');
   B.classList.toggle('picking', $('#selbar').style.display === 'flex');
+  if (B.classList.contains('eco')) vmSync();
+  // modos de mapa: se a faixa completa colidir com o HUD (nome, mundo, tempo, recursos), vira o menu "Modo ▾" (mesmo do eco)
+  {
+    const vm = $('#vmodes');
+    if (play && !B.classList.contains('eco') && getComputedStyle(vm).display !== 'none') {
+      if (!B.classList.contains('vmc') && vm.offsetWidth) vmFullW = vm.offsetWidth;
+      if (vmFullW) {
+        const cs = getComputedStyle(vm),
+          vr = vm.getBoundingClientRect(),
+          right = innerWidth - parseFloat(cs.right || 0),
+          px = {l: right - vmFullW - 12, r: right + 12, t: vr.top, b: vr.top + Math.max(vr.height, 40)},
+          hit = [...$('#hud').children].some((e) => {
+            const r = e.getBoundingClientRect();
+            return r.width && r.height && r.left < px.r && r.right > px.l && r.top < px.b && r.bottom > px.t;
+          });
+        if (hit !== B.classList.contains('vmc')) B.classList.toggle('vmc', hit);
+      }
+      vmSync();
+    } else if (B.classList.contains('vmc')) B.classList.remove('vmc');
+  }
   if (!play) B.classList.remove('nohud');
   B.classList.toggle('art', play && artMq.matches && layout === 'padrao');
   {
@@ -5446,7 +5466,7 @@ function artLayout() {
       dentro = bb.parentElement.id === 'bbar',
       art = B.classList.contains('art');
     if (art && !dentro) $('#bbar').insertBefore(bb, $('#bdip2'));
-    else if (!art && dentro) $('#bbar').after(bb);
+    else if (!art && dentro) $('#botstack').after(bb);
   }
   const sheet = play && sheetMq.matches;
   B.classList.toggle('sheet', sheet);
@@ -6475,7 +6495,27 @@ function openSock(id, spec, first) {
     );
   };
 }
-document.querySelectorAll('#vmodes button').forEach((b) => (b.onclick = () => setView(b.dataset.vm)));
+document.querySelectorAll('#vmodes button[data-vm]').forEach((b) => (b.onclick = () => setView(b.dataset.vm)));
+document.querySelectorAll('#vmodes button[data-vm]').forEach((b) =>
+  b.addEventListener('click', () => {
+    $('#vmodes').classList.remove('open');
+    $('#vmtog').setAttribute('aria-expanded', 'false');
+  }),
+);
+$('#vmtog').onclick = () => {
+  const o = $('#vmodes').classList.toggle('open');
+  $('#vmtog').setAttribute('aria-expanded', o);
+};
+$('#secbody').addEventListener('click', (e) => {
+  if (e.target.closest('.t') && matchMedia('(max-height:520px)').matches) document.body.classList.toggle('secfull');
+});
+// altura real da coluna inferior (send/build/ouro): tools, minimapa e avisos sobem junto, sem offsets fixos
+new ResizeObserver(() => document.body.style.setProperty('--bh', $('#botstack').offsetHeight + 'px')).observe($('#botstack'));
+let vmFullW = 0;
+function vmSync() {
+  const on = document.querySelector('#vmodes button[data-vm].on');
+  $('#vmtog').textContent = (on ? on.textContent.trim() : 'Modos') + ' ▾';
+}
 $('#bvm').onclick = cycleView;
 setInterval(() => {
   if (viewMode === 'build' && phase === 'play') updLegend();

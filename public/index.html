@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>WAR — conquista em tempo real (multiplayer)</title>
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="icon" href="/favicon.ico" sizes="any">
@@ -863,12 +863,66 @@ body.playing.art #bbar #bbuild select{width:auto}
   #hostinfo{padding:4px 10px}#menuov .mgrid{gap:8px}#menuov .mgrid>*{padding:10px 12px}#menuov .mgrid label,#menuov .mgrid .lb{margin-top:4px}
 }
 @media (pointer:coarse){#bfull{display:none!important}}
-#vmodes .eco-only{display:none}body.eco #vmodes .eco-only{display:flex}body.eco.playing #vmodes{top:10px!important;right:140px!important;left:auto!important;gap:3px!important}body.eco.playing #vmodes button{font-size:0!important;gap:0!important;padding:8px 9px!important}body.eco.playing #vmodes button svg,body.eco.playing #vmodes button .li{width:18px;height:18px}
+#vmodes .eco-only{display:none}body.eco #vmodes .eco-only{display:flex}body.eco.playing #vmodes{top:10px!important;right:140px!important;left:auto!important;gap:3px!important}
 /* acessibilidade: foco visível no teclado, alvos mínimos de toque e menos movimento para quem pede */
 :focus-visible{outline:2px solid #ffd84a!important;outline-offset:2px}
 button,select{min-height:24px}
 @media (pointer:coarse){#rank button,#ntf button,#sellist button{min-height:32px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+/* ===== coluna inferior da partida (flex): mover, enviar e barra de ouro/tropas/construir empilham sem sobreposição ===== */
+#botstack{position:absolute;left:10px;right:310px;bottom:calc(10px + var(--sb));z-index:6;display:flex;flex-direction:column;align-items:stretch;gap:6px;pointer-events:none}
+#botstack>*{pointer-events:auto}
+body.playing:not(.sheet) #botstack>:is(#mvbar,#sendp,#bbar){position:static!important;left:auto!important;right:auto!important;bottom:auto!important;top:auto!important;margin:0!important;transform:none!important;max-width:100%;z-index:auto}
+body.playing:not(.sheet) #botstack>#mvbar{align-self:flex-start}
+body.playing.sheet #botstack{display:contents}
+body.lay-compacto #botstack{right:248px}body.lay-foco #botstack{right:236px}body.lay-esp #botstack{left:310px;right:10px}
+@media (max-width:760px),(max-height:520px){#botstack{left:calc(10px + var(--sl));right:calc(10px + var(--sr))}}
+body.playing.art #botstack{left:10px;right:10px}
+@media (max-height:520px){body.playing:not(.art):not(.tmv):not(.sheet) #botstack{right:calc(236px + var(--sr))}}
+body.playing.art:not(.sheet) #botstack>#sendp{align-self:center;width:max-content;max-width:calc(100% - 520px)}
+/* o que ficava preso por bottom fixo agora segue a altura real da coluna (--bh, medida em client.js) */
+@media (min-width:761px) and (min-height:521px){
+ body.playing:not(.sheet):not(.art):not(.picking) #tools{bottom:calc(var(--bh,46px) + 20px)}
+ body.playing:not(.sheet):not(.art):not(.picking) :is(#mini,#chatbox,#gearbox){bottom:calc(var(--bh,46px) + 66px)}
+ body.playing:not(.sheet):not(.art):not(.picking) #toasts{bottom:calc(var(--bh,46px) + 24px)}
+}
+body.playing.art:not(.sheet):not(.picking) #mini{bottom:calc(var(--bh,84px) + 20px)}
+body.playing.art:not(.sheet):not(.picking) #tools{top:auto;bottom:calc(var(--bh,84px) + 134px)}
+body.playing.art:not(.sheet):not(.picking) #secinfo{max-height:calc(100vh - var(--bh,84px) - 356px)}
+@media (max-height:520px){body.playing.art:not(.sheet):not(.picking) #tools{left:240px;bottom:calc(var(--bh,84px) + 20px)}body.playing.art:not(.sheet):not(.picking) #secinfo{max-height:calc(100vh - 140px)}}
+/* barra de construção: fundo opaco, desabilitado explícito e rolagem fina */
+body.playing:not(.light):not(.tt-atlas):not(.ui-mil):not(.ui-car) :is(#bbar,#sendp,#mvbar,#bbuild,#bbtip){background:#0b1a2b}
+body.playing.light:not(.tt-atlas) :is(#bbar,#sendp,#mvbar,#bbuild,#bbtip){background:#f4f8fc}
+body.playing.tt-atlas :is(#bbar,#sendp,#mvbar,#bbuild,#bbtip){background:#281e17}
+body.playing.ui-mil :is(#bbar,#sendp,#mvbar,#bbuild,#bbtip){background:#0c1608!important}
+body.playing.ui-car :is(#bbar,#sendp,#mvbar,#bbuild,#bbtip){background:#180910!important}
+#bbar,#bbuild{scrollbar-width:thin;scrollbar-color:#2c425c transparent}
+#bbar::-webkit-scrollbar,#bbuild::-webkit-scrollbar{height:6px;width:6px}
+#bbar::-webkit-scrollbar-thumb,#bbuild::-webkit-scrollbar-thumb{background:#2c425c;border-radius:3px}
+:is(#bbar,#bbuild) button:disabled:not(.poor){opacity:1;cursor:not-allowed;background:#101c2b;border-color:#1f3350;border-style:dashed;color:#6f859d}
+:is(#bbar,#bbuild) button:disabled:not(.poor) :is(img,svg,.li){opacity:.45;filter:grayscale(1)}
+body.light :is(#bbar,#bbuild) button:disabled:not(.poor){background:#e6edf5;border-color:#b6c8db;color:#6b7f95}
+:is(#bbar,#bbuild) button.poor:disabled{opacity:1;cursor:not-allowed;border-style:dashed}
+body.light :is(#bbar,#bbuild) button.poor:disabled{background-color:#f8e7e3;border-color:#d9a79f;color:#a3281b}
+/* modo eco (ou HUD estreito, classe vmc): nomes dos modos de mapa visíveis, agrupados num menu */
+body:not(.eco):not(.vmc) #vmodes #vmtog{display:none!important}
+body:is(.eco,.vmc).playing #vmodes{flex-direction:column;align-items:stretch;gap:3px!important;max-width:min(210px,60vw)}
+body:is(.eco,.vmc).playing #vmodes #vmtog{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;font-size:12px}
+body:is(.eco,.vmc).playing #vmodes:not(.open) button[data-vm]{display:none!important}
+body:is(.eco,.vmc).playing #vmodes.open button[data-vm]{font-size:12px!important;gap:6px!important;padding:6px 10px!important;justify-content:flex-start}
+body:is(.eco,.vmc).playing #vmodes.open button[data-vm] :is(svg,.li){width:15px;height:15px}
+body.vmc.playing:not(.eco) #vmodes{height:auto!important;max-height:calc(100vh - 80px);overflow:auto;top:10px!important}
+/* tela baixa: HUD e cartão do setor viram uma faixa só; detalhes do setor recolhem */
+@media (max-height:520px){
+ #topstack{gap:0}
+ body.playing #topstack>#hud{border-bottom-left-radius:0;border-bottom-right-radius:0}
+ body.playing #topstack>#secinfo{border-top:0;border-top-left-radius:0;border-top-right-radius:0;min-height:0;max-height:calc(100vh - 130px);overflow:auto}
+ body.playing:not(.secfull) #secbody>:not(.t):not(.sectiles):not(.secx){display:none}
+ body.playing #secbody .t{cursor:pointer}
+ body.playing #secbody .t::after{content:" ▾";opacity:.6}body.playing.secfull #secbody .t::after{content:" ▴"}
+ body.playing:not(.secfull) #secbody .sectiles{display:flex;gap:10px}
+}
+
 </style>
 </head>
 <body>
@@ -884,11 +938,13 @@ button,select{min-height:24px}
 <div id="gearbk"></div>
 <div id="gearbox" class="panel" style="display:none"><div class="gnav"><div id="gtabs" role="tablist"></div><button id="gearx" class="alt" title="Fechar (Esc)">✕</button></div><div class="gbody"><div class="gtab" data-tab="gfx"><div class="gs"><div class="gl">Bateria <small>(celular e notebook)</small></div><div class="seg"><button id="batbtn" class="alt"></button></div></div><div class="gs"><div class="gl">Qualidade gráfica <small>(só neste dispositivo)</small></div><div class="seg gfxseg"><button class="alt" data-g="baixo">Baixo</button><button class="alt" data-g="medio">Médio</button><button class="alt" data-g="alto">Alto</button><button class="alt" data-g="ultra" title="Fronteiras com pixels menores e bem mais suaves (exige um computador potente)">Ultra</button></div></div><div class="gs"><label class="chk"><input type="checkbox" class="wavesck"> Ondas do oceano</label></div><div class="gs gdet"><div class="gs gdet" id="gosec"><div class="gl">Detalhes gráficos</div><div class="goact"><button class="alt" id="goall1">Ligar todos</button><button class="alt" id="goall0">Desligar todos</button></div><div id="golist"></div></div></div></div><div class="gtab" data-tab="aud"><div class="gs"><div class="gl">Efeitos sonoros</div><div class="seg"><button id="bsfx" class="alt" title="Efeitos sonoros (só do seu país)">🔊 Efeitos</button></div></div><div class="gs"><div class="gl">Música ambiente</div><div class="seg"><button id="bmus" class="alt" title="Música ambiente">🎵 Música</button></div></div></div><div class="gtab" data-tab="play"><div class="gs"><div class="gl">Envio de tropas</div><div class="seg" id="smode"><button class="alt" data-sm="pct">Porcentagem</button><button class="alt" data-sm="qty">Quantidade</button></div></div><div class="gs"><div class="gl">Minimapa</div><div class="seg"><button id="bmini" class="alt">🗺 Minimapa: ligado</button></div></div><div class="gs"><div class="gl">Terrenos no mapa</div><div class="seg" id="terlay"><button class="alt" data-tl="0">Ocultos</button><button class="alt" data-tl="1">Visíveis</button></div></div></div><div class="gtab" data-tab="ui"><div class="gs"><div class="gl">Layout da tela</div><div class="seg laysel"><button class="alt" data-lay="padrao">Padrão</button><button class="alt" data-lay="compacto">Compacto</button><button class="alt" data-lay="esp">Espelhado</button><button class="alt" data-lay="foco">Foco no mapa</button></div></div><div class="gs"><div class="gl">Tema da interface</div><div class="seg uisel"><button class="alt" data-ui="azul">Azul</button><button class="alt" data-ui="mil">Militar</button><button class="alt" data-ui="car">Carmesim</button></div></div><div class="gs"><div class="gl">Tema do mapa</div><div class="seg" id="mtheme"><button class="alt" data-mt="classico">Clássico</button><button class="alt" data-mt="atlas">Mapa histórico</button></div></div></div><div class="gtab" data-tab="cred"><div id="credlist"></div></div></div></div>
 <div id="atlasframe"></div>
+<div id="vmodes" class="panel"><button id="vmtog" class="alt" type="button" aria-haspopup="true" aria-expanded="false" title="Modos de mapa"></button><button class="alt" data-vm="normal" title="Mapa normal (M alterna)">🗺 Normal</button><button class="alt" data-vm="terrain" title="Terrenos com legenda">⛰ Terrenos</button><button class="alt" data-vm="build" title="Construções">🏗 Construções</button><button class="alt" data-vm="troops" title="Crescimento das tropas">📈 Tropas</button><button class="alt" data-vm="war" title="Guerra: setas das tropas em marcha e combates">⚔ Guerra</button><button class="alt" data-vm="dip" title="Diplomático: países aliados na mesma cor">🤝 Diplomático</button><button class="alt" data-vm="popgr" title="Crescimento populacional: onde a população cresce mais">🌱 Crescimento</button><button class="alt" data-vm="pop" title="População atual: os setores mais populosos em destaque">👥 População</button><button class="alt eco-only" data-vm="clim" title="Clima e temperatura de agora, por região e estação">🌡 Clima</button><button class="alt eco-only" data-vm="rec" title="Recursos: ferro, carvão e terra boa para comida">⛏ Recursos</button></div>
+<div id="terleg"></div>
+<div id="botstack">
 <div id="mvbar" class="panel"><span id="mvtxt"></span><button id="mvgo">➜ Mover</button><button id="mvx" class="alt" style="display:none">✕ Cancelar</button></div>
 <div id="sendp" class="panel"><div class="seg" id="pcts"><button class="alt" data-p="10" title="Tecla 1">10%</button><button class="alt" data-p="20" title="Tecla 2">20%</button><button class="alt" data-p="30" title="Tecla 3">30%</button><button class="alt" data-p="40" title="Tecla 4">40%</button><button class="alt on" data-p="50" title="Tecla 5">50%</button><button class="alt" data-p="60" title="Tecla 6">60%</button><button class="alt" data-p="70" title="Tecla 7">70%</button><button class="alt" data-p="80" title="Tecla 8">80%</button><button class="alt" data-p="90" title="Tecla 9">90%</button><button class="alt" data-p="100" title="Tecla 0">100%</button></div><div id="sendq"><button class="alt" id="qmin" title="Mínimo">1</button><input type="range" id="sendr" min="1" max="2" value="1"><button class="alt" id="qhalf" title="Metade">½</button><button class="alt" id="qmax" title="Máximo">Máx</button></div><div id="sendn"></div><div id="mvc"><button id="mvok">✔ Confirmar</button><button id="mvx2" class="alt">✕ Cancelar</button></div></div>
-<div id="vmodes" class="panel"><button class="alt" data-vm="normal" title="Mapa normal (M alterna)">🗺 Normal</button><button class="alt" data-vm="terrain" title="Terrenos com legenda">⛰ Terrenos</button><button class="alt" data-vm="build" title="Construções">🏗 Construções</button><button class="alt" data-vm="troops" title="Crescimento das tropas">📈 Tropas</button><button class="alt" data-vm="war" title="Guerra: setas das tropas em marcha e combates">⚔ Guerra</button><button class="alt" data-vm="dip" title="Diplomático: países aliados na mesma cor">🤝 Diplomático</button><button class="alt" data-vm="popgr" title="Crescimento populacional: onde a população cresce mais">🌱 Crescimento</button><button class="alt" data-vm="pop" title="População atual: os setores mais populosos em destaque">👥 População</button><button class="alt eco-only" data-vm="clim" title="Clima e temperatura de agora, por região e estação">🌡 Clima</button><button class="alt eco-only" data-vm="rec" title="Recursos: ferro, carvão e terra boa para comida">⛏ Recursos</button></div>
-<div id="terleg"></div>
-<div id="bbar" class="panel"><span class="st"><i data-ic="coin" class="ic-gold"></i> <span class="lbl">Ouro</span> <b id="hgold">0</b> <small id="hinc"></small></span><span class="st"><i data-ic="swords"></i> <span class="lbl">Tropas</span> <b id="htroops">0</b></span><button id="bres" class="alt" title="Pesquisa e tecnologia (Q)" data-ic="cap">Pesquisa</button><span class="bsep"></span><button id="actbtn" class="alt" data-ic="sliders">Ações</button><button id="bdip2" class="alt" title="Acordos e relações (G)" data-ic="scroll">Diplomacia</button><span id="arthint">Arraste de um setor seu até o destino</span></div><div id="bbuild" class="panel"></div><div id="bbtip" class="panel"></div>
+<div id="bbar" class="panel"><span class="st"><i data-ic="coin" class="ic-gold"></i> <span class="lbl">Ouro</span> <b id="hgold">0</b> <small id="hinc"></small></span><span class="st"><i data-ic="swords"></i> <span class="lbl">Tropas</span> <b id="htroops">0</b></span><button id="bres" class="alt" title="Pesquisa e tecnologia (Q)" data-ic="cap">Pesquisa</button><span class="bsep"></span><button id="actbtn" class="alt" data-ic="sliders">Ações</button><button id="bdip2" class="alt" title="Acordos e relações (G)" data-ic="scroll">Diplomacia</button><span id="arthint">Arraste de um setor seu até o destino</span></div></div>
+<div id="bbuild" class="panel"></div><div id="bbtip" class="panel"></div>
 <div id="topstack"><div id="evbar" class="panel" style="display:none;order:1"></div><div id="hud" class="panel">
   <span id="hnat"></span>
   <span class="st" id="hworld"><span><span class="hl">Mundo </span><b id="hshare">0%</b> <small id="hgoal"></small></span><span id="hmeta" title="Progresso até a meta de vitória"><i></i></span></span>

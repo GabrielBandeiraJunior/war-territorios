@@ -2,6 +2,7 @@
 // O estado vem do servidor ({t:'sh', l:[[id,nat,hp,x,y,tx,ty,navegando,setor ou -1]]} e {t:'sf'} para cada salva); as regras ficam em src/navy.js.
 import {NAVY, navyKey} from './navydata.js';
 import {W, wdx} from './world.js';
+const escN = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
 import {sample} from './audio.js';
 
 let ships = [];
@@ -79,7 +80,7 @@ function shipCard(s) {
   }
   const n = H.nations()[s.nat],
     cfg = navyCfg();
-  el.innerHTML = `${H.flagImg(s.nat)}<div><b>${n ? n.name : '?'}</b><br><small>${cfg.name} · ${cfg.ship}<br>Vida ${Math.round(s.hp)}/${cfg.hp}</small></div>`;
+  el.innerHTML = `${H.flagImg(s.nat)}<div><b>${n ? escN(n.name) : '?'}</b><br><small>${cfg.name} · ${cfg.ship}<br>Vida ${Math.round(s.hp)}/${cfg.hp}</small></div>`;
   el.style.display = 'flex';
 }
 let panelHover = 0; // navio sob o mouse no painel Frota

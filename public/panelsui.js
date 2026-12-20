@@ -321,7 +321,21 @@ function renderDip() {
     if (f === me0) eo.push(row(t, '⏳ ' + fmtT(e - gt)));
     else if (t === me0) ei.push(row(f, '⏳ ' + fmtT(e - gt)));
   }
-  el.innerHTML = sec('🤝 ALIANÇAS', al) + sec('🎁 PRESENTES ATIVOS', pc) + sec('🕊 CESSAR-FOGO', tc) + sec('🚫 EMBARGOS QUE VOCÊ IMPÔS', eo) + sec('⛔ EMBARGOS CONTRA VOCÊ', ei);
+  const html = sec('🤝 ALIANÇAS', al) + sec('🎁 PRESENTES ATIVOS', pc) + sec('🕊 CESSAR-FOGO', tc) + sec('🚫 EMBARGOS QUE VOCÊ IMPÔS', eo) + sec('⛔ EMBARGOS CONTRA VOCÊ', ei),
+    sig = html.replace(/⏳ [^<]*/g, '⏳');
+  if (el._sig === sig) {
+    // só os cronômetros mudaram: atualiza o texto no lugar, sem recriar os botões (recriar a cada segundo perdia cliques e foco)
+    const t = document.createElement('div');
+    t.innerHTML = html;
+    const a = el.querySelectorAll('.dr small'),
+      b = t.querySelectorAll('.dr small');
+    a.forEach((x, i) => {
+      if (b[i] && x.textContent !== b[i].textContent) x.textContent = b[i].textContent;
+    });
+    return;
+  }
+  el._sig = sig;
+  el.innerHTML = html;
   el.querySelectorAll('.dr').forEach(
     (d) =>
       (d.onclick = (e) => {

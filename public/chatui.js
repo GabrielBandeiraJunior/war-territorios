@@ -78,7 +78,7 @@ async function showRanking() {
     const l = await (await fetch('/api/ranking')).json();
     $('#rankbox').innerHTML = l.length
       ? '<table class="stt"><tr><th>#</th><th>Jogador</th><th>Vitórias</th><th>Partidas</th><th>Setores conquistados</th></tr>' +
-        l.map((r, i) => `<tr><td>${i + 1}</td><td>${r.n}</td><td>${r.w}</td><td>${r.g}</td><td>${r.c}</td></tr>`).join('') +
+        l.map((r, i) => `<tr><td>${i + 1}</td><td>${chEsc(r.n)}</td><td>${r.w}</td><td>${r.g}</td><td>${r.c}</td></tr>`).join('') +
         '</table>'
       : '<div class="muted">Ninguém no ranking ainda. Só contam partidas com 2 ou mais jogadores.</div>';
   } catch {

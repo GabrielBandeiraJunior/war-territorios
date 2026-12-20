@@ -3,6 +3,7 @@ import {$} from './dom.js';
 import {li} from './icons.js';
 import {EVS} from './events.js';
 import {S, TOUCH, cfg, flagImg, humanNat, inspectReg, isHost, nations, phase, realNat, rn, selReg, send, spectOnly} from './client.js';
+const escN = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
 
 // gaveta de ações (celular): lista rolável de recrutar/construir, montada a partir dos botões do setor
 function actFill() {
@@ -185,7 +186,7 @@ function sbRender() {
       .sort((a, b) => b.cells - a.cells)
       .map((n) => {
         const v = sb.ov[n.id] !== undefined ? sb.ov[n.id] : sb.def;
-        return `<div class="sr" data-n="${n.id}"><span style="display:flex;align-items:center;gap:5px;min-width:0">${flagImg(n.id)}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${n.name}</span></span><button class="alt ${v ? 'on' : 'off'}">${v ? 'ataca' : 'parado'}</button></div>`;
+        return `<div class="sr" data-n="${n.id}"><span style="display:flex;align-items:center;gap:5px;min-width:0">${flagImg(n.id)}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escN(n.name)}</span></span><button class="alt ${v ? 'on' : 'off'}">${v ? 'ataca' : 'parado'}</button></div>`;
       })
       .join('');
     L.querySelectorAll('.sr').forEach(
@@ -207,7 +208,7 @@ function sbRender() {
         nations
           .filter((n) => n && n.alive && !n.neutral && !n.human && n.id !== realNat)
           .sort((a, b) => a.name.localeCompare(b.name))
-          .map((n) => `<option value="${n.id}">${n.name}</option>`)
+          .map((n) => `<option value="${n.id}">${escN(n.name)}</option>`)
           .join('');
     }
     C.value = String(sb.ctl || 0);
@@ -217,7 +218,7 @@ function sbRender() {
     S.dataset.f = nations.length;
     S.innerHTML = nations
       .filter((n) => n && n.alive)
-      .map((n) => `<option value="${n.id}">${n.name}</option>`)
+      .map((n) => `<option value="${n.id}">${escN(n.name)}</option>`)
       .join('');
   }
   [0, 1, 2].forEach((i) => $('#sbt' + i).classList.toggle('on', SBT.tool === i));
