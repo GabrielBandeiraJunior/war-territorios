@@ -11,8 +11,9 @@ const TYPES = {
   '.ico': 'image/x-icon',
   '.webmanifest': 'application/manifest+json',
   '.woff2': 'font/woff2',
+  '.ogg': 'audio/ogg',
 };
-export const STATIC_NAME = /^[\w.-]+\.(html|js|png|webp|ico|webmanifest|woff2)$/;
+export const STATIC_NAME = /^[\w.-]+\.(html|js|png|webp|ico|webmanifest|woff2|ogg)$/;
 
 function asset(name) {
   try {

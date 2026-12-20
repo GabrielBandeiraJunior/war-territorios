@@ -130,6 +130,34 @@ export function sfx(n) {
   const c = auCtx();
   if (c) SFX[n](c.currentTime);
 }
+// efeito sonoro a partir de arquivo (ex.: canhão dos navios): baixa e decodifica uma vez; vol 0..1; obedece ao botão de efeitos
+const SMP = new Map();
+export function sample(url, vol = 0.6, delay = 0) {
+  if (!AU.sfx) return;
+  const now = performance.now();
+  if (now - (AU.t[url] || 0) < 90) return;
+  AU.t[url] = now;
+  const c = auCtx();
+  if (!c) return;
+  let p = SMP.get(url);
+  if (!p) {
+    p = fetch(url)
+      .then((r) => r.arrayBuffer())
+      .then((b) => c.decodeAudioData(b))
+      .catch(() => null);
+    SMP.set(url, p);
+  }
+  p.then((buf) => {
+    if (!buf) return;
+    const s = c.createBufferSource(),
+      g = c.createGain();
+    s.buffer = buf;
+    g.gain.value = Math.max(0, Math.min(1, vol));
+    s.connect(g);
+    g.connect(AU.master || c.destination);
+    s.start(c.currentTime + delay);
+  });
+}
 const PENTA = [220, 261.6, 293.7, 329.6, 392, 440, 523.3];
 // música: sintetizada, uma por época (tambor e pífano em 1799, marcha de metais em 1914, cordas e tímpanos em 1938; o mundo atual mantém o clima ambiente)
 const MUS = {nextT: 0, bar: 0};

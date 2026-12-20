@@ -93,8 +93,31 @@ export const moveK = (c, sea) => {
   return t < -15 ? 0.75 : t < -5 ? 0.9 : t > 38 ? 0.9 : 1;
 };
 
-// bacias reais de ferro (i) e carvão (c): [lat, lon, raio em graus]. Estimativa por região, não por jazida.
+// bacias reais de ferro (i), carvão (c) e petróleo (o): [lat, lon, raio em graus]. Estimativa por região, não por jazida.
 const DEP = [
+  // petróleo (estimativa por região: Golfo Pérsico, Golfo do México, Alasca, Alberta, Venezuela, Mar do Norte, Volga-Urais, Sibéria, Cáspio, Baku, Ploiești, Nigéria, Líbia, Argélia, Angola, Indonésia, Daqing, México, Brasil, Califórnia)
+  ['o', 27, 49, 4],
+  ['o', 31, 47, 2.5],
+  ['o', 31, -97, 3.5],
+  ['o', 29.5, -91, 2.5],
+  ['o', 70, -150, 3],
+  ['o', 55, -112, 3],
+  ['o', 9, -66, 3.5],
+  ['o', 60, 3, 2.5],
+  ['o', 54, 53, 4],
+  ['o', 62, 72, 4],
+  ['o', 46, 52, 3],
+  ['o', 40.5, 49.8, 1.8],
+  ['o', 45, 26, 1.5],
+  ['o', 5, 6, 2.5],
+  ['o', 29, 18, 3],
+  ['o', 31, 6, 2.5],
+  ['o', -8, 13, 2],
+  ['o', 0, 110, 3],
+  ['o', 46, 125, 2.5],
+  ['o', 19, -92, 2.5],
+  ['o', -22, -41, 2.5],
+  ['o', 35, -119, 1.8],
   ['i', 49, 6, 2.2],
   ['i', 67.8, 20.2, 2],
   ['i', 47.9, 33.4, 2],
@@ -148,11 +171,11 @@ export function depOf(r) {
   if (r.dep) return r.dep;
   const la = lat(r),
     lo = lon(r),
-    d = {iron: 0, coal: 0};
+    d = {iron: 0, coal: 0, oil: 0};
   for (const [k, a, b, rad] of DEP) {
     const dl = Math.abs(((lo - b + 540) % 360) - 180); // diferença de longitude com volta ao mundo
     if (Math.hypot(la - a, dl * Math.cos((la * Math.PI) / 180)) <= rad) {
-      const key = k === 'i' ? 'iron' : 'coal';
+      const key = k === 'i' ? 'iron' : k === 'o' ? 'oil' : 'coal';
       d[key] = Math.min(2, d[key] + 1);
     }
   }

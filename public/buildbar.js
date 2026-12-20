@@ -2,7 +2,7 @@
 import {$} from './dom.js';
 import {li} from './icons.js';
 import {EVS} from './events.js';
-import {S, TOUCH, cfg, flagImg, humanNat, inspectReg, isHost, nations, phase, rn, selReg, send, spectOnly} from './client.js';
+import {S, TOUCH, cfg, flagImg, humanNat, inspectReg, isHost, nations, phase, realNat, rn, selReg, send, spectOnly} from './client.js';
 
 // gaveta de ações (celular): lista rolável de recrutar/construir, montada a partir dos botões do setor
 function actFill() {
@@ -171,6 +171,7 @@ function sbRender() {
     b.className = 'alt ' + (v ? 'on' : 'off');
   };
   tg($('#sbdef'), sb.def, '🟢 sim', '⛔ não');
+  tg($('#sbgod'), sb.god, '🟢 sim', '⛔ não');
   tg($('#sbinf'), sb.inf, '🟢 ligado', '⛔ desligado');
   $('#sbevw').style.display = cfg.ev ? '' : 'none';
   $('#sbev').innerHTML = EVS.map((x) => `<button class="alt" data-k="${x.k}" title="${x.n}: ${x.fx}">${x.ic}</button>`).join('');
@@ -195,6 +196,21 @@ function sbRender() {
           sbSend({k: 'ai', nat: id, v: v ? 0 : 1});
         }),
     );
+  }
+  const C = $('#sbctl');
+  if (C && !C.contains(document.activeElement)) {
+    const sig = nations.length + ':' + nations.filter((n) => n && n.alive).length;
+    if (C.dataset.f !== sig) {
+      C.dataset.f = sig;
+      C.innerHTML =
+        '<option value="0">Meu país</option>' +
+        nations
+          .filter((n) => n && n.alive && !n.neutral && !n.human && n.id !== realNat)
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .map((n) => `<option value="${n.id}">${n.name}</option>`)
+          .join('');
+    }
+    C.value = String(sb.ctl || 0);
   }
   const S = $('#sbnat');
   if (!S.dataset.f || S.dataset.f !== String(nations.length)) {
@@ -279,6 +295,8 @@ export function initBuildbar() {
       sbRender();
     };
     $('#sbdef').onclick = () => sbSend({k: 'def', v: cfg.sb && cfg.sb.def ? 0 : 1});
+    $('#sbgod').onclick = () => sbSend({k: 'god', v: cfg.sb && cfg.sb.god ? 0 : 1});
+    $('#sbctl').onchange = (e) => sbSend({k: 'ctl', nat: +e.target.value});
     $('#sbinf').onclick = () => sbSend({k: 'inf', v: cfg.sb && cfg.sb.inf ? 0 : 1});
     [0, 1, 2].forEach(
       (i) =>
