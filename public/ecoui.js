@@ -53,7 +53,7 @@ export function hudEco(E) {
       f[6],
     ) +
     item(
-      '⛓',
+      '🔩',
       f[1],
       sg(f[7]),
       `Ferro: estoque ${f[1]}, produção ${sg(f[7])}/min. Vem de minas em setores com depósito; usado em fortes, silos, bases aéreas, fábricas e na integração de setores.`,
@@ -89,7 +89,7 @@ export function ecoModal(E, regionOf) {
       .map(([id, i, x]) => `<div style="margin:2px 0"><small class="muted">${(regionOf(id) || {}).name || '#' + id}</small>${queueRow(x, `data-qc2="${id}:${i}"`)}</div>`)
       .join('');
   return `<div style="font-size:13px"><h3 style="margin:0 0 6px">🏛 Economia do país</h3>
-<div class="muted" style="font-size:12px;line-height:1.5">🌾 Alimentos <b>${f[0]}</b>/${f[5]} (${sg(f[4] * 60)}/min${c[7] ? ' · <span style="color:#ff6a5a">estoque baixo: recrutar custa +50%</span>' : ''}) · ⛓ Ferro <b>${f[1]}</b> (${sg(f[7])}/min) · ⚫ Carvão <b>${f[2]}</b> (${sg(f[8])}/min) · 🪵 Madeira <b>${f[3]}</b> (${sg(f[9])}/min)<br>🪖 Reserva <b>${c[0]}</b>/${c[1]} · 👷 Civis <b>${c[2]}</b>/${c[3]} · 🌾 ${c[4]} fazendas · ⛏ ${c[5]} minas · ${c[6]} itens na fila</div>
+<div class="muted" style="font-size:12px;line-height:1.5">🌾 Alimentos <b>${f[0]}</b>/${f[5]} (${sg(f[4] * 60)}/min${c[7] ? ' · <span style="color:#ff6a5a">estoque baixo: recrutar custa +50%</span>' : ''}) · 🔩 Ferro <b>${f[1]}</b> (${sg(f[7])}/min) · ⚫ Carvão <b>${f[2]}</b> (${sg(f[8])}/min) · 🪵 Madeira <b>${f[3]}</b> (${sg(f[9])}/min)<br>🪖 Reserva <b>${c[0]}</b>/${c[1]} · 👷 Civis <b>${c[2]}</b>/${c[3]} · 🌾 ${c[4]} fazendas · ⛏ ${c[5]} minas · ${c[6]} itens na fila</div>
 <h4 style="margin:10px 0 4px">Filas (construção e recrutamento)</h4>${qs || '<div class="muted" style="font-size:12px">Nada na fila.</div>'}
 <h4 style="margin:10px 0 4px">Setores <small class="muted">(clique para ir ao setor)</small></h4>
 <table style="width:100%;font-size:12px;border-collapse:collapse"><tr class="muted"><th align="left">Setor</th><th align="left">Estado</th><th align="left">Reserva</th><th align="left">Civis</th><th></th><th>Fila</th></tr>${sec}</table></div>`;

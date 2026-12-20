@@ -329,6 +329,13 @@ async function petroleo(sc) {
     t(G, 'país com setores de petróleo', S.oil.length > 0);
     const o0 = await oil();
     t(G, 'HUD mostra petróleo', o0 !== null, String(o0));
+    const hud = await pg.evaluate(() =>
+      ['Alimentos', 'Ferro', 'Carvão', 'Petróleo', 'Madeira'].map((k) => {
+        const e = [...document.querySelectorAll('[title^="' + k + ':"]')].find((x) => x.offsetWidth > 0);
+        return e ? 1 : 0;
+      }),
+    );
+    t(G, 'HUD mostra alimentos, ferro, carvão, petróleo e madeira', hud.every(Boolean), JSON.stringify(hud));
     const oid = S.coast[0] ?? S.oil[0];
     let built = false;
     for (let i = 0; i < 90 && !built; i++) {
