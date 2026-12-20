@@ -4919,7 +4919,7 @@ function handle(m) {
           toast(m.x, null, 'extincao');
         }
       }
-      if (m.x.startsWith('⚓ Sem rota') || m.x.startsWith('⚓ Posto inválido')) toast(m.x);
+      if (/^⚓ (Sem rota|Posto inválido)/.test(m.x) || (m.x.startsWith('⚓') && /exige|custa/.test(m.x))) toast(m.x);
       log(m.x);
       if (m.x.startsWith('🪂') && m.x.includes('Antiaéreo')) sfx('flak');
       if (m.x.startsWith('★') && humanNat && m.x.includes(nations[humanNat].name)) sfx('capital');
@@ -5639,7 +5639,31 @@ function updSector() {
     bb.querySelectorAll('[data-b]').forEach((b) => (b.onclick = () => build(rb, b.dataset.b)));
     bb.querySelectorAll('[data-rc]').forEach((b) => (b.onclick = () => recruit(rb)));
     bb.querySelectorAll('[data-recall]').forEach((b) => (b.onclick = () => reconAll(rb)));
-    bb.querySelectorAll('[data-ship]').forEach((b) => (b.onclick = () => send({t: 'shipb', r: rb.id})));
+    bb.querySelectorAll('[data-ship]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          const c = navyCfg();
+          if (ecoOn() && ECOS && ECOS.f) {
+            // recursos que faltam (economia avançada): avisa na hora, em vez de não fazer nada
+            const have = {iron: ECOS.f[1], coal: ECOS.f[2], wood: ECOS.f[3], oil: ECOS.f[12] ?? 0},
+              nm = {iron: 'ferro', coal: 'carvão', wood: 'madeira', oil: 'petróleo'},
+              lack = Object.entries(c.eco || {}).filter(([k, v]) => have[k] < v);
+            if (lack.length)
+              return toast(
+                '⚓ ' +
+                  c.name +
+                  ' exige ' +
+                  Object.entries(c.eco)
+                    .map(([k, v]) => `${v} de ${nm[k]} (você tem ${have[k]})`)
+                    .join(', ') +
+                  '. Faltam: ' +
+                  lack.map(([k, v]) => `${v - have[k]} de ${nm[k]}`).join(', ') +
+                  '. Petróleo vem de minas/poços em setores laranja (modo de mapa Recursos).',
+              );
+          }
+          send({t: 'shipb', r: rb.id});
+        }),
+    );
     const rs = bb.querySelector('#rcsel');
     if (rs)
       rs.onchange = () => {
@@ -5682,7 +5706,7 @@ function shipBtn(rb, g) {
           .map(([a, b]) => b + ' ' + {iron: 'ferro', coal: 'carvão', wood: 'madeira', oil: 'petróleo'}[a])
           .join(' + ')
       : '';
-  return `<div class="row"><button data-ship ${g < c.cost ? 'disabled' : ''} title="${c.name} (${c.ship}) ${c.cost} de ouro${ex}. Guarda um setor litorâneo à sua escolha: afunda navios e transportes inimigos e bombardeia tropas no litoral (alcance ${c.R}).">⚓<span class="n"> ${c.name}</span> ${c.cost}</button></div>`;
+  return `<div class="row"><button data-ship ${g < c.cost ? 'disabled' : ''} title="${c.name} (${c.ship}) ${c.cost} de ouro${ex}. Guarda um setor litorâneo à sua escolha: afunda navios inimigos e tropas que cruzam o mar dentro do alcance (${c.R}); não ataca terra firme.">⚓<span class="n"> ${c.name}</span> ${c.cost}</button></div>`;
 }
 // recompensa por continente: estado vindo do servidor ({own, title, next} por continente) e quadro no painel lateral
 let ctState = null;
