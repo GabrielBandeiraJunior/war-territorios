@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.41.3","d":"2026-12-21","t":"Navio nunca corta terra em linha reta ao refazer a rota; navio em terra volta para a água"},
 {"v":"1.41.2","d":"2026-12-21","t":"Navios atravessam Ormuz, Gibraltar, Bósforo, Bab el-Mandeb e estreitos dinamarqueses; clique em bolsão de água usa o mar mais próximo"},
 {"v":"1.41.1","d":"2026-12-21","t":"Log de combate, mensagens dos paraquedistas"},
 {"v":"1.41.0","d":"2026-12-21","t":"Paraquedistas pousam em setor litorâneo, mensagens de recusa claras, tutorial e menu de modos"},

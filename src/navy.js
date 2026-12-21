@@ -31,6 +31,22 @@ export const navyMethods = {
   shipsOf(nat) {
     return this.ships.filter((s) => s.nat === nat);
   },
+  // célula de água mais próxima (até o raio R) de um ponto; null se não houver
+  nearWater(x, y, R) {
+    const L = this.w.LAND,
+      H = L.length / W,
+      cx = Math.floor(x),
+      cy = Math.floor(y);
+    for (let k = 0; k <= R; k++)
+      for (let dy = -k; dy <= k; dy++)
+        for (let dx = -k; dx <= k; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== k) continue;
+          const qx = (((cx + dx) % W) + W) % W,
+            qy = cy + dy;
+          if (qy >= 1 && qy < H - 1 && !L[qy * W + qx]) return [qx + 0.5, qy + 0.5];
+        }
+    return null;
+  },
   // ponto no mar ao lado do setor (para o navio ficar na água e não em cima da terra)
   stationPt(r, from) {
     if (from) {
@@ -285,13 +301,37 @@ export const navyMethods = {
         dirty = true;
         continue;
       }
+      if (s.st !== 'sail' && this.w.LAND[Math.floor(s.y) * W + (((Math.floor(s.x) % W) + W) % W)]) {
+        // navio parado em terra (posto antigo, dados de versões anteriores): volta para a água mais próxima
+        const q = this.nearWater(s.x, s.y, 8);
+        if (q) {
+          s.x = s.tx = q[0];
+          s.y = s.ty = q[1];
+          dirty = true;
+        }
+      }
       if (s.st === 'sail') {
         if (!s.pa) {
-          s.pa = waterRoute(this.regions, s.x, s.y, s.tx, s.ty) || {
-            p: [s.x, s.y, s.x + wdx(s.x, s.tx), s.ty],
-            c: [0, Math.hypot(wdx(s.x, s.tx), s.ty - s.y)],
-            len: Math.hypot(wdx(s.x, s.tx), s.ty - s.y),
-          };
+          // rota perdida (servidor reiniciado, posto mudou): refaz pela água; nunca corta terra em linha reta
+          let pa = waterRoute(this.regions, s.x, s.y, s.tx, s.ty);
+          if (!pa) {
+            const q = this.nearWater(s.x, s.y, 6);
+            if (q) {
+              s.x = q[0];
+              s.y = q[1];
+              pa = waterRoute(this.regions, s.x, s.y, s.tx, s.ty);
+            }
+          }
+          if (!pa) {
+            s.st = 'guard';
+            s.tx = s.x;
+            s.ty = s.y;
+            s.at = -1;
+            s.wx = s.wy = undefined;
+            dirty = true;
+            continue;
+          }
+          s.pa = pa;
           s.pd = 0;
         }
         sailing = true;

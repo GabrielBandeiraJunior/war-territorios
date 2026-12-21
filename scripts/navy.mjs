@@ -49,6 +49,16 @@ for (const [sc, key] of [
   for (let i = 0; i < 5; i++) g.buildShip(A.id, a.id);
   t('sem limite de navios por nação', g.ships.length === 6);
   t('não constrói em setor de outro dono', !g.buildShip(A.id, other.id));
+  {
+    // navio parado em terra (dado antigo ou posto ruim) volta sozinho para a água
+    const sh = g.ships[1],
+      c = a.cells[0];
+    sh.x = sh.tx = (c % W) + 0.5;
+    sh.y = sh.ty = Math.floor(c / W) + 0.5;
+    sh.st = 'guard';
+    g.step(0.25);
+    t('navio parado em terra é levado à água mais próxima', !g.w.LAND[Math.floor(sh.y) * W + (Math.floor(sh.x) % W)], [sh.x, sh.y]);
+  }
   // mover
   const far = g.regions.filter((r) => r.coastal && dist(r, a) > 120)[0];
   const s = g.ships[0];
