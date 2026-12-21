@@ -853,7 +853,12 @@ export class Game {
       if (!rk) return false;
     } else {
       rk = this.route(a, b, 1);
-      if (!rk || this.peace(a.nat, b.nat)) return false;
+      if (rk && this.peace(a.nat, b.nat)) {
+        if (this.nations[a.nat].human)
+          this.emit([a.nat], {t: 'lg', x: '🕊 não dá para atacar ' + rn(b) + ': há aliança, cessar-fogo ou não agressão com ' + this.nations[b.nat].name});
+        return false;
+      }
+      if (!rk) return false;
       this.breakPact(a.nat, b.nat);
     }
     if ((b.nat !== a.nat || reb) && a.adj.includes(b.id)) {
@@ -888,21 +893,23 @@ export class Game {
   route(a, b, warn) {
     if (a.adj.includes(b.id)) return 'land';
     if (a.air && !this.ban.has('para') && b.nat === a.nat) return 'air'; // ponte aérea: de um setor com aeroporto para qualquer setor do mesmo país, voando por cima de setores amigos ou inimigos (sem limite de alcance)
-    if (linkOk(this.regions, a, b)) return seaPath(this.regions, a, b) ? 'sea' : null;
+    if (linkOk(this.regions, a, b) && seaPath(this.regions, a, b)) return 'sea';
     if (!this.ban.has('allypass') && alliedRoute(this.regions, a, b, (x, y) => this.allied(x, y))) return 'ally'; // passagem por país aliado
-    if (a.air && !this.ban.has('para') && !b.coastal && b.nat !== a.nat && Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy) <= PARA.R) return 'air';
+    if (a.air && !this.ban.has('para') && b.nat !== a.nat && Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy) <= PARA.R) return 'air';
     if (warn && this.nations[a.nat].human)
       this.emit([a.nat], {
         t: 'lg',
         x:
           '🚫 ' +
-          (b.coastal
-            ? a.port && a.coastal
-              ? 'sem rota marítima até ' + rn(b)
-              : 'setor litorâneo: as tropas precisam sair de um porto (construa um porto em ' + rn(a) + ')'
-            : a.air
-              ? rn(b) + ' está fora do alcance dos paraquedistas'
-              : rn(b) + ' é interior: só por terra ou por paraquedistas (aeroporto)'),
+          (a.air && b.nat !== a.nat
+            ? '🪂 ' + rn(b) + ' está fora do alcance dos paraquedistas (' + Math.round(Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy)) + ' de ' + PARA.R + ')'
+            : b.coastal
+              ? a.port && a.coastal
+                ? 'sem rota marítima até ' + rn(b)
+                : 'setor litorâneo: as tropas precisam sair de um porto (construa um porto em ' + rn(a) + ')'
+              : a.air
+                ? rn(b) + ' está fora do alcance dos paraquedistas'
+                : rn(b) + ' é interior: só por terra ou por paraquedistas (aeroporto)'),
       });
     return null;
   }
@@ -2308,9 +2315,9 @@ export class Game {
     for (const a of n.secs) {
       if (!a.air || a.rebel || a.armies < 14) continue;
       let best = null,
-        bs = -1e9; // paraquedistas: alvo interior inimigo ao alcance que ainda seja vencível depois da perda no antiaéreo
+        bs = -1e9; // paraquedistas: alvo inimigo ao alcance que ainda seja vencível depois da perda no antiaéreo
       for (const d of R) {
-        if (d.coastal || d.nat === n.id || this.peace(d.nat, n.id) || a.adj.includes(d.id) || Math.hypot(wdx(a.cx, d.cx), a.cy - d.cy) > PARA.R) continue;
+        if (d.nat === n.id || this.peace(d.nat, n.id) || a.adj.includes(d.id) || Math.hypot(wdx(a.cx, d.cx), a.cy - d.cy) > PARA.R) continue;
         if ((a.armies - 1) * 0.7 * (1 - PARA.aa) <= d.armies * (d.fort ? 1.5 : 1) * TER[d.ter].def + 2) continue;
         const sc = (d.cap ? 60 : 0) + (d.fab ? 40 : 0) + (d.uni ? 25 : 0) - d.armies;
         if (sc > bs) {

@@ -4083,7 +4083,7 @@ function toast(msg, btns, key, rid) {
   for (let i = 0; i < simple.length - TOAST_MAX; i++) simple[i].remove(); // saem os mais antigos
   setTimeout(() => d.remove(), btns ? 30000 : 4500);
 }
-const paraOk = (a, b) => !!(a.air && !BAN.has('para') && !b.coastal && b.nat !== a.nat && !a.adj.includes(b.id) && Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy) <= AIR.R); // paraquedistas: do aeroporto a setor INTERIOR inimigo ao alcance
+const paraOk = (a, b) => !!(a.air && !BAN.has('para') && b.nat !== a.nat && !a.adj.includes(b.id) && Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy) <= AIR.R); // paraquedistas: do aeroporto a setor INTERIOR inimigo ao alcance
 // setores do mesmo país: ponte aérea (base aérea ao alcance) ou marcha setor por setor pelo território (sem ferrovia nem aeroporto)
 let _ownC = null;
 const ownChain = (a, b) => {
@@ -8249,7 +8249,7 @@ const TUTS = [
     () => TUT.did.ship || !(humanNat && nations[humanNat].secs.some((r) => r.port && r.coastal)),
   ],
   [
-    '<b>Armas de longo alcance</b>: o <b>silo</b> lança <b>mísseis</b> e a <b>base aérea</b> faz <b>bombardeio</b>, <b>espionagem</b> e <b>paraquedistas</b> (setor inimigo do interior, ao alcance). Selecione o alvo e lance; o painel mostra o ⏳ tempo até o próximo. O <b>antiaéreo</b> derruba parte do que chega e o <b>radar</b> revela setores inimigos.',
+    '<b>Armas de longo alcance</b>: o <b>silo</b> lança <b>mísseis</b> e a <b>base aérea</b> faz <b>bombardeio</b>, <b>espionagem</b> e <b>paraquedistas</b> (setor inimigo ao alcance, ao alcance). Selecione o alvo e lance; o painel mostra o ⏳ tempo até o próximo. O <b>antiaéreo</b> derruba parte do que chega e o <b>radar</b> revela setores inimigos.',
     () => false,
   ],
   [

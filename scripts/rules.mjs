@@ -584,7 +584,7 @@ sec('TRILHO, MAR e PARAQUEDISTAS (regras de alcance)');
   for (const a of g.regions) {
     if (!a.nat) continue;
     for (const b of g.regions) {
-      if (b.coastal || b.nat === a.nat || g.peace(a.nat, b.nat) || a.adj.includes(b.id)) continue;
+      if (b.nat === a.nat || g.peace(a.nat, b.nat) || a.adj.includes(b.id)) continue;
       const d = Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy);
       if (d <= PARA.R - 3 && d > 8) {
         a.air = true;
@@ -600,8 +600,7 @@ sec('TRILHO, MAR e PARAQUEDISTAS (regras de alcance)');
         a.air = true;
         if (far) t('além do alcance (55) não há paraquedistas', g.route(a, far, 0) !== 'air');
         const cst = g.regions.find((x) => x.coastal && x.nat !== a.nat && !a.adj.includes(x.id) && Math.hypot(wdx(a.cx, x.cx), a.cy - x.cy) < PARA.R - 3);
-        if (cst && g.route(a, cst, 0) === 'air') t('paraquedistas não pousam em setor litorâneo', false);
-        else t('paraquedistas não pousam em setor litorâneo', true);
+        if (cst) t('paraquedistas pousam também em setor litorâneo', g.route(a, cst, 0) === 'air' || g.route(a, cst, 0) === 'sea');
         // antiaéreo abate parte
         const B = g.nations[b.nat];
         b.aa = true;
