@@ -3971,6 +3971,7 @@ function log(t) {
   if (el) el.innerHTML = logs.map((l) => `<div>${l}</div>`).join('');
 }
 const NTF = [];
+const NTF_KEYS = new Set(['perdeu', 'capturou', 'ataque', 'missil', 'revolta', 'extincao', 'continente']);
 let ntfU = 0;
 let ntfHold = 0; // avisos novos que chegaram enquanto o jogador rolava/apontava a lista (a lista não se mexe até ele soltar)
 function ntfRender(force) {
@@ -4031,8 +4032,10 @@ function ntfAdd(m, key, rid) {
 // (antes uma chuva de mísseis ou capturas empilhava até cobrir o mapa). Os que têm botões (pedem resposta) não entram no limite.
 const TOAST_MAX = 3;
 function toast(msg, btns, key, rid) {
-  if (!btns && !(key === 'continente' && !/Você/.test(msg))) ntfAdd(msg, key, rid); // todo aviso simples fica no histórico do sino 🔔 (clicável: mostra o setor)
-  if (!btns && document.body.classList.contains('tmv')) return; // celular: avisos simples vão para a caixinha 🔔 (os que pedem resposta continuam na tela)
+  // o sino 🔔 guarda só os avisos de eventos do SEU país (os que aparecem no topo: setor capturado, ataque, míssil, revolta...); clicáveis quando citam um setor
+  const ev = !btns && NTF_KEYS.has(key) && !(key === 'continente' && !/Você/.test(msg));
+  if (ev) ntfAdd(msg, key, rid);
+  if (ev && document.body.classList.contains('tmv')) return; // celular: avisos simples vão para a caixinha 🔔 (os que pedem resposta continuam na tela)
   const box = $('#toasts'),
     old = key && box.querySelector(`.toast[data-k="${key}"]`),
     d = document.createElement('div'),
@@ -5014,7 +5017,6 @@ function handle(m) {
         }
       }
       if (/^⚓ (Sem rota|Posto inválido)/.test(m.x) || (m.x.startsWith('⚓') && /exige|custa/.test(m.x))) toast(m.x);
-      if (humanNat && nations[humanNat] && m.x.includes(nations[humanNat].name)) ntfAdd(m.x, undefined, regOfText(m.x)); // só avisos que citam o seu país
       log(m.x);
       if (m.x.startsWith('🪂') && m.x.includes('Antiaéreo')) sfx('flak');
       if (m.x.startsWith('★') && humanNat && m.x.includes(nations[humanNat].name)) sfx('capital');

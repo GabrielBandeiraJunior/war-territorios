@@ -129,7 +129,7 @@ await say('1) Avisos: sino no canto, clique abre a lista e clicar num aviso most
 const alvo = await E(() => {
   const d = window.__dbg,
     r = d.regions.filter((r) => r.nat !== d.humanNat && r.nat > 0 && r.name && r.name.length >= 5)[40];
-  d.handle({t: 'lg', x: 'Aviso de teste: ' + d.nations[d.humanNat].name + ' tem movimento de tropas em ' + r.name});
+  d.handle({t: 'rv', r: r.id});
   return r.id;
 });
 await sleep(800);
@@ -331,7 +331,7 @@ await sleep(3500);
 const ferro1 = await E(() => +(document.querySelector('[title^="Ferro:"] b')?.textContent || 0));
 const bots = await E((b) => window.__dbg.nations[b].human, bot);
 console.log('  (ferro', ferro0, '->', ferro1, bots ? '| o outro país é humano: aguardaria resposta' : '| país controlado pelo servidor)');
-const lg = await E(() => document.querySelector('#ntfl')?.innerText || '');
+const lg = (await E(() => document.querySelector('#log')?.innerText || '')) + (await E(() => document.body.innerText));
 t('troca concluída com o outro país (200 de ferro por 5 de petróleo)', /Troca concluída/.test(lg), lg.split('\n').slice(0, 3).join(' / '));
 await pg.screenshot({path: OUT + 'novo-7b-resultado.png'});
 t('proposta enviada sem erro', !errs.length, errs[0]);

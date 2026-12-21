@@ -407,14 +407,14 @@ async function avisos() {
     const alvo = await pg.evaluate(() => {
       const d = window.__dbg,
         r = d.regions.filter((r) => r.nat !== d.humanNat && r.name && r.name.length >= 5).sort((a, b) => b.name.length - a.name.length)[0];
-      d.handle({t: 'lg', x: 'Terceiros: ' + d.nations[r.nat].name + ' capturou algo em ' + r.name});
-      d.handle({t: 'lg', x: 'Teste: ' + d.nations[d.humanNat].name + ' tem tropas inimigas em ' + r.name});
+      d.handle({t: 'lg', x: 'Terceiros: ' + d.nations[r.nat].name + ' capturou algo em ' + r.name}); // mensagem do log: não vai para o sino
+      d.handle({t: 'rv', r: r.id}); // aviso de evento (como os do topo da tela): vai para o sino, com o setor
       return r.id;
     });
     await pg.click('#ntf');
     await sleep(300);
     const itens = await pg.evaluate(() => document.querySelectorAll('#ntfl > div').length);
-    t(G, 'aviso de outros países não entra na lista (só o do seu país)', itens === 1, String(itens));
+    t(G, 'mensagens do log não entram no sino (só avisos de eventos)', itens === 1, String(itens));
     const item = await pg.evaluate(() => [...document.querySelectorAll('#ntfl .ntfgo')].map((e) => e.dataset.r));
     t(G, 'aviso com setor aparece clicável na lista', item.includes(String(alvo)), item.join(','));
     await pg.click('#ntfl .ntfgo');
@@ -439,7 +439,7 @@ async function avisos() {
     await pg.evaluate(() => {
       const d = window.__dbg,
         nm = d.nations[d.humanNat].name;
-      for (let i = 0; i < 25; i++) d.handle({t: 'lg', x: nm + ' aviso numero ' + i});
+      for (let i = 0; i < 25; i++) d.handle({t: 'rv', r: 100 + i});
     });
     await sleep(300);
     await pg.mouse.move(5, 400);
@@ -451,7 +451,7 @@ async function avisos() {
     });
     await pg.evaluate(() => {
       const d = window.__dbg;
-      d.handle({t: 'lg', x: d.nations[d.humanNat].name + ' aviso NOVO'});
+      d.handle({t: 'rv', r: 300});
     });
     await sleep(300);
     const depois = await pg.evaluate(() => {
