@@ -979,6 +979,27 @@ body.vmc.playing:not(.eco) #vmodes{height:auto!important;max-height:calc(100vh -
 #menuov #menuwrap #scDesc{background:#0b0f0a;border:1px solid #363a34;border-radius:4px;padding:8px 12px;color:#a9aca4;font-size:14px;line-height:1.3}
 #scSel{position:absolute!important;opacity:0;width:1px!important;height:1px!important;min-height:0!important;pointer-events:none;overflow:hidden}
 #scbox{position:relative}#menuov #menuwrap #scDesc:empty{display:none}
+
+/* ===== partida e janelas: mesmo estilo "quartel-general" (só no tema padrão escuro) ===== */
+body:not(.light):not(.tt-atlas):not(.ui-mil):not(.ui-car){--bk:#11140f}
+body:not(.light):not(.tt-atlas):not(.ui-mil):not(.ui-car) :is(.panel,.card,#bbar,#sendp,#mvbar,#bbuild,#bpop,#bbtip,#hud,#secinfo){background-color:#151913!important;background-image:linear-gradient(180deg,rgba(29,33,27,.94),rgba(17,20,15,.97)),linear-gradient(#f46145,#f46145),linear-gradient(#f46145,#f46145),linear-gradient(#f46145,#f46145),linear-gradient(#f46145,#f46145),linear-gradient(#747870,#747870),linear-gradient(#747870,#747870),linear-gradient(#747870,#747870),linear-gradient(#747870,#747870)!important;background-repeat:no-repeat!important;background-size:100% 100%,8px 2px,2px 8px,8px 2px,2px 8px,8px 2px,2px 8px,8px 2px,2px 8px!important;background-position:0 0,0 0,0 0,100% 100%,100% 100%,100% 0,100% 0,0 100%,0 100%!important;border:1px solid #363a34!important;border-radius:4px!important;box-shadow:0 6px 18px #0008}
+body:not(.light):not(.tt-atlas):not(.ui-mil):not(.ui-car) :is(#bbar,#bbuild,#bpop) button.poor{background-color:#2a1210;border-color:#7a2a20;color:#ffb4a8}
+body:not(.light):not(.tt-atlas):not(.ui-mil):not(.ui-car) #bbar #bbuild{background:none!important;border:0!important;box-shadow:none!important}
+body:not(.light):not(.tt-atlas):not(.ui-mil):not(.ui-car) :is(h2,h3,.ph,.big,#rank h3,#allies h3,.helpcard h2){font-family:'Special Elite',monospace!important;font-weight:400!important}
+body:not(.light):not(.tt-atlas):not(.ui-mil):not(.ui-car) button{background:#3d4c24;border:1px solid #bbcd9a;color:#d7eab4;border-radius:4px;font-family:inherit;letter-spacing:.02em}
+body:not(.light):not(.tt-atlas):not(.ui-mil):not(.ui-car) button:hover:not(:disabled){background:#4a5c2c;border-color:#d7eab4}
+body:not(.light):not(.tt-atlas):not(.ui-mil):not(.ui-car) button.alt{background:#1d211b;border-color:#363a34;color:#e0e4da}
+body:not(.light):not(.tt-atlas):not(.ui-mil):not(.ui-car) button.alt:hover:not(:disabled){background:#272b25;border-color:#f46145}
+body:not(.light):not(.tt-atlas):not(.ui-mil):not(.ui-car) button.on,G button.alt.on{background:#650b00;border-color:#f46145;color:#ffdad3}
+body:not(.light):not(.tt-atlas):not(.ui-mil):not(.ui-car) :is(#bbar,#bbuild,#bpop) button:disabled:not(.poor){background:#0b0f0a;border-color:#363a34;color:#747870}
+body:not(.light):not(.tt-atlas):not(.ui-mil):not(.ui-car) :is(#bbar,#bbuild,#bpop) button:not(.alt):not(:disabled):not(.on){background:#272b25;border-color:#747870;color:#e0e4da}
+body:not(.light):not(.tt-atlas):not(.ui-mil):not(.ui-car) :is(#bbar,#bbuild,#bpop) button:not(.alt):not(:disabled):not(.on):hover{border-color:#f46145}
+body:not(.light):not(.tt-atlas):not(.ui-mil):not(.ui-car) #bbar button.alt.on,G #bbuild button.alt.on{background:#650b00;border-color:#f46145;color:#ffdad3}
+body:not(.light):not(.tt-atlas):not(.ui-mil):not(.ui-car) input.tx,G select,G input[type=number],G input[type=search],G textarea{background:#0b0f0a;border:1px solid #363a34;color:#e0e4da;border-radius:4px;font-family:inherit}
+body:not(.light):not(.tt-atlas):not(.ui-mil):not(.ui-car) input[type=range]{accent-color:#f46145}
+body:not(.light):not(.tt-atlas):not(.ui-mil):not(.ui-car) .overlay{background:rgba(11,15,10,.86)}
+body:not(.light):not(.tt-atlas):not(.ui-mil):not(.ui-car) #bbtip{color:#e0e4da}
+body:not(.light):not(.tt-atlas):not(.ui-mil):not(.ui-car) #hud b,G #bbar b{color:#f0bf5c}
 </style>
 </head>
 <body>
