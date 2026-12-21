@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.41.1","d":"2026-12-21","t":"Log de combate, mensagens dos paraquedistas"},
 {"v":"1.41.0","d":"2026-12-21","t":"Paraquedistas pousam em setor litorâneo, mensagens de recusa claras, tutorial e menu de modos"},
 {"v":"1.40.0","d":"2026-12-21","t":"Layout livre, tutorial completo, integrar com um clique, menu de modos com fundo"},
 {"v":"1.39.5","d":"2026-12-21","t":"Cores bunker em toda a interface, integrar com um clique, tropas na barra de envio, área exata de tiro do navio, menu em colunas"},

@@ -1070,6 +1070,13 @@ export class Game {
       return;
     }
     if (!r.sg || (r.sg.own !== b.nat && this.frac(r) === 0)) r.sg = {own: b.nat, D0: Math.max(1, r.armies), t0: this.gt};
+    // registro do combate (para o log): tropas iniciais, reforços que chegaram durante a luta e perdas de cada lado
+    const L = b.lg || (b.lg = {a0: b.n, d0: Math.floor(r.armies), la: 0, ld: 0, ra: 0, rd: 0, pa: b.n, pd: r.armies, rounds: 0});
+    if (b.n > L.pa) L.ra += b.n - L.pa;
+    if (r.armies > L.pd) L.rd += Math.floor(r.armies - L.pd);
+    L.rounds++;
+    const bn0 = b.n,
+      rd0 = r.armies;
     const na = Math.min(3, b.n),
       nd = Math.min(3, Math.floor(r.armies)),
       bonus = (r.fort ? 1 : 0) - (this.settings.botsOnly && b.nat === this.leadId ? this.leadBonus : 0); // modo só bots: o líder ganha vantagem crescente para fechar a partida
@@ -1102,6 +1109,19 @@ export class Game {
       sd.dead += ld;
       sa.kills += ld;
       sd.kills += la;
+    }
+    L.la += bn0 - b.n;
+    L.ld += rd0 - r.armies;
+    L.pa = b.n;
+    L.pd = r.armies;
+    if (r.armies < 1 || b.n < 1) {
+      const A = this.nations[b.nat],
+        D = this.nations[r.nat];
+      if ((A && A.human) || (D && D.human))
+        this.emit([b.nat, r.nat], {
+          t: 'lg',
+          x: `⚔ ${rn(r)}: ${A.name} atacou com ${L.a0}${L.ra ? ' (+' + L.ra + ' reforço)' : ''} contra ${L.d0}${L.rd ? ' (+' + L.rd + ' reforços do defensor)' : ''}${r.fort ? ' · fortaleza' : ''} · ${L.rounds} rodadas · perdas ${L.la} × ${L.ld} · ${r.armies < 1 ? A.name + ' conquistou com ' + Math.max(1, b.n) : D.name + ' manteve com ' + Math.floor(r.armies)}`,
+        });
     }
     if (r.armies < 1) {
       this.conquer(b, r);
