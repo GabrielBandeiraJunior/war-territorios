@@ -221,7 +221,7 @@ export const navyMethods = {
     }
     if (hit.length) {
       for (const [mb, mx, my] of hit) {
-        const loss = Math.min(mb.n, Math.max(1, Math.ceil(mb.n * cfg.tm)));
+        const loss = Math.min(mb.n, NAVYC.troops); // cada salva mata 50 tropas do transporte (ou ele todo, se tiver menos)
         mb.n -= loss;
         this.st[s.nat].kills += loss;
         this.st[mb.nat].dead += loss;

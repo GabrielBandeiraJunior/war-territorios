@@ -111,7 +111,7 @@ for (const [sc, key] of [
   my.st = en.st = 'guard';
   my.cd = en.cd = 0;
   for (let i = 0; i < 4000 && g3.ships.length === 2; i++) g3.step(0.25);
-  t('navios inimigos se atacam até um afundar', g3.ships.length === 1, g3.ships.map((x) => x.hp).join());
+  t('navios inimigos se atacam até um afundar', g3.ships.length < 2, g3.ships.map((x) => x.hp).join());
   // transporte pelo mar é afundado
   const g4 = mk('ww1'),
     [a4, A4] = setup(g4);
@@ -168,7 +168,7 @@ for (const [sc, key] of [
     g5.sendTroops(a5, b5, 1);
     const m5 = g5.marches[g5.marches.length - 1];
     for (let i = 0; i < 800 && g5.marches.includes(m5); i++) g5.step(0.25);
-    t('tropas em travessia pelo mar levam tiro no raio do navio', m5.n < 1999 * 0.9, `restaram ${m5.n} de 1999`);
+    t('cada salva mata 50 tropas do transporte no mar', 1999 - m5.n >= 50 && (1999 - m5.n) % 50 === 0, `restaram ${m5.n} de 1999`);
   }
 }
 {

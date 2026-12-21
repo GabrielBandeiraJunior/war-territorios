@@ -1,6 +1,6 @@
 // Interface da marinha (branch futuro): navios e tiros no mapa, painel "Frota" e escolha do setor que o navio vai guardar.
 // O estado vem do servidor ({t:'sh', l:[[id,nat,hp,x,y,tx,ty,navegando,setor ou -1]]} e {t:'sf'} para cada salva); as regras ficam em src/navy.js.
-import {NAVY, navyKey} from './navydata.js';
+import {NAVY, NAVYC, navyKey} from './navydata.js';
 import {W, wdx} from './world.js';
 const escN = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
 import {sample} from './audio.js';
@@ -303,7 +303,7 @@ export function navyPanel() {
         return (
           `<div class="gs" style="display:block;margin-bottom:6px"><div style="display:flex;gap:8px"><img src="navio-ficha-${key}.webp" width="86" height="56" style="object-fit:cover;border-radius:6px" alt="" title="${cfg.ship} — foto: Wikimedia Commons (domínio público)"><div style="flex:1"><b>${cfg.name}</b><br><small>${cfg.ship}</small><br><small>${st}</small></div></div>` +
           `<div style="height:6px;background:#0a1626;border-radius:3px;margin:5px 0"><div style="height:6px;width:${f}%;border-radius:3px;background:${f > 50 ? '#6ee787' : f > 25 ? '#ffd84a' : '#ff6a5a'}"></div></div>` +
-          `<small style="opacity:.8">Vida ${Math.round(s.hp)}/${cfg.hp} · alcance ${cfg.R} · tropas −${Math.round(cfg.tm * 100)}% por salva a cada ${cfg.cd}s</small>` +
+          `<small style="opacity:.8">Vida ${Math.round(s.hp)}/${cfg.hp} · alcance ${cfg.R} · tropas −${NAVYC.troops} por salva a cada ${cfg.cd}s</small>` +
           `<div class="row" style="margin-top:4px"><button class="alt" data-go="${s.id}">${pickId === s.id ? '✖ Cancelar' : '📍 Mudar posto'}</button><button class="alt" data-x="${s.id}" title="Dispensa o navio (não devolve o ouro)">Dispensar</button></div></div>`
         );
       })

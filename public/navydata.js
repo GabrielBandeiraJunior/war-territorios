@@ -1,6 +1,6 @@
 // Dados dos navios de guerra (usados pelo servidor, src/navy.js, e pelo cliente, navyui.js).
 // fuel = petróleo gasto por segundo navegando (modo Economia avançada; sem petróleo o navio anda à metade da velocidade)
-// hp = vida; cost = ouro (com desconto de fábrica, como armas); eco = recursos extras no modo Economia avançada; R = alcance (células); tm/tmax = fração e teto de tropas mortas por salva;
+// troops: tropas mortas por salva em cada marcha inimiga no mar (fixo, no máximo a tropa inteira) // hp = vida; cost = ouro (com desconto de fábrica, como armas); eco = recursos extras no modo Economia avançada; R = alcance (células); tm/tmax = fração e teto de tropas mortas por salva;
 // sd = dano a navios por salva; cd = recarga (s); spd = velocidade (células/s); aa = chance extra de abate de mísseis/aviões num raio aaR (destróier de mísseis)
 export const NAVY = {
   linha: {
@@ -15,7 +15,7 @@ export const NAVY = {
     tm: 0.1,
     tmax: 10,
     sd: 30,
-    cd: 6,
+    cd: 3,
     spd: 7,
     aa: 0,
     aaR: 0,
@@ -32,7 +32,7 @@ export const NAVY = {
     tm: 0.14,
     tmax: 18,
     sd: 45,
-    cd: 7,
+    cd: 3.5,
     spd: 9,
     aa: 0,
     aaR: 0,
@@ -49,7 +49,7 @@ export const NAVY = {
     tm: 0.12,
     tmax: 16,
     sd: 40,
-    cd: 5,
+    cd: 2.5,
     spd: 12,
     aa: 0.1,
     aaR: 25,
@@ -66,11 +66,11 @@ export const NAVY = {
     tm: 0.12,
     tmax: 16,
     sd: 55,
-    cd: 4,
+    cd: 2,
     spd: 15,
     aa: 0.25,
     aaR: 35,
   },
 };
-export const NAVYC = {heal: 0.004, dock: 12, logGap: 20, aiGap: 45}; // máx. de navios por nação; cura/s (fração) ancorado em setor próprio/aliado; dano que a fortaleza devolve por salva
+export const NAVYC = {troops: 50, heal: 0.004, dock: 12, logGap: 20, aiGap: 45}; // máx. de navios por nação; cura/s (fração) ancorado em setor próprio/aliado; dano que a fortaleza devolve por salva
 export const navyKey = (sc) => ({nap: 'linha', ww1: 'dread', ww2: 'cruz'})[sc] || 'destro'; // era do cenário -> tipo de navio
