@@ -108,7 +108,7 @@ const popTxt = (p) => (p >= 1 ? p.toFixed(1) + ' mi' : Math.round(p * 1000) + ' 
 function viewFill(r, st) {
   if (viewMode === 'dip') {
     const d = st.of.get(r.nat);
-    return d ? `rgba(${d.c.join(',')},.72)` : null; // sem aliança: mantém a cor própria do país
+    return d ? `rgba(${d.c.join(',')},.94)` : null; // sem aliança: fica no fundo escuro (a cor própria do país não entra, para não confundir com a legenda)
   }
   if (viewMode === 'popgr') {
     const g = (r.pg || 0) * 100; // % ao minuto
@@ -129,15 +129,15 @@ function viewFill(r, st) {
       i = Math.min(2, Math.floor(x)),
       f = x - i,
       cc = stops[i].map((v, k) => Math.round(v + (stops[i + 1][k] - v) * f));
-    return `rgba(${cc.join(',')},.62)`;
+    return `rgba(${cc.join(',')},.9)`;
   }
   if (viewMode === 'rec') {
     const d = depOf(r),
       fk = foodK(climOfR(r), ECOS ? ECOS.sea : 0);
-    if (d.oil) return 'rgba(255,170,30,.78)'; // petróleo
-    if (d.iron && d.coal) return 'rgba(90,150,255,.7)';
-    if (d.iron) return 'rgba(190,195,205,.7)';
-    if (d.coal) return 'rgba(30,30,34,.75)';
+    if (d.oil) return 'rgba(255,170,30,.95)'; // petróleo
+    if (d.iron && d.coal) return 'rgba(90,150,255,.95)';
+    if (d.iron) return 'rgba(190,195,205,.95)';
+    if (d.coal) return 'rgba(150,100,60,.95)';
     return `rgba(60,200,90,${0.12 + 0.55 * Math.min(1, fk)})`;
   }
   const a = 0.12 + 0.68 * Math.pow(Math.min(1, r.pop / st.max), 0.5); // população absoluta: mais gente = cor mais forte

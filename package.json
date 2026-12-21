@@ -17,6 +17,7 @@
     "fuzz": "node scripts/fuzz.mjs 6 25",
     "logic": "node scripts/logic.mjs",
     "navy": "node scripts/navy.mjs",
+    "move": "node scripts/move.mjs",
     "e2e": "node scripts/e2e.mjs",
     "check": "node scripts/check.mjs",
     "check:ui": "node scripts/check.mjs ui",

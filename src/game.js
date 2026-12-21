@@ -524,6 +524,43 @@ export class Game {
       this.emit([nat], {t: 'lg', x: `💰 Extinção de ${old.name}: +${v} de ouro (${k} ${k > 1 ? 'setores tomados' : 'setor tomado'})`});
     }
   }
+  // caminho por setores do mesmo país (sem revolta) de a até b: as tropas andam setor por setor, sem precisar de ferrovia nem aeroporto
+  ownPath(a, b) {
+    const R = this.regions,
+      prev = new Map([[a.id, -1]]),
+      q = [a];
+    for (let i = 0; i < q.length; i++)
+      for (const n of q[i].adj) {
+        const r = R[n];
+        if (prev.has(n) || r.nat !== a.nat || (r.rebel && !(r.rarm > 0))) continue;
+        prev.set(n, q[i].id);
+        if (n === b.id) {
+          const path = [];
+          for (let x = n; x !== -1; x = prev.get(x)) path.push(x);
+          return path.reverse();
+        }
+        q.push(r);
+      }
+    return null;
+  }
+  // tropas em marcha por etapas: ao chegar a um setor do caminho, seguem para o próximo
+  hop(m, r) {
+    const next = this.regions[m.rest[0]];
+    if (!next || next.nat !== m.nat || (next.rebel && !(next.rarm > 0)) || !r.adj.includes(next.id)) return false;
+    const nm = {
+      id: this.mid++,
+      from: r.id,
+      to: next.id,
+      n: m.n,
+      nat: m.nat,
+      t: 0,
+      dur: Math.max(0.5, Math.hypot(wdx(r.cx, next.cx), r.cy - next.cy) / (14 * TER[next.ter].mv * (this.settings.eco ? this.ecoMove(next) : 1))),
+    };
+    if (m.rest.length > 1) nm.rest = m.rest.slice(1);
+    this.marches.push(nm);
+    this.mk.push([nm.id, nm.from, nm.to, nm.n, nm.nat, +nm.dur.toFixed(2), 0]);
+    return true;
+  }
   railConnected(a, b) {
     if (!a.rail || !b.rail) return false;
     const seen = new Set([a.id]),
@@ -737,7 +774,8 @@ export class Game {
       n = abs !== undefined ? Math.min(abs, Math.floor(a.armies - 1)) : Math.floor((a.armies - 1) * p);
     if (!(n >= 1) || !Number.isFinite(n)) return false;
     if (a.rebel && !(a.rarm > 0)) return false; // setor dominado pelos rebeldes (sem tropas suas) não envia; se ainda há tropas suas lutando lá, elas podem sair
-    let rk = null;
+    let rk = null,
+      rest = null;
     const reb = !!(b.rebel && b.nat === a.nat && !(b.rarm > 0)); // retomar um setor seu em revolta é uma batalha
     if (b.nat === a.nat && !reb) {
       if (this.railConnected(a, b)) {
@@ -745,8 +783,14 @@ export class Game {
         b.armies += n;
         return true;
       }
-      rk = this.route(a, b, 1);
-      if (!rk) return false;
+      rk = this.route(a, b, 0);
+      if (!rk) {
+        const ph = this.ownPath(a, b); // sem ferrovia nem aeroporto: anda setor por setor pelo território do país
+        if (!ph) return !!this.route(a, b, 1);
+        rest = ph.length > 2 ? ph.slice(2) : null;
+        b = R[ph[1]];
+        rk = 'land';
+      }
     } else if (reb) {
       rk = this.route(a, b, 1);
       if (!rk) return false;
@@ -777,6 +821,7 @@ export class Game {
       dur: Math.max(0.5, air ? dd / PARA.spd : dd / ((sp ? 9 : 14) * TER[b.ter].mv * (this.settings.eco && !air ? this.ecoMove(b) : 1))),
     };
     if (air) m.k = 'p';
+    if (rest) m.rest = rest;
     if (sp) m.sea = 1; // travessia real pela água (só estas podem ser atingidas por navios)
     this.marches.push(m);
     this.mk.push([m.id, m.from, m.to, m.n, m.nat, +m.dur.toFixed(2), air ? 'p' : 0]);
@@ -787,6 +832,7 @@ export class Game {
     if (a.adj.includes(b.id)) return 'land';
     if (linkOk(this.regions, a, b)) return seaPath(this.regions, a, b) ? 'sea' : null;
     if (!this.ban.has('allypass') && alliedRoute(this.regions, a, b, (x, y) => this.allied(x, y))) return 'ally'; // passagem por país aliado
+    if (a.air && !this.ban.has('para') && b.nat === a.nat && Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy) <= PARA.R) return 'air'; // ponte aérea: base aérea -> outro setor do mesmo país ao alcance
     if (a.air && !this.ban.has('para') && !b.coastal && b.nat !== a.nat && Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy) <= PARA.R) return 'air';
     if (warn && this.nations[a.nat].human)
       this.emit([a.nat], {
@@ -846,6 +892,7 @@ export class Game {
       }
     }
     if (r.nat === m.nat && (!r.rebel || r.rarm > 0)) {
+      if (m.rest && this.hop(m, r)) return;
       r.armies += m.n;
       return;
     }
@@ -1102,7 +1149,7 @@ export class Game {
     const hit = !(sh >= 0 && Math.random() < Math.min(0.95, MISS.chance + sh)),
       dur = Math.max(1, bd / MISS.spd);
     this.missiles.push({to: toId, nat, def, t: 0, dur, hit});
-    this.emit(null, {t: 'ms', f: best.id, to: toId, nat, dur: +dur.toFixed(2), hit});
+    this.emit(null, {t: 'ms', f: best.id, to: toId, nat, dur: +dur.toFixed(2), hit, cd: +(best.cd - this.gt).toFixed(1)});
     return true;
   }
   /* ----- aviões: bombardeiro (mata parte das tropas) e espião (revela setores por um tempo); antiaéreo pode abater ----- */
@@ -1141,7 +1188,7 @@ export class Game {
     const hit = !(sh >= 0 && Math.random() < Math.min(0.95, AIR.chance + sh)),
       dur = Math.max(1, bd / AIR.spd);
     this.missiles.push({k, to: toId, nat, def, t: 0, dur, hit});
-    this.emit(null, {t: 'ms', k, f: best.id, to: toId, nat, dur: +dur.toFixed(2), hit});
+    this.emit(null, {t: 'ms', k, f: best.id, to: toId, nat, dur: +dur.toFixed(2), hit, cd: AIR.cd});
     return true;
   }
   missileLand(ms) {

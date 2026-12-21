@@ -2885,7 +2885,7 @@ function legendHtml() {
   if (viewMode === 'clim')
     return '<span class="tlh" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span>gelado</span><span class="grad" style="background:linear-gradient(90deg,#6aa8ff,#9be0c4,#ffe27a,#ff6a3a)"></span><span>muito quente</span> <small>temperatura agora, pela estação e pela região</small></span>';
   if (viewMode === 'rec')
-    return '<span class="tlh"><b>Verde</b> = terra boa para comida · <b>cinza</b> = ferro · <b>preto</b> = carvão · <b>azul</b> = ambos · <b>laranja</b> = petróleo · ⛏/🌾 = mina(poço)/fazenda</span>';
+    return '<span class="tlh"><b>Verde</b> = terra boa para comida · <b>cinza</b> = ferro · <b>marrom</b> = carvão · <b>azul</b> = ambos · <b>laranja</b> = petróleo · ⛏/🌾 = mina(poço)/fazenda</span>';
   if (viewMode === 'popgr')
     return '<span class="tlh" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span>população caindo</span><span class="grad"></span><span>crescendo mais</span><span class="muted">· % ao minuto: as estações, o clima, eventos e a guerra mudam o ritmo. Cor forte = melhor lugar para recrutar mais tropas.</span></span>';
   if (viewMode === 'pop')
@@ -2897,7 +2897,7 @@ function legendHtml() {
           .map((n) => n.name)
           .join(' + ') + (L.length > 4 ? ' +' + (L.length - 4) : '');
     return (
-      '<span class="tlh"><b>🤝 Diplomático:</b> países aliados têm a mesma cor; os sem aliança mantêm a cor própria</span>' +
+      '<span class="tlh"><b>🤝 Diplomático:</b> países aliados têm a mesma cor; sem aliança, o setor fica escuro</span>' +
       (st.groups.length
         ? st.groups
             .slice(0, 8)
@@ -3053,6 +3053,7 @@ function drawWorld(now) {
     const st = viewMode === 'dip' ? dipGroups() : viewMode === 'pop' ? {max: popMax()} : {sc: popgrScale()};
     for (const r of regions) {
       if (!visible(r) || r.armies < 0) continue;
+      hl(r, '#0b0f16'); // fundo escuro: as cores dos países não se misturam com as da legenda
       const fc = viewFill(r, st);
       if (fc) hl(r, fc);
     }
@@ -4025,7 +4026,27 @@ function toast(msg, btns, key) {
   setTimeout(() => d.remove(), btns ? 30000 : 4500);
 }
 const paraOk = (a, b) => !!(a.air && !BAN.has('para') && !b.coastal && b.nat !== a.nat && !a.adj.includes(b.id) && Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy) <= AIR.R); // paraquedistas: do aeroporto a setor INTERIOR inimigo ao alcance
-const linkOk = (a, b) => _linkOk(regions, a, b) || paraOk(a, b) || ((!allied(a.nat, b.nat) || a.nat === b.nat) && alliedRoute(regions, a, b, (x, y) => x === y || allied(x, y))),
+// setores do mesmo país: ponte aérea (base aérea ao alcance) ou marcha setor por setor pelo território (sem ferrovia nem aeroporto)
+let _ownC = null;
+const ownChain = (a, b) => {
+  if (!_ownC || _ownC.id !== a.id || performance.now() - _ownC.t > 700) {
+    const seen = new Set([a.id]),
+      q = [a];
+    for (let i = 0; i < q.length; i++)
+      for (const n of q[i].adj) {
+        const r = regions[n];
+        if (r.nat === a.nat && !seen.has(n) && !(r.rebel && !(r.rarm > 0))) {
+          seen.add(n);
+          q.push(r);
+        }
+      }
+    _ownC = {id: a.id, t: performance.now(), s: seen};
+  }
+  return _ownC.s.has(b.id);
+};
+const ownOk = (a, b) => a.nat === b.nat && a !== b && ((a.air && !BAN.has('para') && Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy) <= AIR.R) || ownChain(a, b));
+const linkOk = (a, b) =>
+    _linkOk(regions, a, b) || paraOk(a, b) || ownOk(a, b) || ((!allied(a.nat, b.nat) || a.nat === b.nat) && alliedRoute(regions, a, b, (x, y) => x === y || allied(x, y))),
   reach = (a) => {
     const l = _reach(regions, a);
     if (a.air) for (const b of regions) if (paraOk(a, b)) l.push(b.id);
@@ -4416,7 +4437,7 @@ const build = (r, type) => {
     toast(
       'Sem depósito de ferro, carvão ou petróleo em ' +
         rn(r) +
-        '. Mina/poço só funciona onde há depósito: veja o modo de mapa Recursos (cinza = ferro, preto = carvão, azul = ambos, laranja = petróleo).',
+        '. Mina/poço só funciona onde há depósito: veja o modo de mapa Recursos (cinza = ferro, marrom = carvão, azul = ambos, laranja = petróleo).',
     );
   } else send({t: 'build', r: r.id, b: type});
 };
@@ -4475,6 +4496,41 @@ navyInit({
   flagImg: (id) => flagImg(id),
 });
 setInterval(navyPanel, 400);
+// recarga de silos (míssil) e aeroportos (bombardeiro/espião): tempo que falta até poder lançar de novo
+function cdRem(kind, r) {
+  if (kind === 'sm' || kind === 'sa') return Math.max(0, (r[kind === 'sm' ? 'cd' : 'acd'] || 0) - gt); // o próprio setor
+  const L = humanNat ? nations[humanNat].secs.filter((s) => (kind === 'm' ? s.silo : s.air)) : [],
+    R = kind === 'm' ? MISS.R : AIR.R,
+    k = kind === 'm' ? 'cd' : 'acd';
+  let best = Infinity;
+  for (const s of L) if (Math.hypot(wdx(s.cx, r.cx), s.cy - r.cy) <= R) best = Math.min(best, Math.max(0, (s[k] || 0) - gt));
+  return best;
+}
+function cdTxt(kind, r) {
+  const t = cdRem(kind, r);
+  if (t === Infinity) return '';
+  if (kind === 'sm' || kind === 'sa')
+    return t > 0
+      ? `⏳ ${kind === 'sm' ? 'Silo' : 'Aeroporto'} recarregando: <b>${Math.ceil(t)} s</b> para o próximo ${kind === 'sm' ? 'míssil' : 'avião'}`
+      : `✔ ${kind === 'sm' ? 'Silo' : 'Aeroporto'} pronto para lançar`;
+  const w = kind === 'm' ? 'míssil' : 'avião';
+  return t > 0 ? `⏳ Próximo ${w} em <b>${Math.ceil(t)} s</b> (recarga)` : `✔ ${kind === 'm' ? 'Míssil' : 'Aeroporto'} pronto — alvo dentro do alcance`;
+}
+setInterval(() => {
+  const el = document.querySelectorAll('.cdline');
+  if (!el.length || !inspectReg) return;
+  let again = false;
+  el.forEach((e) => {
+    const t = cdTxt(e.dataset.cd, inspectReg),
+      was = e.dataset.rdy === '1',
+      now = cdRem(e.dataset.cd, inspectReg) <= 0;
+    if (e.innerHTML !== t) e.innerHTML = t;
+    e.dataset.rdy = now ? '1' : '0';
+    if (e.dataset.rdy === '1' && e.dataset.init === '1' && !was) again = true;
+    e.dataset.init = '1';
+  });
+  if (again) updSector(); // ficou pronto: reabilita o botão
+}, 400);
 const SHIPIMG = {};
 for (const k of ['sail', 'modern', 'steamer', 'freighter']) SHIPIMG[k] = new Image();
 // imagens do jogo (WebP) só são baixadas ao entrar numa partida: o menu abre mais leve
@@ -4895,7 +4951,10 @@ function handle(m) {
         toast(`${m.k === 'b' ? '✈ Bombardeiro' : '🚀 Míssil'} a caminho de <b>${rn(regions[m.to])}</b>!`, null, 'missil');
       }
       missiles.push({k: m.k || 'm', f: m.f, to: m.to, nat: m.nat, dur: m.dur, hit: m.hit, t0: performance.now()});
-      if (m.nat === humanNat && !m.k) regions[m.f].cd = gt + 25;
+      if (m.nat === humanNat) {
+        if (!m.k) regions[m.f].cd = gt + (m.cd || 25);
+        else regions[m.f].acd = gt + (m.cd || 12);
+      }
       if (m.nat === humanNat) sfx('conquer');
       break;
     }
@@ -5575,6 +5634,7 @@ function updSector() {
   ${EVUI.sectorLine(r)}
   ${r.cerco ? `<div style="font-size:12px;color:#ffb03a">⛓ <b>Cercado</b>: sem porto e rodeado por inimigos — rende metade e as tropas se esgotam aos poucos.</div>` : ''}
   ${r.rebel ? (r.rarm > 0 ? `<div style="font-size:12px;color:#ff6a5a">🔥 <b>Em revolta</b>: ${r.rarm} rebeldes lutam contra as suas ${Math.floor(r.armies)} tropas. Você pode retirá-las ou mandar reforços; sem sufocar a revolta a tempo, o setor vira país independente.</div>` : '<div style="font-size:12px;color:#ff6a5a">🔥 <b>Em revolta</b>: os rebeldes dominam o setor. Ataque com tropas vizinhas para retomar; se durar demais vira país independente.</div>') : r.revw ? `<div style="font-size:12px;color:#ffc24a">⚠ Agitação ${r.reva ? 'alta' : 'crescente'}: o povo resiste ao domínio estrangeiro. Guarnição, fortaleza e ouro (pacificar) seguram a revolta${mine ? ` · <button class="alt" data-pac style="padding:2px 8px;font-size:11px" ${myGold < Math.ceil(50 * Math.max(0.6, Math.min(1.8, Math.sqrt(r.cells.length / SZ)))) ? 'disabled' : ''} title="Gasta ouro para acalmar o setor por 90 s">☮ Pacificar</button>` : ''}</div>` : ''}
+  ${mine && !spectOnly && r.silo ? `<div class="muted cdline" data-cd="sm" style="font-size:12px">${cdTxt('sm', r)}</div>` : ''}${mine && !spectOnly && r.air ? `<div class="muted cdline" data-cd="sa" style="font-size:12px">${cdTxt('sa', r)}</div>` : ''}
   ${r.occ ? '<div style="font-size:12px;color:#ffb86b">🏴 Setor ocupado: rende pouco até a ocupação acabar</div>' : ''}${sectorEco(r, mine, ecoOn())}${r.dam ? `<div style="font-size:12px;color:#ff8a7a">💥 Setor ${r.dam > 1 ? 'muito ' : ''}danificado: produção reduzida${mine ? ` · <button class="alt" data-recon style="padding:2px 8px;font-size:11px" ${myGold < Math.ceil(60 * (r.dam > 1 ? 0.7 : 0.3) * Math.max(0.6, Math.min(1.8, Math.sqrt(r.cells.length / SZ)))) ? 'disabled' : ''}>🛠 Reconstruir</button>` : ''}</div>` : ''}`;
   if (!mine && humanNat && !spectOnly) {
     const bs = nations[humanNat].secs.filter((s) => s.air);
@@ -5582,8 +5642,9 @@ function updSector() {
       const dm = Math.min(...bs.map((s) => Math.hypot(wdx(s.cx, r.cx), s.cy - r.cy))),
         ok = dm <= AIR.R,
         g2 = Math.floor(myGold),
-        ally = allied(r.nat, humanNat);
-      h += `<div class="row"><button data-air="b" ${!ok || ally || g2 < AIR.cost.b ? 'disabled' : ''} title="Mata até 40% das tropas (máx. 25). Antiaéreo pode abater.">${iconImg('bomber', 15)} Bombardear ${AIR.cost.b}</button><button data-air="s" ${!ok || g2 < AIR.cost.s ? 'disabled' : ''} title="Revela os setores ao redor por 25 s">${iconImg('spy', 15)} Espionar ${AIR.cost.s}</button></div>${ok ? '' : `<div class="muted" style="font-size:11px">Fora do alcance do aeroporto (${Math.round(dm)} > ${AIR.R}).</div>`}`;
+        ally = allied(r.nat, humanNat),
+        rdA = bs.some((s) => (s.acd || 0) <= gt && Math.hypot(wdx(s.cx, r.cx), s.cy - r.cy) <= AIR.R);
+      h += `<div class="row"><button data-air="b" ${!ok || !rdA || ally || g2 < AIR.cost.b ? 'disabled' : ''} title="Mata até 40% das tropas (máx. 25). Antiaéreo pode abater.">${iconImg('bomber', 15)} Bombardear ${AIR.cost.b}</button><button data-air="s" ${!ok || !rdA || g2 < AIR.cost.s ? 'disabled' : ''} title="Revela os setores ao redor por 25 s">${iconImg('spy', 15)} Espionar ${AIR.cost.s}</button></div>${ok ? `<div class="muted cdline" data-cd="a" data-x="${r.cx}" data-y="${r.cy}" style="font-size:11px">${cdTxt('a', r)}</div>` : `<div class="muted" style="font-size:11px">Fora do alcance do aeroporto (${Math.round(dm)} > ${AIR.R}).</div>`}`;
     }
   }
   if (!mine && humanNat && !spectOnly && !allied(r.nat, humanNat)) {
@@ -5592,7 +5653,7 @@ function updSector() {
       const dm = Math.min(...sil.map((s) => Math.hypot(wdx(s.cx, r.cx), s.cy - r.cy)));
       const ok = dm <= MISS.R,
         rd = sil.some((s) => (s.cd || 0) <= gt && Math.hypot(wdx(s.cx, r.cx), s.cy - r.cy) <= MISS.R);
-      h += `<div class="row"><button data-ms ${!ok || !rd || Math.floor(myGold) < MISS.cost ? 'disabled' : ''} title="Destrói as construções do setor (antiaéreo inimigo pode abater). Alcance ${MISS.R}.">${iconImg('missile', 15)} Lançar míssil ${MISS.cost}</button></div><div class="muted" style="font-size:11px">${ok ? (rd ? 'Alvo dentro do alcance.' : 'Silo recarregando…') : 'Fora do alcance do seu silo mais próximo (' + Math.round(dm) + ' > ' + MISS.R + ').'}</div>`;
+      h += `<div class="row"><button data-ms ${!ok || !rd || Math.floor(myGold) < MISS.cost ? 'disabled' : ''} title="Destrói as construções do setor (antiaéreo inimigo pode abater). Alcance ${MISS.R}.">${iconImg('missile', 15)} Lançar míssil ${MISS.cost}</button></div><div class="muted" style="font-size:11px">${ok ? `<span class="cdline" data-cd="m" data-x="${r.cx}" data-y="${r.cy}">${cdTxt('m', r)}</span>` : 'Fora do alcance do seu silo mais próximo (' + Math.round(dm) + ' > ' + MISS.R + ').'}</div>`;
     }
   }
   // seleção múltipla: o painel vale para os setores que PODEM (os em revolta são ignorados); botão some só se nenhum puder
@@ -7774,7 +7835,14 @@ const TUTS = [
     'Agora <b>recrute</b> tropas: use o botão de recrutar na barra de baixo (custa ouro 💰). Quanto mais tropas, mais fundo você invade. Cada setor tem uma <b>reserva</b> de voluntários (🪖, barata e rápida) e <b>civis</b> (👷, mais caro e demorado); recrutar entra numa <b>fila</b> e não reduz a população.',
     () => TUT.did.recruit,
   ],
-  ['Hora de <b>atacar</b>: com seu setor selecionado, clique num setor <b>vizinho de outra cor</b>. Dica: 1 a 9 e 0 escolhem a porcentagem de tropas enviada.', () => TUT.did.send],
+  [
+    'Hora de <b>atacar</b>: <b>arraste</b> do seu setor até um setor <b>vizinho de outra cor</b> (no celular: botão <b>Mover</b>, toque no destino e confirme). As teclas 1 a 9 e 0 escolhem a <b>porcentagem</b> de tropas enviada. <b>Ctrl+arrastar</b> desenha um quadrado e seleciona vários setores seus; <b>Alt+arrastar</b> até o alvo manda tropas de toda a fronteira.',
+    () => TUT.did.send,
+  ],
+  [
+    '<b>Reforçar</b>: arraste de um setor seu até outro setor <b>seu</b>, mesmo longe. As tropas andam <b>setor por setor sozinhas</b> pelo seu território (e chegam na hora se os dois tiverem ferrovia). Com <b>base aérea</b>, elas voam direto para qualquer setor seu ao alcance.',
+    () => TUT.did.move || !(humanNat && nations[humanNat].secs.length > 2),
+  ],
   ['Setores rendem ouro. <b>Construa</b>: selecione um setor seu e clique em <b>Fábrica</b> (mais ouro) ou <b>Fortaleza</b> (defesa) na barra de baixo.', () => TUT.did.build],
   [
     'Tropas <b>comem</b>: veja 🌾 <b>alimentos</b> na barra de cima (e 🔩 ferro, ⚫ carvão, 🪵 madeira). Clique em <b>🏛 Economia</b> para ver reservas, recursos e todas as filas do país. <a href="/economia.html" target="_blank" rel="noopener" style="color:#ffd84a">Ver o diagrama de como tudo funciona</a>.',
@@ -7789,11 +7857,11 @@ const TUTS = [
     () => TUT.did.ship || !(humanNat && nations[humanNat].secs.some((r) => r.port && r.coastal)),
   ],
   [
-    'Tecnologia: aperte <b>Q</b> (ou o botão <b>Pesquisa</b>) para ver mísseis, radar e antiaéreo. Pontos vêm de <b>universidades</b>.',
+    'Tecnologia: aperte <b>Q</b> (ou o botão <b>Pesquisa</b>) para ver mísseis, radar e antiaéreo. Pontos vêm de <b>universidades</b>. Com um <b>silo</b> (míssil) ou <b>aeroporto</b> (bombardeiro, espião, paraquedistas), selecione um setor inimigo ao alcance e lance: o painel mostra o ⏳ <b>tempo até o próximo</b>.',
     () => $('#resov').style.display === 'flex' || TUT.did.res,
   ],
   [
-    'Aperte <b>M</b> (ou o menu <b>Modos ▾</b>) para trocar o modo do mapa: terrenos, construções, recursos e petróleo, crescimento das tropas. Ele ajuda a decidir onde atacar e onde construir.',
+    'Aperte <b>M</b> (ou o menu <b>Modos ▾</b>) para trocar o modo do mapa: terrenos, construções, recursos e petróleo, crescimento das tropas, diplomático. Em <b>Recursos</b> e <b>Diplomático</b> o mapa fica escuro e só aparecem as cores da legenda.',
     () => viewMode !== 'normal' || TUT.did.view,
   ],
   ['Pronto! 🎉 Você vence ao dominar <b>40% do mundo</b>. <b>G</b> abre os acordos (alianças e trégua), <b>H</b> a ajuda completa. Boa sorte, comandante!', () => false],
@@ -7806,8 +7874,11 @@ function tutSeen(o) {
   if (!TUT || TUT.auto) return;
   const t = o && o.t;
   if (t === 'recruit') TUT.did.recruit = 1;
-  else if (t === 'send') TUT.did.send = 1;
-  else if (t === 'build') TUT.did.build = 1;
+  else if (t === 'send') {
+    const d = regions[o.to];
+    if (d && d.nat === humanNat) TUT.did.move = 1;
+    else TUT.did.send = 1;
+  } else if (t === 'build') TUT.did.build = 1;
   else if (t === 'shipb') TUT.did.ship = 1;
 }
 function tutShow(i) {
