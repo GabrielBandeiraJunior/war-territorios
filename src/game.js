@@ -68,10 +68,13 @@ export const MISS = {oil: 15, cost: 40, R: 60, AAR: 30, cd: 25, spd: 25, chance:
 export const CONT = {prize: 30, per: 10, tick: 120, trade: 300, ally: 60, every: 2, ai: {from: 0.15, margin: 1.5, after: 300}}; // ai (bots): alvo = continente em que já têm 15%; folga de tropas no ataque; campanha só após 5 min (chance por decisão: DIFF.camp)
 export const RECRUIT = {n: 10, gold: 3, opts: [10, 50, 100, 500, 1000, 2000]}; // recrutamento: até 10 tropas por clique, 3 de ouro cada (sem teto por setor)
 const ROUND = 0.6,
+  BATTLE_SUP_MIN = 0.25, // perda mínima do atacante com superioridade esmagadora (ver resolveRound)
   BATTLE_SPEED_MAX = 40,
   SIEGE_MAX = 150,
-  ALLY_TIME = 600,
+  ALLY_TIME = 1800, // aliança: 30 min
+  NAP_TIME = 1800, // tratado de não agressão: 30 min (proíbe atacar; não dá passagem nem visão)
   TRADE_TTL = 40,
+  TRADE_TROOP_VAL = 3, // valor em ouro de cada tropa oferecida numa troca (o custo de recrutar), para os bots avaliarem
   MAX_TRADE_REGS = 40,
   MAX_TRADE_GOLD = 1000000,
   TRADE_RES = ['food', 'iron', 'coal', 'wood', 'oil'], // recursos negociáveis (só com a Economia avançada)
@@ -79,7 +82,7 @@ const ROUND = 0.6,
   TRADE_RES_VAL = {food: 0.4, iron: 2, coal: 1.5, wood: 1, oil: 3}, // valor em ouro por unidade: os bots só aceitam se receberem 10% a mais do que dão
   MAX_TRADE_RES = 100000,
   TRUCE_TIME = 120,
-  DIPN = {truce: 'Pedido de cessar-fogo', aid: 'Pedido de ajuda militar', pact: 'Presente'},
+  DIPN = {truce: 'Pedido de cessar-fogo', nap: 'Proposta de tratado de não agressão', aid: 'Pedido de ajuda militar', pact: 'Presente'},
   EMB_TIME = 120,
   EMB_COST = 80,
   AID_CD = 90,
@@ -124,6 +127,7 @@ export class Game {
     this.trades = new Map();
     this.tid = 1;
     this.truces = new Map();
+    this.naps = new Set(); // chaves de this.truces que são tratados de não agressão (30 min) e não cessar-fogo (2 min)
     this.emb = new Map();
     this.aidCd = new Map();
     this.pacts = new Map();
@@ -280,6 +284,7 @@ export class Game {
     this.allyAt.clear();
     this.trades.clear();
     this.truces.clear();
+    this.naps.clear();
     this.emb.clear();
     this.aidCd.clear();
     this.initStats();
@@ -566,6 +571,37 @@ export class Game {
     this.mk.push([nm.id, nm.from, nm.to, nm.n, nm.nat, +nm.dur.toFixed(2), 0]);
     return true;
   }
+  // caminho pelo território do país que usa o máximo de trilho (trecho entre dois setores com trilho custa 0, o resto 1); devolve o último setor
+  // do trecho inicial só com trilho (onde as tropas chegam na hora) ou null se não há caminho
+  railJump(a, b) {
+    const R = this.regions,
+      dist = new Map([[a.id, 0]]),
+      prev = new Map([[a.id, -1]]),
+      dq = [a.id];
+    while (dq.length) {
+      const id = dq.shift(),
+        r = R[id],
+        d = dist.get(id);
+      if (id === b.id) break;
+      for (const n of r.adj) {
+        const x = R[n];
+        if (x.nat !== a.nat || (x.rebel && !(x.rarm > 0))) continue;
+        const w = r.rail && x.rail ? 0 : 1;
+        if (dist.has(n) && dist.get(n) <= d + w) continue;
+        dist.set(n, d + w);
+        prev.set(n, id);
+        if (w) dq.push(n);
+        else dq.unshift(n);
+      }
+    }
+    if (!prev.has(b.id)) return null;
+    const path = [];
+    for (let x = b.id; x !== -1; x = prev.get(x)) path.push(x);
+    path.reverse();
+    let k = 0;
+    while (k + 1 < path.length && R[path[k]].rail && R[path[k + 1]].rail) k++;
+    return R[path[k]];
+  }
   railConnected(a, b) {
     if (!a.rail || !b.rail) return false;
     const seen = new Set([a.id]),
@@ -789,6 +825,15 @@ export class Game {
         return true;
       }
       rk = this.route(a, b, 0);
+      if (a.rail && rk !== 'air') {
+        // trilho só até parte do caminho: vai instantâneo até o último setor com trilho da rota e de lá segue na velocidade normal
+        const c = this.railJump(a, b);
+        if (c && c !== a) {
+          a.armies -= n;
+          c.armies += n;
+          return this.sendTroops(c, b, 0, n) || true;
+        }
+      }
       if (!rk) {
         const ph = this.ownPath(a, b); // sem ferrovia nem aeroporto: anda setor por setor pelo território do país
         if (!ph) {
@@ -1030,6 +1075,16 @@ export class Game {
         y = rd[i] + bonus;
       x > y || (x === y && Math.random() > 0.5 + (TER[r.ter].def - 1) * 1.5) ? ld++ : la++;
     } // empate no dado: 50% para cada lado (antes sempre favorecia o defensor)
+    // superioridade numérica esmagadora: o atacante perde bem menos (200 contra 10 não pode custar 100). Até 3x o defensor nada muda;
+    // acima disso, cada perda do atacante só acontece com chance 3·defensores/atacantes (mínimo 25%)
+    if (la) {
+      const pk = Math.max(BATTLE_SUP_MIN, Math.min(1, (3 * Math.max(1, r.armies)) / b.n));
+      if (pk < 1) {
+        let k = 0;
+        for (let i = 0; i < la; i++) if (Math.random() < pk) k++;
+        la = k;
+      }
+    }
     if (ld + la > 0) this.refugees(r, REF.round);
     b.n -= la;
     r.armies -= ld;
@@ -1351,9 +1406,9 @@ export class Game {
       this.pact(from, to);
       return;
     }
-    if (k === 'truce') {
+    if (k === 'truce' || k === 'nap') {
       if (this.peace(from, to)) {
-        if (F.human) this.emit([from], {t: 'lg', d: 1, x: 'Já há aliança ou cessar-fogo com ' + T.name});
+        if (F.human) this.emit([from], {t: 'lg', d: 1, x: 'Já há aliança, cessar-fogo ou tratado com ' + T.name});
         return;
       }
     } else if (k === 'aid') {
@@ -1373,7 +1428,10 @@ export class Game {
       this.emit([to], {t: 'dprop', k, from});
       return;
     }
-    if (k === 'truce') {
+    if (k === 'nap') {
+      if (Math.random() < 0.4) this.truce(from, to, true);
+      else if (F.human) this.emit([from], {t: 'lg', d: 1, x: '❌ ' + T.name + ' recusou o tratado de não agressão'});
+    } else if (k === 'truce') {
       if (Math.random() < 0.5) this.truce(from, to);
       else if (F.human) this.emit([from], {t: 'lg', d: 1, x: '❌ ' + T.name + ' recusou o cessar-fogo'});
     } else if (Math.random() < 0.7) this.aidSend(to, from);
@@ -1390,7 +1448,12 @@ export class Game {
     if (!this.pend.delete(k + ':' + from + '>' + to)) return;
     const F = this.nations[from],
       T = this.nations[to];
-    if (F && F.human && T) this.emit([from], {t: 'lg', d: 1, x: '❌ ' + T.name + ' recusou ' + (k === 'truce' ? 'o cessar-fogo' : k === 'aid' ? 'ajudar' : 'o presente')});
+    if (F && F.human && T)
+      this.emit([from], {
+        t: 'lg',
+        d: 1,
+        x: '❌ ' + T.name + ' recusou ' + (k === 'truce' ? 'o cessar-fogo' : k === 'nap' ? 'o tratado de não agressão' : k === 'aid' ? 'ajudar' : 'o presente'),
+      });
   }
   // propostas sem resposta (30 s): quem propôs é avisado
   pendExpire() {
@@ -1411,17 +1474,20 @@ export class Game {
     this.pend.delete(key);
     if (!this.nations[from].alive || !this.nations[to].alive) return;
     if (k === 'truce') this.truce(from, to);
+    else if (k === 'nap') this.truce(from, to, true);
     else if (k === 'pact') {
       if (this.pactCount(from) < PACT.max && this.pactCount(to) < PACT.max) this.pact(from, to);
     } else if (k === 'aid' && this.allied(from, to)) this.aidSend(to, from);
   }
-  truce(a, b) {
+  truce(a, b, nap) {
     if (this.peace(a, b)) return;
-    const e = +(this.gt + TRUCE_TIME).toFixed(1);
+    const e = +(this.gt + (nap ? NAP_TIME : TRUCE_TIME)).toFixed(1);
     this.truces.set(this.allyKey(a, b), e);
+    if (nap) this.naps.add(this.allyKey(a, b));
+    else this.naps.delete(this.allyKey(a, b));
     this.battles = this.battles.filter((x) => !((x.nat === a && this.regions[x.to].nat === b) || (x.nat === b && this.regions[x.to].nat === a)));
-    this.emit(null, {t: 'tc', a, b, v: 1, e});
-    this.emit([a, b], {t: 'lg', d: 1, x: `✔ Cessar-fogo de 2 min: ${this.nations[a].name} + ${this.nations[b].name}`});
+    this.emit(null, {t: 'tc', a, b, v: 1, e, nap: nap ? 1 : 0});
+    this.emit([a, b], {t: 'lg', d: 1, x: (nap ? '✔ Tratado de não agressão (30 min): ' : '✔ Cessar-fogo de 2 min: ') + this.nations[a].name + ' + ' + this.nations[b].name});
   }
   aidSend(helper, needy) {
     const R = this.regions,
@@ -1485,7 +1551,7 @@ export class Game {
   }
   truceList() {
     const o = [];
-    for (const [k, e] of this.truces) if (e > this.gt) o.push([Math.floor(k / 1000), k % 1000, e]);
+    for (const [k, e] of this.truces) if (e > this.gt) o.push([Math.floor(k / 1000), k % 1000, e, this.naps.has(k) ? 1 : 0]);
     return o;
   }
   embList() {
@@ -1536,7 +1602,18 @@ export class Game {
         const v = Math.max(0, Math.min(MAX_TRADE_RES, Math.floor(+(s && s.x && s.x[k]) || 0)));
         if (v) x[k] = v;
       }
-    return {g, r, x};
+    // tropas oferecidas: [[setor de onde saem, quantidade], ...] (quem recebe escolhe para quais setores dele vão ao aceitar)
+    const t = [],
+      ts = new Set();
+    for (const e of Array.isArray(s && s.t) ? s.t.slice(0, MAX_TRADE_REGS) : []) {
+      const id = (e && e[0]) | 0,
+        n = Math.max(0, Math.min(1e6, Math.floor(+(e && e[1]) || 0)));
+      if (n >= 1 && this.regions[id] && !ts.has(id)) {
+        ts.add(id);
+        t.push([id, n]);
+      }
+    }
+    return {g, r, x, t};
   }
   tradeError(o) {
     const N = this.nations,
@@ -1555,6 +1632,16 @@ export class Game {
       if (r.nat !== o.to) return 'setor pedido não pertence ao destinatário';
       if (busy(r)) return 'setor em combate';
     }
+    for (const [sd, who] of [
+      [o.give, o.from],
+      [o.get, o.to],
+    ])
+      for (const [id, n] of sd.t || []) {
+        const r = this.regions[id];
+        if (r.nat !== who) return 'as tropas oferecidas saem de setor que não é de ' + N[who].name;
+        if (busy(r)) return 'setor das tropas em combate';
+        if (n > Math.floor(r.armies - 1)) return 'tropas insuficientes em ' + rn(r);
+      }
     for (const k of TRADE_RES) {
       if ((o.give.x[k] || 0) > Math.floor(F[k] || 0)) return TRADE_RES_NAME[k] + ' insuficiente de ' + F.name;
       if ((o.get.x[k] || 0) > Math.floor(T[k] || 0)) return TRADE_RES_NAME[k] + ' insuficiente de ' + T.name;
@@ -1563,13 +1650,14 @@ export class Game {
     if (o.get.g > Math.floor(T.gold)) return 'ouro insuficiente de ' + T.name;
     if (F.secs.length - o.give.r.length + o.get.r.length < 1 || T.secs.length - o.get.r.length + o.give.r.length < 1) return 'uma nação ficaria sem setores';
     const nx = (s) => Object.keys(s.x).length;
-    if (!o.give.r.length && !o.give.g && !o.get.r.length && !o.get.g && !nx(o.give) && !nx(o.get)) return 'troca vazia';
+    if (!o.give.r.length && !o.give.g && !o.get.r.length && !o.get.g && !nx(o.give) && !nx(o.get) && !(o.give.t || []).length && !(o.get.t || []).length) return 'troca vazia';
     return null;
   }
   tradeValue(side) {
     let v = side.g;
     for (const k of TRADE_RES) v += (side.x[k] || 0) * TRADE_RES_VAL[k];
     for (const id of side.r) v += this.regValue(this.regions[id]);
+    for (const [, n] of side.t || []) v += n * TRADE_TROOP_VAL;
     return v;
   }
   proposeTrade(from, to, give, get) {
@@ -1597,7 +1685,7 @@ export class Game {
       this.executeTrade(o);
     } else this.emit([from], {t: 'lg', d: 1, x: '❌ ' + T.name + ' recusou a troca'});
   }
-  answerTrade(id, to, ok) {
+  answerTrade(id, to, ok, dst) {
     const o = this.trades.get(id);
     if (!o || o.to !== to) return;
     this.trades.delete(id);
@@ -1616,14 +1704,43 @@ export class Game {
       this.emit([o.from, o.to], {t: 'lg', d: 1, x: '❌ Troca cancelada: ' + err});
       return;
     }
-    this.executeTrade(o);
+    this.executeTrade(o, dst);
   }
-  executeTrade(o) {
+  // tropas da troca: saem dos setores escolhidos por quem dá e chegam (divididas por igual) nos setores que quem recebe escolheu;
+  // sem escolha (ou bot), vão para os setores de fronteira mais ameaçados de quem recebe
+  tradeTroops(side, giver, taker, dst) {
+    let tot = 0;
+    for (const [id, n] of side.t || []) {
+      const r = this.regions[id],
+        k = Math.min(n, Math.floor(r.armies - 1));
+      if (r.nat !== giver || k < 1) continue;
+      r.armies -= k;
+      tot += k;
+    }
+    if (!tot) return 0;
+    const R = this.regions,
+      T = this.nations[taker];
+    let to = [...new Set((Array.isArray(dst) ? dst : []).map((x) => x | 0))].map((i) => R[i]).filter((r) => r && r.nat === taker && !r.rebel);
+    if (!to.length) {
+      const front = T.secs.filter((r) => !r.rebel && r.adj.some((i) => !this.peace(R[i].nat, taker)));
+      to = (front.length ? front : T.secs.filter((r) => !r.rebel)).sort((a, b) => a.armies - b.armies).slice(0, 3);
+    }
+    if (!to.length) return 0;
+    const per = Math.floor(tot / to.length);
+    to.forEach((r, i) => (r.armies += per + (i < tot - per * to.length ? 1 : 0)));
+    return tot;
+  }
+  executeTrade(o, dst) {
     const F = this.nations[o.from],
       T = this.nations[o.to];
+    const tg = this.tradeTroops(o.give, o.from, o.to, dst),
+      tr = this.tradeTroops(o.get, o.to, o.from, null);
+    const back = []; // tropas dos setores trocados: voltam para o antigo dono (não ficam de presente para quem recebe)
     const own = (id, to) => {
       const r = this.regions[id],
         prev = r.nat;
+      if (r.armies > 1) back.push([r, prev, Math.floor(r.armies - 1)]);
+      r.armies = Math.min(r.armies, 1);
       this.setOwner(r, to);
       r.aff = this.affOf(r, to);
       r.prev = prev;
@@ -1636,6 +1753,19 @@ export class Game {
     }; // setor trocado: a afinidade é recalculada para o novo dono (não herda a do antigo)
     for (const id of o.give.r) own(id, o.to);
     for (const id of o.get.r) own(id, o.from);
+    for (const [r, nat, n] of back) {
+      // vão para o setor mais próximo que o antigo dono ainda tem
+      let best = null,
+        bd = 1e9;
+      for (const s of this.nations[nat].secs) {
+        const d = Math.hypot(wdx(r.cx, s.cx), r.cy - s.cy);
+        if (d < bd && !s.rebel) {
+          bd = d;
+          best = s;
+        }
+      }
+      if (best) best.armies += n;
+    }
     F.gold += o.get.g - o.give.g;
     T.gold += o.give.g - o.get.g;
     for (const k of TRADE_RES) {
@@ -1647,7 +1777,13 @@ export class Game {
     }
     this.battles = this.battles.filter((b) => this.regions[b.to].nat !== b.nat);
     const desc = (s) =>
-      [s.r.length ? s.r.length + ' setor(es)' : '', s.g ? s.g + ' de ouro' : '', ...TRADE_RES.filter((k) => s.x[k]).map((k) => s.x[k] + ' de ' + TRADE_RES_NAME[k])]
+      [
+        s.r.length ? s.r.length + ' setor(es)' : '',
+        s.g ? s.g + ' de ouro' : '',
+        s === o.give && tg ? tg + ' tropas' : '',
+        s === o.get && tr ? tr + ' tropas' : '',
+        ...TRADE_RES.filter((k) => s.x[k]).map((k) => s.x[k] + ' de ' + TRADE_RES_NAME[k]),
+      ]
         .filter(Boolean)
         .join(' + ') || 'nada';
     this.emit([o.from, o.to], {t: 'lg', d: 1, x: '✔ Troca concluída: ' + F.name + ' deu ' + desc(o.give) + ' e recebeu ' + desc(o.get) + ' de ' + T.name});
@@ -2403,10 +2539,11 @@ export class Game {
     for (const [k, e] of this.truces)
       if (e <= this.gt) {
         this.truces.delete(k);
+        const wasNap = this.naps.delete(k);
         const a = Math.floor(k / 1000),
           b = k % 1000;
         this.emit(null, {t: 'tc', a, b, v: 0});
-        this.emit([a, b], {t: 'lg', x: 'O cessar-fogo entre ' + this.nations[a].name + ' e ' + this.nations[b].name + ' terminou'});
+        this.emit([a, b], {t: 'lg', x: (wasNap ? 'O tratado de não agressão entre ' : 'O cessar-fogo entre ') + this.nations[a].name + ' e ' + this.nations[b].name + ' terminou'});
       }
     for (const [k, e] of this.emb)
       if (e <= this.gt) {
@@ -2612,6 +2749,7 @@ export class Game {
       allyExp: [...this.allyExp],
       allyAt: [...this.allyAt],
       truces: [...this.truces],
+      naps: [...this.naps],
       emb: [...this.emb],
       aidCd: [...this.aidCd],
       ships: this.ships.map((x) => ({...x, pa: undefined, wx: undefined, wy: undefined})),
@@ -2700,6 +2838,7 @@ export class Game {
     this.allyExp = new Map(d.allyExp);
     this.allyAt = new Map(d.allyAt || []);
     this.truces = new Map(d.truces);
+    this.naps = new Set(d.naps || []);
     this.emb = new Map(d.emb);
     this.aidCd = new Map(d.aidCd);
     this.marches = d.marches;

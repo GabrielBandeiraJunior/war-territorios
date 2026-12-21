@@ -4,7 +4,11 @@ export const ECO_ST = ['Nacional', 'Ocupado', 'Integrado', 'Em disputa'];
 export const ECO_STC = ['#8fe3a0', '#ffb86b', '#9fd0ff', '#ff7a6a'];
 export const ECO_BN = {
   farm: ['🌾 Construindo Fazenda', 'Aumenta bastante a produção de alimentos do setor.'],
-  mine: ['⛏ Construindo Mina/poço', 'Produz ferro, carvão e petróleo conforme os depósitos do setor.'],
+  mine: ['⛏ Construindo Mina', 'Extrai o recurso do depósito do setor.'],
+  mfe: ['⛏ Construindo Mina de ferro', 'Extrai ferro do depósito do setor.'],
+  mca: ['⛏ Construindo Mina de carvão', 'Extrai carvão do depósito do setor.'],
+  poc: ['🛢 Construindo Poço de petróleo', 'Extrai petróleo do depósito do setor.'],
+  ser: ['🪵 Construindo Serraria', 'Corta madeira da floresta do setor.'],
   rail: ['🚆 Construindo Ferrovia', '+50% de tropas, envio instantâneo entre setores ligados e abastecimento.'],
   fort: ['🛡 Construindo Fortaleza', 'Defesa +1 e mais tropas no setor.'],
   port: ['⚓ Construindo Porto', 'Mais ouro, alcance marítimo e abastecimento.'],

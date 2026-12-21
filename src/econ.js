@@ -14,7 +14,7 @@ export const ECO = {
   cap: {iron: 2500, coal: 2500, wood: 2500, oil: 2500},
   mineRate: 0.2,
   oilEv: 0.25, // petróleo extra por segundo de cada setor com jorro (evento Petróleo)
-  wood: {forest: 0.03, base: 0.004},
+  wood: {forest: 0.03, base: 0.004, mill: 0.08}, // mill: madeira extra da serraria (só em floresta)
   base: {iron: 0.03, coal: 0.03, oil: 0.02}, // comércio mínimo: ninguém trava por falta total de depósitos
   // construção: segundos e recursos extras (além do ouro de COST)
   B: {
@@ -28,15 +28,29 @@ export const ECO = {
     fab: {t: 25, r: {iron: 10, coal: 8}},
     uni: {t: 30, r: {wood: 6}},
     farm: {t: 15, r: {wood: 6}},
-    mine: {t: 20, r: {wood: 8}},
+    mfe: {t: 20, r: {wood: 8}}, // mina de ferro
+    mca: {t: 20, r: {wood: 8}}, // mina de carvão
+    poc: {t: 22, r: {iron: 6}}, // poço de petróleo
+    ser: {t: 15, r: {iron: 3}}, // serraria
   },
   refund: 0.7,
   wx: {every: [45, 90], dur: 100},
 };
-export const ECO_COST = {farm: 60, mine: 90};
+export const ECO_COST = {farm: 60, mfe: 90, mca: 90, poc: 100, ser: 70};
+// extração: cada recurso tem a sua construção (antes era uma "mina" só). r.mine continua existindo como "tem alguma extração".
+export const MINES = {mfe: 'iron', mca: 'coal', poc: 'oil', ser: 'wood'};
+export const MINE_BIT = {mfe: 2, mca: 8, poc: 16, ser: 32};
+export const mineOk = (r, type) => (type === 'ser' ? r.ter === 1 : depOf(r)[MINES[type]] > 0);
+const mineSync = (r) => (r.mine = !!(r.mfe || r.mca || r.poc || r.ser));
+const mineBits = (r) => Object.entries(MINE_BIT).reduce((a, [k, b]) => a | (r[k] ? b : 0), 0);
+// pedido antigo de "mina": vira a extração que o setor comporta e ainda não tem (petróleo > ferro > carvão)
+const mineOf = (r) => ['poc', 'mfe', 'mca'].find((k) => mineOk(r, k) && !r[k] && !r.q.some((x) => x.b === k)) || 'mfe';
 const ECO_NAMES = {
   farm: 'Fazenda',
-  mine: 'Mina/poço',
+  mfe: 'Mina de ferro',
+  mca: 'Mina de carvão',
+  poc: 'Poço de petróleo',
+  ser: 'Serraria',
   rail: 'Ferrovia',
   fort: 'Fortaleza',
   port: 'Porto',
@@ -73,7 +87,7 @@ export const ecoMethods = {
       r.civ = this.ecoCivMax(r);
       r.q = [];
       r.farm = false;
-      r.mine = false;
+      r.mine = r.mfe = r.mca = r.poc = r.ser = false;
       r.integ = r.home === r.nat;
     }
   },
@@ -183,9 +197,10 @@ export const ecoMethods = {
         f.wood += (r.ter === 1 ? ECO.wood.forest : ECO.wood.base) * r.pf;
         if (r.mine) {
           const d = depOf(r);
-          f.iron += ECO.mineRate * d.iron * oc;
-          f.coal += ECO.mineRate * d.coal * oc;
-          f.oil += ECO.mineRate * d.oil * oc; // mina em setor com petróleo = poço
+          if (r.mfe) f.iron += ECO.mineRate * d.iron * oc;
+          if (r.mca) f.coal += ECO.mineRate * d.coal * oc;
+          if (r.poc) f.oil += ECO.mineRate * d.oil * oc;
+          if (r.ser) f.wood += ECO.wood.mill * Math.max(0.5, r.pf) * oc;
         }
         if (this.evOil(r) > 0) f.oil += ECO.oilEv * oc; // jorro do evento: também rende petróleo
       }
@@ -242,6 +257,7 @@ export const ecoMethods = {
     r.q.shift();
     if (it.k === 'b') {
       if (!r[it.b]) r[it.b] = true;
+      if (MINES[it.b]) mineSync(r);
       if (n.human) this.emit([n.id], {t: 'lg', x: '✅ ' + (ECO_NAMES[it.b] || it.b) + ' concluído' + (r.name ? ' em ' + r.name : '')});
     } else {
       r.armies += it.n;
@@ -285,6 +301,7 @@ export const ecoMethods = {
   },
   // motivo de uma construção ser recusada (null = pode); usado para avisar o jogador em vez de falhar em silêncio
   ecoWhy(r, type) {
+    if (type === 'mine') type = mineOf(r);
     const n = this.nations[r.nat],
       B = ECO.B[type],
       cost = ECO_COST[type] || {rail: 40, fort: 90, port: 70, silo: 120, aa: 100, radar: 80, air: 110, fab: 130, uni: 150}[type];
@@ -295,19 +312,22 @@ export const ecoMethods = {
     if (r[type]) return 'já construído';
     if (r.q.some((x) => x.k === 'b' && x.b === type)) return 'já está na fila';
     if (r.q.filter((x) => x.k === 'b').length >= 6) return 'fila de construção cheia (6)';
+    if (MINES[type] && !mineOk(r, type))
+      return type === 'ser' ? 'serraria só em setor de floresta' : 'sem depósito de ' + {iron: 'ferro', coal: 'carvão', oil: 'petróleo'}[MINES[type]] + ' neste setor';
     if (n.gold < cost) return 'faltam ' + Math.ceil(cost - n.gold) + ' de ouro';
     const nm = {iron: 'ferro', coal: 'carvão', wood: 'madeira', oil: 'petróleo'};
     for (const k of RK) if (B.r[k] && n[k] < B.r[k]) return 'faltam ' + Math.ceil(B.r[k] - n[k]) + ' de ' + nm[k];
     return null;
   },
   ecoBuild(r, type, COST) {
+    if (type === 'mine') type = mineOf(r);
     const n = this.nations[r.nat],
       B = ECO.B[type],
       cost = COST[type] || ECO_COST[type];
     if (!B || !cost || !n || r.rebel || n.neutral || this.ban.has(type) || r[type]) return false;
     if (r.q.some((x) => x.k === 'b' && x.b === type) || r.q.filter((x) => x.k === 'b').length >= 6) return false;
     if ((type === 'radar' && !this.tl(n, 'r')) || (type === 'aa' && !this.tl(n, 'a')) || (type === 'port' && !r.coastal)) return false;
-    if (type === 'mine' && !(depOf(r).iron + depOf(r).coal + depOf(r).oil)) return false; // sem depósito, sem mina
+    if (MINES[type] && !mineOk(r, type)) return false; // sem depósito do recurso, sem extração
     if (!this.ecoCan(n, cost, B.r)) return false;
     n.gold -= cost;
     for (const k of RK) if (B.r[k]) n[k] -= B.r[k];
@@ -386,7 +406,9 @@ export const ecoMethods = {
     const pick = (list) => list.sort(() => Math.random() - 0.5)[0];
     const want = [
       ['farm', Math.ceil(ns / 7), 150, () => free('farm').sort((x, y) => y.pf - x.pf)],
-      ['mine', Math.ceil(ns / 10), 220, () => free('mine').filter((r) => depOf(r).iron + depOf(r).coal > 0)],
+      ['mfe', Math.ceil(ns / 12), 220, () => free('mfe').filter((r) => mineOk(r, 'mfe'))],
+      ['mca', Math.ceil(ns / 14), 240, () => free('mca').filter((r) => mineOk(r, 'mca'))],
+      ['ser', Math.ceil(ns / 14), 200, () => free('ser').filter((r) => mineOk(r, 'ser'))],
       ['port', Math.ceil(ns / 12), 260, () => free('port').filter((r) => r.coastal)],
       ['rail', Math.ceil(ns / 4), 300, () => free('rail')],
       ['fab', Math.ceil(ns / 14), 420, () => free('fab')],
@@ -403,12 +425,12 @@ export const ecoMethods = {
       if (c && this.ecoBuild(c, k, ALL)) break; // uma construção por rodada
     }
     if (n.oil < 40 && n.gold > 200) {
-      const c = n.secs.find((r) => !r.mine && !r.rebel && depOf(r).oil > 0 && !r.q.some((x) => x.b === 'mine')); // bots também perfuram: navios e mísseis precisam de petróleo
-      if (c) this.ecoBuild(c, 'mine', ECO_COST);
+      const c = n.secs.find((r) => !r.poc && !r.rebel && mineOk(r, 'poc') && !r.q.some((x) => x.b === 'poc')); // bots também perfuram: navios e mísseis precisam de petróleo
+      if (c) this.ecoBuild(c, 'poc', ECO_COST);
     }
     if (n.iron < 25 && n.gold > 200) {
-      const c = n.secs.find((r) => !r.mine && !r.rebel && depOf(r).iron + depOf(r).coal + depOf(r).oil > 0 && !r.q.some((x) => x.b === 'mine'));
-      if (c) this.ecoBuild(c, 'mine', ECO_COST);
+      const c = n.secs.find((r) => !r.mfe && !r.rebel && mineOk(r, 'mfe') && !r.q.some((x) => x.b === 'mfe'));
+      if (c) this.ecoBuild(c, 'mfe', ECO_COST);
     }
   },
   // totais do país para o painel de economia
@@ -443,7 +465,7 @@ export const ecoMethods = {
           Math.floor(r.civ),
           this.ecoCivMax(r),
           this.ecoStatus(r),
-          (r.farm ? 1 : 0) | (r.mine ? 2 : 0),
+          (r.farm ? 1 : 0) | mineBits(r),
           r.q.map((q) => [
             q.k,
             q.k === 'b' ? q.b : q.n,
@@ -480,7 +502,7 @@ export const ecoMethods = {
   },
   ecoDump() {
     return {
-      r: this.regions.map((r) => [Math.round(r.res * 10) / 10, Math.round(r.civ * 10) / 10, (r.farm ? 1 : 0) | (r.mine ? 2 : 0) | (r.integ ? 4 : 0), r.q]),
+      r: this.regions.map((r) => [Math.round(r.res * 10) / 10, Math.round(r.civ * 10) / 10, (r.farm ? 1 : 0) | mineBits(r) | (r.integ ? 4 : 0), r.q]),
       n: this.nations.map((n) => (n ? [Math.round(n.food), Math.round(n.iron), Math.round(n.coal), Math.round(n.wood), Math.round(n.oil)] : 0)),
       wx: this.wx,
     };
@@ -494,7 +516,12 @@ export const ecoMethods = {
       r.res = e[0] ?? this.ecoResMax(r);
       r.civ = e[1] ?? this.ecoCivMax(r);
       r.farm = !!((e[2] || 0) & 1);
-      r.mine = !!((e[2] || 0) & 2);
+      const fb = e[2] || 0;
+      for (const [k, b] of Object.entries(MINE_BIT)) r[k] = !!(fb & b);
+      // partida salva antes das minas separadas: bit 2 sem os novos bits = mina antiga; vira as extrações que o setor comporta
+      if (fb & 2 && !(fb & 56)) for (const k of ['mca', 'poc']) r[k] = mineOk(r, k);
+      if (r.mfe && !mineOk(r, 'mfe')) r.mfe = false;
+      mineSync(r);
       r.integ = !!((e[2] || 0) & 4);
       r.q = e[3] || [];
     });

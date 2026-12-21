@@ -285,12 +285,31 @@ export function navyPanel() {
     el = document.createElement('div');
     el.id = 'fleet';
     el.className = 'panel';
-    el.style.cssText = 'position:absolute;left:10px;bottom:232px;z-index:7;width:250px;padding:8px;font-size:12px;display:none;max-height:30vh;overflow:auto';
+    el.style.cssText = 'position:absolute;left:10px;bottom:232px;z-index:7;width:250px;padding:8px;font-size:12px;display:none;overflow:auto';
     document.body.appendChild(el);
   }
   const cfg = navyCfg(),
     sig = mine.map((s) => [s.id, Math.round((s.hp / cfg.hp) * 20), s.sail ? 1 : 0, s.at].join()).join('|') + '#' + pickId;
   el.style.display = 'block';
+  // fica logo acima do que estiver no canto inferior esquerdo (minimapa, ferramentas, chat) e abaixo do topo, sem cobrir nada
+  {
+    let top = innerHeight;
+    for (const id of ['mini', 'tools', 'chatbox', 'gearbox']) {
+      const o = document.getElementById(id);
+      if (!o || o.offsetParent === null) continue;
+      const b = o.getBoundingClientRect();
+      if (b.left < 280 && b.width) top = Math.min(top, b.top);
+    }
+    let floor = 60;
+    for (const id of ['hud', 'topstack', 'props']) {
+      const o = document.getElementById(id);
+      if (!o || o.offsetParent === null) continue;
+      const b = o.getBoundingClientRect();
+      if (b.left < 280 && b.bottom < innerHeight / 2) floor = Math.max(floor, b.bottom);
+    }
+    el.style.bottom = Math.round(innerHeight - top + 8) + 'px';
+    el.style.maxHeight = Math.max(80, Math.round(top - 8 - floor - 8)) + 'px';
+  }
   if (sig === panelSig) return;
   panelSig = sig;
   const key = navyKey(H.sc());

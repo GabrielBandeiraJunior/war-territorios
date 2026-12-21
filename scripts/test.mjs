@@ -1,7 +1,9 @@
 // Testes automáticos do servidor/jogo: npm test
 import {Game, COST, MISS, AIR, RECRUIT, OCC, TECH, PACT, DAMG, CONT, EXT} from '../src/game.js';
 import {climate, tempAt} from '../public/climate.js';
-import {ECO} from '../src/econ.js';
+import {ECO, MINES, mineOk} from '../src/econ.js';
+import {seaLos} from '../src/navy.js';
+import {NAVY} from '../public/navydata.js';
 import {REC, recQuote} from '../public/ecoui.js';
 import {genWorld, HIST_END, wdx, TER, linkOk, seaPath, canalSector, alliedRoute} from '../public/world.js';
 // --quick: pula as simulações longas de bots (o resto roda igual); as longas usam sorteio com semente fixa (resultado repetível)
@@ -1049,6 +1051,97 @@ if (!QUICK)
     for (let i = 0; i < 240 * 8; i++) bg.step(0.25);
     const built = bg.regions.filter((r) => r.nat > 0 && (r.farm || r.mine || r.fab || r.uni)).length;
     t('só bots + economia: os bots constroem fazendas, minas, fábricas e universidades', built > 10);
+  }
+  {
+    // ---- pacote: navios, diplomacia, trocas, trilho, combate, minas ----
+    const gx = mk({bots: false, wl: 4, eco: true}),
+      RX = gx.regions,
+      NX = gx.nations,
+      L = gx.w.LAND;
+    t('navios: alcance reduzido (maior raio <= 20)', Math.max(...Object.values(NAVY).map((c) => c.R)) <= 20);
+    // linha de visão: Atlântico (costa do Brasil) x Pacífico (costa do Chile) cruza a América do Sul
+    const cell = (lon, lat) => [(lon + 180) * 2, (90 - lat) * 2];
+    const [bx, by] = cell(-38, -12),
+      [cx2, cy2] = cell(-74, -30);
+    t('navios: não atiram através de terra (Atlântico -> Pacífico)', !seaLos(L, bx, by, cx2, cy2));
+    const [ox, oy] = cell(-30, -12),
+      [ox2, oy2] = cell(-25, -15);
+    t('navios: atiram em mar aberto', seaLos(L, ox, oy, ox2, oy2));
+    // aliança 30 min e não agressão
+    const live = NX.filter((n) => n && n.alive && !n.neutral && n.secs.length > 2);
+    const [A, B, C] = live;
+    gx.ally(A.id, B.id);
+    t('aliança dura 30 min', Math.abs(gx.allyExp.get(gx.allyKey(A.id, B.id)) - gx.gt - 1800) < 1);
+    gx.truce(A.id, C.id, true);
+    t('não agressão: 30 min e impede ataque', Math.abs(gx.truces.get(gx.allyKey(A.id, C.id)) - gx.gt - 1800) < 1 && gx.peace(A.id, C.id) && gx.naps.has(gx.allyKey(A.id, C.id)));
+    t(
+      'não agressão: aparece na lista com a marca',
+      gx.truceList().some((e) => e[3] === 1),
+    );
+    // troca de setores: as tropas voltam para quem deu
+    const D = live[3],
+      E = live[4];
+    const sd = D.secs.find((r) => D.secs.length > 1),
+      d0 = D.secs.reduce((a, r) => a + r.armies, 0);
+    sd.armies = 80;
+    const tot0 = D.secs.reduce((a, r) => a + r.armies, 0);
+    gx.executeTrade({from: D.id, to: E.id, give: {g: 0, r: [sd.id], x: {}, t: []}, get: {g: 0, r: [], x: {}, t: []}});
+    const tot1 = D.secs.reduce((a, r) => a + r.armies, 0);
+    t('troca de setor: as tropas voltam para quem deu', sd.nat === E.id && sd.armies <= 1 && Math.abs(tot1 - (tot0 - 80) - 79) < 1, tot0 + ' ' + tot1 + ' ' + d0);
+    // troca de tropas por recursos, com destino escolhido
+    const src1 = E.secs[0],
+      dst1 = D.secs[0];
+    src1.armies = 101;
+    const a0 = dst1.armies;
+    E.iron = 0;
+    D.iron = 500;
+    gx.executeTrade({from: E.id, to: D.id, give: {g: 0, r: [], x: {}, t: [[src1.id, 60]]}, get: {g: 0, r: [], x: {iron: 50}, t: []}}, [dst1.id]);
+    t('troca de tropas: saem do setor escolhido e chegam no destino escolhido', src1.armies === 41 && dst1.armies === a0 + 60 && E.iron === 50);
+    t('troca de tropas: valor para os bots', gx.tradeValue({g: 0, r: [], x: {}, t: [[src1.id, 10]]}) === 30);
+    // trilho só até parte do caminho
+    let got = false;
+    for (const a of RX) {
+      if (got || !(a.nat > 0) || NX[a.nat].neutral) continue;
+      const p = a.adj.map((i) => RX[i]).find((b) => b.nat === a.nat && b.adj.some((j) => RX[j].nat === a.nat && j !== a.id && !a.adj.includes(j)));
+      if (!p) continue;
+      const c = RX[p.adj.find((j) => RX[j].nat === a.nat && j !== a.id && !a.adj.includes(j))];
+      for (const r of NX[a.nat].secs) r.rail = false;
+      a.rail = p.rail = true;
+      c.rail = false;
+      a.armies = 50;
+      const p0 = p.armies;
+      gx.marches = [];
+      gx.sendTroops(a, c, 0, 20);
+      t('trilho até onde existe: chega na hora ao fim do trilho e segue andando', p.armies >= p0 && gx.marches.some((m) => m.from === p.id && m.to === c.id && m.n === 20));
+      got = true;
+    }
+    t('trilho parcial: cenário de teste encontrado', got);
+    // combate: superioridade esmagadora quase não perde
+    const losses = [];
+    for (const a of RX) {
+      if (losses.length >= 8 || !(a.nat > 0) || NX[a.nat].neutral) continue;
+      const bi = a.adj.find((i) => RX[i].nat !== a.nat && RX[i].nat > 0 && !NX[RX[i].nat].neutral && !gx.peace(a.nat, RX[i].nat));
+      if (bi === undefined) continue;
+      const b = RX[bi];
+      b.fort = false;
+      a.armies = 201;
+      b.armies = 10;
+      gx.battles = [];
+      gx.sendTroops(a, b, 0, 200);
+      for (let k = 0; k < 400 && gx.battles.length; k++) gx.step(0.05);
+      if (b.nat === a.nat) losses.push(200 - b.armies);
+    }
+    t('combate: 200 contra 10 perde pouco (média < 15)', losses.length > 3 && losses.reduce((x, y) => x + y, 0) / losses.length < 15);
+    // minas separadas por recurso
+    t('minas: 4 tipos (ferro, carvão, petróleo, serraria)', Object.keys(MINES).join() === 'mfe,mca,poc,ser');
+    const N2 = NX[RX.find((r) => r.nat > 0 && !NX[r.nat].neutral).nat];
+    N2.gold = 1e5;
+    N2.wood = N2.iron = 1e4;
+    const ir = RX.find((r) => r.nat === N2.id && mineOk(r, 'mfe')) || null,
+      noIr = RX.find((r) => r.nat === N2.id && !mineOk(r, 'mfe'));
+    if (ir) t('mina de ferro só onde há ferro', gx.build(ir, 'mfe') === true && (!noIr || gx.build(noIr, 'mfe') === false));
+    const fo = RX.find((r) => r.nat === N2.id && r.ter !== 1);
+    t('serraria só em floresta', !fo || gx.build(fo, 'ser') === false);
   }
   const cs = canalSector(R);
   t('canal: setor do canal do Panamá existe', !!cs && /Panam/.test(g.nations[cs.nat].name));

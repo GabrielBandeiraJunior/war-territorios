@@ -5,9 +5,25 @@ import {W, wdx, seaPath, seaPos, waterRoute, waterComp} from '../public/world.js
 import {NAVY, NAVYC, navyKey} from '../public/navydata.js';
 
 const dist = (ax, ay, bx, by) => Math.hypot(wdx(ax, bx), by - ay);
+// linha de visão pela água: o tiro não atravessa terra (ex.: navio no Atlântico não atinge tropa no Pacífico). Ignora a terra colada no alvo (costa).
+function seaLos(LAND, ax, ay, bx, by) {
+  const H = LAND.length / W,
+    dx = wdx(ax, bx),
+    dy = by - ay,
+    L = Math.hypot(dx, dy),
+    n = Math.ceil(L / 0.5);
+  for (let i = 1; i < n; i++) {
+    if (L - (i * L) / n < 1.5) break;
+    const x = ((Math.floor(ax + (dx * i) / n) % W) + W) % W,
+      y = Math.floor(ay + (dy * i) / n);
+    if (y >= 0 && y < H && LAND[y * W + x]) return false;
+  }
+  return true;
+}
 const rn = (r) => r.name || 'setor ' + r.idx;
 const SP = new WeakMap(); // rota marítima de cada marcha (calculada uma vez)
 
+export {seaLos};
 export const navyMethods = {
   navyCfg() {
     return NAVY[navyKey(this.settings.sc)];
@@ -194,7 +210,7 @@ export const navyMethods = {
     for (const o of this.ships) {
       if (!foe(o.nat)) continue;
       const d = dist(s.x, s.y, o.x, o.y);
-      if (d <= cfg.R && d < bd) {
+      if (d <= cfg.R && d < bd && seaLos(this.w.LAND, s.x, s.y, o.x, o.y)) {
         bd = d;
         tgt = o;
       }
@@ -217,7 +233,7 @@ export const navyMethods = {
       const mp = this.marchPos(m);
       if (!mp) continue;
       const [mx, my] = mp;
-      if (dist(s.x, s.y, mx, my) <= cfg.R) hit.push([m, mx, my]);
+      if (dist(s.x, s.y, mx, my) <= cfg.R && seaLos(this.w.LAND, s.x, s.y, mx, my)) hit.push([m, mx, my]);
     }
     if (hit.length) {
       for (const [mb, mx, my] of hit) {

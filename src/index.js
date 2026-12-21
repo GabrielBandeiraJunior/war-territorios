@@ -767,22 +767,22 @@ export class Room extends DurableObject {
         if (this.phase === 'play' && n) g.declineProp(m.from | 0, p.nat);
         break;
       case 'dpd':
-        if (this.phase === 'play' && n && ['truce', 'aid', 'pact'].includes(m.k)) g.dipDecline(m.k, m.from | 0, p.nat);
+        if (this.phase === 'play' && n && ['truce', 'nap', 'aid', 'pact'].includes(m.k)) g.dipDecline(m.k, m.from | 0, p.nat);
         break;
       case 'trade':
         if (this.phase === 'play' && n && !g.over) g.proposeTrade(p.nat, m.to | 0, m.give, m.get);
         break;
       case 'tra':
-        if (this.phase === 'play' && n && !g.over) g.answerTrade(m.id | 0, p.nat, true);
+        if (this.phase === 'play' && n && !g.over) g.answerTrade(m.id | 0, p.nat, true, Array.isArray(m.dst) ? m.dst.slice(0, 400) : null);
         break;
       case 'dip':
-        if (this.phase === 'play' && n && !g.over && ['truce', 'aid', 'emb', 'pact'].includes(m.k)) {
+        if (this.phase === 'play' && n && !g.over && ['truce', 'nap', 'aid', 'emb', 'pact'].includes(m.k)) {
           const to = m.to | 0;
           if (to !== p.nat) g.dip(m.k, p.nat, to);
         }
         break;
       case 'dpa':
-        if (this.phase === 'play' && n && ['truce', 'aid', 'pact'].includes(m.k)) g.dipAccept(m.k, m.from | 0, p.nat);
+        if (this.phase === 'play' && n && ['truce', 'nap', 'aid', 'pact'].includes(m.k)) g.dipAccept(m.k, m.from | 0, p.nat);
         break;
       case 'trn':
         if (this.phase === 'play' && n) g.answerTrade(m.id | 0, p.nat, false);

@@ -194,7 +194,11 @@ const COST = {rail: 40, fort: 90, port: 70, silo: 120, aa: 100, radar: 80, air: 
   RECRUIT = {n: 10, gold: 3, opts: [10, 50, 100, 500, 1000, 2000]},
   SZ = 30,
   recN0 = (r) => Math.max(2, Math.round(RECRUIT.n * Math.min(1.5, Math.max(0.2, r.pf))));
-let recSel = 0;
+let recSel = 0,
+  bCat = 'inf'; // categoria de construção aberta na barra de baixo
+try {
+  bCat = localStorage.getItem('war_bcat') || 'inf';
+} catch {}
 try {
   recSel = +localStorage.getItem('war_recn') || 0;
   if (!RECRUIT.opts.includes(recSel)) recSel = 0;
@@ -1666,7 +1670,7 @@ function hiStep(now) {
             hiPaint(Math.floor(sx - m), Math.floor(sy - m), Math.ceil(sx + k + m), Math.ceil(sy + k + m));
           }
         mapDirty = true;
-        if (++n >= 6 || performance.now() - t0 > 8) break;
+        if (++n >= 60 || performance.now() - t0 > 8) break; // antes: 6 células por quadro (setor de centenas de células levava segundos)
       }
     }
   }
@@ -2148,6 +2152,12 @@ function draw(now) {
     lastFull = now;
   }
   drawMini(now);
+  // células que trocaram de dono: drena a fila a cada quadro (antes só dentro do renderMap, que roda a cada 90-300 ms com 10 ms de orçamento,
+  // e um setor grande conquistado ficava com um pedaço na cor antiga por segundos); ao esvaziar, força um renderMap para mostrar
+  if (!glOn && style === 'pixels' && pixDirty.size && fineC) {
+    pixUpdate();
+    if (!pixDirty.size) lastRender = 0;
+  }
   hiStep(now);
   const t = now;
   {
@@ -2161,7 +2171,8 @@ function draw(now) {
   }
   if (phase !== 'menu' && landPath) {
     const moving = snap && (snap.x !== cam.x || snap.y !== cam.y || snap.k !== cam.k);
-    if (!snap || (mapDirty && t - lastRender > GFX[gfx].rr) || (moving && t - camT > 140 && t - lastRender > GFX[gfx].rr * 0.7) || dirtyNat.size > 40) renderMap();
+    if (!snap || (mapDirty && t - lastRender > GFX[gfx].rr) || (moving && (style === 'pixels' || t - camT > 140) && t - lastRender > GFX[gfx].rr * 0.7) || dirtyNat.size > 40)
+      renderMap();
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const gr = ctx.createRadialGradient(cw / 2, ch / 2, 0, cw / 2, ch / 2, Math.max(cw, ch) * 0.7);
@@ -2854,7 +2865,10 @@ const BLD = [
   ['radar', '📻', 'Radar'],
   ['air', '🛫', 'Base aérea'],
   ['farm', '🌾', 'Fazenda'],
-  ['mine', '⛏', 'Mina'],
+  ['mfe', '⛏', 'Mina de ferro'],
+  ['mca', '⛏', 'Mina de carvão'],
+  ['poc', '🛢', 'Poço de petróleo'],
+  ['ser', '🪵', 'Serraria'],
 ];
 const pctS = (v) => {
   const p = Math.round((v - 1) * 100);
@@ -3351,7 +3365,7 @@ function drawWorld(now) {
     if (GOV.bicons && k >= 1.2) {
       ctx.save();
       ctx.lineCap = 'round'; // trilhos: linha entre setores vizinhos do mesmo dono que têm trilho (é isso que liga o envio instantâneo)
-      const rw = Math.max(3, Math.min(9, k * 0.5));
+      const rw = Math.max(1.5, Math.min(4, k * 0.22)); // discreto: fino e translúcido para não poluir o mapa
       ctx.beginPath(); // todos os trilhos num traço só (dois traços por trilho, um deles tracejado, pesavam com muitos trilhos)
       for (const r of regions) {
         if (!r.rail || !visible(r)) continue;
@@ -3368,12 +3382,12 @@ function drawWorld(now) {
         }
       }
       ctx.setLineDash([]);
-      ctx.strokeStyle = 'rgba(28,20,14,.9)';
+      ctx.strokeStyle = 'rgba(20,14,10,.32)';
       ctx.lineWidth = rw;
       ctx.stroke();
       ctx.setLineDash([rw * 0.5, rw * 0.9]);
-      ctx.strokeStyle = 'rgba(235,220,190,.95)';
-      ctx.lineWidth = rw * 0.55;
+      ctx.strokeStyle = 'rgba(225,210,180,.3)';
+      ctx.lineWidth = rw * 0.5;
       ctx.stroke();
       ctx.restore();
     }
@@ -4330,6 +4344,7 @@ const tkR = (nat, k) => {
 const fabK = () => (humanNat ? Math.min(3, nations[humanNat].secs.filter((s) => s.fab).length) : 0),
   recG = () => RECRUIT.gold * (1 - 0.15 * fabK()) * EVUI.recMul();
 const truces = new Map(),
+  naps = new Set(), // chaves de truces que são tratados de não agressão (30 min)
   embs = new Map(),
   rn = (r) => r.name || 'setor ' + r.idx,
   peaceC = (a, b) => allied(a, b) || (truces.get(akey(a, b)) || 0) > gt;
@@ -4460,7 +4475,7 @@ const build = (r, type) => {
   const L = selAll();
   if (L.length > 1) {
     // só os setores que podem receber a construção (sem revolta, sem ela já feita, porto só no litoral); os outros são ignorados
-    const ok = L.filter((x) => !x.rebel && !x[type] && !(type === 'port' && !x.coastal) && !(type === 'mine' && ecoOn() && !hasDeposit(x)));
+    const ok = L.filter((x) => !x.rebel && !x[type] && !(type === 'port' && !x.coastal) && !(MINE_RES[type] && ecoOn() && !mineOkC(x, type)));
     if (ok.length)
       sendMany(
         'build',
@@ -4468,11 +4483,15 @@ const build = (r, type) => {
         {b: type},
       );
     toast(ok.length ? 'Construindo em ' + ok.length + ' de ' + L.length + ' setores selecionados' : 'Nenhum dos setores selecionados pode receber isso');
-  } else if (type === 'mine' && ecoOn() && !hasDeposit(r)) {
+  } else if (MINE_RES[type] && ecoOn() && !mineOkC(r, type)) {
     toast(
-      'Sem depósito de ferro, carvão ou petróleo em ' +
-        rn(r) +
-        '. Mina/poço só funciona onde há depósito: veja o modo de mapa Recursos (cinza = ferro, marrom = carvão, azul = ambos, laranja = petróleo).',
+      type === 'ser'
+        ? 'Serraria só em setor de floresta (veja o modo de mapa Terreno).'
+        : 'Sem depósito de ' +
+            {iron: 'ferro', coal: 'carvão', oil: 'petróleo'}[MINE_RES[type]] +
+            ' em ' +
+            rn(r) +
+            '. Veja o modo de mapa Recursos (cinza = ferro, marrom = carvão, azul = ambos, laranja = petróleo).',
     );
   } else send({t: 'build', r: r.id, b: type});
 };
@@ -4480,6 +4499,10 @@ const hasDeposit = (r) => {
   const d = depOf(r);
   return d.iron + d.coal + d.oil > 0;
 };
+// cada extração só onde há o recurso (serraria: floresta)
+const MINE_RES = {mfe: 'iron', mca: 'coal', poc: 'oil', ser: 'wood'},
+  MINE_NM = {mfe: 'Mina de ferro', mca: 'Mina de carvão', poc: 'Poço de petróleo', ser: 'Serraria'},
+  mineOkC = (r, t) => (t === 'ser' ? r.ter === 1 : depOf(r)[MINE_RES[t]] > 0);
 // reconstrói os setores danificados da seleção (ou só o indicado, sem seleção múltipla)
 const reconAll = (r) => {
   const S = selAll();
@@ -4835,7 +4858,11 @@ function handle(m) {
       }
       marches = m.mk.map(([id, from, to, n, nat, left, k]) => ({id, from, to, n, nat, t: 0, dur: left, k}));
       truces.clear();
-      for (const [a, b, e] of m.tc || []) truces.set(akey(a, b), e);
+      naps.clear();
+      for (const [a, b, e, np] of m.tc || []) {
+        truces.set(akey(a, b), e);
+        if (np) naps.add(akey(a, b));
+      }
       embs.clear();
       for (const [a, b, e] of m.eb || []) embs.set(a + '>' + b, e);
       myGold = m.g;
@@ -4912,7 +4939,11 @@ function handle(m) {
           [, r.eres, r.eresMax, r.eciv, r.ecivMax, r.est, r.ebf, r.eq, r.ewait, r.eoc, r.eagit] = e;
           r.eocAt = gt;
           r.farm = !!(r.ebf & 1);
-          r.mine = !!(r.ebf & 2);
+          r.mfe = !!(r.ebf & 2);
+          r.mca = !!(r.ebf & 8);
+          r.poc = !!(r.ebf & 16);
+          r.ser = !!(r.ebf & 32);
+          r.mine = !!(r.ebf & 58);
         }
       }
       break;
@@ -5038,9 +5069,13 @@ function handle(m) {
       if (m.v) {
         dropProp('truce' + m.a);
         dropProp('truce' + m.b);
+        dropProp('nap' + m.a);
+        dropProp('nap' + m.b);
       }
       if (m.v) truces.set(akey(m.a, m.b), m.e);
       else truces.delete(akey(m.a, m.b));
+      if (m.v && m.nap) naps.add(akey(m.a, m.b));
+      else naps.delete(akey(m.a, m.b));
       updRank();
       break;
     }
@@ -5059,7 +5094,13 @@ function handle(m) {
       addProp(
         m.k + m.from,
         m.from,
-        m.k === 'aid' ? `${f.name} pede ajuda militar` : m.k === 'pact' ? `${f.name} enviou um presente (+10% de ouro, 6 min)` : `${f.name} propõe cessar-fogo de 2 min`,
+        m.k === 'aid'
+          ? `${f.name} pede ajuda militar`
+          : m.k === 'pact'
+            ? `${f.name} enviou um presente (+10% de ouro, 6 min)`
+            : m.k === 'nap'
+              ? `${f.name} propõe um tratado de não agressão (30 min)`
+              : `${f.name} propõe cessar-fogo de 2 min`,
         30,
         [
           ['Aceitar', () => send({t: 'dpa', k: m.k, from: m.from})],
@@ -5710,7 +5751,7 @@ function updSector() {
         })()
       : ''
   }
-  <div class="muted" style="font-size:12px">${r.rail ? iconImg('rail', 14) + ' Trilho ' : ''}${r.fort ? iconImg('fort', 14) + ' Fortaleza ' : ''}${r.port ? iconImg('port', 14) + ' Porto ' : ''}${r.silo ? iconImg('silo', 14) + ' Silo ' : ''}${r.aa ? iconImg('aa', 14) + ' Antiaéreo ' : ''}${r.radar ? iconImg('radar', 14) + ' Radar ' : ''}${r.air ? iconImg('air', 14) + ' Aeroporto ' : ''}${r.fab ? iconImg('fab', 14) + ' Fábrica estatal ' : ''}${r.uni ? iconImg('uni', 14) + ' Universidade ' : ''}${r.farm ? iconImg('farm', 14) + ' Fazenda ' : ''}${r.mine ? iconImg('mine', 14) + ' Mina' : ''}${!r.farm && !r.mine && !r.rail && !r.fort && !r.port && !r.silo && !r.aa && !r.radar && !r.air && !r.fab && !r.uni ? 'Sem construções' : ''}</div>
+  <div class="muted" style="font-size:12px">${r.rail ? iconImg('rail', 14) + ' Trilho ' : ''}${r.fort ? iconImg('fort', 14) + ' Fortaleza ' : ''}${r.port ? iconImg('port', 14) + ' Porto ' : ''}${r.silo ? iconImg('silo', 14) + ' Silo ' : ''}${r.aa ? iconImg('aa', 14) + ' Antiaéreo ' : ''}${r.radar ? iconImg('radar', 14) + ' Radar ' : ''}${r.air ? iconImg('air', 14) + ' Aeroporto ' : ''}${r.fab ? iconImg('fab', 14) + ' Fábrica estatal ' : ''}${r.uni ? iconImg('uni', 14) + ' Universidade ' : ''}${r.farm ? iconImg('farm', 14) + ' Fazenda ' : ''}${['mfe', 'mca', 'poc', 'ser'].map((k) => (r[k] ? iconImg(k, 14) + ' ' + MINE_NM[k] + ' ' : '')).join('')}${!r.farm && !r.mine && !r.rail && !r.fort && !r.port && !r.silo && !r.aa && !r.radar && !r.air && !r.fab && !r.uni ? 'Sem construções' : ''}</div>
   <div class="muted" style="font-size:12px">${terTxt(r)}</div>
   ${EVUI.sectorLine(r)}
   ${r.cerco ? `<div style="font-size:12px;color:#ffb03a">⛓ <b>Cercado</b>: sem litoral, sem aeroporto e rodeado por inimigos — rende metade e as tropas se esgotam aos poucos.</div>` : ''}
@@ -5755,15 +5796,77 @@ function updSector() {
           ? `<div class="row"><button class="alt" data-recall title="Reconstrói de uma vez todos os setores danificados da seleção (cada um custa ouro)">🛠 Reconstruir ${dm.length} danificados</button></div>`
           : '';
       })()}` +
-      `<div class="row">` +
-      `<button data-b="rail" ${has('rail') || g < COST.rail ? 'disabled' : ''} title="Trilho ${COST.rail}: +50% de tropas e envio instantâneo entre setores ligados">${iconImg('rail', 15)}<span class="n"> Trilho</span> ${COST.rail}</button>` +
-      `<button data-b="fort" ${has('fort') || g < COST.fort ? 'disabled' : ''} title="Fortaleza ${COST.fort}: defesa +1 e mais tropas">${iconImg('fort', 15)}<span class="n"> Fortaleza</span> ${COST.fort}</button>` +
-      `<button data-b="port" ${noPort || g < COST.port ? 'disabled' : ''} title="Porto ${COST.port}: ouro e alcance marítimo">${iconImg('port', 15)}<span class="n"> Porto</span> ${COST.port}</button></div>
-    <div class="row"><button data-b="silo" ${has('silo') || g < COST.silo ? 'disabled' : ''} title="Silo ${COST.silo}. Lança mísseis que destroem construções (alcance ${tkR(humanNat, 'm')})">${iconImg('silo', 15)}<span class="n"> Silo</span> ${COST.silo}</button>${myTk.a > 0 || rb.aa ? `<button data-b="aa" ${has('aa') || g < COST.aa ? 'disabled' : ''} title="Antiaéreo ${COST.aa}. Abate mísseis contra setores seus e aliados num raio de ${tkR(humanNat, 'a')}">${iconImg('aa', 15)}<span class="n"> Antiaéreo</span> ${COST.aa}</button>` : ''}${myTk.r > 0 || rb.radar ? `<button data-b="radar" ${has('radar') || g < COST.radar ? 'disabled' : ''} title="Radar ${COST.radar}. Revela setores inimigos num raio de ${tkR(humanNat, 'r')} (útil com névoa de guerra)">${iconImg('radar', 15)}<span class="n"> Radar</span> ${COST.radar}</button>` : ''}<button data-b="air" ${has('air') || g < COST.air ? 'disabled' : ''} title="Aeroporto ${COST.air}. Lança bombardeiros e aviões espiões (alcance ${AIR.R})">${iconImg('air', 15)}<span class="n"> Aeroporto</span> ${COST.air}</button></div>
-    ${ecoOn() ? `<div class="row"><button data-b="farm" ${has('farm') || g < 60 ? 'disabled' : ''} title="Fazenda 60 de ouro + 6 madeira: produz bastante alimento">🌾<span class="n"> Fazenda</span> 60</button><button data-b="mine" ${has('mine') || g < 90 ? 'disabled' : ''} title="Mina/poço 90 de ouro + 8 madeira: produz ferro, carvão e petróleo conforme os depósitos do setor">⛏<span class="n"> Mina/poço</span> 90</button></div>` : ''}
-    <div class="row"><button data-b="fab" ${has('fab') || g < COST.fab ? 'disabled' : ''} title="Fábrica estatal ${COST.fab}: -15% no custo de recrutar e -12% nos mísseis/aviões (até 3 fábricas). Alvo prioritário de bombas!">${iconImg('fab', 15)}<span class="n"> Fábrica</span> ${COST.fab}</button><button data-b="uni" ${has('uni') || g < COST.uni ? 'disabled' : ''} title="Universidade ${COST.uni}: gera pontos de pesquisa para a árvore de tecnologia (🎓 no canto)">${iconImg('uni', 15)}<span class="n"> Universidade</span> ${COST.uni}</button></div>
-    ${shipBtn(rb, g)}
-    <div style="font-size:11px;color:#7c93ad;margin-top:6px">Trilho: +50% tropas e envio instantâneo entre setores ligados. Fortaleza: defesa +1 e mais tropas. Porto: ouro e alcance marítimo.</div>`;
+      (() => {
+        const B = (k, tip, dis, c, lbl, ic = iconImg(k, 15)) => `<button data-b="${k}" ${dis ? 'disabled' : ''} title="${tip}">${ic}<span class="n"> ${lbl}</span> ${c}</button>`;
+        const dep = (k, c, x, d) => B(k, `${MINE_NM[k]} ${c} de ouro + ${x}: ${d}`, has(k) || g < c, c, MINE_NM[k]);
+        // categorias da barra de baixo: clicar numa mostra só as construções dela
+        const CATS = [
+          [
+            'inf',
+            '🏗',
+            'Infraestrutura',
+            [
+              B('rail', `Trilho ${COST.rail}: +50% de tropas e envio instantâneo entre setores ligados`, has('rail') || g < COST.rail, COST.rail, 'Trilho'),
+              B('port', `Porto ${COST.port}: ouro e alcance marítimo`, noPort || g < COST.port, COST.port, 'Porto'),
+              B(
+                'fab',
+                `Fábrica estatal ${COST.fab}: -15% no custo de recrutar e -12% nos mísseis/aviões (até 3 fábricas). Alvo prioritário de bombas!`,
+                has('fab') || g < COST.fab,
+                COST.fab,
+                'Fábrica',
+              ),
+              B('uni', `Universidade ${COST.uni}: gera pontos de pesquisa para a árvore de tecnologia (🎓 no canto)`, has('uni') || g < COST.uni, COST.uni, 'Universidade'),
+            ],
+          ],
+          [
+            'def',
+            '🛡',
+            'Defesa',
+            [
+              B('fort', `Fortaleza ${COST.fort}: defesa +1 e mais tropas`, has('fort') || g < COST.fort, COST.fort, 'Fortaleza'),
+              myTk.a > 0 || rb.aa
+                ? B('aa', `Antiaéreo ${COST.aa}. Abate mísseis contra setores seus e aliados num raio de ${tkR(humanNat, 'a')}`, has('aa') || g < COST.aa, COST.aa, 'Antiaéreo')
+                : '',
+              myTk.r > 0 || rb.radar
+                ? B(
+                    'radar',
+                    `Radar ${COST.radar}. Revela setores inimigos num raio de ${tkR(humanNat, 'r')} (útil com névoa de guerra)`,
+                    has('radar') || g < COST.radar,
+                    COST.radar,
+                    'Radar',
+                  )
+                : '',
+            ],
+          ],
+          [
+            'atk',
+            '⚔',
+            'Ataque',
+            [
+              B('silo', `Silo ${COST.silo}. Lança mísseis que destroem construções (alcance ${tkR(humanNat, 'm')})`, has('silo') || g < COST.silo, COST.silo, 'Silo'),
+              B('air', `Aeroporto ${COST.air}. Lança bombardeiros e aviões espiões (alcance ${AIR.R})`, has('air') || g < COST.air, COST.air, 'Aeroporto'),
+              shipBtn(rb, g),
+            ],
+          ],
+        ];
+        if (ecoOn())
+          CATS.push([
+            'rec',
+            '⛏',
+            'Recursos',
+            [
+              B('farm', 'Fazenda 60 de ouro + 6 madeira: produz bastante alimento', has('farm') || g < 60, 60, 'Fazenda', '🌾'),
+              dep('mfe', 90, '8 madeira', 'extrai ferro (precisa de depósito de ferro)'),
+              dep('mca', 90, '8 madeira', 'extrai carvão (precisa de depósito de carvão)'),
+              dep('poc', 100, '6 ferro', 'extrai petróleo (precisa de depósito de petróleo)'),
+              dep('ser', 70, '3 ferro', 'corta madeira (só em setor de floresta)'),
+            ],
+          ]);
+        if (!CATS.some((c) => c[0] === bCat)) bCat = 'inf';
+        const cur = CATS.find((c) => c[0] === bCat);
+        return `<div class="row bcats">${CATS.map(([k, ic, nm]) => `<button class="alt${k === bCat ? ' on' : ''}" data-cat="${k}" title="${nm}">${ic}<span class="n"> ${nm}</span></button>`).join('')}</div><div class="row">${cur[3].join('')}</div>`;
+      })() +
+      `<div style="font-size:11px;color:#7c93ad;margin-top:6px">Trilho: +50% tropas e envio instantâneo entre setores ligados. Fortaleza: defesa +1 e mais tropas. Porto: ouro e alcance marítimo.</div>`;
   }
   // só refaz o DOM quando algo mudou: recriar os botões a cada 0,25 s fazia o toque/clique se perder (no celular era preciso tocar várias vezes)
   const bbHtml = bh
@@ -5772,7 +5875,7 @@ function updSector() {
         : bh
       : '<span class="hint">Selecione um setor seu para construir ou recrutar</span>',
     sigS = r.id + '|' + h,
-    sigB = rb.id + '|' + bbHtml + '|' + BAN.size + '|' + curSc,
+    sigB = rb.id + '|' + bbHtml + '|' + BAN.size + '|' + curSc + '|' + bCat,
     bb = $('#bbuild');
   if (el._h !== sigS) {
     el._h = sigS;
@@ -5799,6 +5902,17 @@ function updSector() {
     }
     bb.querySelectorAll('[data-b],[data-rc]').forEach((b) => (b.dataset.t0 = b.title || ''));
     bb.querySelectorAll('[data-b]').forEach((b) => (b.onclick = () => build(rb, b.dataset.b)));
+    bb.querySelectorAll('[data-cat]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          bCat = b.dataset.cat;
+          try {
+            localStorage.setItem('war_bcat', bCat);
+          } catch {}
+          bb._h = null;
+          updSector();
+        }),
+    );
     bb.querySelectorAll('[data-rc]').forEach((b) => (b.onclick = () => recruit(rb)));
     bb.querySelectorAll('[data-recall]').forEach((b) => (b.onclick = () => reconAll(rb)));
     bb.querySelectorAll('[data-ship]').forEach(
@@ -5820,7 +5934,7 @@ function updSector() {
                     .join(', ') +
                   '. Faltam: ' +
                   lack.map(([k, v]) => `${v - have[k]} de ${nm[k]}`).join(', ') +
-                  '. Petróleo vem de minas/poços em setores laranja (modo de mapa Recursos).',
+                  '. Petróleo vem de poços de petróleo em setores laranja (modo de mapa Recursos).',
               );
           }
           send({t: 'shipb', r: rb.id});
@@ -5840,10 +5954,10 @@ function updSector() {
   if (mineB) {
     const gg = Math.floor(myGold);
     bb.querySelectorAll('[data-b],[data-rc]').forEach((b) => {
-      const c = b.dataset.b ? COST[b.dataset.b] : recCost(rb),
+      const c = b.dataset.b ? COST[b.dataset.b] || {farm: 60, mfe: 90, mca: 90, poc: 100, ser: 70}[b.dataset.b] || 0 : recCost(rb),
         poor = b.disabled && gg < c;
       b.classList.toggle('poor', poor);
-      const noDep = ecoOn() && b.dataset.b === 'mine' && !hasDeposit(rb);
+      const noDep = ecoOn() && MINE_RES[b.dataset.b] && !mineOkC(rb, b.dataset.b);
       b.style.opacity = noDep ? 0.45 : '';
       if (poor) {
         b.style.setProperty('--p', Math.max(0, Math.min(100, (gg / c) * 100)) + '%');
@@ -5852,7 +5966,7 @@ function updSector() {
         b.style.removeProperty('--p');
         b.title = b.dataset.t0 || '';
       }
-      if (noDep) b.title = 'Sem depósito de ferro, carvão ou petróleo neste setor (veja o modo de mapa Recursos)';
+      if (noDep) b.title = b.dataset.b === 'ser' ? 'Serraria só em setor de floresta' : 'Sem depósito deste recurso no setor (veja o modo de mapa Recursos)';
     });
   }
   bbTipRefresh();
@@ -6006,7 +6120,7 @@ function updRank() {
           humanNat && n.id !== humanNat
             ? al
               ? `<button class="alt" disabled title="Aliança não pode ser rompida">${(hh ? '★ ' : '') + mm + ':' + ss}</button>`
-              : `<button class="alt" data-a="${n.id}" title="Propor aliança a ${n.name}: aliados não se atacam e podem pedir ajuda militar. Dura 10 minutos e não pode ser rompida. Bots podem recusar; jogadores recebem a proposta e decidem.">Aliar</button>`
+              : `<button class="alt" data-a="${n.id}" title="Propor aliança a ${n.name}: aliados não se atacam e podem pedir ajuda militar. Dura 30 minutos e não pode ser rompida. Bots podem recusar; jogadores recebem a proposta e decidem.">Aliar</button>`
             : '';
         return `<div class="rk ${n.id === humanNat ? 'me' : ''}" data-n="${n.id}">${flagImg(n.id)}<span>${n.name}${n.pl ? ` 👤${n.pl}` : ''}${al ? ' 🤝' : humanNat && n.id !== humanNat && peaceC(n.id, humanNat) ? ' 🕊' : ''}</span><b>${((n.cells / totalLand) * 100).toFixed(1)}%</b>${btn}</div>`;
       })
@@ -6155,13 +6269,15 @@ function showNatMenu(nid, x, y) {
       ? '<div class="ci">Sua nação</div>'
       : !humanNat
         ? '<div class="ci">Entre numa nação para negociar</div>'
-        : `<button data-o="ally" ${al ? 'disabled' : ''}>${al ? (isHist(allyExp.get(akey(nid, humanNat))) ? 'Aliados históricos ★ · acabam em ' : 'Aliados · restam ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')) : '🤝 Propor aliança (10 min)'}</button><button data-o="trade" ${embOn(nid) ? 'disabled' : ''}>⇄ Propor troca…${embOn(nid) ? ' (embargo)' : ''}</button><button data-o="pact" ${embOn(nid) || (pacts.get(akey(nid, humanNat)) || 0) > gt || !peaceC(nid, humanNat) ? 'disabled' : ''} title="Presente: +10% de ouro para os dois por 6 min, na hora (sem precisar aceitar). Só com aliados ou cessar-fogo. Até 3 ao mesmo tempo.">${(pacts.get(akey(nid, humanNat)) || 0) > gt ? '🎁 Presente ativo' : '🎁 Presente (+10% ouro)'}</button>` +
+        : `<button data-o="ally" ${al ? 'disabled' : ''}>${al ? (isHist(allyExp.get(akey(nid, humanNat))) ? 'Aliados históricos ★ · acabam em ' : 'Aliados · restam ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')) : '🤝 Propor aliança (30 min)'}</button><button data-o="trade" ${embOn(nid) ? 'disabled' : ''}>⇄ Propor troca…${embOn(nid) ? ' (embargo)' : ''}</button><button data-o="pact" ${embOn(nid) || (pacts.get(akey(nid, humanNat)) || 0) > gt || !peaceC(nid, humanNat) ? 'disabled' : ''} title="Presente: +10% de ouro para os dois por 6 min, na hora (sem precisar aceitar). Só com aliados ou cessar-fogo. Até 3 ao mesmo tempo.">${(pacts.get(akey(nid, humanNat)) || 0) > gt ? '🎁 Presente ativo' : '🎁 Presente (+10% ouro)'}</button>` +
           (al
             ? '<button data-o="aid">🛡 Pedir ajuda militar</button>'
             : (() => {
                 const tl = Math.ceil((truces.get(akey(nid, humanNat)) || 0) - gt),
                   eo = (embs.get(humanNat + '>' + nid) || 0) > gt;
-                return `<button data-o="truce" ${tl > 0 ? 'disabled' : ''}>${tl > 0 ? '🕊 Cessar-fogo · restam ' + Math.floor(tl / 60) + ':' + String(tl % 60).padStart(2, '0') : '🕊 Propor cessar-fogo (2 min)'}</button><button data-o="emb" ${eo || myGold < 80 ? 'disabled' : ''}>${eo ? '⛔ Embargo ativo' : '⛔ Impor embargo (80 ouro)'}</button>`;
+                const np = naps.has(akey(nid, humanNat)),
+                  ts = Math.floor(tl / 60) + ':' + String(tl % 60).padStart(2, '0');
+                return `<button data-o="truce" ${tl > 0 ? 'disabled' : ''}>${tl > 0 ? (np ? '📜 Não agressão · restam ' : '🕊 Cessar-fogo · restam ') + ts : '🕊 Propor cessar-fogo (2 min)'}</button>${tl > 0 ? '' : '<button data-o="nap" title="Tratado de não agressão: nenhum dos dois pode atacar o outro por 30 min. Não dá passagem de tropas nem visão (isso é da aliança).">📜 Propor não agressão (30 min)</button>'}<button data-o="emb" ${eo || myGold < 80 ? 'disabled' : ''}>${eo ? '⛔ Embargo ativo' : '⛔ Impor embargo (80 ouro)'}</button>`;
               })()));
   cmenu.style.display = 'block';
   const w = cmenu.offsetWidth,
@@ -6172,7 +6288,7 @@ function showNatMenu(nid, x, y) {
     send({t: 'prop', to: nid});
     hideMenu();
   });
-  for (const k of ['aid', 'truce', 'emb', 'pact'])
+  for (const k of ['aid', 'truce', 'nap', 'emb', 'pact'])
     cmenu.querySelector('[data-o=' + k + ']')?.addEventListener('click', () => {
       send({t: 'dip', k, to: nid});
       hideMenu();
@@ -6305,13 +6421,17 @@ function openTrade(other, incoming, keep) {
   const me2 = nations[humanNat],
     ot = nations[other];
   if (!ot || !ot.alive) return;
-  const regList = (n, pre, sel) =>
+  const regList = (n, pre, sel, troops) =>
     n.secs
       .slice()
       .sort((a, b) => a.idx - b.idx)
       .map(
         (r) =>
-          `<label><input type="checkbox" data-${pre}="${r.id}" ${sel.includes(r.id) ? 'checked' : ''}> ${rn(r)}${r.cap ? ' ★' : ''} · ${r.armies < 0 ? '?' : Math.floor(r.armies)} tropas${r.fort ? ' 🛡' : ''}${r.port ? ' ⚓' : ''}${r.rail ? ' 🚆' : ''}</label>`,
+          `<label><input type="checkbox" data-${pre}="${r.id}" ${sel.includes(r.id) ? 'checked' : ''}> ${rn(r)}${r.cap ? ' ★' : ''} · ${r.armies < 0 ? '?' : Math.floor(r.armies)} tropas${r.fort ? ' 🛡' : ''}${r.port ? ' ⚓' : ''}${r.rail ? ' 🚆' : ''}${
+            troops
+              ? ` <input class="tx" type="number" min="0" max="${Math.max(0, Math.floor(r.armies - 1))}" data-tt="${r.id}" value="${troops[r.id] || ''}" placeholder="🪖 dar" title="Tropas que saem deste setor para ${ot.name} (fica pelo menos 1)" style="width:74px;margin-left:4px">`
+              : ''
+          }</label>`,
       )
       .join('');
   const inc = incoming || null; // proposta recebida: lados invertidos (o que ele dá é o que eu recebo)
@@ -6323,17 +6443,27 @@ function openTrade(other, incoming, keep) {
             `<label style="font-size:12px">${nm}${own && ECOS ? ` <small class="muted">(tem ${ECOS.f[i]})</small>` : ''}<input class="tx" data-x${pre}="${k}" type="number" min="0" value="${(vals && vals[k]) || 0}" ${inc ? 'disabled' : ''} style="width:100%"></label>`,
         ).join('')}</div>`
       : '';
+  const tKeep = keep && keep.t ? keep.t : {},
+    incT = inc && inc.give.t && inc.give.t.length ? inc.give.t.reduce((a, e) => a + e[1], 0) : 0;
   const mineSel = inc ? inc.get.r : keep ? keep.g : [],
     theirSel = inc ? inc.give.r : keep ? keep.r : [];
   tdlg.innerHTML = `<div class="card tcard"><h2>${inc ? 'Proposta de ' + ot.name : 'Troca com ' + ot.name}</h2>
-  <div class="tcols"><div><h4>VOCÊ DÁ</h4><label>Ouro (você tem ${Math.floor(myGold)})<input id="tgg" class="tx" type="number" min="0" value="${inc ? inc.get.g : keep ? keep.gg : 0}" ${inc ? 'disabled' : ''}></label>${resRow('g', inc ? inc.get.x : keep && keep.xg, true)}${inc ? '' : '<input class="tx ts" data-ts="g" placeholder="Buscar setor…">'}<div class="tl">${regList(me2, 'g', mineSel)}</div></div>
-  <div><h4>VOCÊ RECEBE</h4><label>Ouro${inc ? '' : ''}<input id="tgr" class="tx" type="number" min="0" value="${inc ? inc.give.g : keep ? keep.gr : 0}" ${inc ? 'disabled' : ''}></label>${resRow('r', inc ? inc.give.x : keep && keep.xr, false)}${inc ? '' : '<input class="tx ts" data-ts="r" placeholder="Buscar setor…">'}<div class="tl">${regList(ot, 'r', theirSel)}</div></div></div>
+  <div class="tcols"><div><h4>VOCÊ DÁ</h4><label>Ouro (você tem ${Math.floor(myGold)})<input id="tgg" class="tx" type="number" min="0" value="${inc ? inc.get.g : keep ? keep.gg : 0}" ${inc ? 'disabled' : ''}></label>${resRow('g', inc ? inc.get.x : keep && keep.xg, true)}${inc ? '' : '<input class="tx ts" data-ts="g" placeholder="Buscar setor…">'}<div class="tl">${regList(me2, 'g', mineSel, inc ? null : tKeep)}</div>${inc ? '' : '<small class="muted">🪖 Tropas: digite quantas saem de cada setor seu; quem recebe escolhe para quais setores dele elas vão.</small>'}</div>
+  <div><h4>VOCÊ RECEBE</h4><label>Ouro${inc ? '' : ''}<input id="tgr" class="tx" type="number" min="0" value="${inc ? inc.give.g : keep ? keep.gr : 0}" ${inc ? 'disabled' : ''}></label>${resRow('r', inc ? inc.give.x : keep && keep.xr, false)}${inc ? '' : '<input class="tx ts" data-ts="r" placeholder="Buscar setor…">'}<div class="tl">${regList(ot, 'r', theirSel)}</div>${
+    incT
+      ? `<h4 style="margin-top:8px">🪖 ${incT} TROPAS · PARA ONDE VÃO?</h4><small class="muted">Marque setores seus (divididas por igual). Sem marcar, vão para a sua fronteira.</small><div class="tl">${me2.secs
+          .slice()
+          .sort((a, b) => a.idx - b.idx)
+          .map((r) => `<label><input type="checkbox" data-dst="${r.id}"> ${rn(r)}${r.cap ? ' ★' : ''} · ${Math.floor(r.armies)} tropas</label>`)
+          .join('')}</div>`
+      : ''
+  }</div></div>
   <div class="tbtn" style="display:flex;gap:8px;justify-content:flex-end">${inc ? '' : '<button id="tmap" class="alt" title="Fechar esta janela e clicar nos setores direto no mapa">📍 Escolher no mapa</button>'}${inc ? '<button id="tok">Aceitar</button><button id="tno" class="alt">Recusar</button>' : '<button id="tok">Enviar proposta</button><button id="tno" class="alt">Cancelar</button>'}</div></div>`;
   tdlg.style.display = 'flex';
   if (inc) {
-    tdlg.querySelectorAll('input[type=checkbox]').forEach((i) => (i.disabled = true));
+    tdlg.querySelectorAll('input[type=checkbox]:not([data-dst])').forEach((i) => (i.disabled = true));
     $('#tok').onclick = () => {
-      send({t: 'tra', id: inc.id});
+      send({t: 'tra', id: inc.id, dst: [...tdlg.querySelectorAll('[data-dst]:checked')].map((i) => +i.dataset.dst)});
       dropProp('tr' + inc.id);
       tdlg.style.display = 'none';
     };
@@ -6358,6 +6488,14 @@ function openTrade(other, incoming, keep) {
     });
     return x;
   };
+  const troopsOf = () => {
+    const t = [];
+    tdlg.querySelectorAll('[data-tt]').forEach((i) => {
+      const v = Math.max(0, Math.floor(+i.value || 0));
+      if (v) t.push([+i.dataset.tt, v]);
+    });
+    return t;
+  };
   $('#tmap').onclick = () => {
     const pick = (k) => [...tdlg.querySelectorAll('[data-' + k + ']:checked')].map((i) => +i.dataset[k]);
     tradePick = {
@@ -6368,13 +6506,14 @@ function openTrade(other, incoming, keep) {
       gr: Math.max(0, Math.floor(+$('#tgr').value || 0)),
       xg: resOf('g'),
       xr: resOf('r'),
+      t: Object.fromEntries(troopsOf()),
     };
     tdlg.style.display = 'none';
     tradeBar();
   };
   $('#tok').onclick = () => {
     const pick = (k) => [...tdlg.querySelectorAll('[data-' + k + ']:checked')].map((i) => +i.dataset[k]);
-    const give = {g: Math.max(0, Math.floor(+$('#tgg').value || 0)), r: pick('g'), x: resOf('g')},
+    const give = {g: Math.max(0, Math.floor(+$('#tgg').value || 0)), r: pick('g'), x: resOf('g'), t: troopsOf()},
       get = {g: Math.max(0, Math.floor(+$('#tgr').value || 0)), r: pick('r'), x: resOf('r')};
     send({t: 'trade', to: other, give, get});
     tdlg.style.display = 'none';
@@ -6401,7 +6540,7 @@ function tradeBar() {
     const t = tradePick;
     tradePick = null;
     tradeBar();
-    openTrade(t.other, null, {g: [...t.give], r: [...t.get], gg: t.gg, gr: t.gr, xg: t.xg, xr: t.xr});
+    openTrade(t.other, null, {g: [...t.give], r: [...t.get], gg: t.gg, gr: t.gr, xg: t.xg, xr: t.xr, t: t.t});
   };
   $('#tpno').onclick = () => {
     tradePick = null;
@@ -8159,6 +8298,7 @@ export {
   toast,
   totalLand,
   truces,
+  naps,
   tutEnd,
   tutShow,
   tutStart,
