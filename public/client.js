@@ -5864,7 +5864,7 @@ function updRank() {
           humanNat && n.id !== humanNat
             ? al
               ? `<button class="alt" disabled title="Aliança não pode ser rompida">${(hh ? '★ ' : '') + mm + ':' + ss}</button>`
-              : `<button class="alt" data-a="${n.id}">Aliar</button>`
+              : `<button class="alt" data-a="${n.id}" title="Propor aliança a ${n.name}: aliados não se atacam e podem pedir ajuda militar. Dura 10 minutos e não pode ser rompida. Bots podem recusar; jogadores recebem a proposta e decidem.">Aliar</button>`
             : '';
         return `<div class="rk ${n.id === humanNat ? 'me' : ''}" data-n="${n.id}">${flagImg(n.id)}<span>${n.name}${n.pl ? ` 👤${n.pl}` : ''}${al ? ' 🤝' : humanNat && n.id !== humanNat && peaceC(n.id, humanNat) ? ' 🕊' : ''}</span><b>${((n.cells / totalLand) * 100).toFixed(1)}%</b>${btn}</div>`;
       })
