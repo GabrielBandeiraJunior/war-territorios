@@ -125,5 +125,40 @@ const pick = (g, far) => {
     t('as tropas aéreas chegaram', g.marches.length === 0 && b.armies > b0);
   }
 }
+// avisos de diplomacia: quem propõe sempre é avisado (enviado, aceito, recusado, expirou)
+{
+  const out = [];
+  const g = new Game(3, {bots: false, goal: 60, sc: ''}, {emit: (to, m) => m.t === 'lg' && m.d && out.push([to, m.x]), elim() {}});
+  g.start();
+  const [A, B] = g.nations.filter((n) => n && !n.neutral && n.alive).slice(0, 2);
+  A.human = B.human = true;
+  g.truces.clear();
+  g.nations.forEach((n) => n && n.allies.clear());
+  const last = () => (out.length ? out[out.length - 1][1] : '');
+  g.propose(A.id, B.id);
+  t('proposta de aliança: quem propôs vê "enviada"', /enviada/.test(last()), last());
+  g.declineProp(A.id, B.id);
+  t('recusa humana: quem propôs é avisado', /recusou a aliança/.test(last()), last());
+  g.propose(A.id, B.id);
+  g.accept(A.id, B.id);
+  t(
+    'aceite: aviso de aliança formada',
+    out.some(([, x]) => /Aliança formada/.test(x)),
+  );
+  g.propose(A.id, B.id);
+  t('já aliados: avisa em vez de ficar mudo', /já são aliados/.test(last()), last());
+  g.nations.forEach((n) => n && n.allies.clear());
+  g.truces.clear();
+  g.dip('truce', A.id, B.id);
+  t('cessar-fogo: "enviado"', /enviado/.test(last()), last());
+  g.dipDecline('truce', A.id, B.id);
+  t('cessar-fogo recusado: aviso', /recusou o cessar-fogo/.test(last()), last());
+  g.dip('truce', A.id, B.id);
+  g.gt += 40;
+  g.pendExpire();
+  t('sem resposta em 30 s: expirou', /expirou/.test(last()), last());
+  g.dip('aid', A.id, B.id);
+  t('ajuda a quem não é aliado: aviso', /só dá para pedir ajuda|Só dá para pedir/i.test(last()), last());
+}
 console.log(bad ? '✘ ' + bad + ' falha(s)' : '✔ movimento ok');
 process.exit(bad ? 1 : 0);

@@ -43,6 +43,8 @@ const SB_ACT = new Set([
   'recruit',
   'prop',
   'acc',
+  'pdn',
+  'dpd',
   'trade',
   'tra',
   'dip',
@@ -743,6 +745,12 @@ export class Room extends DurableObject {
         break;
       case 'acc':
         if (this.phase === 'play' && n) g.accept(m.from | 0, p.nat);
+        break;
+      case 'pdn':
+        if (this.phase === 'play' && n) g.declineProp(m.from | 0, p.nat);
+        break;
+      case 'dpd':
+        if (this.phase === 'play' && n && ['truce', 'aid', 'pact'].includes(m.k)) g.dipDecline(m.k, m.from | 0, p.nat);
         break;
       case 'trade':
         if (this.phase === 'play' && n && !g.over) g.proposeTrade(p.nat, m.to | 0, m.give, m.get);

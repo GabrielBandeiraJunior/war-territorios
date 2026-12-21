@@ -79,6 +79,7 @@ const ROUND = 0.6,
   TRADE_RES_VAL = {food: 0.4, iron: 2, coal: 1.5, wood: 1, oil: 3}, // valor em ouro por unidade: os bots só aceitam se receberem 10% a mais do que dão
   MAX_TRADE_RES = 100000,
   TRUCE_TIME = 120,
+  DIPN = {truce: 'Pedido de cessar-fogo', aid: 'Pedido de ajuda militar', pact: 'Presente'},
   EMB_TIME = 120,
   EMB_COST = 80,
   AID_CD = 90,
@@ -638,7 +639,7 @@ export class Game {
     const e = +(this.gt + PACT.t).toFixed(1);
     this.pacts.set(this.pactKey(a, b), e);
     this.emit(null, {t: 'pc', a, b, v: 1, e});
-    this.emit([a, b], {t: 'lg', x: '🎁 Presente: ' + this.nations[a].name + ' + ' + this.nations[b].name + ' (+10% de ouro para os dois por 6 min)'});
+    this.emit([a, b], {t: 'lg', d: 1, x: '🎁 Presente: ' + this.nations[a].name + ' + ' + this.nations[b].name + ' (+10% de ouro para os dois por 6 min)'});
   }
   breakPact(a, b) {
     const k = this.pactKey(a, b);
@@ -1277,7 +1278,7 @@ export class Game {
     this.truces.delete(this.allyKey(a, b));
     this.battles = this.battles.filter((x) => !((x.nat === a && this.regions[x.to].nat === b) || (x.nat === b && this.regions[x.to].nat === a)));
     this.emit(null, {t: 'al', a, b, v: 1, e});
-    this.emit([a, b], {t: 'lg', x: `Aliança: ${this.nations[a].name} + ${this.nations[b].name}`});
+    this.emit([a, b], {t: 'lg', d: 1, x: `✔ Aliança formada: ${this.nations[a].name} + ${this.nations[b].name}`});
   }
   breakAlly(a, b, quiet) {
     const A = this.nations[a],
@@ -1300,17 +1301,21 @@ export class Game {
     const N = this.nations,
       F = N[from],
       T = N[to];
-    if (!T || !F || this.allied(from, to) || !T.alive || !F.alive || T.neutral) return;
+    if (!T || !F || !T.alive || !F.alive || T.neutral) return;
+    if (this.allied(from, to)) {
+      if (F.human) this.emit([from], {t: 'lg', d: 1, x: 'Vocês já são aliados de ' + T.name});
+      return;
+    }
     if (T.human) {
       if (!F.human && this.gt - (T.lastProp || -99) < 50) return;
-      if (F.human) this.emit([from], {t: 'lg', x: `Proposta enviada para ${T.name}`});
+      if (F.human) this.emit([from], {t: 'lg', d: 1, x: `✉ Proposta de aliança enviada para ${T.name}. Aguardando resposta.`});
       T.lastProp = this.gt;
       this.pend.set(from + '>' + to, this.gt + 30);
       this.emit([to], {t: 'prop', from});
       return;
     }
     if (this.botAccepts(to, from)) this.ally(from, to);
-    else if (F.human) this.emit([from], {t: 'lg', x: `${T.name} recusou a aliança`});
+    else if (F.human) this.emit([from], {t: 'lg', d: 1, x: `❌ ${T.name} recusou a aliança`});
   }
   accept(from, to) {
     const k = from + '>' + to,
@@ -1329,13 +1334,16 @@ export class Game {
     if (k === 'pact') {
       // presente: só entre aliados ou com cessar-fogo ativo; vale na hora, o outro lado não precisa aceitar
       const say = (x) => {
-        if (F.human) this.emit([from], {t: 'lg', x});
+        if (F.human) this.emit([from], {t: 'lg', d: 1, x});
       };
       if (!this.peace(from, to)) {
         say('🎁 Presente só com aliados ou com cessar-fogo ativo (você está em guerra com ' + T.name + ')');
         return;
       }
-      if (this.hasPact(from, to) || this.embargoed(from, to)) return;
+      if (this.hasPact(from, to) || this.embargoed(from, to)) {
+        say('🎁 Já há um presente ativo ou embargo entre você e ' + T.name);
+        return;
+      }
       if (this.pactCount(from) >= PACT.max || this.pactCount(to) >= PACT.max) {
         say('🎁 Limite de ' + PACT.max + ' presentes ativos (' + (this.pactCount(from) >= PACT.max ? 'você' : T.name) + ')');
         return;
@@ -1344,26 +1352,57 @@ export class Game {
       return;
     }
     if (k === 'truce') {
-      if (this.peace(from, to)) return;
+      if (this.peace(from, to)) {
+        if (F.human) this.emit([from], {t: 'lg', d: 1, x: 'Já há aliança ou cessar-fogo com ' + T.name});
+        return;
+      }
     } else if (k === 'aid') {
-      if (!this.allied(from, to)) return;
+      if (!this.allied(from, to)) {
+        if (F.human) this.emit([from], {t: 'lg', d: 1, x: 'Só dá para pedir ajuda militar a aliados'});
+        return;
+      }
       if ((this.aidCd.get(from) || 0) > this.gt) {
-        this.emit([from], {t: 'lg', x: 'Aguarde um pouco para pedir ajuda de novo'});
+        this.emit([from], {t: 'lg', d: 1, x: '⏳ Aguarde um pouco para pedir ajuda de novo'});
         return;
       }
       this.aidCd.set(from, this.gt + AID_CD);
     } else return;
     if (T.human) {
-      if (F.human) this.emit([from], {t: 'lg', x: 'Pedido enviado para ' + T.name});
+      if (F.human) this.emit([from], {t: 'lg', d: 1, x: '✉ ' + DIPN[k] + ' enviado para ' + T.name + '. Aguardando resposta.'});
       this.pend.set(k + ':' + from + '>' + to, this.gt + 30);
       this.emit([to], {t: 'dprop', k, from});
       return;
     }
     if (k === 'truce') {
       if (Math.random() < 0.5) this.truce(from, to);
-      else if (F.human) this.emit([from], {t: 'lg', x: T.name + ' recusou o cessar-fogo'});
+      else if (F.human) this.emit([from], {t: 'lg', d: 1, x: '❌ ' + T.name + ' recusou o cessar-fogo'});
     } else if (Math.random() < 0.7) this.aidSend(to, from);
-    else if (F.human) this.emit([from], {t: 'lg', x: T.name + ' recusou ajudar'});
+    else if (F.human) this.emit([from], {t: 'lg', d: 1, x: '❌ ' + T.name + ' recusou ajudar'});
+  }
+  // o destinatário humano recusou: avisa quem propôs
+  declineProp(from, to) {
+    if (!this.pend.delete(from + '>' + to)) return;
+    const F = this.nations[from],
+      T = this.nations[to];
+    if (F && F.human && T) this.emit([from], {t: 'lg', d: 1, x: '❌ ' + T.name + ' recusou a aliança'});
+  }
+  dipDecline(k, from, to) {
+    if (!this.pend.delete(k + ':' + from + '>' + to)) return;
+    const F = this.nations[from],
+      T = this.nations[to];
+    if (F && F.human && T) this.emit([from], {t: 'lg', d: 1, x: '❌ ' + T.name + ' recusou ' + (k === 'truce' ? 'o cessar-fogo' : k === 'aid' ? 'ajudar' : 'o presente')});
+  }
+  // propostas sem resposta (30 s): quem propôs é avisado
+  pendExpire() {
+    for (const [key, e] of this.pend) {
+      if (e >= this.gt) continue;
+      this.pend.delete(key);
+      const m = /^(?:(\w+):)?(\d+)>(\d+)$/.exec(key);
+      if (!m) continue;
+      const F = this.nations[+m[2]],
+        T = this.nations[+m[3]];
+      if (F && F.human && T) this.emit([+m[2]], {t: 'lg', d: 1, x: '⏳ ' + T.name + ' não respondeu: a proposta expirou'});
+    }
   }
   dipAccept(k, from, to) {
     const key = k + ':' + from + '>' + to,
@@ -1382,7 +1421,7 @@ export class Game {
     this.truces.set(this.allyKey(a, b), e);
     this.battles = this.battles.filter((x) => !((x.nat === a && this.regions[x.to].nat === b) || (x.nat === b && this.regions[x.to].nat === a)));
     this.emit(null, {t: 'tc', a, b, v: 1, e});
-    this.emit([a, b], {t: 'lg', x: `Cessar-fogo de 2 min: ${this.nations[a].name} + ${this.nations[b].name}`});
+    this.emit([a, b], {t: 'lg', d: 1, x: `✔ Cessar-fogo de 2 min: ${this.nations[a].name} + ${this.nations[b].name}`});
   }
   aidSend(helper, needy) {
     const R = this.regions,
@@ -1428,7 +1467,7 @@ export class Game {
       T = this.nations[to];
     if (this.allied(from, to) || (this.emb.get(from * 1000 + to) || 0) > this.gt) return;
     if (F.gold < EMB_COST) {
-      this.emit([from], {t: 'lg', x: 'Embargo custa ' + EMB_COST + ' de ouro'});
+      this.emit([from], {t: 'lg', d: 1, x: 'Embargo custa ' + EMB_COST + ' de ouro'});
       return;
     }
     F.gold -= EMB_COST;
@@ -1541,14 +1580,14 @@ export class Game {
     const o = {id: this.tid++, from, to, give: this.cleanSide(give), get: this.cleanSide(get), exp: this.gt + TRADE_TTL};
     const err = this.tradeError(o);
     if (err) {
-      this.emit([from], {t: 'lg', x: 'Troca inválida: ' + err});
+      this.emit([from], {t: 'lg', d: 1, x: '❌ Troca inválida: ' + err});
       return;
     }
     for (const [k, x] of this.trades) if (x.from === from && x.to === to) this.trades.delete(k); // uma proposta por par
     if (T.human) {
       this.trades.set(o.id, o);
       this.emit([to], {t: 'tr', id: o.id, from, give: o.give, get: o.get});
-      this.emit([from], {t: 'lg', x: 'Proposta de troca enviada para ' + T.name});
+      this.emit([from], {t: 'lg', d: 1, x: '✉ Proposta de troca enviada para ' + T.name + '. Aguardando resposta.'});
       return;
     }
     // bot: aceita se receber pelo menos 10% mais valor do que entrega
@@ -1556,7 +1595,7 @@ export class Game {
       gives = this.tradeValue(o.get);
     if (T.ai && recv >= gives * 1.1 && recv > 0) {
       this.executeTrade(o);
-    } else this.emit([from], {t: 'lg', x: T.name + ' recusou a troca'});
+    } else this.emit([from], {t: 'lg', d: 1, x: '❌ ' + T.name + ' recusou a troca'});
   }
   answerTrade(id, to, ok) {
     const o = this.trades.get(id);
@@ -1565,16 +1604,16 @@ export class Game {
     const F = this.nations[o.from],
       T = this.nations[o.to];
     if (!ok) {
-      this.emit([o.from], {t: 'lg', x: T.name + ' recusou a troca'});
+      this.emit([o.from], {t: 'lg', d: 1, x: '❌ ' + T.name + ' recusou a troca'});
       return;
     }
     if (o.exp < this.gt) {
-      this.emit([o.to], {t: 'lg', x: 'A proposta de troca expirou'});
+      this.emit([o.from, o.to], {t: 'lg', d: 1, x: '⏳ A proposta de troca expirou'});
       return;
     }
     const err = this.tradeError(o);
     if (err) {
-      this.emit([o.from, o.to], {t: 'lg', x: 'Troca cancelada: ' + err});
+      this.emit([o.from, o.to], {t: 'lg', d: 1, x: '❌ Troca cancelada: ' + err});
       return;
     }
     this.executeTrade(o);
@@ -1611,7 +1650,7 @@ export class Game {
       [s.r.length ? s.r.length + ' setor(es)' : '', s.g ? s.g + ' de ouro' : '', ...TRADE_RES.filter((k) => s.x[k]).map((k) => s.x[k] + ' de ' + TRADE_RES_NAME[k])]
         .filter(Boolean)
         .join(' + ') || 'nada';
-    this.emit([o.from, o.to], {t: 'lg', x: 'Troca concluída: ' + F.name + ' deu ' + desc(o.give) + ' e recebeu ' + desc(o.get) + ' de ' + T.name});
+    this.emit([o.from, o.to], {t: 'lg', d: 1, x: '✔ Troca concluída: ' + F.name + ' deu ' + desc(o.give) + ' e recebeu ' + desc(o.get) + ' de ' + T.name});
     this.shares();
   }
   /* ----- revoltas (branch futuro) ----- */
@@ -2353,7 +2392,14 @@ export class Game {
         else this.emit([a, b], {t: 'lg', x: 'A aliança entre ' + this.nations[a].name + ' e ' + this.nations[b].name + ' expirou'});
       }
     if (histEnd) this.emit(null, {t: 'lg', x: '🕊 As alianças históricas do cenário terminaram: todos os países estão livres para firmar novas alianças'});
-    for (const [k, o] of this.trades) if (o.exp < this.gt) this.trades.delete(k);
+    for (const [k, o] of this.trades)
+      if (o.exp < this.gt) {
+        this.trades.delete(k);
+        const F = this.nations[o.from],
+          T = this.nations[o.to];
+        if (F && F.human && T) this.emit([o.from], {t: 'lg', d: 1, x: '⏳ ' + T.name + ' não respondeu: a proposta de troca expirou'});
+      }
+    this.pendExpire();
     for (const [k, e] of this.truces)
       if (e <= this.gt) {
         this.truces.delete(k);

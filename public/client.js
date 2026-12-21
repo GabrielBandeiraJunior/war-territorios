@@ -3971,7 +3971,7 @@ function log(t) {
   if (el) el.innerHTML = logs.map((l) => `<div>${l}</div>`).join('');
 }
 const NTF = [];
-const NTF_KEYS = new Set(['perdeu', 'capturou', 'ataque', 'missil', 'revolta', 'extincao', 'continente']);
+const NTF_KEYS = new Set(['perdeu', 'capturou', 'ataque', 'missil', 'revolta', 'extincao', 'continente', 'diplo']);
 let ntfU = 0;
 let ntfHold = 0; // avisos novos que chegaram enquanto o jogador rolava/apontava a lista (a lista não se mexe até ele soltar)
 function ntfRender(force) {
@@ -4037,7 +4037,7 @@ function toast(msg, btns, key, rid) {
   if (ev) ntfAdd(msg, key, rid);
   if (ev && document.body.classList.contains('tmv')) return; // celular: avisos simples vão para a caixinha 🔔 (os que pedem resposta continuam na tela)
   const box = $('#toasts'),
-    old = key && box.querySelector(`.toast[data-k="${key}"]`),
+    old = key && key !== 'diplo' && box.querySelector(`.toast[data-k="${key}"]`),
     d = document.createElement('div'),
     n = old ? +old.dataset.n + 1 : 1;
   if (old) old.remove();
@@ -5017,6 +5017,7 @@ function handle(m) {
         }
       }
       if (/^⚓ (Sem rota|Posto inválido)/.test(m.x) || (m.x.startsWith('⚓') && /exige|custa/.test(m.x))) toast(m.x);
+      if (m.d) toast(m.x, null, 'diplo'); // resposta/andamento de proposta (aliança, cessar-fogo, ajuda, troca): aparece no topo e no sino
       log(m.x);
       if (m.x.startsWith('🪂') && m.x.includes('Antiaéreo')) sfx('flak');
       if (m.x.startsWith('★') && humanNat && m.x.includes(nations[humanNat].name)) sfx('capital');
@@ -5062,7 +5063,7 @@ function handle(m) {
         30,
         [
           ['Aceitar', () => send({t: 'dpa', k: m.k, from: m.from})],
-          ['Recusar', () => {}],
+          ['Recusar', () => send({t: 'dpd', k: m.k, from: m.from})],
         ],
       );
       break;
@@ -5071,7 +5072,7 @@ function handle(m) {
       const f = nations[m.from];
       addProp('al' + m.from, m.from, `${f.name} propõe aliança`, 30, [
         ['Aceitar', () => send({t: 'acc', from: m.from})],
-        ['Recusar', () => {}],
+        ['Recusar', () => send({t: 'pdn', from: m.from})],
       ]);
       break;
     }
