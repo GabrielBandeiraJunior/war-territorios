@@ -283,6 +283,23 @@ export const ecoMethods = {
     if (fc) r.q.push({k: 'c', n: fc, d: (ECO.rec.civ[0] + ECO.rec.civ[1] * fc) * oc * rk, g: fc * u * ECO.rec.civGold, f: fc * ECO.rec.food});
     return true;
   },
+  // motivo de uma construção ser recusada (null = pode); usado para avisar o jogador em vez de falhar em silêncio
+  ecoWhy(r, type) {
+    const n = this.nations[r.nat],
+      B = ECO.B[type],
+      cost = ECO_COST[type] || {rail: 40, fort: 90, port: 70, silo: 120, aa: 100, radar: 80, air: 110, fab: 130, uni: 150}[type];
+    if (!B || !n) return 'construção inválida';
+    if (r.rebel) return 'setor em revolta';
+    if (n.neutral) return 'setor sem dono';
+    if (this.ban.has(type)) return 'construção banida nesta sala';
+    if (r[type]) return 'já construído';
+    if (r.q.some((x) => x.k === 'b' && x.b === type)) return 'já está na fila';
+    if (r.q.filter((x) => x.k === 'b').length >= 6) return 'fila de construção cheia (6)';
+    if (n.gold < cost) return 'faltam ' + Math.ceil(cost - n.gold) + ' de ouro';
+    const nm = {iron: 'ferro', coal: 'carvão', wood: 'madeira', oil: 'petróleo'};
+    for (const k of RK) if (B.r[k] && n[k] < B.r[k]) return 'faltam ' + Math.ceil(B.r[k] - n[k]) + ' de ' + nm[k];
+    return null;
+  },
   ecoBuild(r, type, COST) {
     const n = this.nations[r.nat],
       B = ECO.B[type],

@@ -659,10 +659,27 @@ export class Room extends DurableObject {
         break;
       case 'build':
         if (this.phase === 'play' && n && !g.over) {
-          if (Array.isArray(m.rs)) g.buildMany(p.nat, m.rs.slice(0, 400), m.b);
-          else {
+          if (Array.isArray(m.rs)) {
+            const ids = m.rs.slice(0, 400),
+              rs = g.manyRegs(p.nat, ids),
+              why = g.settings.eco ? rs.map((r) => g.ecoWhy(r, m.b)) : [],
+              done = g.buildMany(p.nat, ids, m.b);
+            if (done < rs.length && why.length) {
+              const c = {};
+              for (const w of why) if (w) c[w] = (c[w] || 0) + 1;
+              const top = Object.entries(c)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 3)
+                .map(([w, k]) => k + '× ' + w)
+                .join(', ');
+              this.send(p, {t: 'lg', x: '🏗 Construção em ' + done + ' de ' + rs.length + ' setores' + (top ? ' (recusados: ' + top + ')' : '')});
+            }
+          } else {
             const r = R[m.r | 0];
-            if (r && r.nat === p.nat) g.build(r, m.b);
+            if (r && r.nat === p.nat) {
+              const why = g.settings.eco ? g.ecoWhy(r, m.b) : null;
+              if (!g.build(r, m.b) && why) this.send(p, {t: 'lg', x: '🏗 Não foi possível construir em ' + (r.name || 'o setor') + ': ' + why});
+            }
           }
         }
         break;
