@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.39.1","d":"2026-12-21","t":"Categorias de construção abrem lista flutuante acima do botão"},
 {"v":"1.39.0","d":"2026-12-21","t":"Navios, alianças 30 min, não agressão, minas por recurso, troca de tropas, categorias de construção"},
 {"v":"1.38.3","d":"2026-12-21","t":"Teste visual da ponte aérea, sino, diplomacia e cerco"},
 {"v":"1.38.2","d":"2026-12-21","t":"Avisos de diplomacia: proposta enviada, aceita, recusada ou expirada"},

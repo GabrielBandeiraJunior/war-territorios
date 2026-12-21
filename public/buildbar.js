@@ -93,7 +93,7 @@ const bbTip = $('#bbtip');
 let bbCur = '';
 
 function bbBtns() {
-  return [...$('#bbuild').querySelectorAll('[data-b],[data-rc]')];
+  return [...document.querySelectorAll('#bbuild [data-b],#bbuild [data-rc],#bpop [data-b]')];
 }
 
 function bbKey(b) {
@@ -121,10 +121,14 @@ function bbShow(b) {
   bbCur = bbKey(b);
   bbTip.style.display = 'block';
   const r = b.getBoundingClientRect(),
-    pr = $('#bbuild').getBoundingClientRect(),
+    inPop = !!b.closest('#bpop'),
+    pr = (inPop ? $('#bpop') : $('#bbuild')).getBoundingClientRect(),
     th = bbTip.offsetHeight;
   bbTip.style.top = Math.max(8, Math.min(innerHeight - th - 8, r.top + r.height / 2 - th / 2)) + 'px';
-  if ($('#bbuild').parentElement.id === 'bbar') {
+  if (inPop) {
+    bbTip.style.right = 'auto';
+    bbTip.style.left = (pr.right + 8 + bbTip.offsetWidth > innerWidth ? Math.max(8, pr.left - bbTip.offsetWidth - 8) : pr.right + 8) + 'px';
+  } else if ($('#bbuild').parentElement.id === 'bbar') {
     bbTip.style.right = 'auto';
     bbTip.style.left = Math.max(8, Math.min(innerWidth - bbTip.offsetWidth - 8, r.left + r.width / 2 - bbTip.offsetWidth / 2)) + 'px';
     bbTip.style.top = Math.max(8, r.top - th - 10) + 'px';
@@ -274,6 +278,14 @@ export function initBuildbar() {
   });
 
   $('#bbuild').addEventListener('mouseleave', () => bbShow(null));
+  $('#bpop').addEventListener('mousemove', (e) => {
+    const b = bbBtns().find((x) => {
+      const r = x.getBoundingClientRect();
+      return x.closest('#bpop') && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    });
+    bbShow(b || null);
+  });
+  $('#bpop').addEventListener('mouseleave', () => bbShow(null));
 
   $('#actbtn').onclick = () => {
     $('#actdrawer').classList.toggle('on');

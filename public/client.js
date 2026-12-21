@@ -195,10 +195,7 @@ const COST = {rail: 40, fort: 90, port: 70, silo: 120, aa: 100, radar: 80, air: 
   SZ = 30,
   recN0 = (r) => Math.max(2, Math.round(RECRUIT.n * Math.min(1.5, Math.max(0.2, r.pf))));
 let recSel = 0,
-  bCat = 'inf'; // categoria de construção aberta na barra de baixo
-try {
-  bCat = localStorage.getItem('war_bcat') || 'inf';
-} catch {}
+  bCat = null; // categoria de construção aberta (lista flutuante acima do botão)
 try {
   recSel = +localStorage.getItem('war_recn') || 0;
   if (!RECRUIT.opts.includes(recSel)) recSel = 0;
@@ -5862,9 +5859,10 @@ function updSector() {
               dep('ser', 70, '3 ferro', 'corta madeira (só em setor de floresta)'),
             ],
           ]);
-        if (!CATS.some((c) => c[0] === bCat)) bCat = 'inf';
+        if (!CATS.some((c) => c[0] === bCat)) bCat = null;
         const cur = CATS.find((c) => c[0] === bCat);
-        return `<div class="row bcats">${CATS.map(([k, ic, nm]) => `<button class="alt${k === bCat ? ' on' : ''}" data-cat="${k}" title="${nm}">${ic}<span class="n"> ${nm}</span></button>`).join('')}</div><div class="row">${cur[3].join('')}</div>`;
+        bPopHtml = cur ? `<div class="row">${cur[3].join('')}</div>` : '';
+        return `<div class="row bcats">${CATS.map(([k, ic, nm]) => `<button class="alt${k === bCat ? ' on' : ''}" data-cat="${k}">${ic}<span class="n"> ${nm}</span></button>`).join('')}</div>`;
       })() +
       `<div style="font-size:11px;color:#7c93ad;margin-top:6px">Trilho: +50% tropas e envio instantâneo entre setores ligados. Fortaleza: defesa +1 e mais tropas. Porto: ouro e alcance marítimo.</div>`;
   }
@@ -5875,7 +5873,7 @@ function updSector() {
         : bh
       : '<span class="hint">Selecione um setor seu para construir ou recrutar</span>',
     sigS = r.id + '|' + h,
-    sigB = rb.id + '|' + bbHtml + '|' + BAN.size + '|' + curSc + '|' + bCat,
+    sigB = rb.id + '|' + bbHtml + '|' + bPopHtml + '|' + BAN.size + '|' + curSc + '|' + bCat,
     bb = $('#bbuild');
   if (el._h !== sigS) {
     el._h = sigS;
@@ -5905,41 +5903,13 @@ function updSector() {
     bb.querySelectorAll('[data-cat]').forEach(
       (b) =>
         (b.onclick = () => {
-          bCat = b.dataset.cat;
-          try {
-            localStorage.setItem('war_bcat', bCat);
-          } catch {}
+          bCat = bCat === b.dataset.cat ? null : b.dataset.cat;
           bb._h = null;
           updSector();
         }),
     );
     bb.querySelectorAll('[data-rc]').forEach((b) => (b.onclick = () => recruit(rb)));
     bb.querySelectorAll('[data-recall]').forEach((b) => (b.onclick = () => reconAll(rb)));
-    bb.querySelectorAll('[data-ship]').forEach(
-      (b) =>
-        (b.onclick = () => {
-          const c = navyCfg();
-          if (ecoOn() && ECOS && ECOS.f) {
-            // recursos que faltam (economia avançada): avisa na hora, em vez de não fazer nada
-            const have = {iron: ECOS.f[1], coal: ECOS.f[2], wood: ECOS.f[3], oil: ECOS.f[12] ?? 0},
-              nm = {iron: 'ferro', coal: 'carvão', wood: 'madeira', oil: 'petróleo'},
-              lack = Object.entries(c.eco || {}).filter(([k, v]) => have[k] < v);
-            if (lack.length)
-              return toast(
-                '⚓ ' +
-                  c.name +
-                  ' exige ' +
-                  Object.entries(c.eco)
-                    .map(([k, v]) => `${v} de ${nm[k]} (você tem ${have[k]})`)
-                    .join(', ') +
-                  '. Faltam: ' +
-                  lack.map(([k, v]) => `${v - have[k]} de ${nm[k]}`).join(', ') +
-                  '. Petróleo vem de poços de petróleo em setores laranja (modo de mapa Recursos).',
-              );
-          }
-          send({t: 'shipb', r: rb.id});
-        }),
-    );
     const rs = bb.querySelector('#rcsel');
     if (rs)
       rs.onchange = () => {
@@ -5951,9 +5921,39 @@ function updSector() {
         updSector();
       };
   }
+  {
+    const pop = $('#bpop'),
+      show = !!(mineB && bCat && bPopHtml);
+    if (!show) pop.classList.remove('on');
+    const pk = show ? rb.id + '|' + bPopHtml + '|' + BAN.size : '';
+    if (show && pop._h !== pk) {
+      pop._h = pk;
+      pop.innerHTML = bPopHtml;
+      if (BAN.size) {
+        pop.querySelectorAll('[data-b]').forEach((b) => {
+          if (BAN.has(b.dataset.b)) b.remove();
+        });
+        eraText(pop);
+      }
+      pop.querySelectorAll('[data-b]').forEach((b) => {
+        b.dataset.t0 = b.title || '';
+        b.onclick = () => {
+          const k = b.dataset.b;
+          bPopClose();
+          build(rb, k);
+          updSector();
+        };
+      });
+      pop.querySelectorAll('[data-ship]').forEach((b) => (b.onclick = () => (bPopClose(), shipClick(rb), updSector())));
+    }
+    if (show) {
+      pop.classList.add('on');
+      bPopPlace();
+    }
+  }
   if (mineB) {
     const gg = Math.floor(myGold);
-    bb.querySelectorAll('[data-b],[data-rc]').forEach((b) => {
+    document.querySelectorAll('#bbuild [data-b],#bbuild [data-rc],#bpop [data-b]').forEach((b) => {
       const c = b.dataset.b ? COST[b.dataset.b] || {farm: 60, mfe: 90, mca: 90, poc: 100, ser: 70}[b.dataset.b] || 0 : recCost(rb),
         poor = b.disabled && gg < c;
       b.classList.toggle('poor', poor);
@@ -5972,6 +5972,58 @@ function updSector() {
   bbTipRefresh();
 }
 const allyWarn = new Set();
+function shipClick(rb) {
+  const c = navyCfg();
+  if (ecoOn() && ECOS && ECOS.f) {
+    // recursos que faltam (economia avançada): avisa na hora, em vez de não fazer nada
+    const have = {iron: ECOS.f[1], coal: ECOS.f[2], wood: ECOS.f[3], oil: ECOS.f[12] ?? 0},
+      nm = {iron: 'ferro', coal: 'carvão', wood: 'madeira', oil: 'petróleo'},
+      lack = Object.entries(c.eco || {}).filter(([k, v]) => have[k] < v);
+    if (lack.length)
+      return toast(
+        '⚓ ' +
+          c.name +
+          ' exige ' +
+          Object.entries(c.eco)
+            .map(([k, v]) => `${v} de ${nm[k]} (você tem ${have[k]})`)
+            .join(', ') +
+          '. Faltam: ' +
+          lack.map(([k, v]) => `${v - have[k]} de ${nm[k]}`).join(', ') +
+          '. Petróleo vem de poços de petróleo em setores laranja (modo de mapa Recursos).',
+      );
+  }
+  send({t: 'shipb', r: rb.id});
+}
+// lista flutuante de construções (acima do botão da categoria, fora do card)
+let bPopHtml = '';
+function bPopClose() {
+  bCat = null;
+  const p = $('#bpop');
+  p.classList.remove('on');
+  p._h = null;
+  const bb = $('#bbuild');
+  bb._h = null;
+}
+function bPopPlace() {
+  const p = $('#bpop'),
+    b = $('#bbuild [data-cat].on');
+  if (!b || !p.classList.contains('on')) return;
+  const r = b.getBoundingClientRect();
+  p.style.left = Math.max(8, Math.min(innerWidth - p.offsetWidth - 8, r.left)) + 'px';
+  p.style.bottom = innerHeight - r.top + 6 + 'px';
+}
+addEventListener('pointerdown', (e) => {
+  if (bCat && !e.target.closest('#bpop,#bbuild [data-cat]')) {
+    bPopClose();
+    updSector();
+  }
+});
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && bCat) {
+    bPopClose();
+    updSector();
+  }
+});
 // navio de guerra da era (marinha, branch futuro): construído em setor com porto; depois o jogador escolhe o setor que ele guarda (painel Frota)
 function shipBtn(rb, g) {
   if (BAN.has('navy') || !rb.port || !rb.coastal) return '';

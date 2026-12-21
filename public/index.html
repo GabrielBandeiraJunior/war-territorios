@@ -35,6 +35,7 @@ button{background:#17466f;border:1px solid #2b6aa3;color:#fff;padding:7px 11px;b
 button:hover:not(:disabled){background:#1f5d93}
 button:disabled{opacity:.35;cursor:default}
 button.alt{background:#1a2a3d;border-color:#2c425c}
+#bpop{position:fixed;z-index:30;display:none;flex-direction:column;gap:4px;padding:6px;min-width:210px;max-height:60vh;overflow-y:auto;white-space:nowrap}#bpop.on{display:flex}#bpop .row{display:contents}#bpop button{display:flex;align-items:center;gap:7px;width:100%;text-align:left;padding:6px 9px;font-size:13px;min-height:34px}#bpop button .n{display:inline;flex:1;min-width:0}#bpop button:disabled{pointer-events:none}body:not(.playing) #bpop{display:none!important}
 .bcats{gap:3px!important;margin-bottom:2px}.bcats button{flex:1;padding:5px 2px!important}.bcats button.on{background:#27527c;border-color:#5aa0e6;color:#fff}.bcats button .n{display:none}.bcats button.on .n{display:inline}
 button.on{background:#2b6aa3;border-color:#7fb8ee}
 .panel{background:#0b1a2bee;border:1px solid #1b3350;border-radius:10px;padding:10px}
@@ -896,19 +897,19 @@ body.playing.art:not(.sheet):not(.picking) #tools{top:auto;bottom:calc(var(--bh,
 body.playing.art:not(.sheet):not(.picking) #secinfo{max-height:calc(100vh - var(--bh,84px) - 356px)}
 @media (max-height:520px){body.playing.art:not(.sheet):not(.picking) #tools{left:240px;bottom:calc(var(--bh,84px) + 20px)}body.playing.art:not(.sheet):not(.picking) #secinfo{max-height:calc(100vh - 140px)}}
 /* barra de construção: fundo opaco, desabilitado explícito e rolagem fina */
-body.playing:not(.light):not(.tt-atlas):not(.ui-mil):not(.ui-car) :is(#bbar,#sendp,#mvbar,#bbuild,#bbtip){background:#0b1a2b}
-body.playing.light:not(.tt-atlas) :is(#bbar,#sendp,#mvbar,#bbuild,#bbtip){background:#f4f8fc}
-body.playing.tt-atlas :is(#bbar,#sendp,#mvbar,#bbuild,#bbtip){background:#281e17}
-body.playing.ui-mil :is(#bbar,#sendp,#mvbar,#bbuild,#bbtip){background:#0c1608!important}
-body.playing.ui-car :is(#bbar,#sendp,#mvbar,#bbuild,#bbtip){background:#180910!important}
-#bbar,#bbuild{scrollbar-width:thin;scrollbar-color:#2c425c transparent}
+body.playing:not(.light):not(.tt-atlas):not(.ui-mil):not(.ui-car) :is(#bbar,#sendp,#mvbar,#bbuild,#bpop,#bbtip){background:#0b1a2b}
+body.playing.light:not(.tt-atlas) :is(#bbar,#sendp,#mvbar,#bbuild,#bpop,#bbtip){background:#f4f8fc}
+body.playing.tt-atlas :is(#bbar,#sendp,#mvbar,#bbuild,#bpop,#bbtip){background:#281e17}
+body.playing.ui-mil :is(#bbar,#sendp,#mvbar,#bbuild,#bpop,#bbtip){background:#0c1608!important}
+body.playing.ui-car :is(#bbar,#sendp,#mvbar,#bbuild,#bpop,#bbtip){background:#180910!important}
+#bbar,#bbuild,#bpop{scrollbar-width:thin;scrollbar-color:#2c425c transparent}
 #bbar::-webkit-scrollbar,#bbuild::-webkit-scrollbar{height:6px;width:6px}
 #bbar::-webkit-scrollbar-thumb,#bbuild::-webkit-scrollbar-thumb{background:#2c425c;border-radius:3px}
-:is(#bbar,#bbuild) button:disabled:not(.poor){opacity:1;cursor:not-allowed;background:#101c2b;border-color:#1f3350;border-style:dashed;color:#6f859d}
-:is(#bbar,#bbuild) button:disabled:not(.poor) :is(img,svg,.li){opacity:.45;filter:grayscale(1)}
-body.light :is(#bbar,#bbuild) button:disabled:not(.poor){background:#e6edf5;border-color:#b6c8db;color:#6b7f95}
-:is(#bbar,#bbuild) button.poor:disabled{opacity:1;cursor:not-allowed;border-style:dashed}
-body.light :is(#bbar,#bbuild) button.poor:disabled{background-color:#f8e7e3;border-color:#d9a79f;color:#a3281b}
+:is(#bbar,#bbuild,#bpop) button:disabled:not(.poor){opacity:1;cursor:not-allowed;background:#101c2b;border-color:#1f3350;border-style:dashed;color:#6f859d}
+:is(#bbar,#bbuild,#bpop) button:disabled:not(.poor) :is(img,svg,.li){opacity:.45;filter:grayscale(1)}
+body.light :is(#bbar,#bbuild,#bpop) button:disabled:not(.poor){background:#e6edf5;border-color:#b6c8db;color:#6b7f95}
+:is(#bbar,#bbuild,#bpop) button.poor:disabled{opacity:1;cursor:not-allowed;border-style:dashed}
+body.light :is(#bbar,#bbuild,#bpop) button.poor:disabled{background-color:#f8e7e3;border-color:#d9a79f;color:#a3281b}
 /* modo eco (ou HUD estreito, classe vmc): nomes dos modos de mapa visíveis, agrupados num menu */
 body:not(.eco):not(.vmc) #vmodes #vmtog{display:none!important}
 body:is(.eco,.vmc).playing #vmodes{flex-direction:column;align-items:stretch;gap:3px!important;max-width:min(210px,60vw)}
@@ -949,7 +950,7 @@ body.vmc.playing:not(.eco) #vmodes{height:auto!important;max-height:calc(100vh -
 <div id="mvbar" class="panel"><span id="mvtxt"></span><button id="mvgo" title="Mover tropas (modo toque): escolha o destino no mapa e depois confirme.">➜ Mover</button><button id="mvx" class="alt" style="display:none">✕ Cancelar</button></div>
 <div id="sendp" class="panel"><div class="seg" id="pcts"><button class="alt" data-p="10" title="Envia 10% das tropas do setor selecionado no próximo ataque ou movimento. Tecla 1.">10%</button><button class="alt" data-p="20" title="Envia 20% das tropas do setor selecionado no próximo ataque ou movimento. Tecla 2.">20%</button><button class="alt" data-p="30" title="Envia 30% das tropas do setor selecionado no próximo ataque ou movimento. Tecla 3.">30%</button><button class="alt" data-p="40" title="Envia 40% das tropas do setor selecionado no próximo ataque ou movimento. Tecla 4.">40%</button><button class="alt on" data-p="50" title="Envia 50% das tropas do setor selecionado no próximo ataque ou movimento. Tecla 5.">50%</button><button class="alt" data-p="60" title="Envia 60% das tropas do setor selecionado no próximo ataque ou movimento. Tecla 6.">60%</button><button class="alt" data-p="70" title="Envia 70% das tropas do setor selecionado no próximo ataque ou movimento. Tecla 7.">70%</button><button class="alt" data-p="80" title="Envia 80% das tropas do setor selecionado no próximo ataque ou movimento. Tecla 8.">80%</button><button class="alt" data-p="90" title="Envia 90% das tropas do setor selecionado no próximo ataque ou movimento. Tecla 9.">90%</button><button class="alt" data-p="100" title="Envia 100% das tropas do setor selecionado no próximo ataque ou movimento. Tecla 0.">100%</button></div><div id="sendq"><button class="alt" id="qmin" title="Quantidade fixa: envia só 1 tropa no próximo ataque ou movimento.">1</button><input type="range" id="sendr" min="1" max="2" value="1"><button class="alt" id="qhalf" title="Quantidade fixa: envia metade das tropas do setor selecionado.">½</button><button class="alt" id="qmax" title="Quantidade fixa: envia todas as tropas do setor, deixando 1 de guarnição.">Máx</button></div><div id="sendn"></div><div id="mvc"><button id="mvok" title="Confirma e envia as tropas para o destino escolhido.">✔ Confirmar</button><button id="mvx2" class="alt">✕ Cancelar</button></div></div>
 <div id="bbar" class="panel"><span class="st"><i data-ic="coin" class="ic-gold"></i> <span class="lbl">Ouro</span> <b id="hgold">0</b> <small id="hinc"></small></span><span class="st"><i data-ic="swords"></i> <span class="lbl">Tropas</span> <b id="htroops">0</b></span><button id="bres" class="alt" data-ic="cap" title="Pesquisa e tecnologia: gaste pontos de universidades em mísseis, radar, antiaéreo, bases aéreas e outras melhorias. Atalho: Q.">Pesquisa</button><span class="bsep"></span><button id="actbtn" class="alt" data-ic="sliders" title="Ações (modo toque): abre a lista de construções, recrutamento e ordens do setor selecionado.">Ações</button><button id="bdip2" class="alt" data-ic="scroll" title="Acordos e relações: alianças, trégua, presente e pedido de ajuda militar. Atalho: G.">Diplomacia</button><span id="arthint">Arraste de um setor seu até o destino</span></div></div>
-<div id="bbuild" class="panel"></div><div id="bbtip" class="panel"></div>
+<div id="bbuild" class="panel"></div><div id="bpop" class="panel"></div><div id="bbtip" class="panel"></div>
 <div id="topstack"><div id="evbar" class="panel" style="display:none;order:1"></div><div id="hud" class="panel">
   <span id="hnat"></span>
   <span class="st" id="hworld"><span><span class="hl">Mundo </span><b id="hshare">0%</b> <small id="hgoal"></small></span><span id="hmeta" title="Progresso até a meta de vitória"><i></i></span></span>
