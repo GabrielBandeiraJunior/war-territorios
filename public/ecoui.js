@@ -29,7 +29,7 @@ export const queueName = (x) =>
       ? ['🪖 Recrutando ' + x[1] + ' tropas', 'Reservistas do setor: rápido e barato. Chegam como tropas ao terminar.']
       : ['👷 Recrutando ' + x[1] + ' tropas de civis', 'Civis mobilizados: mais caro e demorado. Chegam como tropas ao terminar.'];
 const bar = (pct) =>
-  `<div style="height:4px;background:#2a3446;border-radius:2px;margin-top:3px"><div style="height:4px;width:${pct}%;background:#7fd6a0;border-radius:2px"></div></div>`;
+  `<div style="height:4px;background:#363a34;border-radius:2px;margin-top:3px"><div style="height:4px;width:${pct}%;background:#7fd6a0;border-radius:2px"></div></div>`;
 const eta = (x) => (x[2] > 0 ? 'faltam ' + fmtQ(x[3]) : 'na fila (' + fmtQ(x[3]) + ')');
 // item da fila com barra e botão de cancelar; attr = atributo do botão (ex.: data-qc="0")
 export function queueRow(x, attr) {
@@ -150,6 +150,6 @@ export function recTip(q) {
   );
 }
 export function recLine(q) {
-  const col = q.occ ? '#ffb86b' : '#9db4cd';
+  const col = q.occ ? '#ffb86b' : '#a9aca4';
   return `<div style="font-size:11.5px;margin:2px 0 4px;color:${col}" title="${recTip(q)}"><b>Custo por tropa:</b> 🪖 ${f1(q.u)} <span style="opacity:.8">(reserva)</span> · 👷 ${f1(q.uc)} <span style="opacity:.8">(civil)</span>${q.occ ? ' · 🏴 ocupado: +50%' : ''}${q.scarce ? ' · 🌾 comida escassa: +50%' : ''}</div>`;
 }

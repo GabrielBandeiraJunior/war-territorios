@@ -26,7 +26,7 @@ export function showNews(VER, force) {
     overlay.style.cssText = 'position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55)';
     const card = document.createElement('div');
     card.style.cssText =
-      'max-width:560px;width:92%;max-height:80vh;overflow:auto;background:#0f1b2d;color:#dbe7f5;border:1px solid #2c4468;border-radius:12px;padding:18px 20px;font:14px/1.45 system-ui;box-shadow:0 10px 40px rgba(0,0,0,.6)';
+      'max-width:560px;width:92%;max-height:80vh;overflow:auto;background:#151913;color:#d0d4ca;border:1px solid #4a4e46;border-radius:12px;padding:18px 20px;font:14px/1.45 system-ui;box-shadow:0 10px 40px rgba(0,0,0,.6)';
     card.innerHTML =
       '<h3 style="margin:0 0 10px;font-size:18px">📰 O que há de novo</h3>' +
       list

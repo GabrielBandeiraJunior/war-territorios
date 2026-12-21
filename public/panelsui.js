@@ -269,7 +269,7 @@ function renderPlayers() {
         .map((p) => {
           const n = p.nat ? nations[p.nat] : null,
             pc = n && totalLand ? ((n.cells / totalLand) * 100).toFixed(1) + '%' : '';
-          return `<div class="pr ${p.id === me.id ? 'me' : ''} ${p.on === false ? 'off' : ''}" data-n="${p.nat || 0}"><i style="background:${n ? n.color : '#6b7f95'}"></i><div><b>${chEsc(p.name)}</b>${p.host ? ' ★' : ''}<small><span class="on ${p.on === false ? 'x' : ''}"></span>${p.on === false ? 'desconectado' : 'online'} · ${p.spec ? 'espectador' : n ? (n.alive && n.secs.length ? 'comanda ' + n.name : n.name + ' (eliminado)') : 'escolhendo país'}</small></div><span class="pct">${pc}</span></div>`;
+          return `<div class="pr ${p.id === me.id ? 'me' : ''} ${p.on === false ? 'off' : ''}" data-n="${p.nat || 0}"><i style="background:${n ? n.color : '#8a8e86'}"></i><div><b>${chEsc(p.name)}</b>${p.host ? ' ★' : ''}<small><span class="on ${p.on === false ? 'x' : ''}"></span>${p.on === false ? 'desconectado' : 'online'} · ${p.spec ? 'espectador' : n ? (n.alive && n.secs.length ? 'comanda ' + n.name : n.name + ' (eliminado)') : 'escolhendo país'}</small></div><span class="pct">${pc}</span></div>`;
         })
         .join('')
     : '<div class="muted">Sem jogadores.</div>';

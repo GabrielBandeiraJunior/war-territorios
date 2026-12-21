@@ -5,17 +5,17 @@
 <title>WAR — Teste Duplo (2 jogadores, mesma sala, bots neutros)</title>
 <style>
 * { box-sizing: border-box; margin: 0; }
-body { font: 16px/1.5 system-ui, Segoe UI, Roboto, sans-serif; background: #06101c; color: #d7e2ef; padding: 24px; }
+body { font: 16px/1.5 system-ui, Segoe UI, Roboto, sans-serif; background: #0b0f0a; color: #d0d4ca; padding: 24px; }
 h1 { color: #ffd84a; margin-bottom: 16px; }
-.card { background: #0b1a2bee; border: 1px solid #1b3350; border-radius: 10px; padding: 22px 28px; max-width: 700px; }
+.card { background: #0b1a2bee; border: 1px solid #272b25; border-radius: 10px; padding: 22px 28px; max-width: 700px; }
 button { background: #2b6aa3; border: 1px solid #7fb8ee; color: #fff; padding: 10px 16px; border-radius: 6px; cursor: pointer; font: inherit; font-weight: 600; margin-top: 12px; }
-button:hover:not(:disabled) { background: #1f5d93; }
+button:hover:not(:disabled) { background: #4a4e46; }
 button:disabled { opacity: .35; cursor: default; }
-button.alt { background: #1a2a3d; border-color: #2c425c; }
+button.alt { background: #1d211b; border-color: #4a4e46; }
 .row { margin-top: 14px; gap: 10px; display: flex; flex-wrap: wrap; align-items: center; }
-label { font-size: 13px; color: #98aec6; margin-right: 8px; }
-input { background: #0f2236; border: 1px solid #2c425c; color: #fff; padding: 6px 8px; border-radius: 6px; font: inherit; }
-#log { margin-top: 16px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 13px; background: #030a14; border: 1px solid #1b3350; border-radius: 8px; padding: 10px 12px; max-height: 300px; overflow: auto; white-space: pre-wrap; }
+label { font-size: 13px; color: #a9aca4; margin-right: 8px; }
+input { background: #191d17; border: 1px solid #4a4e46; color: #fff; padding: 6px 8px; border-radius: 6px; font: inherit; }
+#log { margin-top: 16px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 13px; background: #030a14; border: 1px solid #272b25; border-radius: 8px; padding: 10px 12px; max-height: 300px; overflow: auto; white-space: pre-wrap; }
 .ok { color: #5be38a; }
 .err { color: #ff9a8a; }
 .info { color: #7fb8ee; }
@@ -24,7 +24,7 @@ input { background: #0f2236; border: 1px solid #2c425c; color: #fff; padding: 6p
 <body>
 <h1>⚔️ WAR — Teste Duplo</h1>
 <div class="card">
-  <div style="font-size:13px;color:#98aec6;margin-bottom:14px">
+  <div style="font-size:13px;color:#a9aca4;margin-bottom:14px">
     Cria uma sala com <b>bots neutros</b> (<i>botsOnly</i>) e abre <b>duas instâncias do cliente na mesma sala</b>, uma para cada "jogador".
   </div>
 
@@ -32,7 +32,7 @@ input { background: #0f2236; border: 1px solid #2c425c; color: #fff; padding: 6p
     <label>Nome sala:</label><input id="sname" value="Teste Duplo" maxlength="24">
     <label>Meta (% mundo):</label><input id="goal" type="number" value="40" min="25" max="80" maxlength="3" style="width:70px">
     <label>Dificuldade:</label>
-    <select id="diff" style="background:#0f2236;color:#fff;border:1px solid #2c425c;padding:6px 8px;border-radius:6px">
+    <select id="diff" style="background:#191d17;color:#fff;border:1px solid #4a4e46;padding:6px 8px;border-radius:6px">
       <option>easy</option><option selected>med</option><option>hard</option>
     </select>
   </div>

@@ -304,6 +304,7 @@ const LP = {
   mountain: '<path d="m3 20 6-11 4 7 3-4 5 8z"/>',
   build: '<path d="M3 21V10l6 3V10l6 3V5h3v16zM7 17h2M12 17h2M16 17h1"/>',
   chart: '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',
+  user: '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-3.9 3.1-7 7-7s7 3.1 7 7"/>',
   users: '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 5a3 3 0 0 1 0 6M18 14c2 .6 3 2.6 3 6"/>',
   scroll: '<path d="M6 3h10a2 2 0 0 1 2 2v14a2 2 0 0 0 2 2H8a2 2 0 0 1-2-2zM6 3a2 2 0 0 0-2 2v2h2M10 8h5M10 12h5M10 16h3"/>',
   chat: '<path d="M4 5h16v11H9l-5 4z"/>',

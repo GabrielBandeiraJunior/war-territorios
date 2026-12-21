@@ -12,6 +12,43 @@ let H = null; // ligações com o client.js: {send, toast, sfx, spark, ring, sc,
 const IMG = {};
 let loaded = false;
 let panelSig = '';
+// área exata de tiro: raios a partir do ponto (x, y) até o alcance R ou a primeira terra (como seaLos em src/navy.js: a terra colada no alvo, 1,5 célula, é ignorada)
+const covC = new Map();
+function coverage(x, y, R) {
+  const LAND = H && H.land && H.land();
+  if (!LAND) return null;
+  const key = Math.round(x * 2) + ',' + Math.round(y * 2) + ',' + R,
+    hit = covC.get(key);
+  if (hit) return hit;
+  const Hh = LAND.length / W,
+    pts = [],
+    N = 240;
+  for (let a = 0; a < N; a++) {
+    const ang = (a / N) * Math.PI * 2,
+      cx = Math.cos(ang),
+      cy = Math.sin(ang);
+    let d = 0;
+    for (let t = 0.5; t <= R; t += 0.5) {
+      const gx = ((Math.floor(x + cx * t) % W) + W) % W,
+        gy = Math.floor(y + cy * t);
+      if (gy < 0 || gy >= Hh || LAND[gy * W + gx]) {
+        d = Math.min(R, t - 0.5 + 1.5);
+        break;
+      }
+      d = t;
+    }
+    pts.push([cx * d, cy * d]);
+  }
+  if (covC.size > 200) covC.clear();
+  covC.set(key, pts);
+  return pts;
+}
+function covPath(ctx, x, y, R, k, pts) {
+  ctx.beginPath();
+  if (!pts) return ctx.arc(x, y, R * k, 0, 7);
+  pts.forEach((p, i) => (i ? ctx.lineTo(x + p[0] * k, y + p[1] * k) : ctx.moveTo(x + p[0] * k, y + p[1] * k)));
+  ctx.closePath();
+}
 let hoverPt = null; // ponto do mar sob o mouse durante a escolha do posto (coordenadas do mundo)
 
 export function navyInit(h) {
@@ -166,8 +203,7 @@ export function navyDraw(ctx, o) {
     const over = mouse && Math.hypot(mouse[0] - x, mouse[1] - y) <= Math.max(14, len * 0.6);
     if (over || pickId === s.id || panelHover === s.id) {
       ctx.save();
-      ctx.beginPath();
-      ctx.arc(x, y, RR, 0, 7);
+      covPath(ctx, x, y, cfg.R, k, coverage(wx, wy, cfg.R));
       ctx.fillStyle = mine ? 'rgba(120,220,255,.07)' : 'rgba(255,90,70,.06)';
       ctx.fill();
       ctx.setLineDash([9, 7]);
@@ -211,7 +247,7 @@ export function navyDraw(ctx, o) {
     ctx.strokeRect(x - len * 0.42 - fw - 2, by - fh / 2, fw, fh);
     const f = Math.max(0, Math.min(1, s.hp / cfg.hp)),
       bw = len * 0.8;
-    ctx.fillStyle = 'rgba(8,16,28,.85)';
+    ctx.fillStyle = 'rgba(11,15,10,.85)';
     ctx.fillRect(x - len * 0.3 - 1, by - 3, bw * 0.75 + 2, 7);
     ctx.fillStyle = f > 0.5 ? '#6ee787' : f > 0.25 ? '#ffd84a' : '#ff6a5a';
     ctx.fillRect(x - len * 0.3, by - 2, bw * 0.75 * f, 5);
@@ -231,8 +267,7 @@ export function navyDraw(ctx, o) {
       ctx.strokeStyle = 'rgba(120,220,255,.7)';
       ctx.lineWidth = 2;
       ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(hx, hy, cfg.R * k, 0, 7);
+      covPath(ctx, hx, hy, cfg.R, k, coverage(wx + wdx(wx, hoverPt[0]), hoverPt[1], cfg.R));
       ctx.lineWidth = 2.4;
       ctx.stroke();
       ctx.fillStyle = 'rgba(120,220,255,.1)';
@@ -321,7 +356,7 @@ export function navyPanel() {
           f = Math.round((s.hp / cfg.hp) * 100);
         return (
           `<div class="gs" style="display:block;margin-bottom:6px"><div style="display:flex;gap:8px"><img src="navio-ficha-${key}.webp" width="86" height="56" style="object-fit:cover;border-radius:6px" alt="" title="${cfg.ship} — foto: Wikimedia Commons (domínio público)"><div style="flex:1"><b>${cfg.name}</b><br><small>${cfg.ship}</small><br><small>${st}</small></div></div>` +
-          `<div style="height:6px;background:#0a1626;border-radius:3px;margin:5px 0"><div style="height:6px;width:${f}%;border-radius:3px;background:${f > 50 ? '#6ee787' : f > 25 ? '#ffd84a' : '#ff6a5a'}"></div></div>` +
+          `<div style="height:6px;background:#0b0f0a;border-radius:3px;margin:5px 0"><div style="height:6px;width:${f}%;border-radius:3px;background:${f > 50 ? '#6ee787' : f > 25 ? '#ffd84a' : '#ff6a5a'}"></div></div>` +
           `<small style="opacity:.8">Vida ${Math.round(s.hp)}/${cfg.hp} · alcance ${cfg.R} · tropas −${NAVYC.troops} por salva a cada ${cfg.cd}s</small>` +
           `<div class="row" style="margin-top:4px"><button class="alt" data-go="${s.id}">${pickId === s.id ? '✖ Cancelar' : '📍 Mudar posto'}</button><button class="alt" data-x="${s.id}" title="Dispensa o navio (não devolve o ouro)">Dispensar</button></div></div>`
         );

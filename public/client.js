@@ -75,7 +75,7 @@ function starImg() {
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.lineWidth = 6;
-    g.strokeStyle = 'rgba(5,13,24,.9)';
+    g.strokeStyle = 'rgba(11,15,10,.9)';
     g.strokeText('★', 32, 34);
     g.fillStyle = '#ffd84a';
     g.fillText('★', 32, 34);
@@ -1988,7 +1988,7 @@ function renderMap() {
       }
   } // oceano vai no cache do mapa (não é redesenhado a cada quadro)
   if (style === 'lines') {
-    g.fillStyle = '#16283c';
+    g.fillStyle = '#1d211b';
     g.fill(landPath, 'evenodd');
     for (let id = 1; id <= NN; id++) {
       const n = nations[id];
@@ -2009,7 +2009,7 @@ function renderMap() {
         g.stroke(n.path);
       }
     }
-    g.strokeStyle = '#050d18';
+    g.strokeStyle = '#0b0f0a';
     g.lineWidth = px * 2.2;
     g.stroke(landPath);
   } else {
@@ -2177,11 +2177,11 @@ function draw(now) {
     gr.addColorStop(0, '#c6d3cc');
     gr.addColorStop(1, '#a9bcb7');
   } else if (mapTheme === 'terreno') {
-    gr.addColorStop(0, '#cfe2ee');
+    gr.addColorStop(0, '#d0d4ca');
     gr.addColorStop(1, '#a5c3d8');
   } else {
-    gr.addColorStop(0, light ? '#cfe6f8' : '#10304f');
-    gr.addColorStop(1, light ? '#a8cbe8' : '#06101c');
+    gr.addColorStop(0, light ? '#d0d4ca' : '#272b25');
+    gr.addColorStop(1, light ? '#a8cbe8' : '#0b0f0a');
   }
   ctx.fillStyle = gr;
   ctx.fillRect(0, 0, cw, ch);
@@ -2485,7 +2485,7 @@ function flagCanvas(id) {
     B = `hsl(${(hue + 150) % 360},62%,42%)`,
     Cc = `hsl(${(hue + 35) % 360},75%,60%)`,
     L = '#f6f2e4',
-    D = '#1d2632',
+    D = '#1d211b',
     P = [A, B, Cc, L, D];
   const pick = () => P[(R() * P.length) | 0];
   let f1 = pick(),
@@ -2661,7 +2661,7 @@ function showNatCard(nid, x, y) {
   const hr = hoverReg >= 0 ? regions[hoverReg] : null,
     secLine =
       hr && hr.nat === nid && !nt
-        ? `<div class="ncl" style="border-bottom:1px solid #2b4a6c;padding-bottom:4px;margin-bottom:4px"><span>${rn(hr)}${hr.cap ? ' ★' : ''}</span><b>${hr.armies < 0 ? '?' : Math.floor(hr.armies)} tropas</b></div>`
+        ? `<div class="ncl" style="border-bottom:1px solid #4a4e46;padding-bottom:4px;margin-bottom:4px"><span>${rn(hr)}${hr.cap ? ' ★' : ''}</span><b>${hr.armies < 0 ? '?' : Math.floor(hr.armies)} tropas</b></div>`
         : '';
   natCard.innerHTML =
     secLine +
@@ -2879,7 +2879,7 @@ function legendHtml() {
         const ef =
           [t.def !== 1 ? 'defesa ' + pctS(t.def) : '', t.mv !== 1 ? 'marcha ' + pctS(t.mv) : '', t.eco !== 1 ? 'ouro ' + pctS(t.eco) : ''].filter(Boolean).join(' · ') ||
           'sem bônus nem penalidade';
-        return `<span class="tli"><i style="background:rgb(${TERC[i].join(',')})"></i><b>${t.n}</b> ${ef}</span>`;
+        return `<span class="tli"><span><b>${t.n}</b><small>${ef}</small></span><i style="background:rgb(${TERC[i].join(',')})"></i></span>`;
       }).join('')
     );
   if (viewMode === 'build') {
@@ -2896,7 +2896,18 @@ function legendHtml() {
   if (viewMode === 'clim')
     return '<span class="tlh" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span>gelado</span><span class="grad" style="background:linear-gradient(90deg,#6aa8ff,#9be0c4,#ffe27a,#ff6a3a)"></span><span>muito quente</span> <small>temperatura agora, pela estação e pela região</small></span>';
   if (viewMode === 'rec')
-    return '<span class="tlh"><b>Verde</b> = terra boa para comida · <b>cinza</b> = ferro · <b>marrom</b> = carvão · <b>azul</b> = ambos · <b>laranja</b> = petróleo · ⛏/🌾 = mina(poço)/fazenda</span>';
+    return (
+      '<span class="tlh"><b>Recursos do setor</b> <small>⛏/🌾 = mina(poço)/fazenda</small></span>' +
+      [
+        ['Terra boa para comida', 'rgb(60,200,90)'],
+        ['Ferro', 'rgb(190,195,205)'],
+        ['Carvão', 'rgb(150,100,60)'],
+        ['Ferro e carvão', 'rgb(90,150,255)'],
+        ['Petróleo', 'rgb(255,170,30)'],
+      ]
+        .map(([n, c]) => `<span class="tli"><b>${n}</b><i style="background:${c}"></i></span>`)
+        .join('')
+    );
   if (viewMode === 'popgr')
     return '<span class="tlh" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span>população caindo</span><span class="grad"></span><span>crescendo mais</span><span class="muted">· % ao minuto: as estações, o clima, eventos e a guerra mudam o ritmo. Cor forte = melhor lugar para recrutar mais tropas.</span></span>';
   if (viewMode === 'pop')
@@ -2951,8 +2962,8 @@ function setView(m) {
 
 function drawWorld(now) {
   const atl = mapTheme === 'atlas' || mapTheme === 'terreno',
-    CF = atl ? 'rgba(242,232,206,.93)' : 'rgba(8,16,28,.82)',
-    CF2 = atl ? 'rgba(242,232,206,.95)' : 'rgba(8,16,28,.88)',
+    CF = atl ? 'rgba(242,232,206,.93)' : 'rgba(11,15,10,.82)',
+    CF2 = atl ? 'rgba(242,232,206,.95)' : 'rgba(11,15,10,.88)',
     CT = atl ? '#3a2a1e' : '#fff'; // desenha uma cópia do mundo (cam.x já deslocado para a cópia)
   ctx.setTransform(dpr * cam.k, 0, 0, dpr * cam.k, dpr * cam.x, dpr * cam.y);
   ctx.lineJoin = ctx.lineCap = 'round';
@@ -3495,7 +3506,7 @@ function drawWorld(now) {
               bw = Math.max(34, r2 * 3),
               bx0 = x - bw / 2,
               by0 = y + Math.max(r2, rr) + 6 + r2 * 0.3;
-            ctx.fillStyle = 'rgba(8,16,28,.85)';
+            ctx.fillStyle = 'rgba(11,15,10,.85)';
             ctx.fillRect(bx0 - 1, by0 - 1, bw + 2, 7);
             ctx.fillStyle = nations[s.own].color;
             ctx.fillRect(bx0, by0, bw * pr, 5);
@@ -3509,7 +3520,7 @@ function drawWorld(now) {
               by2 = y + Math.max(r2, rr) + 6 + r2 * 0.3 + 9,
               tt = Math.max(1, r.att + r.armies),
               fa = Math.max(0, Math.min(1, r.att / tt));
-            ctx.fillStyle = 'rgba(8,16,28,.85)';
+            ctx.fillStyle = 'rgba(11,15,10,.85)';
             ctx.fillRect(bx2 - 1, by2 - 1, bw2 + 2, 7);
             ctx.fillStyle = nations[s.own].color;
             ctx.fillRect(bx2, by2, bw2 * fa, 5);
@@ -3545,7 +3556,7 @@ function drawWorld(now) {
       ctx.fillStyle = CF;
       ctx.fill();
       ctx.lineWidth = hot ? 2 : 1.4;
-      ctx.strokeStyle = outF(r) ? '#9aa4ad' : r.nat === humanNat ? (atl ? '#b8860b' : '#ffd84a') : nations[r.nat].color;
+      ctx.strokeStyle = outF(r) ? '#a9aca4' : r.nat === humanNat ? (atl ? '#b8860b' : '#ffd84a') : nations[r.nat].color;
       ctx.stroke();
       {
         const sp = numSprite(String(Math.floor(r.armies)), rb * 1.05, CT);
@@ -3587,7 +3598,7 @@ function drawWorld(now) {
         const o = stripSprite(fl, ks, isz, gf),
           sk = isz / o.S;
         // fundo escuro atrás da fileira: os ícones ficam legíveis mesmo sobre cores fortes ou marcadores vizinhos
-        ctx.fillStyle = 'rgba(8,12,20,.62)';
+        ctx.fillStyle = 'rgba(11,15,10,.62)';
         ctx.beginPath();
         ctx.roundRect(x - (o.n * isz) / 2 - 2, y + rr + 7 - isz / 2 - 2, o.n * isz + 4, isz + 4, 4);
         ctx.fill();
@@ -3721,7 +3732,7 @@ function drawWorld(now) {
       lf.lines.forEach((ln, i) => {
         const yy = top + (i + 0.5) * lh,
           so = GOV.lblo && now - camT > 200,
-          sp = txtSpr(ln, ctx.font, atl ? '#3a2a1e' : '#fff', so ? (atl ? 'rgba(244,236,214,.9)' : 'rgba(5,13,24,.85)') : null, 3, mapTheme === 'atlas' ? ctx.letterSpacing : '');
+          sp = txtSpr(ln, ctx.font, atl ? '#3a2a1e' : '#fff', so ? (atl ? 'rgba(244,236,214,.9)' : 'rgba(11,15,10,.85)') : null, 3, mapTheme === 'atlas' ? ctx.letterSpacing : '');
         ctx.drawImage(sp.c, x - sp.w / 2, yy - sp.h / 2, sp.w, sp.h);
       });
       if (mapTheme === 'atlas') ctx.letterSpacing = '0px';
@@ -3905,7 +3916,7 @@ function drawGeo(k) {
           txt,
           `${t === 's' ? 'italic 600' : t === 'm' ? '700' : 'italic 500'} ${sz}px Georgia,serif`,
           t === 's' ? 'rgba(170,205,235,.38)' : t === 'm' ? 'rgba(235,225,200,.6)' : 'rgba(120,195,235,.65)',
-          'rgba(6,16,28,.45)',
+          'rgba(11,15,10,.45)',
           2,
           (t === 's' ? sz * 0.18 : sz * 0.08) + 'px',
         );
@@ -4528,7 +4539,10 @@ const recruit = (r) => {
 };
 function showOverlay(id) {
   document.body.classList.toggle('inmenu', id === 'menu');
-  if (id === 'menu') setTimeout(staleReload, 0);
+  if (id === 'menu') {
+    setTimeout(staleReload, 0);
+    if (window.__updRefresh) window.__updRefresh(); // volta ao menu: reconfere se há versão nova (o botão de atualizar não pode sumir)
+  }
   for (const o of ['menuov', 'roomsov', 'rankov', 'loading', 'end', 'lost']) $('#' + o).style.display = o === id || (id === 'menu' && o === 'menuov') ? 'flex' : 'none';
 }
 let curWl = 0,
@@ -4549,6 +4563,7 @@ navyInit({
   dirty: () => (mapDirty = true),
   flag: (id) => capFlag(id),
   flagImg: (id) => flagImg(id),
+  land: () => LAND,
 });
 setInterval(navyPanel, 400);
 // recarga de silos (míssil) e aeroportos (bombardeiro/espião): tempo que falta até poder lançar de novo
@@ -5214,7 +5229,7 @@ function drawEndViz(root) {
     g.fillStyle = 'rgba(255,255,255,.04)';
     g.fillRect(0, 0, w, h);
     g.strokeStyle = 'rgba(255,255,255,.12)';
-    g.fillStyle = '#8aa2bd';
+    g.fillStyle = '#a9aca4';
     g.font = '11px system-ui';
     g.lineWidth = 1;
     for (let i = 0; i <= 4; i++) {
@@ -5425,7 +5440,7 @@ function updRoomBar() {
   }
   $('#selmsg').textContent = phase === 'select' ? `Escolha sua nação · ${Math.max(0, Math.ceil(selT))}s` : cfg.botsOnly ? 'Modo só bots' : 'Escolha sua nação';
   const list = players
-    .map((p) => `<span style="color:${p.nat ? '#ffd84a' : '#9db4cd'}">${p.name}${p.nat ? ' → ' + nations[p.nat].name : ''}${p.host ? ' ★' : ''}</span>`)
+    .map((p) => `<span style="color:${p.nat ? '#ffd84a' : '#a9aca4'}">${p.name}${p.nat ? ' → ' + nations[p.nat].name : ''}${p.host ? ' ★' : ''}</span>`)
     .join(' · ');
   $('#selsub').innerHTML =
     (cfg.botsOnly
@@ -5745,7 +5760,7 @@ function updSector() {
           const rk = r.revp * 5,
             st = 100 - rk,
             col = rk >= 80 ? '#ff5a4a' : rk >= 50 ? '#ffb03a' : rk >= 25 ? '#ffe27a' : '#8fe3a0';
-          return `<div style="font-size:12px" title="A agitação sobe em setores conquistados e cai com o tempo, guarnição, fortaleza e pacificação. Em 100% o setor entra em revolta.">🕊 Estabilidade <b style="color:${col}">${st}%</b> · risco de revolta <b style="color:${col}">~${rk}%</b> <span style="display:inline-block;width:60px;height:6px;background:#1f3a58;border-radius:3px;vertical-align:middle"><i style="display:block;height:6px;width:${rk}%;background:${col};border-radius:3px"></i></span></div>`;
+          return `<div style="font-size:12px" title="A agitação sobe em setores conquistados e cai com o tempo, guarnição, fortaleza e pacificação. Em 100% o setor entra em revolta.">🕊 Estabilidade <b style="color:${col}">${st}%</b> · risco de revolta <b style="color:${col}">~${rk}%</b> <span style="display:inline-block;width:60px;height:6px;background:#363a34;border-radius:3px;vertical-align:middle"><i style="display:block;height:6px;width:${rk}%;background:${col};border-radius:3px"></i></span></div>`;
         })()
       : ''
   }
@@ -5867,7 +5882,7 @@ function updSector() {
         bPopHtml = cur ? `<div class="row">${cur[3].join('')}</div>` : '';
         return `<div class="row bcats">${CATS.map(([k, ic, nm]) => `<button class="alt${k === bCat ? ' on' : ''}" data-cat="${k}">${ic}<span class="n"> ${nm}</span></button>`).join('')}</div>`;
       })() +
-      `<div style="font-size:11px;color:#7c93ad;margin-top:6px">Trilho: +50% tropas e envio instantâneo entre setores ligados. Fortaleza: defesa +1 e mais tropas. Porto: ouro e alcance marítimo.</div>`;
+      `<div style="font-size:11px;color:#a9aca4;margin-top:6px">Trilho: +50% tropas e envio instantâneo entre setores ligados. Fortaleza: defesa +1 e mais tropas. Porto: ouro e alcance marítimo.</div>`;
   }
   // só refaz o DOM quando algo mudou: recriar os botões a cada 0,25 s fazia o toque/clique se perder (no celular era preciso tocar várias vezes)
   const bbHtml = bh
@@ -5875,9 +5890,29 @@ function updSector() {
         ? `<span class="hint" style="color:#9fd0ff">⛶ ${selAll().length} setores · </span>` + bh
         : bh
       : '<span class="hint">Selecione um setor seu para construir ou recrutar</span>',
-    sigS = r.id + '|' + h,
+    sigS = r.id + '|' + h.replace(/(class="[^"]*\bcdline\b[^"]*"[^>]*>)[^<]*(<b>[^<]*<\/b>[^<]*)*<\/div>/g, '$1</div>'), // o texto das contagens regressivas muda sozinho (400 ms) e não deve refazer os botões
     sigB = rb.id + '|' + bbHtml + '|' + bPopHtml + '|' + BAN.size + '|' + curSc + '|' + bCat,
     bb = $('#bbuild');
+  if (!el._del) {
+    // Integrar e cancelar fila: agem já no apertar (pointerdown) e valem para o setor aberto agora; o painel é refeito a cada poucos segundos e o clique (apertar+soltar) se perdia
+    el._del = 1;
+    const act = (b) => {
+      if (!b || b.disabled || !inspectReg) return;
+      if (b.hasAttribute('data-integ')) send({t: 'ecoi', r: inspectReg.id});
+      else send({t: 'ecoc', r: inspectReg.id, i: +b.dataset.qc});
+    };
+    el.addEventListener('pointerdown', (e) => {
+      const b = e.button === 0 && e.target.closest && e.target.closest('[data-integ],[data-qc]');
+      if (!b) return;
+      e.preventDefault();
+      el._pdT = performance.now();
+      act(b);
+    });
+    el.addEventListener('click', (e) => {
+      const b = e.target.closest && e.target.closest('[data-integ],[data-qc]');
+      if (b && !(el._pdT && performance.now() - el._pdT < 800)) act(b); // teclado / toque sem pointerdown
+    });
+  }
   if (el._h !== sigS) {
     el._h = sigS;
     el.innerHTML = h;
@@ -5893,8 +5928,7 @@ function updSector() {
     el.querySelectorAll('[data-recon]').forEach((b) => (b.onclick = () => reconAll(r)));
     el.querySelectorAll('[data-ms]').forEach((b) => (b.onclick = () => send({t: 'missile', r: r.id})));
     el.querySelectorAll('[data-air]').forEach((b) => (b.onclick = () => send({t: 'air', r: r.id, k: b.dataset.air})));
-    el.querySelectorAll('[data-qc]').forEach((b) => (b.onclick = () => send({t: 'ecoc', r: r.id, i: +b.dataset.qc})));
-    el.querySelectorAll('[data-integ]').forEach((b) => (b.onclick = () => send({t: 'ecoi', r: r.id})));
+
     el.querySelectorAll('[data-take]').forEach((b) => (b.onclick = () => send({t: 'pick', nat: +b.dataset.take})));
   }
   if (bb._h !== sigB) {
@@ -7206,7 +7240,7 @@ function drawMini(now) {
     bg.putImageData(im, 0, 0);
   }
   mg.clearRect(0, 0, 360, 174);
-  mg.fillStyle = light ? '#cfe6f8' : '#0a1a2c';
+  mg.fillStyle = light ? '#d0d4ca' : '#11140f';
   mg.fillRect(0, 0, 360, 174);
   mg.drawImage(miniBase, 0, 0);
   const x0 = (-cam.x / cam.k / W) * 360,
@@ -7765,9 +7799,10 @@ function updSendN() {
   if (!e) return;
   const r = selReg && humanNat && selReg.nat === humanNat ? selReg : null;
   let t;
+  const art = document.body.classList.contains('art'); // barra no estilo novo: só o número de tropas, ao lado do ENVIAR
   if (multi.size > 1 && selAll().length > 1)
     t = `<b style="color:#fff">${selAll().length}</b> setores · ${sendMode === 'qty' ? 'quantidade fixa' : Math.round(pct * 100) + '% de cada'}`;
-  else if (!r) t = TOUCH ? 'Selecione um setor seu' : 'Selecione um setor seu (Ctrl+arrastar ou Shift+clique = vários)';
+  else if (!r) t = art ? 'selecione um setor' : TOUCH ? 'Selecione um setor seu' : 'Selecione um setor seu (Ctrl+arrastar ou Shift+clique = vários)';
   else if (sendMode === 'qty') {
     const mx = Math.floor(r.armies - 1),
       sl = $('#sendr');
@@ -7779,10 +7814,17 @@ function updSendN() {
     sl.max = Math.max(1, mx);
     if (+sl.value !== sendQty) sl.value = sendQty;
     sl.disabled = mx < 1;
-    t = mx >= 1 ? `Enviará <b style="color:#fff">${sendQty}</b> de ${Math.floor(r.armies)} tropas` : 'Tropas insuficientes';
+    t = mx >= 1 ? (art ? `<b>${sendQty}</b> tropas` : `Enviará <b style="color:#fff">${sendQty}</b> de ${Math.floor(r.armies)} tropas`) : 'Tropas insuficientes';
   } else {
     const n = Math.floor((r.armies - 1) * pct);
-    t = n >= 1 ? `Enviará <b style="color:#fff">${n}</b> de ${Math.floor(r.armies)} tropas` : `Tropas insuficientes para ${Math.round(pct * 100)}%`;
+    t =
+      n >= 1
+        ? art
+          ? `<b>${n}</b> tropas`
+          : `Enviará <b style="color:#fff">${n}</b> de ${Math.floor(r.armies)} tropas`
+        : art
+          ? 'sem tropas'
+          : `Tropas insuficientes para ${Math.round(pct * 100)}%`;
   }
   if (e._t !== t) {
     e._t = t;
@@ -7860,6 +7902,10 @@ $('#goal').oninput = () => ($('#goalv').textContent = $('#goal').value);
             : ' A Antártica fica sem dono: qualquer país pode ocupá-la.'
           : '')
       : '';
+    const th = $('#mtheater'),
+      opt = ss.options[ss.selectedIndex],
+      yr = ((opt && opt.textContent.match(/\b(1[5-9]\d\d|20\d\d)\b/)) || [''])[0];
+    if (th) th.innerHTML = `<div class="th"><span>Teatro de operações</span><span>${yr}</span></div>` + (s ? s.desc : 'Mundo atual: fronteiras e setores de hoje.');
     halDesc();
   };
   ss.onchange = () => {
@@ -8014,8 +8060,8 @@ $('#invite').onclick = async () => {
   cv.height = 566;
   const g = cv.getContext('2d');
   const gr = g.createLinearGradient(0, 0, 1080, 566);
-  gr.addColorStop(0, '#0b1d3a');
-  gr.addColorStop(1, '#16365f');
+  gr.addColorStop(0, '#191d17');
+  gr.addColorStop(1, '#363a34');
   g.fillStyle = gr;
   g.fillRect(0, 0, 1080, 566);
   g.strokeStyle = 'rgba(255,216,74,.55)';
@@ -8030,7 +8076,7 @@ $('#invite').onclick = async () => {
   g.fillStyle = '#ffd84a';
   g.font = '700 64px Georgia,serif';
   g.fillText('WAR', 210, 125);
-  g.fillStyle = '#9db4cd';
+  g.fillStyle = '#a9aca4';
   g.font = '28px system-ui,sans-serif';
   g.fillText('conquista de territórios em tempo real', 212, 170);
   g.fillStyle = '#fff';
@@ -8039,7 +8085,7 @@ $('#invite').onclick = async () => {
   g.fillStyle = '#ffd84a';
   g.font = '700 46px system-ui,sans-serif';
   g.fillText((cfg.name || 'Sala de guerra').slice(0, 28), 60, 345);
-  g.fillStyle = '#cfe0f2';
+  g.fillStyle = '#d0d4ca';
   g.font = '28px system-ui,sans-serif';
   g.fillText((sc ? sc.short + ' · ' : '') + 'meta ' + (cfg.goal | 0) + '%' + (cfg.bots ? ' · com bots' : '') + (cfg.fog ? ' · névoa' : ''), 60, 392);
   if (names.length) g.fillText(names.join(', ').slice(0, 60), 60, 436);

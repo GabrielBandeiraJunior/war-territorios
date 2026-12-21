@@ -165,7 +165,7 @@ export function initHost({$, toast, copyText, getCfg, getPhase, VER}) {
     o.style.cssText = 'position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55)';
     const c = document.createElement('div');
     c.style.cssText =
-      'max-width:600px;width:94%;max-height:84vh;overflow:auto;background:#0f1b2d;color:#dbe7f5;border:1px solid #2c4468;border-radius:12px;padding:18px 20px;font:14px/1.5 system-ui;box-shadow:0 10px 40px rgba(0,0,0,.6)';
+      'max-width:600px;width:94%;max-height:84vh;overflow:auto;background:#151913;color:#d0d4ca;border:1px solid #4a4e46;border-radius:12px;padding:18px 20px;font:14px/1.5 system-ui;box-shadow:0 10px 40px rgba(0,0,0,.6)';
     o.appendChild(c);
     document.body.appendChild(o);
     const close = () => o.remove();
@@ -359,6 +359,7 @@ export function initHost({$, toast, copyText, getCfg, getPhase, VER}) {
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
         if (!j || busy) return; // falha de rede: mantém o que já está na tela
+        if (j.err && !j.newer) return window.__updInfo ? void 0 : (window.__updInfo = j); // GitHub não respondeu: não apaga o aviso que já estava na tela
         btn.dataset.cur = j.cur || '';
         if (j.newer && j.latest !== told) {
           told = j.latest;
@@ -377,6 +378,7 @@ export function initHost({$, toast, copyText, getCfg, getPhase, VER}) {
         window.__updInfo = j;
       })
       .catch(() => {});
+  window.__updRefresh = () => checkUpdate(true); // o client chama ao voltar ao menu (depois de sair de uma partida)
   btn.onclick = () => {
     if (btn.dataset.page) return void window.open(btn.dataset.page, '_blank');
     runAction('update');
@@ -430,7 +432,15 @@ export function initHost({$, toast, copyText, getCfg, getPhase, VER}) {
       try {
         const u = await (await fetch('/api/update/check?force=1')).json();
         window.__updInfo = u;
-        checkUpdate();
+        await checkUpdate();
+        if (u.newer) {
+          btn.style.display = 'block';
+          const k = $('#updchk');
+          if (k) {
+            k.classList.add('on', 'new');
+            k.textContent = '⬇ Atualizar para v' + u.latest;
+          }
+        }
         toast(
           u.err
             ? '⚠ Não consegui consultar o GitHub (' + u.err + '). Baixe a versão nova em: ' + u.page
