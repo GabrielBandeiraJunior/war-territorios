@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.38.0","d":"2026-12-21","t":"Avisos clicáveis, movimento setor por setor e ponte aérea, troca de recursos, tempo de integração e recarga de míssil, mapas escuros, tutorial atualizado"},
 {"v":"1.37.6","d":"2026-12-20","t":"Dicas detalhadas nos botões da partida"},
 {"v":"1.37.5","d":"2026-12-20","t":"esconde botao de atualizar durante partidas"},
 {"v":"1.37.4","d":"2026-12-20","t":"Tutorial: passo do navio de guerra, petróleo e menu Modos"},
