@@ -2,7 +2,7 @@ import {climate, tempAt, foodK, depOf} from './climate.js';
 import {$, cv} from './dom.js';
 import {initA11y} from './a11y.js';
 import {makeWaterLayer} from './waterlayer.js';
-import {sectorEco, hudEco, ecoModal, WX_ICON, recQuote, recTip, recLine, integTxt, integWait} from './ecoui.js';
+import {sectorEco, queueCards, hudEco, ecoModal, WX_ICON, recQuote, recTip, recLine, integTxt, integWait} from './ecoui.js';
 import {BUILD, VER} from './build.js';
 import {SINFO, getSRV, getHostBase, initHost} from './host.js';
 import {showNews as showNewsImpl} from './news.js';
@@ -5711,6 +5711,7 @@ function keepClicks(box) {
 }
 keepClicks($('#bbuild'));
 keepClicks($('#secbody'));
+let secCol = false; // cartão "Terreno & Mão de Obra" recolhido
 function updSector() {
   if (document.activeElement && document.activeElement.id === 'rcsel') return; // não recria a barra com a lista aberta
   const r = inspectReg,
@@ -5726,7 +5727,7 @@ function updSector() {
   let bh = '';
   const n = nations[r.nat],
     mine = r.nat === humanNat;
-  let h = `<button class="alt secx" aria-label="Fechar painel do setor" title="Fechar">✕</button><div class="t">${
+  let h = `<button class="alt secx" aria-label="Fechar painel do setor" title="Fechar">✕</button><div class="scard sc1"><div class="t">${
     mine && !r.rebel && r.revp > 0
       ? (() => {
           const rk = r.revp * 5,
@@ -5737,7 +5738,7 @@ function updSector() {
   }<span class="dot" style="background:${n.color}"></span>${n.name} · ${rn(r)}${n.pl ? ` · 👤 ${n.pl}` : n.bot ? ' · 🤖' : ''}</div>
   <div class="sectiles"><div><small>Tropas</small><b>${r.fg ? '?' : Math.floor(r.armies)}</b></div><div><small>População</small><b>${r.pop >= 1 ? r.pop.toFixed(r.pop < 10 ? 1 : 0) + ' mi' : r.pop >= 0.01 ? Math.round(r.pop * 1000) + ' mil' : '~0'}</b></div></div>
   ${r.cap ? `<div style="color:#ffd84a">★ Capital${r.capName ? ' · ' + r.capName : ''} <small class="muted">(+ouro, +tropas; perdê-la custa 25% das tropas e metade do ouro)</small></div>` : ''}
-  <div><span class="poptxt">👥 ~${r.pop >= 1 ? r.pop.toFixed(r.pop < 10 ? 1 : 0) : r.pop >= 0.01 ? Math.round(r.pop * 1000) + ' mil' : 'quase desabitado'}${r.pop >= 1 ? ' mi' : ''} · </span>mobilização ${r.pf < 0.3 ? 'muito lenta' : r.pf < 0.7 ? 'lenta' : r.pf < 1.3 ? 'normal' : 'rápida'}${r.pg && !r.fg ? ` · população ${r.pg > 0 ? '+' : '−'}${Math.abs(r.pg * 100).toFixed(1)}%/min` : ''}${r.coastal ? ' · litoral' : ''}${r.fg ? ' · 🌫 fora de visão' : ''}</div>
+  </div><div class="scard sc2${secCol ? ' col' : ''}"><div class="sch"><span>Terreno &amp; Mão de Obra</span><button class="alt sct" aria-label="Recolher ou expandir" title="Recolher ou expandir">${secCol ? '▸' : '▾'}</button></div><div class="scb"><div><span class="poptxt">👥 ~${r.pop >= 1 ? r.pop.toFixed(r.pop < 10 ? 1 : 0) : r.pop >= 0.01 ? Math.round(r.pop * 1000) + ' mil' : 'quase desabitado'}${r.pop >= 1 ? ' mi' : ''} · </span>mobilização ${r.pf < 0.3 ? 'muito lenta' : r.pf < 0.7 ? 'lenta' : r.pf < 1.3 ? 'normal' : 'rápida'}${r.pg && !r.fg ? ` · população ${r.pg > 0 ? '+' : '−'}${Math.abs(r.pg * 100).toFixed(1)}%/min` : ''}${r.coastal ? ' · litoral' : ''}${r.fg ? ' · 🌫 fora de visão' : ''}</div>
   ${
     mine && !r.rebel && r.revp > 0
       ? (() => {
@@ -5754,7 +5755,7 @@ function updSector() {
   ${r.cerco ? `<div style="font-size:12px;color:#ffb03a">⛓ <b>Cercado</b>: sem litoral, sem aeroporto e rodeado por inimigos — rende metade e as tropas se esgotam aos poucos.</div>` : ''}
   ${r.rebel ? (r.rarm > 0 ? `<div style="font-size:12px;color:#ff6a5a">🔥 <b>Em revolta</b>: ${r.rarm} rebeldes lutam contra as suas ${Math.floor(r.armies)} tropas. Você pode retirá-las ou mandar reforços; sem sufocar a revolta a tempo, o setor vira país independente.</div>` : '<div style="font-size:12px;color:#ff6a5a">🔥 <b>Em revolta</b>: os rebeldes dominam o setor. Ataque com tropas vizinhas para retomar; se durar demais vira país independente.</div>') : r.revw ? `<div style="font-size:12px;color:#ffc24a">⚠ Agitação ${r.reva ? 'alta' : 'crescente'}: o povo resiste ao domínio estrangeiro. Guarnição, fortaleza e ouro (pacificar) seguram a revolta${mine ? ` · <button class="alt" data-pac style="padding:2px 8px;font-size:11px" ${myGold < Math.ceil(50 * Math.max(0.6, Math.min(1.8, Math.sqrt(r.cells.length / SZ)))) ? 'disabled' : ''} title="Gasta ouro para acalmar o setor por 90 s">☮ Pacificar</button>` : ''}</div>` : ''}
   ${mine && !spectOnly && r.silo ? `<div class="muted cdline" data-cd="sm" style="font-size:12px">${cdTxt('sm', r)}</div>` : ''}${mine && !spectOnly && r.air ? `<div class="muted cdline" data-cd="sa" style="font-size:12px">${cdTxt('sa', r)}</div>` : ''}
-  ${r.occ ? '<div style="font-size:12px;color:#ffb86b">🏴 Setor ocupado: rende pouco até a ocupação acabar</div>' : ''}${sectorEco(r, mine, ecoOn(), gt)}${r.dam ? `<div style="font-size:12px;color:#ff8a7a">💥 Setor ${r.dam > 1 ? 'muito ' : ''}danificado: produção reduzida${mine ? ` · <button class="alt" data-recon style="padding:2px 8px;font-size:11px" ${myGold < Math.ceil(60 * (r.dam > 1 ? 0.7 : 0.3) * Math.max(0.6, Math.min(1.8, Math.sqrt(r.cells.length / SZ)))) ? 'disabled' : ''}>🛠 Reconstruir</button>` : ''}</div>` : ''}`;
+  ${r.occ ? '<div style="font-size:12px;color:#ffb86b">🏴 Setor ocupado: rende pouco até a ocupação acabar</div>' : ''}${sectorEco(r, mine, ecoOn(), gt, true)}${r.dam ? `<div style="font-size:12px;color:#ff8a7a">💥 Setor ${r.dam > 1 ? 'muito ' : ''}danificado: produção reduzida${mine ? ` · <button class="alt" data-recon style="padding:2px 8px;font-size:11px" ${myGold < Math.ceil(60 * (r.dam > 1 ? 0.7 : 0.3) * Math.max(0.6, Math.min(1.8, Math.sqrt(r.cells.length / SZ)))) ? 'disabled' : ''}>🛠 Reconstruir</button>` : ''}</div>` : ''}`;
   if (!mine && humanNat && !spectOnly) {
     const bs = nations[humanNat].secs.filter((s) => s.air);
     if (bs.length) {
@@ -5775,6 +5776,7 @@ function updSector() {
       h += `<div class="row"><button data-ms ${!ok || !rd || Math.floor(myGold) < MISS.cost ? 'disabled' : ''} title="Destrói as construções do setor (antiaéreo inimigo pode abater). Alcance ${MISS.R}.">${iconImg('missile', 15)} Lançar míssil ${MISS.cost}</button></div><div class="muted" style="font-size:11px">${ok ? `<span class="cdline" data-cd="m" data-x="${r.cx}" data-y="${r.cy}">${cdTxt('m', r)}</span>` : 'Fora do alcance do seu silo mais próximo (' + Math.round(dm) + ' > ' + MISS.R + ').'}</div>`;
     }
   }
+  h += '</div></div>' + queueCards(r, mine, ecoOn());
   // seleção múltipla: o painel vale para os setores que PODEM (os em revolta são ignorados); botão some só se nenhum puder
   const mSel = selAll(),
     rb = mine ? r : mSel.length > 1 ? mSel[mSel.length - 1] : r, // sem setor seu inspecionado (ex.: acabou de mandar tropas contra um inimigo) mas com seleção múltipla: o painel vale para a seleção
@@ -5879,6 +5881,14 @@ function updSector() {
   if (el._h !== sigS) {
     el._h = sigS;
     el.innerHTML = h;
+    el.querySelectorAll('.sct').forEach(
+      (b) =>
+        (b.onclick = () => {
+          secCol = !secCol;
+          el._h = null;
+          updSector();
+        }),
+    );
     el.querySelectorAll('[data-pac]').forEach((b) => (b.onclick = () => send({t: 'pacify', r: r.id})));
     el.querySelectorAll('[data-recon]').forEach((b) => (b.onclick = () => reconAll(r)));
     el.querySelectorAll('[data-ms]').forEach((b) => (b.onclick = () => send({t: 'missile', r: r.id})));

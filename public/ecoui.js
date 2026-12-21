@@ -48,11 +48,22 @@ export function integTxt(r, gt) {
   return `✔ Pode integrar agora · a ocupação termina em ${mmss(oc)}`;
 }
 // bloco de economia no painel de um setor (só do dono)
-export function sectorEco(r, mine, on, gt = 0) {
+export function sectorEco(r, mine, on, gt = 0, noQ = false) {
   if (!on || !mine || r.eres === undefined) return '';
   const st = r.est | 0,
     q = (r.eq || []).map((x, i) => queueRow(x, `data-qc="${i}"`)).join('');
-  return `<div style="font-size:12px;margin-top:4px"><span style="color:${ECO_STC[st]}">● ${ECO_ST[st]}</span> · <span title="Reservistas voluntários do setor: recrutar usa estes primeiro (barato e rápido). Não reduz a população.">🪖 Reserva <b>${r.eres}</b>/${r.eresMax}</span> · <span title="Civis mobilizáveis: custam mais e demoram mais">👷 Civis <b>${r.eciv}</b>/${r.ecivMax}</span>${r.ebf & 1 ? ' · 🌾 Fazenda' : ''}${r.ebf & 2 ? ' · ⛏ Mina' : ''}</div>${st === 1 && r.occ > 0 ? `<div class="muted cdline" data-cd="oc" style="font-size:12px;margin-top:3px">${integTxt(r, gt)}</div><div class="row"><button class="alt" data-integ ${integWait(r, gt) > 0 ? 'disabled' : ''} title="Custa 60 de ouro e 5 de ferro. Exige o setor estável (pouca agitação) e algum tempo de controle. Reduz a ocupação a 25%.">🏛 Integrar (60 + 5 ferro)</button></div>` : ''}${q}`;
+  return `<div style="font-size:12px;margin-top:4px"><span style="color:${ECO_STC[st]}">● ${ECO_ST[st]}</span> · <span title="Reservistas voluntários do setor: recrutar usa estes primeiro (barato e rápido). Não reduz a população.">🪖 Reserva <b>${r.eres}</b>/${r.eresMax}</span> · <span title="Civis mobilizáveis: custam mais e demoram mais">👷 Civis <b>${r.eciv}</b>/${r.ecivMax}</span>${r.ebf & 1 ? ' · 🌾 Fazenda' : ''}${r.ebf & 2 ? ' · ⛏ Mina' : ''}</div>${st === 1 && r.occ > 0 ? `<div class="muted cdline" data-cd="oc" style="font-size:12px;margin-top:3px">${integTxt(r, gt)}</div><div class="row"><button class="alt" data-integ ${integWait(r, gt) > 0 ? 'disabled' : ''} title="Custa 60 de ouro e 5 de ferro. Exige o setor estável (pouca agitação) e algum tempo de controle. Reduz a ocupação a 25%.">🏛 Integrar (60 + 5 ferro)</button></div>` : ''}${noQ ? '' : q}`;
+}
+// fila do setor como cards separados (construção em âmbar, recrutamento em verde), cada um com barra e ✕
+export function queueCards(r, mine, on) {
+  if (!on || !mine || r.eres === undefined) return '';
+  return (r.eq || [])
+    .map((x, i) => {
+      const pct = Math.round(x[2] * 100),
+        nm = queueName(x);
+      return `<div class="scard sq ${x[0] === 'b' ? 'qb' : 'qr'}" title="${nm[1]}"><div class="sqh"><b>${nm[0]}</b><span>${pct}% · ${eta(x)}</span></div><div class="sqb"><span>${nm[1]}</span><button class="alt" data-qc="${i}" title="Cancelar e recuperar parte do custo" aria-label="Cancelar">✕</button></div><div class="sqbar"><i style="width:${pct}%"></i></div></div>`;
+    })
+    .join('');
 }
 // recursos na barra de cima: estoque e produção por minuto
 export function hudEco(E) {

@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.39.4","d":"2026-12-21","t":"Painel do setor em cards separados"},
 {"v":"1.39.3","d":"2026-12-21","t":"Partida e janelas no estilo bunker"},
 {"v":"1.39.2","d":"2026-12-21","t":"Menu inicial no estilo bunker, barra de ouro mais forte e texto Construído nos botões"},
 {"v":"1.39.1","d":"2026-12-21","t":"Categorias de construção abrem lista flutuante acima do botão"},
