@@ -7781,14 +7781,21 @@ const TUTS = [
     () => ecoModalOpen() || !ecoOn(),
   ],
   [
-    'Construa uma <b>Fazenda</b> 🌾 (botão na barra de baixo) para produzir mais comida; <b>Minas</b> ⛏ dão ferro, carvão e petróleo onde há depósitos. Acompanhe o progresso na fila do setor.',
+    'Construa uma <b>Fazenda</b> 🌾 (botão na barra de baixo) para produzir mais comida; <b>Minas/poços</b> ⛏ dão ferro, carvão e 🛢 <b>petróleo</b> onde há depósitos (veja o modo de mapa <b>Recursos</b>). Petróleo é combustível dos navios e é gasto em mísseis, silos e bases aéreas. Acompanhe o progresso na fila do setor.',
     () => !ecoOn() || (humanNat && nations[humanNat].secs.some((r) => r.farm || r.mine)),
+  ],
+  [
+    'Setor com <b>porto</b>? Construa um <b>navio de guerra</b> ⚓ (botão na barra de baixo). Depois escolha o <b>posto</b> dele: qualquer ponto do mar ou setor litorâneo. Passe o mouse no navio para ver o alcance: ele afunda navios inimigos e tropas que <b>cruzam o mar</b>, mas nunca ataca setores em terra firme. Navios gastam petróleo ao navegar.',
+    () => TUT.did.ship || !(humanNat && nations[humanNat].secs.some((r) => r.port && r.coastal)),
   ],
   [
     'Tecnologia: aperte <b>Q</b> (ou o botão <b>Pesquisa</b>) para ver mísseis, radar e antiaéreo. Pontos vêm de <b>universidades</b>.',
     () => $('#resov').style.display === 'flex' || TUT.did.res,
   ],
-  ['Aperte <b>M</b> para trocar o modo do mapa (terrenos, construções, crescimento das tropas). Ele ajuda a decidir onde atacar.', () => viewMode !== 'normal' || TUT.did.view],
+  [
+    'Aperte <b>M</b> (ou o menu <b>Modos ▾</b>) para trocar o modo do mapa: terrenos, construções, recursos e petróleo, crescimento das tropas. Ele ajuda a decidir onde atacar e onde construir.',
+    () => viewMode !== 'normal' || TUT.did.view,
+  ],
   ['Pronto! 🎉 Você vence ao dominar <b>40% do mundo</b>. <b>G</b> abre os acordos (alianças e trégua), <b>H</b> a ajuda completa. Boa sorte, comandante!', () => false],
 ];
 function tutStart() {
@@ -7801,6 +7808,7 @@ function tutSeen(o) {
   if (t === 'recruit') TUT.did.recruit = 1;
   else if (t === 'send') TUT.did.send = 1;
   else if (t === 'build') TUT.did.build = 1;
+  else if (t === 'shipb') TUT.did.ship = 1;
 }
 function tutShow(i) {
   if (!TUT) return;
