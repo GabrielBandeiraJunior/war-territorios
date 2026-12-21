@@ -433,6 +433,9 @@ export const ecoMethods = {
             q.t0 === undefined ? 0 : +Math.min(1, (this.gt - q.t0) / q.d).toFixed(2),
             Math.max(0, Math.ceil(q.t0 === undefined ? q.d : q.d - (this.gt - q.t0))),
           ]),
+          Math.ceil(Math.max(0, r.occ - ECO.integ.occT * ECO.integ.minAge)), // [8] segundos até poder integrar
+          Math.ceil(r.occ || 0), // [9] segundos até a ocupação acabar
+          (r.rev || 0) > ECO.integ.maxRev ? 1 : 0, // [10] agitado demais para integrar
         ]);
       this.emit([n.id], {
         t: 'eco',

@@ -2,7 +2,7 @@ import {climate, tempAt, foodK, depOf} from './climate.js';
 import {$, cv} from './dom.js';
 import {initA11y} from './a11y.js';
 import {makeWaterLayer} from './waterlayer.js';
-import {sectorEco, hudEco, ecoModal, WX_ICON, recQuote, recTip, recLine} from './ecoui.js';
+import {sectorEco, hudEco, ecoModal, WX_ICON, recQuote, recTip, recLine, integTxt, integWait} from './ecoui.js';
 import {BUILD, VER} from './build.js';
 import {SINFO, getSRV, getHostBase, initHost} from './host.js';
 import {showNews as showNewsImpl} from './news.js';
@@ -3972,23 +3972,57 @@ function log(t) {
 }
 const NTF = [];
 let ntfU = 0;
-function ntfRender() {
+let ntfHold = 0; // avisos novos que chegaram enquanto o jogador rolava/apontava a lista (a lista não se mexe até ele soltar)
+function ntfRender(force) {
   const l = $('#ntfl');
   if (!l) return;
-  l.innerHTML = NTF.length ? NTF.map((n) => `<div><small>${n.t}</small>${n.m}</div>`).join('') : '<div class="muted">Sem avisos.</div>';
+  const open = $('#ntfp').classList.contains('on');
+  if (!force && open && (l.scrollTop > 2 || $('#ntfp').matches(':hover'))) {
+    ntfHold++;
+    $('#ntfhold').textContent = '↑ ' + ntfHold + ' novo(s) — clique para ver';
+    $('#ntfhold').style.display = 'block';
+    return;
+  }
+  ntfHold = 0;
+  $('#ntfhold').style.display = 'none';
+  l.innerHTML = NTF.length
+    ? NTF.map((n) =>
+        n.r !== undefined
+          ? `<div class="ntfgo" data-r="${n.r}" title="Clique para ver o setor no mapa"><small>${n.t}</small>${n.m} <span class="ntfpin">📍</span></div>`
+          : `<div><small>${n.t}</small>${n.m}</div>`,
+      ).join('')
+    : '<div class="muted">Sem avisos.</div>';
   const b = $('#ntf');
   $('#ntfn').textContent = ntfU ? ntfU : '';
   b.classList.toggle('new', ntfU > 0);
 }
-function ntfAdd(m, key) {
-  const d = new Date(),
-    t = String(d.getMinutes()).padStart(2, '0') + ':' + String(d.getSeconds()).padStart(2, '0');
-  if (key && NTF[0] && NTF[0].key === key) {
+// setor citado numa mensagem de texto (log do servidor): procura o nome de um setor no texto; o mais longo vence
+let _nmIdx = null;
+function regOfText(x) {
+  if (!_nmIdx || _nmIdx.n !== regions.length) {
+    _nmIdx = {n: regions.length, L: regions.filter((r) => r.name && r.name.length >= 4).map((r) => [r.name, r.id, r.nat])};
+    _nmIdx.L.sort((a, b) => b[0].length - a[0].length);
+  }
+  const txt = String(x).replace(/<[^>]*>/g, '');
+  let best = -1;
+  for (const [nm, id, nat] of _nmIdx.L) {
+    if (!txt.includes(nm)) continue;
+    if (best < 0) best = id;
+    if (nat === humanNat) {
+      best = id;
+      break;
+    }
+  }
+  return best < 0 ? undefined : best;
+}
+function ntfAdd(m, key, rid) {
+  const t = Math.floor(gt / 60) + ':' + String(Math.floor(gt) % 60).padStart(2, '0');
+  if (key && NTF[0] && NTF[0].key === key && NTF[0].r === rid) {
     const n = ++NTF[0].n;
     Object.assign(NTF[0], {t, m: m + ` <b>×${n}</b>`});
   } else {
-    NTF.unshift({t, m, key, n: 1});
-    if (NTF.length > 40) NTF.pop();
+    NTF.unshift({t, m, key, n: 1, r: rid});
+    if (NTF.length > 60) NTF.pop();
     if (!$('#ntfp').classList.contains('on')) ntfU++;
   }
   ntfRender();
@@ -3996,11 +4030,9 @@ function ntfAdd(m, key) {
 // Avisos do mesmo tipo (key: ataque, míssil, revolta...) viram um só, com contador; e no máximo TOAST_MAX avisos simples ficam na tela
 // (antes uma chuva de mísseis ou capturas empilhava até cobrir o mapa). Os que têm botões (pedem resposta) não entram no limite.
 const TOAST_MAX = 3;
-function toast(msg, btns, key) {
-  if (!btns && document.body.classList.contains('tmv')) {
-    ntfAdd(msg, key);
-    return;
-  } // celular: avisos simples vão para a caixinha 🔔 (os que pedem resposta continuam na tela)
+function toast(msg, btns, key, rid) {
+  if (!btns && !(key === 'continente' && !/Você/.test(msg))) ntfAdd(msg, key, rid); // todo aviso simples fica no histórico do sino 🔔 (clicável: mostra o setor)
+  if (!btns && document.body.classList.contains('tmv')) return; // celular: avisos simples vão para a caixinha 🔔 (os que pedem resposta continuam na tela)
   const box = $('#toasts'),
     old = key && box.querySelector(`.toast[data-k="${key}"]`),
     d = document.createElement('div'),
@@ -4044,7 +4076,7 @@ const ownChain = (a, b) => {
   }
   return _ownC.s.has(b.id);
 };
-const ownOk = (a, b) => a.nat === b.nat && a !== b && ((a.air && !BAN.has('para') && Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy) <= AIR.R) || ownChain(a, b));
+const ownOk = (a, b) => a.nat === b.nat && a !== b && ((a.air && !BAN.has('para')) || ownChain(a, b));
 const linkOk = (a, b) =>
     _linkOk(regions, a, b) || paraOk(a, b) || ownOk(a, b) || ((!allied(a.nat, b.nat) || a.nat === b.nat) && alliedRoute(regions, a, b, (x, y) => x === y || allied(x, y))),
   reach = (a) => {
@@ -4200,7 +4232,7 @@ function applyReg(e, instant) {
     else if (nat === humanNat) msg = `✔ Você capturou <b>${nm}</b>${oldNat && nations[oldNat] ? ' de ' + nations[oldNat].name : ''}!`;
     if (msg) {
       log(msg);
-      toast(msg, null, oldNat === humanNat ? 'perdeu' : 'capturou');
+      toast(msg, null, oldNat === humanNat ? 'perdeu' : 'capturou', r.id);
     }
   }
   if (!instant && visible(r)) {
@@ -4498,6 +4530,7 @@ navyInit({
 setInterval(navyPanel, 400);
 // recarga de silos (míssil) e aeroportos (bombardeiro/espião): tempo que falta até poder lançar de novo
 function cdRem(kind, r) {
+  if (kind === 'oc') return integWait(r, gt);
   if (kind === 'sm' || kind === 'sa') return Math.max(0, (r[kind === 'sm' ? 'cd' : 'acd'] || 0) - gt); // o próprio setor
   const L = humanNat ? nations[humanNat].secs.filter((s) => (kind === 'm' ? s.silo : s.air)) : [],
     R = kind === 'm' ? MISS.R : AIR.R,
@@ -4507,6 +4540,7 @@ function cdRem(kind, r) {
   return best;
 }
 function cdTxt(kind, r) {
+  if (kind === 'oc') return integTxt(r, gt);
   const t = cdRem(kind, r);
   if (t === Infinity) return '';
   if (kind === 'sm' || kind === 'sa')
@@ -4832,7 +4866,7 @@ function handle(m) {
               chat.at = t;
               sfx('alarm');
             }
-            toast(`⚠ <b>${nations[nat].name}</b> está atacando <b>${rn(regions[to])}</b> (${n} tropas)!`, null, 'ataque');
+            toast(`⚠ <b>${nations[nat].name}</b> está atacando <b>${rn(regions[to])}</b> (${n} tropas)!`, null, 'ataque', to);
           }
         }
       if (m.ar) {
@@ -4872,7 +4906,8 @@ function handle(m) {
       for (const e of m.r) {
         const r = regions[e[0]];
         if (r) {
-          [, r.eres, r.eresMax, r.eciv, r.ecivMax, r.est, r.ebf, r.eq] = e;
+          [, r.eres, r.eresMax, r.eciv, r.ecivMax, r.est, r.ebf, r.eq, r.ewait, r.eoc, r.eagit] = e;
+          r.eocAt = gt;
           r.farm = !!(r.ebf & 1);
           r.mine = !!(r.ebf & 2);
         }
@@ -4948,7 +4983,7 @@ function handle(m) {
       if (regions[m.f] && regions[m.f].nat === humanNat) sfx('launch');
       if (regions[m.to] && regions[m.to].nat === humanNat && m.nat !== humanNat && m.k !== 's') {
         sfx('alarm');
-        toast(`${m.k === 'b' ? '✈ Bombardeiro' : '🚀 Míssil'} a caminho de <b>${rn(regions[m.to])}</b>!`, null, 'missil');
+        toast(`${m.k === 'b' ? '✈ Bombardeiro' : '🚀 Míssil'} a caminho de <b>${rn(regions[m.to])}</b>!`, null, 'missil', m.to);
       }
       missiles.push({k: m.k || 'm', f: m.f, to: m.to, nat: m.nat, dur: m.dur, hit: m.hit, t0: performance.now()});
       if (m.nat === humanNat) {
@@ -4979,6 +5014,7 @@ function handle(m) {
         }
       }
       if (/^⚓ (Sem rota|Posto inválido)/.test(m.x) || (m.x.startsWith('⚓') && /exige|custa/.test(m.x))) toast(m.x);
+      if (humanNat && nations[humanNat] && m.x.includes(nations[humanNat].name)) ntfAdd(m.x, undefined, regOfText(m.x)); // só avisos que citam o seu país
       log(m.x);
       if (m.x.startsWith('🪂') && m.x.includes('Antiaéreo')) sfx('flak');
       if (m.x.startsWith('★') && humanNat && m.x.includes(nations[humanNat].name)) sfx('capital');
@@ -4986,7 +5022,7 @@ function handle(m) {
     case 'rv': {
       const r = regions[m.r];
       if (r) {
-        toast(`🔥 <b>Revolta</b> em ${rn(r)}! Suas tropas lutam contra os rebeldes: mande reforços ou retire-as.`, null, 'revolta');
+        toast(`🔥 <b>Revolta</b> em ${rn(r)}! Suas tropas lutam contra os rebeldes: mande reforços ou retire-as.`, null, 'revolta', r.id);
         ring(r.cx, r.cy, '#ff5a4a', 7);
         sfx('revolt');
       }
@@ -5475,15 +5511,57 @@ $('#ntf').onclick = () => {
   const p = $('#ntfp');
   p.classList.toggle('on');
   if (p.classList.contains('on')) ntfU = 0;
-  ntfRender();
+  ntfRender(true);
 };
+// o sino fica logo acima da barra de baixo (a altura dela muda com o tamanho da tela e as opções), sem cobrir nada
+function ntfPlace() {
+  if (!document.body.classList.contains('playing')) return;
+  let top = innerHeight;
+  for (const id of ['bbar', 'sendp', 'mvbar']) {
+    const e = document.getElementById(id);
+    if (e && e.offsetWidth) top = Math.min(top, e.getBoundingClientRect().top);
+  }
+  const b = Math.round(innerHeight - top + 8),
+    n = $('#ntf');
+  if (n.dataset.b !== String(b)) {
+    n.dataset.b = b;
+    n.style.bottom = b + 'px';
+    $('#ntfp').style.bottom = b + 42 + 'px';
+  }
+}
+setInterval(ntfPlace, 500);
+addEventListener('resize', ntfPlace);
+function focusReg(r) {
+  if (!r) return;
+  cam.k = Math.max(cam.k, 4);
+  cam.x = cw / 2 - r.cx * cam.k;
+  cam.y = ch / 2 - r.cy * cam.k;
+  clampCam();
+  camT = performance.now();
+  inspectReg = r;
+  if (r.nat === humanNat) selReg = r;
+  mapDirty = true;
+  updSector();
+  ring(r.cx, r.cy, '#ffd84a', 9);
+}
+$('#ntfl').onclick = (e) => {
+  const it = e.target.closest('.ntfgo');
+  if (!it) return;
+  focusReg(regions[+it.dataset.r]);
+  if (document.body.classList.contains('tmv')) $('#ntfp').classList.remove('on');
+};
+$('#ntfhold').onclick = () => {
+  $('#ntfl').scrollTop = 0;
+  ntfRender(true);
+};
+$('#ntfp').addEventListener('mouseleave', () => ntfHold && ntfRender());
 $('#ntfx').onclick = () => {
   $('#ntfp').classList.remove('on');
 };
 $('#ntfclr').onclick = () => {
   NTF.length = 0;
   ntfU = 0;
-  ntfRender();
+  ntfRender(true);
 };
 initBuildbar();
 $('#secinfo').addEventListener('click', (e) => {
@@ -5635,7 +5713,7 @@ function updSector() {
   ${r.cerco ? `<div style="font-size:12px;color:#ffb03a">⛓ <b>Cercado</b>: sem porto e rodeado por inimigos — rende metade e as tropas se esgotam aos poucos.</div>` : ''}
   ${r.rebel ? (r.rarm > 0 ? `<div style="font-size:12px;color:#ff6a5a">🔥 <b>Em revolta</b>: ${r.rarm} rebeldes lutam contra as suas ${Math.floor(r.armies)} tropas. Você pode retirá-las ou mandar reforços; sem sufocar a revolta a tempo, o setor vira país independente.</div>` : '<div style="font-size:12px;color:#ff6a5a">🔥 <b>Em revolta</b>: os rebeldes dominam o setor. Ataque com tropas vizinhas para retomar; se durar demais vira país independente.</div>') : r.revw ? `<div style="font-size:12px;color:#ffc24a">⚠ Agitação ${r.reva ? 'alta' : 'crescente'}: o povo resiste ao domínio estrangeiro. Guarnição, fortaleza e ouro (pacificar) seguram a revolta${mine ? ` · <button class="alt" data-pac style="padding:2px 8px;font-size:11px" ${myGold < Math.ceil(50 * Math.max(0.6, Math.min(1.8, Math.sqrt(r.cells.length / SZ)))) ? 'disabled' : ''} title="Gasta ouro para acalmar o setor por 90 s">☮ Pacificar</button>` : ''}</div>` : ''}
   ${mine && !spectOnly && r.silo ? `<div class="muted cdline" data-cd="sm" style="font-size:12px">${cdTxt('sm', r)}</div>` : ''}${mine && !spectOnly && r.air ? `<div class="muted cdline" data-cd="sa" style="font-size:12px">${cdTxt('sa', r)}</div>` : ''}
-  ${r.occ ? '<div style="font-size:12px;color:#ffb86b">🏴 Setor ocupado: rende pouco até a ocupação acabar</div>' : ''}${sectorEco(r, mine, ecoOn())}${r.dam ? `<div style="font-size:12px;color:#ff8a7a">💥 Setor ${r.dam > 1 ? 'muito ' : ''}danificado: produção reduzida${mine ? ` · <button class="alt" data-recon style="padding:2px 8px;font-size:11px" ${myGold < Math.ceil(60 * (r.dam > 1 ? 0.7 : 0.3) * Math.max(0.6, Math.min(1.8, Math.sqrt(r.cells.length / SZ)))) ? 'disabled' : ''}>🛠 Reconstruir</button>` : ''}</div>` : ''}`;
+  ${r.occ ? '<div style="font-size:12px;color:#ffb86b">🏴 Setor ocupado: rende pouco até a ocupação acabar</div>' : ''}${sectorEco(r, mine, ecoOn(), gt)}${r.dam ? `<div style="font-size:12px;color:#ff8a7a">💥 Setor ${r.dam > 1 ? 'muito ' : ''}danificado: produção reduzida${mine ? ` · <button class="alt" data-recon style="padding:2px 8px;font-size:11px" ${myGold < Math.ceil(60 * (r.dam > 1 ? 0.7 : 0.3) * Math.max(0.6, Math.min(1.8, Math.sqrt(r.cells.length / SZ)))) ? 'disabled' : ''}>🛠 Reconstruir</button>` : ''}</div>` : ''}`;
   if (!mine && humanNat && !spectOnly) {
     const bs = nations[humanNat].secs.filter((s) => s.air);
     if (bs.length) {
@@ -6212,6 +6290,13 @@ function openColorPick(nid) {
     close();
   };
 }
+const TRK = [
+  ['food', '🌾 Alimentos', 0],
+  ['iron', '🔩 Ferro', 1],
+  ['coal', '⚫ Carvão', 2],
+  ['wood', '🪵 Madeira', 3],
+  ['oil', '🛢 Petróleo', 12],
+];
 function openTrade(other, incoming, keep) {
   if (!humanNat) return;
   const me2 = nations[humanNat],
@@ -6227,11 +6312,19 @@ function openTrade(other, incoming, keep) {
       )
       .join('');
   const inc = incoming || null; // proposta recebida: lados invertidos (o que ele dá é o que eu recebo)
+  // recursos (só com a Economia avançada): quantidade de cada um que você dá e que recebe
+  const resRow = (pre, vals, own) =>
+    ecoOn()
+      ? `<div class="tres" style="display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;margin:4px 0">${TRK.map(
+          ([k, nm, i]) =>
+            `<label style="font-size:12px">${nm}${own && ECOS ? ` <small class="muted">(tem ${ECOS.f[i]})</small>` : ''}<input class="tx" data-x${pre}="${k}" type="number" min="0" value="${(vals && vals[k]) || 0}" ${inc ? 'disabled' : ''} style="width:100%"></label>`,
+        ).join('')}</div>`
+      : '';
   const mineSel = inc ? inc.get.r : keep ? keep.g : [],
     theirSel = inc ? inc.give.r : keep ? keep.r : [];
   tdlg.innerHTML = `<div class="card tcard"><h2>${inc ? 'Proposta de ' + ot.name : 'Troca com ' + ot.name}</h2>
-  <div class="tcols"><div><h4>VOCÊ DÁ</h4><label>Ouro (você tem ${Math.floor(myGold)})<input id="tgg" class="tx" type="number" min="0" value="${inc ? inc.get.g : keep ? keep.gg : 0}" ${inc ? 'disabled' : ''}></label>${inc ? '' : '<input class="tx ts" data-ts="g" placeholder="Buscar setor…">'}<div class="tl">${regList(me2, 'g', mineSel)}</div></div>
-  <div><h4>VOCÊ RECEBE</h4><label>Ouro${inc ? '' : ''}<input id="tgr" class="tx" type="number" min="0" value="${inc ? inc.give.g : keep ? keep.gr : 0}" ${inc ? 'disabled' : ''}></label>${inc ? '' : '<input class="tx ts" data-ts="r" placeholder="Buscar setor…">'}<div class="tl">${regList(ot, 'r', theirSel)}</div></div></div>
+  <div class="tcols"><div><h4>VOCÊ DÁ</h4><label>Ouro (você tem ${Math.floor(myGold)})<input id="tgg" class="tx" type="number" min="0" value="${inc ? inc.get.g : keep ? keep.gg : 0}" ${inc ? 'disabled' : ''}></label>${resRow('g', inc ? inc.get.x : keep && keep.xg, true)}${inc ? '' : '<input class="tx ts" data-ts="g" placeholder="Buscar setor…">'}<div class="tl">${regList(me2, 'g', mineSel)}</div></div>
+  <div><h4>VOCÊ RECEBE</h4><label>Ouro${inc ? '' : ''}<input id="tgr" class="tx" type="number" min="0" value="${inc ? inc.give.g : keep ? keep.gr : 0}" ${inc ? 'disabled' : ''}></label>${resRow('r', inc ? inc.give.x : keep && keep.xr, false)}${inc ? '' : '<input class="tx ts" data-ts="r" placeholder="Buscar setor…">'}<div class="tl">${regList(ot, 'r', theirSel)}</div></div></div>
   <div class="tbtn" style="display:flex;gap:8px;justify-content:flex-end">${inc ? '' : '<button id="tmap" class="alt" title="Fechar esta janela e clicar nos setores direto no mapa">📍 Escolher no mapa</button>'}${inc ? '<button id="tok">Aceitar</button><button id="tno" class="alt">Recusar</button>' : '<button id="tok">Enviar proposta</button><button id="tno" class="alt">Cancelar</button>'}</div></div>`;
   tdlg.style.display = 'flex';
   if (inc) {
@@ -6254,16 +6347,32 @@ function openTrade(other, incoming, keep) {
       i.nextElementSibling.querySelectorAll('label').forEach((l) => (l.style.display = !q || l.textContent.toLowerCase().includes(q) ? '' : 'none'));
     };
   });
+  const resOf = (pre) => {
+    const x = {};
+    tdlg.querySelectorAll('[data-x' + pre + ']').forEach((i) => {
+      const v = Math.max(0, Math.floor(+i.value || 0));
+      if (v) x[i.dataset['x' + pre]] = v;
+    });
+    return x;
+  };
   $('#tmap').onclick = () => {
     const pick = (k) => [...tdlg.querySelectorAll('[data-' + k + ']:checked')].map((i) => +i.dataset[k]);
-    tradePick = {other, give: new Set(pick('g')), get: new Set(pick('r')), gg: Math.max(0, Math.floor(+$('#tgg').value || 0)), gr: Math.max(0, Math.floor(+$('#tgr').value || 0))};
+    tradePick = {
+      other,
+      give: new Set(pick('g')),
+      get: new Set(pick('r')),
+      gg: Math.max(0, Math.floor(+$('#tgg').value || 0)),
+      gr: Math.max(0, Math.floor(+$('#tgr').value || 0)),
+      xg: resOf('g'),
+      xr: resOf('r'),
+    };
     tdlg.style.display = 'none';
     tradeBar();
   };
   $('#tok').onclick = () => {
     const pick = (k) => [...tdlg.querySelectorAll('[data-' + k + ']:checked')].map((i) => +i.dataset[k]);
-    const give = {g: Math.max(0, Math.floor(+$('#tgg').value || 0)), r: pick('g')},
-      get = {g: Math.max(0, Math.floor(+$('#tgr').value || 0)), r: pick('r')};
+    const give = {g: Math.max(0, Math.floor(+$('#tgg').value || 0)), r: pick('g'), x: resOf('g')},
+      get = {g: Math.max(0, Math.floor(+$('#tgr').value || 0)), r: pick('r'), x: resOf('r')};
     send({t: 'trade', to: other, give, get});
     tdlg.style.display = 'none';
   };
@@ -6289,7 +6398,7 @@ function tradeBar() {
     const t = tradePick;
     tradePick = null;
     tradeBar();
-    openTrade(t.other, null, {g: [...t.give], r: [...t.get], gg: t.gg, gr: t.gr});
+    openTrade(t.other, null, {g: [...t.give], r: [...t.get], gg: t.gg, gr: t.gr, xg: t.xg, xr: t.xr});
   };
   $('#tpno').onclick = () => {
     tradePick = null;
@@ -7840,7 +7949,7 @@ const TUTS = [
     () => TUT.did.send,
   ],
   [
-    '<b>Reforçar</b>: arraste de um setor seu até outro setor <b>seu</b>, mesmo longe. As tropas andam <b>setor por setor sozinhas</b> pelo seu território (e chegam na hora se os dois tiverem ferrovia). Com <b>base aérea</b>, elas voam direto para qualquer setor seu ao alcance.',
+    '<b>Reforçar</b>: arraste de um setor seu até outro setor <b>seu</b>, mesmo longe. As tropas andam <b>setor por setor sozinhas</b> pelo seu território (e chegam na hora se os dois tiverem ferrovia). Com <b>aeroporto</b> no setor de origem, elas voam direto para qualquer setor seu, por cima de setores amigos ou inimigos.',
     () => TUT.did.move || !(humanNat && nations[humanNat].secs.length > 2),
   ],
   ['Setores rendem ouro. <b>Construa</b>: selecione um setor seu e clique em <b>Fábrica</b> (mais ouro) ou <b>Fortaleza</b> (defesa) na barra de baixo.', () => TUT.did.build],
@@ -7920,8 +8029,12 @@ window.__dbg = {
   podium,
   replayInit,
   showNatCard,
+  openTrade,
   alertScan,
   setPaused,
+  get inspectReg() {
+    return inspectReg;
+  },
   get paused() {
     return paused;
   },

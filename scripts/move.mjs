@@ -39,14 +39,14 @@ const pick = (g, far) => {
     [a, b, d] = pick(g, 3);
   g.nations[a.nat].secs.forEach((r) => (r.rail = false));
   a.armies = 100;
-  const b0 = b.armies,
-    tot0 = g.nations[a.nat].secs.reduce((s, r) => s + r.armies, 0);
+  const b0 = b.armies;
+  const sentFn = () => 100 - a.armies;
   t('manda tropas a setor próprio distante, sem ferrovia nem aeroporto', g.sendTroops(a, b, 0.5), 'dist ' + d);
+  const sent = sentFn();
   t('sai da origem e fica em marcha', a.armies < 100 && g.marches.length === 1 && g.marches[0].rest);
   for (let i = 0; i < 20000 && g.marches.length; i++) g.step(0.25);
   t('chegaram ao destino (setor por setor)', g.marches.length === 0 && b.armies > b0, b0 + ' -> ' + b.armies);
-  const tot1 = g.nations[a.nat].secs.reduce((s, r) => s + r.armies, 0);
-  t('nenhuma tropa se perdeu no caminho', Math.abs(tot1 - tot0) < 60, tot0 + ' vs ' + tot1);
+  t('todas as tropas enviadas chegaram (nenhuma se perdeu no caminho)', b.armies >= b0 + sent - 0.01, `${sent} enviadas, ${b.armies - b0} a mais`);
 }
 {
   const g = mk(),
@@ -59,6 +59,71 @@ const pick = (g, far) => {
   t('com base aérea e no alcance: viaja por ar', ok && g.marches[0].k === 'p', 'dist ' + dist(a, b).toFixed(1));
   for (let i = 0; i < 4000 && g.marches.length; i++) g.step(0.25);
   t('tropas aéreas chegam ao setor do mesmo país', g.marches.length === 0);
+}
+{
+  // economia: o servidor informa em quantos segundos dá para integrar um setor conquistado
+  const eco = [],
+    g = new Game(3, {bots: false, goal: 60, sc: '', eco: true}, {emit: (n, m) => m.t === 'eco' && eco.push(m), elim() {}});
+  g.start();
+  const n = g.nations.find((x) => x && !x.neutral && x.secs.length > 2);
+  n.human = true;
+  const r = n.secs[0];
+  r.home = -1;
+  r.occ = 230;
+  g.ecoSend();
+  const e = (eco.pop() || {r: []}).r.find((x) => x[0] === r.id);
+  t('economia informa o tempo até poder integrar (230 s de ocupação -> 14 s)', e && e[8] === 14 && e[9] === 230 && e[10] === 0, JSON.stringify(e && e.slice(8)));
+  r.occ = 100;
+  g.ecoSend();
+  const e2 = eco.pop().r.find((x) => x[0] === r.id);
+  t('ocupação já avançada: integração liberada', e2[8] === 0 && e2[9] === 100);
+}
+{
+  // troca de recursos entre países (economia avançada)
+  const g = new Game(3, {bots: false, goal: 60, sc: '', eco: true}, {emit() {}, elim() {}});
+  g.start();
+  const [A, B] = g.nations.filter((x) => x && !x.neutral && x.secs.length > 2);
+  B.human = true;
+  A.iron = 100;
+  A.food = 500;
+  B.oil = 80;
+  B.gold = 500;
+  const a0 = {i: A.iron, o: A.oil, g: A.gold, f: A.food};
+  g.proposeTrade(A.id, B.id, {g: 0, r: [], x: {iron: 40, food: 100}}, {g: 0, r: [], x: {oil: 30}});
+  t('proposta com recursos é registrada', g.trades.size === 1);
+  g.answerTrade([...g.trades.keys()][0], B.id, true);
+  t('troca de recursos executada', A.iron === a0.i - 40 && A.food === a0.f - 100 && A.oil === a0.o + 30 && B.oil === 50 && B.iron >= 40, `${A.iron} ${A.oil} ${B.oil}`);
+  g.proposeTrade(A.id, B.id, {g: 0, r: [], x: {iron: 9999}}, {g: 0, r: [], x: {}});
+  t('recurso insuficiente é recusado', g.trades.size === 0);
+  const bot = g.nations.find((x) => x && !x.neutral && !x.human && x.id !== A.id && x.secs.length > 2);
+  bot.ai = true;
+  bot.oil = 100;
+  A.gold = 1000;
+  const o0 = A.oil;
+  g.proposeTrade(A.id, bot.id, {g: 100, r: [], x: {}}, {g: 0, r: [], x: {oil: 10}});
+  t('bot aceita recurso por ouro quando vale a pena (100 de ouro por 10 de petróleo)', A.oil === o0 + 10, A.oil + ' vs ' + o0);
+}
+{
+  // aeroporto: voa para qualquer setor do país, por cima de inimigos e sem limite de alcance; sem aeroporto não atravessa inimigo
+  const g = mk();
+  let par = null;
+  for (const n of g.nations) {
+    if (!n || n.neutral || n.secs.length < 3) continue;
+    for (const a of n.secs) for (const b of n.secs) if (a !== b && !a.adj.includes(b.id) && !g.ownPath(a, b) && !par) par = [a, b, Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy)];
+    if (par) break;
+  }
+  t('há país com dois setores separados por território alheio', !!par);
+  if (par) {
+    const [a, b, d] = par;
+    a.rail = b.rail = false;
+    a.armies = 100;
+    t('sem aeroporto não atravessa setor inimigo', !g.sendTroops(a, b, 0.5) && g.marches.length === 0);
+    a.air = true;
+    t('com aeroporto voa por cima (distância ' + Math.round(d) + ')', g.sendTroops(a, b, 0.5) && g.marches[0].k === 'p');
+    const b0 = b.armies;
+    for (let i = 0; i < 4000 && g.marches.length; i++) g.step(0.25);
+    t('as tropas aéreas chegaram', g.marches.length === 0 && b.armies > b0);
+  }
 }
 console.log(bad ? '✘ ' + bad + ' falha(s)' : '✔ movimento ok');
 process.exit(bad ? 1 : 0);

@@ -74,6 +74,10 @@ const ROUND = 0.6,
   TRADE_TTL = 40,
   MAX_TRADE_REGS = 40,
   MAX_TRADE_GOLD = 1000000,
+  TRADE_RES = ['food', 'iron', 'coal', 'wood', 'oil'], // recursos negociáveis (só com a Economia avançada)
+  TRADE_RES_NAME = {food: 'alimentos', iron: 'ferro', coal: 'carvão', wood: 'madeira', oil: 'petróleo'},
+  TRADE_RES_VAL = {food: 0.4, iron: 2, coal: 1.5, wood: 1, oil: 3}, // valor em ouro por unidade: os bots só aceitam se receberem 10% a mais do que dão
+  MAX_TRADE_RES = 100000,
   TRUCE_TIME = 120,
   EMB_TIME = 120,
   EMB_COST = 80,
@@ -786,7 +790,14 @@ export class Game {
       rk = this.route(a, b, 0);
       if (!rk) {
         const ph = this.ownPath(a, b); // sem ferrovia nem aeroporto: anda setor por setor pelo território do país
-        if (!ph) return !!this.route(a, b, 1);
+        if (!ph) {
+          if (this.nations[a.nat].human)
+            this.emit([a.nat], {
+              t: 'lg',
+              x: '🚫 sem caminho por território seu até ' + rn(b) + ': setores inimigos no meio só se atravessam de avião (construa um aeroporto em ' + rn(a) + ')',
+            });
+          return false;
+        }
         rest = ph.length > 2 ? ph.slice(2) : null;
         b = R[ph[1]];
         rk = 'land';
@@ -830,9 +841,9 @@ export class Game {
   // como as tropas chegam de a até b: 'land' (vizinhos), 'sea' (SÓ de um porto, por rota real na água), 'air' (paraquedistas: aeroporto -> setor INTERIOR inimigo ao alcance) ou null. warn: explica ao jogador por que não dá
   route(a, b, warn) {
     if (a.adj.includes(b.id)) return 'land';
+    if (a.air && !this.ban.has('para') && b.nat === a.nat) return 'air'; // ponte aérea: de um setor com aeroporto para qualquer setor do mesmo país, voando por cima de setores amigos ou inimigos (sem limite de alcance)
     if (linkOk(this.regions, a, b)) return seaPath(this.regions, a, b) ? 'sea' : null;
     if (!this.ban.has('allypass') && alliedRoute(this.regions, a, b, (x, y) => this.allied(x, y))) return 'ally'; // passagem por país aliado
-    if (a.air && !this.ban.has('para') && b.nat === a.nat && Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy) <= PARA.R) return 'air'; // ponte aérea: base aérea -> outro setor do mesmo país ao alcance
     if (a.air && !this.ban.has('para') && !b.coastal && b.nat !== a.nat && Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy) <= PARA.R) return 'air';
     if (warn && this.nations[a.nat].human)
       this.emit([a.nat], {
@@ -1479,8 +1490,14 @@ export class Game {
         r.push(id);
       }
     }
-    const g = Math.max(0, Math.min(MAX_TRADE_GOLD, Math.floor(+(s && s.g) || 0)));
-    return {g, r};
+    const g = Math.max(0, Math.min(MAX_TRADE_GOLD, Math.floor(+(s && s.g) || 0))),
+      x = {};
+    if (this.ecoOn())
+      for (const k of TRADE_RES) {
+        const v = Math.max(0, Math.min(MAX_TRADE_RES, Math.floor(+(s && s.x && s.x[k]) || 0)));
+        if (v) x[k] = v;
+      }
+    return {g, r, x};
   }
   tradeError(o) {
     const N = this.nations,
@@ -1499,14 +1516,20 @@ export class Game {
       if (r.nat !== o.to) return 'setor pedido não pertence ao destinatário';
       if (busy(r)) return 'setor em combate';
     }
+    for (const k of TRADE_RES) {
+      if ((o.give.x[k] || 0) > Math.floor(F[k] || 0)) return TRADE_RES_NAME[k] + ' insuficiente de ' + F.name;
+      if ((o.get.x[k] || 0) > Math.floor(T[k] || 0)) return TRADE_RES_NAME[k] + ' insuficiente de ' + T.name;
+    }
     if (o.give.g > Math.floor(F.gold)) return 'ouro insuficiente de ' + F.name;
     if (o.get.g > Math.floor(T.gold)) return 'ouro insuficiente de ' + T.name;
     if (F.secs.length - o.give.r.length + o.get.r.length < 1 || T.secs.length - o.get.r.length + o.give.r.length < 1) return 'uma nação ficaria sem setores';
-    if (!o.give.r.length && !o.give.g && !o.get.r.length && !o.get.g) return 'troca vazia';
+    const nx = (s) => Object.keys(s.x).length;
+    if (!o.give.r.length && !o.give.g && !o.get.r.length && !o.get.g && !nx(o.give) && !nx(o.get)) return 'troca vazia';
     return null;
   }
   tradeValue(side) {
     let v = side.g;
+    for (const k of TRADE_RES) v += (side.x[k] || 0) * TRADE_RES_VAL[k];
     for (const id of side.r) v += this.regValue(this.regions[id]);
     return v;
   }
@@ -1576,8 +1599,18 @@ export class Game {
     for (const id of o.get.r) own(id, o.from);
     F.gold += o.get.g - o.give.g;
     T.gold += o.give.g - o.get.g;
+    for (const k of TRADE_RES) {
+      const d = (o.get.x[k] || 0) - (o.give.x[k] || 0);
+      if (d) {
+        F[k] = (F[k] || 0) + d;
+        T[k] = (T[k] || 0) - d;
+      }
+    }
     this.battles = this.battles.filter((b) => this.regions[b.to].nat !== b.nat);
-    const desc = (s) => [s.r.length ? s.r.length + ' setor(es)' : '', s.g ? s.g + ' de ouro' : ''].filter(Boolean).join(' + ') || 'nada';
+    const desc = (s) =>
+      [s.r.length ? s.r.length + ' setor(es)' : '', s.g ? s.g + ' de ouro' : '', ...TRADE_RES.filter((k) => s.x[k]).map((k) => s.x[k] + ' de ' + TRADE_RES_NAME[k])]
+        .filter(Boolean)
+        .join(' + ') || 'nada';
     this.emit([o.from, o.to], {t: 'lg', x: 'Troca concluída: ' + F.name + ' deu ' + desc(o.give) + ' e recebeu ' + desc(o.get) + ' de ' + T.name});
     this.shares();
   }

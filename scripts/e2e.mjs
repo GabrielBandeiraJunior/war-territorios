@@ -97,6 +97,14 @@ async function layout() {
       ['mini', 'bbar'],
       ['mini', 'bhud'],
       ['hud', 'secinfo'],
+      ['ntf', 'bbar'],
+      ['ntf', 'sendp'],
+      ['ntf', 'bhud'],
+      ['ntf', 'mvbar'],
+      ['ntf', 'fleet'],
+      ['ntf', 'mini'],
+      ['ntf', 'hud'],
+      ['ntf', 'secinfo'],
     ];
   for (const th of ['', 'light', 'tt-atlas'])
     for (const eco of [true, false])
@@ -383,9 +391,94 @@ async function petroleo(sc) {
   await ctx.close();
 }
 
+/* ---------- 4) avisos: sino 🔔 clicável que mostra o setor do aviso ---------- */
+async function avisos() {
+  const G = 'avisos',
+    ctx = await br.newContext({viewport: {width: 1300, height: 800}});
+  try {
+    const {pg, errs} = await boot(ctx, {sc: '', eco: true});
+    const vis = await pg.evaluate(() => {
+      const e = document.getElementById('ntf'),
+        b = e.getBoundingClientRect();
+      return e.offsetWidth > 0 && b.right <= innerWidth && b.bottom <= innerHeight;
+    });
+    t(G, 'sino visível no canto, dentro da tela', vis);
+    // aviso do servidor citando um setor de outro país longe da câmera
+    const alvo = await pg.evaluate(() => {
+      const d = window.__dbg,
+        r = d.regions.filter((r) => r.nat !== d.humanNat && r.name && r.name.length >= 5).sort((a, b) => b.name.length - a.name.length)[0];
+      d.handle({t: 'lg', x: 'Terceiros: ' + d.nations[r.nat].name + ' capturou algo em ' + r.name});
+      d.handle({t: 'lg', x: 'Teste: ' + d.nations[d.humanNat].name + ' tem tropas inimigas em ' + r.name});
+      return r.id;
+    });
+    await pg.click('#ntf');
+    await sleep(300);
+    const itens = await pg.evaluate(() => document.querySelectorAll('#ntfl > div').length);
+    t(G, 'aviso de outros países não entra na lista (só o do seu país)', itens === 1, String(itens));
+    const item = await pg.evaluate(() => [...document.querySelectorAll('#ntfl .ntfgo')].map((e) => e.dataset.r));
+    t(G, 'aviso com setor aparece clicável na lista', item.includes(String(alvo)), item.join(','));
+    await pg.click('#ntfl .ntfgo');
+    await sleep(500);
+    const ins = await pg.evaluate(() => (window.__dbg.inspectReg || {}).id);
+    t(G, 'clicar no aviso mostra o setor', ins === alvo, ins + ' vs ' + alvo);
+    const ov = await pg.evaluate(() => {
+      const a = document.getElementById('ntfp').getBoundingClientRect(),
+        out = [];
+      for (const i of ['bbar', 'sendp']) {
+        const e = document.getElementById(i);
+        if (!e || !e.offsetWidth) continue;
+        const b = e.getBoundingClientRect();
+        if (a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) out.push(i);
+      }
+      return out;
+    });
+    t(G, 'lista aberta não cobre a barra de baixo', !ov.length, ov.join(','));
+    // a lista não se mexe enquanto o jogador rola: avisos novos esperam
+    await pg.mouse.move(5, 400);
+    await sleep(200);
+    await pg.evaluate(() => {
+      const d = window.__dbg,
+        nm = d.nations[d.humanNat].name;
+      for (let i = 0; i < 25; i++) d.handle({t: 'lg', x: nm + ' aviso numero ' + i});
+    });
+    await sleep(300);
+    await pg.mouse.move(5, 400);
+    await sleep(300);
+    const antes = await pg.evaluate(() => {
+      const l = document.getElementById('ntfl');
+      l.scrollTop = 120;
+      return [l.scrollTop, l.firstElementChild.textContent];
+    });
+    await pg.evaluate(() => {
+      const d = window.__dbg;
+      d.handle({t: 'lg', x: d.nations[d.humanNat].name + ' aviso NOVO'});
+    });
+    await sleep(300);
+    const depois = await pg.evaluate(() => {
+      const l = document.getElementById('ntfl');
+      return [l.scrollTop, l.firstElementChild.textContent, getComputedStyle(document.getElementById('ntfhold')).display];
+    });
+    t(G, 'lista não mexe ao rolar (aviso novo espera)', antes[0] > 0 && depois[0] === antes[0] && depois[1] === antes[1] && depois[2] !== 'none', JSON.stringify([antes, depois]));
+    // troca com outro país: a janela tem campos de recursos (economia avançada)
+    const tr = await pg.evaluate(async () => {
+      const d = window.__dbg,
+        o = d.regions.find((r) => r.nat > 0 && r.nat !== d.humanNat).nat;
+      d.openTrade(o);
+      await new Promise((r) => setTimeout(r, 200));
+      return document.querySelectorAll('#tradeov [data-xg], #tradeov [data-xr]').length;
+    });
+    t(G, 'janela de troca mostra campos de recursos (eco ligada)', tr === 10, String(tr));
+    t(G, 'sem erros JS', !errs.length, errs[0]);
+  } catch (e) {
+    t(G, 'execução', false, e.message.slice(0, 120));
+  }
+  await ctx.close();
+}
+
 const SCS = ['nap', 'ww1', 'ww2', ''];
 try {
   if (!only || only === 'layout') await layout();
+  if (!only || only === 'avisos') await avisos();
   if (!only || only === 'navio') await Promise.all(SCS.map(navio));
   if (!only || only === 'petroleo') await Promise.all(SCS.map(petroleo));
 } finally {
