@@ -148,8 +148,27 @@ export const navyMethods = {
       if (s && s.nat === nat && this.nations[nat].human) this.emit([nat], {t: 'lg', x: '⚓ Posto inválido: escolha um ponto do mar ou um setor litorâneo'});
       return false;
     }
-    const [x, y] = pt;
-    const pa = waterRoute(this.regions, s.x, s.y, x, y); // o navio só viaja pela água (contorna a terra)
+    let [x, y] = pt;
+    let pa = waterRoute(this.regions, s.x, s.y, x, y); // o navio só viaja pela água (contorna a terra)
+    if (!pa && !r) {
+      // clique num cantinho de água que não liga ao resto (bolsão): usa o ponto de mar alcançável mais próximo
+      const L = this.w.LAND,
+        H = L.length / W;
+      for (let rad = 1; rad <= 6 && !pa; rad++)
+        for (let k = 0; k < 16 && !pa; k++) {
+          const qx = x + Math.cos((k * Math.PI) / 8) * rad,
+            qy = y + Math.sin((k * Math.PI) / 8) * rad,
+            cx = ((Math.floor(qx) % W) + W) % W,
+            cy = Math.floor(qy);
+          if (cy < 1 || cy >= H - 1 || L[cy * W + cx]) continue;
+          const p2 = waterRoute(this.regions, s.x, s.y, qx, qy);
+          if (p2) {
+            pa = p2;
+            x = qx;
+            y = qy;
+          }
+        }
+    }
     if (!pa) {
       if (this.nations[nat].human) this.emit([nat], {t: 'lg', x: '⚓ Sem rota pelo mar até esse ponto'});
       return false;

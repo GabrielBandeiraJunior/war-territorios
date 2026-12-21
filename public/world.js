@@ -1321,7 +1321,23 @@ const landLabels = (reg) => {
   }
   return lc;
 };
-const nbDiag = (i, reg, lc) => {
+// estreitos mais finos que a grade que o mapa não liga sozinho: pares de células de água em diagonal que o navio pode cruzar
+const FORCE_DIAG = new Map();
+for (const [x0, y0, x1, y1] of [
+  [471, 115, 472, 114], // Ormuz (Golfo Pérsico - Golfo de Omã)
+  [347, 95, 350, 95], // Gibraltar
+  [416, 84, 416, 86], // Bósforo (Mar Negro - Mármara)
+  [415, 86, 410, 86],
+  [445, 141, 450, 142], // Bab el-Mandeb (Mar Vermelho - Golfo de Áden)
+  [376, 58, 380, 58], // estreitos dinamarqueses (Mar do Norte - Báltico)
+  [381, 58, 384, 58],
+]) {
+  const p = y0 * W + x0,
+    q = y1 * W + x1;
+  FORCE_DIAG.set(p, [...(FORCE_DIAG.get(p) || []), q]);
+  FORCE_DIAG.set(q, [...(FORCE_DIAG.get(q) || []), p]);
+}
+const nbDiag = (i, reg, lc, ship) => {
   const x = i % W,
     y = (i / W) | 0,
     out = [],
@@ -1340,18 +1356,15 @@ const nbDiag = (i, reg, lc) => {
       else if (lv && lh && lc[v] !== lc[hx]) out.push(d);
     }
   }
+  const fd = ship && FORCE_DIAG.get(i); // estreitos finos: só navios de guerra passam (as tropas continuam com as regras antigas)
+  if (fd) for (const d of fd) if (reg[d] < 0 && !out.includes(d)) out.push(d);
   return out;
 };
-const wComp = (regions) => {
-  const wg = regions.wg;
-  if (!wg) return null;
-  if (wg.comp) return wg; // componentes de água (mares ligados entre si)
-  const {reg} = wg,
+const waterFlood = (wg, ship) => {
+  const {reg, lc} = wg,
     N = W * H,
     comp = new Int32Array(N).fill(-1),
-    q = new Int32Array(N),
-    lc = landLabels(reg);
-  wg.lc = lc;
+    q = new Int32Array(N);
   let k = 0;
   for (let s = 0; s < N; s++) {
     if (reg[s] >= 0 || comp[s] >= 0) continue;
@@ -1366,7 +1379,7 @@ const wComp = (regions) => {
           comp[j] = k;
           q[t++] = j;
         }
-      for (const j of nbDiag(i, reg, lc))
+      for (const j of nbDiag(i, reg, lc, ship))
         if (comp[j] < 0) {
           comp[j] = k;
           q[t++] = j;
@@ -1374,9 +1387,17 @@ const wComp = (regions) => {
     }
     k++;
   }
-  wg.comp = comp;
+  return comp;
+};
+const wComp = (regions) => {
+  const wg = regions.wg;
+  if (!wg) return null;
+  if (wg.comp) return wg; // componentes de água (mares ligados entre si)
+  wg.lc = landLabels(wg.reg);
+  wg.comp = waterFlood(wg, false);
   return wg;
 };
+const shipComp = (wg) => wg.compS || (wg.compS = waterFlood(wg, true)); // para navios: inclui os estreitos finos (Ormuz, Gibraltar, Bósforo...)
 const coastWater = (wg, a) => {
   let c = WC.get(a);
   if (c) return c;
@@ -1610,7 +1631,8 @@ export function seaPath(regions, a, b) {
 export function waterRoute(regions, x0, y0, x1, y1) {
   const wg = wComp(regions);
   if (!wg) return null;
-  const {reg, comp, lc} = wg,
+  const {reg, lc} = wg,
+    comp = shipComp(wg),
     N = W * H,
     cell = (x, y) => {
       const ix = ((Math.floor(x) % W) + W) % W,
@@ -1705,7 +1727,7 @@ export function waterRoute(regions, x0, y0, x1, y1) {
         ...nb4(i)
           .filter((j) => j >= 0 && reg[j] < 0)
           .map((j) => [j, 1]),
-        ...nbDiag(i, reg, lc).map((j) => [j, 1.4142]),
+        ...nbDiag(i, reg, lc, true).map((j) => [j, 1.4142]),
       ]) {
         if (cl[j] || g[i] + w >= g[j]) continue;
         g[j] = g[i] + w;
@@ -1749,14 +1771,14 @@ export function waterRoute(regions, x0, y0, x1, y1) {
   }
   return {p: fp, c, len};
 }
-// mar (componente de água) de uma célula: -1 se for terra
+// mar (componente de água para navios) de uma célula: -1 se for terra
 export function waterComp(regions, x, y) {
   const wg = wComp(regions);
   if (!wg) return -1;
   const iy = Math.floor(y);
   if (iy < 0 || iy >= H) return -1;
   const i = iy * W + (((Math.floor(x) % W) + W) % W);
-  return wg.reg[i] >= 0 ? -1 : wg.comp[i];
+  return wg.reg[i] >= 0 ? -1 : shipComp(wg)[i];
 }
 export function seaPos(sp, f) {
   // posição (x,y) e ângulo a uma fração f do trajeto

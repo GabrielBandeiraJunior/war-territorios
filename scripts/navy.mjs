@@ -2,7 +2,7 @@
 import {Game} from '../src/game.js';
 import {W} from '../public/world.js';
 import {NAVY, navyKey} from '../public/navydata.js';
-import {wdx, seaPath, seaPos} from '../public/world.js';
+import {wdx, seaPath, seaPos, waterRoute} from '../public/world.js';
 import {depOf} from '../public/climate.js';
 let bad = 0;
 const t = (n, c, x = '') => {
@@ -238,6 +238,16 @@ for (const [sc, key] of [
     'bots respeitam o limite',
     g2.nations.every((n) => !n || g2.shipsOf(n.id).length <= 2),
   );
+}
+{
+  // Estreito de Ormuz: o navio sai do Golfo Pérsico para o Golfo de Omã
+  const g = mk();
+  t('Ormuz: há rota pelo mar do Golfo Pérsico ao Golfo de Omã', !!waterRoute(g.regions, 462, 114, 478, 121));
+  const P = (lo, la) => [(lo + 180) * 2, (84 - la) * 2];
+  t('Gibraltar: navio vai do Atlântico ao Mediterrâneo', !!waterRoute(g.regions, ...P(-30, 35), ...P(18, 35)));
+  t('Bósforo: do Mediterrâneo ao Mar Negro', !!waterRoute(g.regions, ...P(25, 38), ...P(34, 43)));
+  t('Báltico liga ao Mar do Norte', !!waterRoute(g.regions, ...P(19, 58), ...P(3, 56)));
+  t('Mar Vermelho liga ao Mar da Arábia', !!waterRoute(g.regions, ...P(38, 20), ...P(65, 15)));
 }
 console.log(bad ? `\n${bad} falha(s)` : '\n✔ marinha ok');
 process.exit(bad ? 1 : 0);
