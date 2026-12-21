@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.37.4","d":"2026-12-20","t":"Tutorial: passo do navio de guerra, petróleo e menu Modos"},
 {"v":"1.37.3","d":"2026-12-20","t":"HUD: ferro com ícone próprio (parafuso) em vez da corrente"},
 {"v":"1.37.2","d":"2026-12-20","t":"Correções de front: layout da barra inferior, menu Modos, tela baixa, barra de construção legível"},
 {"v":"1.37.1","d":"2026-12-20","t":"Navio avisa quais recursos faltam (ferro, carvão, petróleo) ao construir"},
