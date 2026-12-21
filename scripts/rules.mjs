@@ -1758,16 +1758,18 @@ for (const seed of [3, 17]) {
   }
   t('simulação com bots (seed ' + seed + '): invariantes de armies/ouro/população/posse', !bad1, bad1);
 }
-sec('CERCO (v1.22): setor sem porto rodeado por nações em guerra com ele rende 50% e perde tropas');
+sec('CERCO: setor sem litoral e sem aeroporto, rodeado por nações em guerra com ele, rende 50% e perde tropas');
 {
   const g = mk({seed: 11});
   const r = g.regions.find((x) => x.adj.length >= 3 && x.nat);
   const dono = r.nat;
   const outro = g.nations.find((n) => n && n.alive && n.id !== dono && !r.adj.some((j) => g.regions[j].nat === n.id));
   isolate(g, r);
+  r.coastal = false;
+  r.air = false;
   for (const j of r.adj) g.setOwner(g.regions[j], outro.id);
   g.calcCerco();
-  t('setor rodeado por inimigos, sem porto: cercado', r.cerco === true);
+  t('setor rodeado por inimigos, sem litoral e sem aeroporto: cercado', r.cerco === true);
   const pm = g.prodMul(r);
   r.occ = 0;
   t('cerco: produção cai para ' + SIEGE.mul * 100 + '%', near(pm, SIEGE.mul, 0.02), pm);
@@ -1778,10 +1780,14 @@ sec('CERCO (v1.22): setor sem porto rodeado por nações em guerra com ele rende
   r.armies = 1.5;
   g.stepEcon(5);
   t('cerco: nunca abaixo do mínimo de tropas', r.armies >= 1.5 - 1e-9);
-  r.port = true;
+  r.coastal = true;
   g.calcCerco();
-  t('com porto não há cerco', r.cerco === false);
-  r.port = false;
+  t('com ligação com o mar não há cerco', r.cerco === false);
+  r.coastal = false;
+  r.air = true;
+  g.calcCerco();
+  t('com aeroporto não há cerco', r.cerco === false);
+  r.air = false;
   g.ally(dono, outro.id);
   g.calcCerco();
   t('vizinhos aliados não cercam', r.cerco === false);

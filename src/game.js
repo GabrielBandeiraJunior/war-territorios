@@ -10,7 +10,7 @@ export const DIFF = {
   hard: {ally: true, dom: 1.6, iv: 0.6, max: 5, minDiff: 1, ratio: 0.85, mis: 1.6, prod: 1.15, build: 1, camp: 0.2},
 };
 export const COST = {rail: 40, fort: 90, port: 70, silo: 120, aa: 100, radar: 80, air: 110, fab: 130, uni: 150};
-export const SIEGE = {mul: 0.5, drain: 0.003, min: 2, every: 2}; // cerco: setor sem porto rodeado só por setores de nações em guerra com ele rende 50% e perde 0,3%/s das tropas (mínimo 2)
+export const SIEGE = {mul: 0.5, drain: 0.003, min: 2, every: 2}; // cerco: setor sem litoral e sem aeroporto rodeado só por setores de nações em guerra com ele rende 50% e perde 0,3%/s das tropas (mínimo 2)
 export const ENC = {mul: 0.6, max: 2}; // enclaves: setor conquistado fora do bloco da capital rende 60%; bots limitam-se a 2 enclaves
 // recompensa de extinção (opção da sala): quando uma nação é extinta, cada nação ganha ouro por setor que tomou dela em combate
 export const EXT = {per: 15};
@@ -2174,14 +2174,15 @@ export class Game {
     for (const r of R) {
       const c =
         r.adj.length > 0 &&
-        !r.port &&
+        !r.coastal && // com ligação com o mar não há cerco
+        !r.air && // com aeroporto o setor é abastecido pelo ar
         !r.rebel &&
         r.adj.every((j) => {
           const o = R[j];
           return o.nat !== r.nat && !this.allied(o.nat, r.nat) && !this.peace(o.nat, r.nat);
         });
       if (c && !r.cerco && this.gt > 20)
-        this.emit([r.nat], {t: 'lg', x: '🪖 ' + rn(r) + ' está CERCADO: rende metade e as tropas vão se esgotando. Abra caminho (ataque um vizinho) ou construa um porto.'});
+        this.emit([r.nat], {t: 'lg', x: '🪖 ' + rn(r) + ' está CERCADO: rende metade e as tropas vão se esgotando. Abra caminho (ataque um vizinho) ou construa um aeroporto.'});
       r.cerco = c;
     }
   }
