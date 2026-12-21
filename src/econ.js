@@ -9,7 +9,7 @@ export const ECO = {
   res: {perPf: 60, regen: 1 / 240, civPerPf: 90, civRegen: 1 / 600, occVol: 0.4}, // reserva por setor (tropas) = 60 x fator de mobilização; enche em 4 min; civis 90 x fator, 10 min
   rec: {res: [1.5, 0.03], civ: [3, 0.08], civGold: 2.2, occGold: 1.5, occTime: 1.5, food: 0.2, max: 4, railTime: 0.7}, // tempo = a + b*tropas (s); civis custam 2,2x e demoram mais; ocupado: +50%
   food: {warn: 0.2, prod: 0.05, cons: 0.0006, farm: 0.4, start: 140, cap: 260, att: 0.0012, floor: 12},
-  integ: {cost: 60, iron: 5, cut: 0.25, maxRev: 0.5, occT: 240, minAge: 0.9}, // pagar a integração reduz a ocupação a 25%
+  integ: {cost: 60, iron: 5, cut: 0.25, maxRev: 0.5, occT: 240, minAge: 0.9}, // pagar a integração encerra a ocupação
   res0: {iron: 40, coal: 30, wood: 50, oil: 20, per: 3}, // estoque inicial: base + 3 por setor
   cap: {iron: 2500, coal: 2500, wood: 2500, oil: 2500},
   mineRate: 0.2,
@@ -361,7 +361,7 @@ export const ecoMethods = {
     if (n.gold < ECO.integ.cost || n.iron < ECO.integ.iron) return (say('🏛 Integração custa ' + ECO.integ.cost + ' de ouro e ' + ECO.integ.iron + ' de ferro'), false);
     n.gold -= ECO.integ.cost;
     n.iron -= ECO.integ.iron;
-    r.occ *= ECO.integ.cut;
+    r.occ = 0; // integra de uma vez (antes só cortava a 25% e era preciso pagar de novo)
     r.rev = Math.max(0, (r.rev || 0) - 0.1);
     return true;
   },

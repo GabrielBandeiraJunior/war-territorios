@@ -180,7 +180,7 @@ function renderRes() {
     );
   };
   const line = (k, l) => '<i class="rline' + ((myTk[k] | 0) >= l ? ' on' : '') + '"></i>';
-  const sel = resSel && !techBan(resSel.k) ? resSel : {k: ['m', 'r', 'a'].find((k) => !techBan(k)) || 'm', l: 0};
+  const sel = resSel && !techBan(resSel.k) ? resSel : {k: ['m', 'r', 'a'].find((k) => !techBan(k)) || 'm', l: 1};
   $('#resbody').innerHTML =
     '<div class="rtop"><div class="rpts"><span>Pontos de pesquisa</span><b>' +
     Math.floor(myRp) +
@@ -201,7 +201,7 @@ function renderRes() {
           '</span><b>' +
           RDATA[k].nome +
           '</b></div><i class="rline on"></i>' +
-          [0, 1, 2, 3].map((l) => (l ? line(k, l) : '') + node(k, l)).join('') +
+          [1, 2, 3].map((l) => (l > 1 ? line(k, l) : '') + node(k, l)).join('') +
           '</div>',
       )
       .join('') +
@@ -466,6 +466,12 @@ export function initPanelsui() {
   $('#showtut').onclick = tutStart;
 
   $('#tutskip').onclick = tutEnd;
+  $('#tutnext').onclick = () => {
+    if (TUT && TUT.step < TUTS.length - 1) tutShow(TUT.step + 1);
+  };
+  $('#tutprev').onclick = () => {
+    if (TUT && TUT.step > 0) tutShow(TUT.step - 1);
+  };
 
   initHost({$, toast, copyText, getCfg: () => cfg, getPhase: () => phase, VER});
 

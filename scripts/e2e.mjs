@@ -392,6 +392,51 @@ async function petroleo(sc) {
 }
 
 /* ---------- 4) avisos: sino 🔔 clicável que mostra o setor do aviso ---------- */
+async function livre() {
+  const G = 'layout livre',
+    ctx = await br.newContext({viewport: {width: 1400, height: 850}});
+  try {
+    const {pg, errs} = await boot(ctx, {sc: '', eco: true});
+    const tm = await pg.evaluate(() => {
+      const r = document.getElementById('tmore').getBoundingClientRect();
+      return r.width > 0 && r.top < 74 && r.bottom <= 74;
+    });
+    t(G, 'botão ☰ fixo na barra de cima', tm);
+    const ok = await pg.evaluate(async () => (await import('./layout.js')).layoutEdit(true));
+    t(G, 'modo de edição abre no layout padrão', ok === true);
+    await sleep(300);
+    const r0 = await pg.evaluate(() => {
+      const r = document.querySelector('.lov[data-id="side"]').getBoundingClientRect();
+      return [r.left, r.top, r.width, r.height];
+    });
+    await pg.mouse.move(r0[0] + r0[2] / 2, r0[1] + 50);
+    await pg.mouse.down();
+    await pg.mouse.move(r0[0] + r0[2] / 2 - 400, r0[1] + 200, {steps: 6});
+    await pg.mouse.up();
+    const r1 = await pg.evaluate(() => {
+      const r = document.getElementById('side').getBoundingClientRect();
+      return [r.left, r.top];
+    });
+    t(G, 'arrastar muda a posição do painel', Math.abs(r1[0] - (r0[0] - 400)) < 3 && Math.abs(r1[1] - (r0[1] + 150)) < 3, JSON.stringify([r0, r1]));
+    await pg.evaluate(() => document.querySelector('.lov[data-id="side"] [data-a="m"]').click());
+    const w1 = await pg.evaluate(() => document.getElementById('side').getBoundingClientRect().width);
+    t(G, 'botão − diminui o painel junto com o conteúdo', w1 < r0[2] - 5, String(w1));
+    const sv = await pg.evaluate(() => JSON.parse(localStorage.getItem('war.layout.v1') || '{}').side);
+    t(G, 'posição é salva', !!(sv && sv.s < 1));
+    await pg.evaluate(() => document.getElementById('layedrst').click());
+    const r2 = await pg.evaluate(() => {
+      const r = document.getElementById('side').getBoundingClientRect();
+      return [r.left, r.top, r.width];
+    });
+    t(G, 'restaurar volta ao lugar padrão', Math.abs(r2[0] - r0[0]) < 3 && Math.abs(r2[2] - r0[2]) < 3, JSON.stringify(r2));
+    await pg.evaluate(async () => (await import('./layout.js')).layoutEdit(false));
+    t(G, 'sem erros JS', !errs.length, errs[0]);
+  } catch (e) {
+    t(G, 'execução', false, e.message.slice(0, 120));
+  }
+  await ctx.close();
+}
+
 async function avisos() {
   const G = 'avisos',
     ctx = await br.newContext({viewport: {width: 1300, height: 800}});
@@ -479,6 +524,7 @@ const SCS = ['nap', 'ww1', 'ww2', ''];
 try {
   if (!only || only === 'layout') await layout();
   if (!only || only === 'avisos') await avisos();
+  if (!only || only === 'livre') await livre();
   if (!only || only === 'navio') await Promise.all(SCS.map(navio));
   if (!only || only === 'petroleo') await Promise.all(SCS.map(petroleo));
 } finally {

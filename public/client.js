@@ -48,6 +48,7 @@ watchEmojis(); // emojis dos textos viram ícones de linha (depois dos botões a
 import {SCN, SCN_LIST, scBan} from './scenarios.js';
 import {W, H, HIST_END, CONTS, genWorld, fbm, fineNations, linkOk as _linkOk, alliedRoute, seaLink, seaPath, seaPos, reach as _reach, wdx, pfOf, TER, fixPieces} from './world.js';
 import {blurWin, buildChains, contour, labelPath, upWin} from './mapgeom.js';
+import {initLayout, layoutEdit, layoutResetAll} from './layout.js';
 import {copyText, renderPlayers, renderRes, showNews, toggleDip, togglePlayers, initPanelsui} from './panelsui.js';
 import {MV, SBT, bbTipRefresh, mvReset, sbRender, sbSend, toggleHud, updMv, initBuildbar} from './buildbar.js';
 import {chAdd, chEsc, chOpen, chRender, chat, gearShow, qr, toggleHelp, initChatui} from './chatui.js';
@@ -8212,43 +8213,70 @@ requestAnimationFrame((t) => {
 let TUT = null;
 const TUTS = [
   [
-    'Este é o <b>seu país</b> (a cor mais destacada). Os números nos setores são as <b>tropas</b>. Clique num setor <b>seu</b> para selecioná-lo.',
+    '<b>Bem-vindo!</b> Este é o <b>seu país</b> (a cor mais destacada). Os números nos setores são as <b>tropas</b>. Clique num setor <b>seu</b> para selecioná-lo; o painel à esquerda mostra terreno, mão de obra e o que há no setor. Use <b>Próximo ▸</b> quando quiser pular um passo.',
     () => selReg && selReg.nat === humanNat,
   ],
   [
-    'Agora <b>recrute</b> tropas: use o botão de recrutar na barra de baixo (custa ouro 💰). Quanto mais tropas, mais fundo você invade. Cada setor tem uma <b>reserva</b> de voluntários (🪖, barata e rápida) e <b>civis</b> (👷, mais caro e demorado); recrutar entra numa <b>fila</b> e não reduz a população.',
+    'Agora <b>recrute</b> tropas: botão de recrutar na barra de baixo (custa ouro 💰). Cada setor tem <b>reserva</b> de voluntários (🪖, barata e rápida) e <b>civis</b> (👷, mais caro e demorado); recrutar entra numa <b>fila</b> (cards verdes no painel do setor, com ✕ para cancelar).',
     () => TUT.did.recruit,
   ],
   [
-    'Hora de <b>atacar</b>: <b>arraste</b> do seu setor até um setor <b>vizinho de outra cor</b> (no celular: botão <b>Mover</b>, toque no destino e confirme). As teclas 1 a 9 e 0 escolhem a <b>porcentagem</b> de tropas enviada. <b>Ctrl+arrastar</b> desenha um quadrado e seleciona vários setores seus; <b>Alt+arrastar</b> até o alvo manda tropas de toda a fronteira.',
+    'Hora de <b>atacar</b>: <b>arraste</b> do seu setor até um setor <b>vizinho de outra cor</b> (no celular: botão <b>Mover</b>, toque no destino e confirme). A barra <b>Enviar</b> escolhe a porcentagem (teclas 1 a 9 e 0) e mostra quantas tropas vão. <b>Ctrl+arrastar</b> seleciona vários setores; <b>Alt+arrastar</b> manda tropas de toda a fronteira.',
     () => TUT.did.send,
   ],
   [
-    '<b>Reforçar</b>: arraste de um setor seu até outro setor <b>seu</b>, mesmo longe. As tropas andam <b>setor por setor sozinhas</b> pelo seu território (e chegam na hora se os dois tiverem ferrovia). Com <b>aeroporto</b> no setor de origem, elas voam direto para qualquer setor seu, por cima de setores amigos ou inimigos.',
+    '<b>Reforçar</b>: arraste de um setor seu até outro <b>seu</b>, mesmo longe. As tropas andam <b>setor por setor</b> (chegam na hora com <b>trilho</b> nos dois). Com <b>aeroporto</b> no setor de origem elas voam direto para qualquer setor seu.',
     () => TUT.did.move || !(humanNat && nations[humanNat].secs.length > 2),
   ],
-  ['Setores rendem ouro. <b>Construa</b>: selecione um setor seu e clique em <b>Fábrica</b> (mais ouro) ou <b>Fortaleza</b> (defesa) na barra de baixo.', () => TUT.did.build],
   [
-    'Tropas <b>comem</b>: veja 🌾 <b>alimentos</b> na barra de cima (e 🔩 ferro, ⚫ carvão, 🪵 madeira). Clique em <b>🏛 Economia</b> para ver reservas, recursos e todas as filas do país. <a href="/economia.html" target="_blank" rel="noopener" style="color:#ffd84a">Ver o diagrama de como tudo funciona</a>.',
+    '<b>Construir</b>: com um setor seu selecionado, a barra de baixo tem categorias. <b>Trilho</b> (+50% tropas e envio instantâneo), <b>Fortaleza</b> (defesa), <b>Porto</b> (ouro e mar), <b>Fábrica estatal</b> (recrutar e armas mais baratos) e <b>Universidade</b> (pontos de pesquisa). As obras aparecem na fila em âmbar, com ✕ para cancelar.',
+    () => TUT.did.build,
+  ],
+  [
+    'Tropas <b>comem</b>: veja 🌾 <b>alimentos</b> na barra de cima (e 🔩 ferro, ⚫ carvão, 🪵 madeira, 🛢 petróleo). <b>🏛 Economia</b> mostra reservas, recursos e todas as filas. <a href="/economia.html" target="_blank" rel="noopener" style="color:#f0bf5c">Ver o diagrama de como tudo funciona</a>.',
     () => ecoModalOpen() || !ecoOn(),
   ],
   [
-    'Construa uma <b>Fazenda</b> 🌾 (botão na barra de baixo) para produzir mais comida; <b>Minas/poços</b> ⛏ dão ferro, carvão e 🛢 <b>petróleo</b> onde há depósitos (veja o modo de mapa <b>Recursos</b>). Petróleo é combustível dos navios e é gasto em mísseis, silos e bases aéreas. Acompanhe o progresso na fila do setor.',
-    () => !ecoOn() || (humanNat && nations[humanNat].secs.some((r) => r.farm || r.mine)),
+    '<b>Fazenda</b> 🌾 produz comida. <b>Minas/poços</b> ⛏ dão ferro, carvão e petróleo só onde há <b>depósito</b> (modo de mapa <b>Recursos</b>); a <b>serraria</b> só em floresta. Se faltar comida as tropas definham.',
+    () => !ecoOn() || TUT.did.build || (humanNat && nations[humanNat].secs.some((r) => r.farm || r.mine)),
   ],
   [
-    'Setor com <b>porto</b>? Construa um <b>navio de guerra</b> ⚓ (botão na barra de baixo). Depois escolha o <b>posto</b> dele: qualquer ponto do mar ou setor litorâneo. Passe o mouse no navio para ver o alcance: ele afunda navios inimigos e tropas que <b>cruzam o mar</b>, mas nunca ataca setores em terra firme. Navios gastam petróleo ao navegar.',
+    '<b>Setor conquistado</b> fica <b>ocupado</b> (rende pouco e pode revoltar). Selecione-o e clique em <b>🏛 Integrar</b> (60 de ouro + 5 de ferro) quando estiver estável: a ocupação acaba de uma vez. Reduza revoltas com <b>guarnição</b>, <b>fortaleza</b>, aliança com a nação de origem ou o botão <b>Pacificar</b>. Ícones ⚠ 🔴 🔥 avisam o risco.',
+    () => false,
+  ],
+  [
+    'Setor com <b>porto</b>? Construa um <b>navio de guerra</b> ⚓ e escolha o <b>posto</b> dele no mar ou num setor litorâneo. Passe o mouse no navio: a área marcada é exatamente onde ele atira. Ele afunda navios e tropas que <b>cruzam o mar</b>, nunca setores em terra, e gasta petróleo ao navegar.',
     () => TUT.did.ship || !(humanNat && nations[humanNat].secs.some((r) => r.port && r.coastal)),
   ],
   [
-    'Tecnologia: aperte <b>Q</b> (ou o botão <b>Pesquisa</b>) para ver mísseis, radar e antiaéreo. Pontos vêm de <b>universidades</b>. Com um <b>silo</b> (míssil) ou <b>aeroporto</b> (bombardeiro, espião, paraquedistas), selecione um setor inimigo ao alcance e lance: o painel mostra o ⏳ <b>tempo até o próximo</b>.',
+    '<b>Armas de longo alcance</b>: o <b>silo</b> lança <b>mísseis</b> e a <b>base aérea</b> faz <b>bombardeio</b>, <b>espionagem</b> e <b>paraquedistas</b> (setor inimigo do interior, ao alcance). Selecione o alvo e lance; o painel mostra o ⏳ tempo até o próximo. O <b>antiaéreo</b> derruba parte do que chega e o <b>radar</b> revela setores inimigos.',
+    () => false,
+  ],
+  [
+    '<b>Pesquisa</b>: aperte <b>Q</b> (ou o botão <b>Pesquisa</b>). Mísseis, Radar e Antiaéreo têm níveis 1 a 3, pagos com <b>pontos</b> das universidades (até 4 contam). O nível 1 libera a construção de radar e antiaéreo.',
     () => $('#resov').style.display === 'flex' || TUT.did.res,
   ],
   [
-    'Aperte <b>M</b> (ou o menu <b>Modos ▾</b>) para trocar o modo do mapa: terrenos, construções, recursos e petróleo, crescimento das tropas, diplomático. Em <b>Recursos</b> e <b>Diplomático</b> o mapa fica escuro e só aparecem as cores da legenda.',
+    '<b>Modos de mapa</b> (<b>M</b> ou menu <b>Modos</b>): Terrenos, Construções, Tropas, Guerra, Diplomático, Crescimento, População, Clima e Recursos. Cada modo tem sua <b>legenda</b> no canto. Experimente trocar o modo agora.',
     () => viewMode !== 'normal' || TUT.did.view,
   ],
-  ['Pronto! 🎉 Você vence ao dominar <b>40% do mundo</b>. <b>G</b> abre os acordos (alianças e trégua), <b>H</b> a ajuda completa. Boa sorte, comandante!', () => false],
+  [
+    '<b>Diplomacia</b>: <b>botão direito</b> numa nação (toque longo no celular) ou o painel <b>Nações</b>. Há <b>aliança</b>, <b>cessar-fogo</b>, <b>não agressão</b>, <b>ajuda militar</b>, <b>troca</b> de setores/ouro e <b>embargo</b>. <b>G</b> lista seus acordos e quanto falta para cada um acabar.',
+    () => false,
+  ],
+  [
+    '<b>Capital</b> ★ rende mais ouro e tropas; perdê-la custa 25% das tropas e metade do ouro. <b>Eventos mundiais</b> (guerra, crise, desastres) aparecem numa faixa no topo e afetam o mapa. Observe também o 🔔 <b>sino</b>: guarda os avisos recentes.',
+    () => false,
+  ],
+  [
+    '<b>Chat e jogadores</b>: o botão de chat tem salas <b>Sala</b>, <b>Aliados</b> e <b>Privado</b>, com frases rápidas. O botão de jogadores mostra quem está online e permite assumir um país livre.',
+    () => false,
+  ],
+  [
+    '<b>Seu jeito de jogar</b>: a engrenagem ⚙ tem gráficos, áudio, jogabilidade e interface; tema claro/escuro, estilo do mapa e layout ficam lá. <b>V</b> esconde os painéis; <b>H</b> abre a ajuda completa; a roda do mouse dá zoom e arrastar o fundo move o mapa.',
+    () => false,
+  ],
+  ['Pronto! 🎉 Você vence ao dominar <b>40% do mundo</b> (somando aliados). Boa sorte, comandante!', () => false],
 ];
 function tutStart() {
   TUT = {auto: 1, step: 0, did: {}};
@@ -8274,11 +8302,20 @@ function tutShow(i) {
   $('#tuttxt').innerHTML = TUTS[i][0];
   $('#tutstep').textContent = 'Passo ' + (i + 1) + ' de ' + TUTS.length;
   $('#tutskip').textContent = i === TUTS.length - 1 ? 'Terminar' : 'Pular tutorial';
+  $('#tutnext').style.display = i === TUTS.length - 1 ? 'none' : '';
+  $('#tutprev').style.display = i === 0 ? 'none' : '';
 }
 function tutEnd() {
   TUT = null;
   $('#tut').style.display = 'none';
 }
+initLayout();
+$('#layedit').onclick = () => {
+  if (!document.body.classList.contains('playing')) return toast('Entre numa partida para personalizar as posições.', null, 'warn');
+  if (!layoutEdit(true)) return toast('Disponível no layout Padrão, em telas largas.', null, 'warn');
+  $('#gearx').click();
+};
+$('#layrst').onclick = layoutResetAll;
 initPanelsui(); // entrada direta vinda da lista de salas de outro PC da rede
 window.__dbg = {
   navyDbg,
