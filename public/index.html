@@ -8,6 +8,7 @@
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Agdasima:wght@400;700&family=Xanh+Mono&display=swap" rel="stylesheet">
 <script>if(!matchMedia("(pointer:coarse)").matches){var _l=document.querySelector("link[rel=manifest]");_l&&_l.remove()}</script>
 <meta name="theme-color" content="#0b1d3a">
 <meta name="mobile-web-app-capable" content="yes">
@@ -49,7 +50,7 @@ body.tt-atlas #props .ph{color:#3a2a1e;text-shadow:0 0 4px #f1e8cf,0 0 2px #f1e8
 body.light #props .pi{background:rgba(255,255,255,.95);border-color:#9bb6d3;color:#102030}
 @media(max-width:760px){#props{width:min(230px,60vw);top:150px}}
 .n{display:none}@media(min-width:1650px){.n{display:inline}}
-#bbar button.poor{color:#ff9a8a;background-image:linear-gradient(90deg,rgba(255,110,90,.28) var(--p,0%),transparent var(--p,0%))}
+:is(#bbar,#bpop) button.poor{color:#ffb4a8;background-image:linear-gradient(90deg,rgba(255,64,44,.62) var(--p,0%),transparent var(--p,0%));background-repeat:no-repeat}#bpop button.poor::after,#bbar button.poor::after{content:'';position:absolute;left:0;bottom:0;height:3px;width:var(--p,0%);background:#ff4a36;border-radius:0 2px 2px 0}#bpop button,#bbar button{position:relative}#bpop button .bdone{flex-basis:100%;font-size:10.5px;line-height:1;color:#7ee2a0;letter-spacing:.04em;text-transform:uppercase;padding-left:22px}#bpop button{flex-wrap:wrap}body.light #bpop button .bdone{color:#0a7a3c}
 .goldpop{position:fixed;z-index:30;color:#ffd84a;font-weight:800;font-size:18px;text-shadow:0 1px 3px #000;pointer-events:none;animation:gpop 1.7s ease-out forwards}
 @keyframes gpop{0%{transform:translateY(0) scale(.8);opacity:0}15%{opacity:1;transform:translateY(-8px) scale(1.15)}100%{transform:translateY(-70px) scale(1);opacity:0}}
 #hgold.flash{animation:gflash .7s}@keyframes gflash{0%,100%{color:#fff}30%{color:#ffd84a;text-shadow:0 0 10px #ffd84a}}
@@ -265,7 +266,7 @@ body.light #hostinfo{background:#e3f6ec;border-color:#5db187;color:#1d5a3a}body.
 body.light #menuov{background:radial-gradient(ellipse at 50% 20%,#f2f8fd 0%,#c4d9ed 75%)}
 body.light #menuwrap{background:#f4f8fcf2;box-shadow:0 24px 80px #3a587844}
 body.light .mcol{border-color:#a9c2db}
-body.light .muted,body.light #bbar .st,body.light #hud .st,body.light #sendn,body.light #hgoal,body.light #hinc,body.light #props .pt{color:#3f5a76}body.light .okc{color:#0a6b3a}body.light #bbar b,body.light #sendp b,body.light #rank .rk b{color:#0b1a2b}body.light #bbar button.poor{color:#a31d12}body.light .helpcard h4,body.light .awards span{color:#7a5200}body.light .chk{color:#3f5a76}
+body.light .muted,body.light #bbar .st,body.light #hud .st,body.light #sendn,body.light #hgoal,body.light #hinc,body.light #props .pt{color:#3f5a76}body.light .okc{color:#0a6b3a}body.light #bbar b,body.light #sendp b,body.light #rank .rk b{color:#0b1a2b}body.light :is(#bbar,#bpop) button.poor{color:#a31d12}body.light .helpcard h4,body.light .awards span{color:#7a5200}body.light .chk{color:#3f5a76}
 body.light .mh,body.light .tcols h4{color:#7a5200;border-color:#a9c2db}
 body.light .ghead,body.light .card h3{color:#0b1a2b}
 body.light .card .sub,body.light .opt label,body.light .gl,body.light .room small,body.light .awards small,body.light .endviz small,body.light #mysaveslist .sv small,body.light .tcols label,body.light #side h3,body.light .rk.al small,body.light #hostinfo small{color:#3f5a76}
@@ -929,6 +930,55 @@ body.vmc.playing:not(.eco) #vmodes{height:auto!important;max-height:calc(100vh -
  body.playing:not(.secfull) #secbody .sectiles{display:flex;gap:10px}
 }
 
+
+/* ===== menu inicial: estilo "quartel-general" (bunker) ===== */
+#menuov{background:#11140f!important;--ox:'Special Elite',Oxanium,monospace}
+#menuov::before{background-image:linear-gradient(#e0e4da0b 1px,transparent 1px),linear-gradient(90deg,#e0e4da0b 1px,transparent 1px)!important;background-size:48px 48px!important}
+#menuov #menuwrap{background:none!important;border:0!important;box-shadow:none!important;color:#e0e4da;font-family:Agdasima,'Arial Narrow',system-ui,sans-serif;font-size:16px}
+#menuov #menuwrap :is(button,input,select,summary,label,small,p,span,div){font-family:inherit}
+#menuov #menuwrap #mhead{border-bottom:2px solid #363a34;padding-bottom:12px}
+#menuov #menuwrap h1{font-family:'Special Elite',monospace!important;font-weight:400!important;background:none!important;-webkit-text-fill-color:#e0e4da!important;color:#e0e4da!important;filter:none!important;letter-spacing:.14em!important;font-size:40px!important}
+#menuov #menuwrap h1::after{display:none!important}
+#menuov #menuwrap .sub{color:#a9aca4!important;text-transform:uppercase;letter-spacing:.06em;font-size:14px}
+#menuov #menuwrap #vtag{display:inline-block;margin-left:8px;padding:1px 8px;border:1px solid #bbcd9a;background:#3d4c24;color:#d7eab4;border-radius:2px;font:12px 'Xanh Mono',monospace;opacity:1!important}
+#menuov #menuwrap #mextra button{background:#191d17!important;border:1px solid #363a34!important;color:#e0e4da!important;border-radius:4px;text-transform:uppercase;letter-spacing:.03em;font-size:14px}
+#menuov #menuwrap #mextra button:hover{border-color:#f46145!important;background:#272b25!important}
+#menuov #menuwrap :is(.mcol,#mname){position:relative;background:linear-gradient(180deg,rgba(29,33,27,.94),rgba(17,20,15,.97))!important;border:1px solid #363a34!important;border-radius:4px!important;box-shadow:none!important}
+#menuov #menuwrap :is(.mcol,#mname)::before,#menuov #menuwrap :is(.mcol,#mname)::after{content:"";position:absolute;inset:-1px;pointer-events:none;background-repeat:no-repeat}
+#menuov #menuwrap :is(.mcol,#mname)::before{background-image:linear-gradient(#f46145,#f46145),linear-gradient(#f46145,#f46145),linear-gradient(#f46145,#f46145),linear-gradient(#f46145,#f46145);background-size:9px 2px,2px 9px,9px 2px,2px 9px;background-position:0 0,0 0,100% 100%,100% 100%}
+#menuov #menuwrap :is(.mcol,#mname)::after{background-image:linear-gradient(#747870,#747870),linear-gradient(#747870,#747870),linear-gradient(#747870,#747870),linear-gradient(#747870,#747870);background-size:9px 2px,2px 9px,9px 2px,2px 9px;background-position:100% 0,100% 0,0 100%,0 100%}
+#menuov #menuwrap #mname .mnic{background:#650b00!important;border:1px solid #f46145!important;color:#ffdad3!important;border-radius:4px}
+#menuov #menuwrap #mname .mntx b{font-family:'Special Elite',monospace;font-weight:400;font-size:18px;letter-spacing:.04em;color:#e0e4da}
+#menuov #menuwrap #mname .mntx small,#menuov #menuwrap .mhs,#menuov #menuwrap .mdesc{color:#a9aca4!important}
+#menuov #menuwrap .mhrow{border-bottom:1px solid #363a34!important}
+#menuov #menuwrap #mcreate .mhrow{background:repeating-linear-gradient(-45deg,rgba(244,97,69,.16),rgba(244,97,69,.16) 6px,transparent 6px,transparent 12px);margin:-18px -22px 0;padding:14px 22px 12px;border-radius:3px 3px 0 0}
+#menuov #menuwrap .mh,#menuov #menuwrap .mhrow .mh{font-family:'Special Elite',monospace!important;font-weight:400;font-size:20px;color:#e0e4da!important}
+#menuov #menuwrap label,#menuov #menuwrap .opt>label{color:#a9aca4!important;text-transform:uppercase;letter-spacing:.07em;font-size:13px;font-weight:700}
+#menuov #menuwrap input.tx,#menuov #menuwrap select{background:#0b0f0a!important;border:1px solid #363a34!important;border-radius:4px!important;color:#e0e4da!important;font-size:16px;min-height:40px}
+#menuov #menuwrap input.tx:focus{border-color:#f46145!important;outline:0}
+#menuov #menuwrap .seg button{background:#1d211b!important;border:1px solid #363a34!important;color:#a9aca4!important;border-radius:4px!important;text-transform:uppercase;font-size:14px!important}
+#menuov #menuwrap .seg button:hover{color:#e0e4da!important}
+#menuov #menuwrap .seg button.on{background:#650b00!important;border-color:#f46145!important;color:#ffdad3!important}
+#menuov #menuwrap :is(#create,#showrooms){background:#f46145!important;border:0!important;color:#2d0200!important;border-radius:4px!important;text-transform:uppercase;font-weight:700;letter-spacing:.04em;font-size:16px}
+#menuov #menuwrap :is(#create,#showrooms):hover:not(:disabled){opacity:.9;background:#f46145!important}
+#menuov #menuwrap button#joincode{background:#3d4c24!important;border:1px solid #bbcd9a!important;color:#d7eab4!important;border-radius:4px;text-transform:uppercase}
+#menuov #menuwrap input[type=range]{accent-color:#f46145}
+#menuov #menuwrap #goalv{color:#f0bf5c;font-family:'Xanh Mono',monospace}
+#menuov #menuwrap #madv{background:#0b0f0a!important;border:1px solid #363a34!important;border-radius:4px;padding:0 14px}
+#menuov #menuwrap #madv summary{font-family:'Special Elite',monospace!important;font-weight:400;font-size:17px;color:#e0e4da}
+#menuov #menuwrap #madv summary::before{color:#f46145}
+#menuov #menuwrap #madvsum{color:#a9aca4}
+#menuov #menuwrap .mbox{background:#0b0f0a!important;border:1px solid #363a34!important;border-radius:4px!important}
+#menuov #menuwrap #hostinfo{background:#191d17!important;border:1px solid #363a34!important;border-radius:4px!important}
+#sccards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:4px 0 6px}
+#sccards .sccard{display:flex;flex-direction:column;gap:2px;text-align:left;padding:8px 10px;min-height:0;background:#1d211b!important;border:1px solid #363a34!important;border-radius:4px!important;color:#a9aca4!important;cursor:pointer}
+#sccards .sccard:hover{border-color:#f46145!important}
+#sccards .sccard .y{font:12px 'Xanh Mono',monospace;opacity:.85;text-align:right}
+#sccards .sccard .t{font-family:'Special Elite',monospace;font-size:16px;line-height:1.15;white-space:normal}
+#sccards .sccard.on{background:#650b00!important;border-color:#f46145!important;color:#ffdad3!important}
+#menuov #menuwrap #scDesc{background:#0b0f0a;border:1px solid #363a34;border-radius:4px;padding:8px 12px;color:#a9aca4;font-size:14px;line-height:1.3}
+#scSel{position:absolute!important;opacity:0;width:1px!important;height:1px!important;min-height:0!important;pointer-events:none;overflow:hidden}
+#scbox{position:relative}#menuov #menuwrap #scDesc:empty{display:none}
 </style>
 </head>
 <body>
@@ -995,7 +1045,8 @@ body.vmc.playing:not(.eco) #vmodes{height:auto!important;max-height:calc(100vh -
     <button id="showrooms" style="padding:11px">Entrar em sala já existente</button>
     <div class="opt"><label>ENTRAR POR CÓDIGO</label><div style="display:flex;gap:6px"><input id="code" class="tx" maxlength="12" placeholder="código da sala"><button id="joincode">Entrar</button></div></div>
   </div><div class="mcol" id="mcreate"><div class="mhrow"><h3 class="mh">Criar sala</h3><button id="create">Criar sala</button></div>
-    <div class="mrow3"><div class="opt"><label>NOME DA SALA</label><input id="roomName" class="tx" value="Sala de guerra" maxlength="24"></div>
+    <div class="opt" id="scbox"><label>CENÁRIO HISTÓRICO</label><div id="sccards"></div><select id="scSel"></select><div class="muted" id="scDesc"></div></div>
+<div class="mrow3"><div class="opt"><label>NOME DA SALA</label><input id="roomName" class="tx" value="Sala de guerra" maxlength="24"></div>
     <div class="opt"><label>MODO DE JOGO</label><div class="seg" id="modeSeg"><button class="alt on" data-m="0">Normal</button><button class="alt" data-m="1" title="Só bots: você assiste até alguém chegar a 100%">Só bots</button><button class="alt" data-m="2" title="Modo de teste: ouro e tropas infinitos, você controla os bots, sem vitória" data-ic="flask">Sandbox</button></div></div>
     <div class="opt"><label>META DE VITÓRIA: <span id="goalv">40</span>% DO MUNDO</label><input type="range" id="goal" min="25" max="80" value="40"></div></div>
     <details id="madv" open><summary><span>Opções avançadas</span><small id="madvsum"></small></summary>
@@ -1008,8 +1059,7 @@ body.vmc.playing:not(.eco) #vmodes{height:auto!important;max-height:calc(100vh -
     <div class="opt"><label>BOTS</label><div class="seg" id="botSeg"><button class="alt on" data-b="1">Completar nações</button><button class="alt" data-b="0">Nações neutras</button></div></div>
     <div class="opt"><label>DIFICULDADE DOS BOTS</label><div class="seg" id="diffSeg"><button class="alt" data-d="easy">Fácil</button><button class="alt on" data-d="med">Médio</button><button class="alt" data-d="hard">Difícil</button></div></div>
     <div class="opt mbox"><label>ALIANÇAS HISTÓRICAS (só em cenários)</label><div class="seg" id="hbSeg"><button class="alt on" data-f="1">Ligadas (Entente, Eixo, Tríplice Aliança…)</button><button class="alt" data-f="0">Desligadas (cada nação por si)</button></div><div id="halDesc" class="muted" style="font-size:12px;margin-top:4px"></div></div>
-    <div class="opt mbox"><label>CENÁRIO HISTÓRICO</label><select id="scSel"></select><div class="muted" id="scDesc" style="font-size:12px;margin-top:4px"></div></div>
-    </div></details>
+        </div></details>
   </div></div>
   </div>
 </div>

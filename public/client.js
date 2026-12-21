@@ -5794,7 +5794,8 @@ function updSector() {
           : '';
       })()}` +
       (() => {
-        const B = (k, tip, dis, c, lbl, ic = iconImg(k, 15)) => `<button data-b="${k}" ${dis ? 'disabled' : ''} title="${tip}">${ic}<span class="n"> ${lbl}</span> ${c}</button>`;
+        const B = (k, tip, dis, c, lbl, ic = iconImg(k, 15)) =>
+          `<button data-b="${k}" ${dis ? 'disabled' : ''} title="${tip}">${ic}<span class="n"> ${lbl}</span> ${has(k) ? '' : c}${has(k) ? '<span class="bdone">✔ Construído</span>' : ''}</button>`;
         const dep = (k, c, x, d) => B(k, `${MINE_NM[k]} ${c} de ouro + ${x}: ${d}`, has(k) || g < c, c, MINE_NM[k]);
         // categorias da barra de baixo: clicar numa mostra só as construções dela
         const CATS = [
@@ -7861,6 +7862,30 @@ $('#goal').oninput = () => ($('#goalv').textContent = $('#goal').value);
     }
   };
   sd();
+  // cartões de cenário (o select continua existindo, escondido, e manda em tudo)
+  const cards = $('#sccards'),
+    drawCards = () => {
+      cards.innerHTML = [...ss.options]
+        .map((o) => {
+          const y = (o.textContent.match(/\b(1[5-9]\d\d|20\d\d)\b/) || [''])[0],
+            nm = o.textContent.replace(/\s*[(—–-].*$/, '').trim() || o.textContent;
+          return `<button type="button" class="sccard${o.value === ss.value ? ' on' : ''}" data-v="${o.value}" title="${o.textContent}"><span class="y">${y || '·'}</span><span class="t">${nm}</span></button>`;
+        })
+        .join('');
+      cards.querySelectorAll('.sccard').forEach(
+        (b) =>
+          (b.onclick = () => {
+            ss.value = b.dataset.v;
+            ss.onchange();
+          }),
+      );
+    },
+    oc = ss.onchange;
+  ss.onchange = () => {
+    oc();
+    drawCards();
+  };
+  drawCards();
 }
 // resumo das opções avançadas, visível mesmo com o bloco recolhido
 const advSum = () => {
