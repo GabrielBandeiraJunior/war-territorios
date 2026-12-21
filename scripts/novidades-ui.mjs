@@ -188,6 +188,46 @@ if (par) {
 await say('3) Base aérea: tropas voam direto para outro setor seu');
 if (par) {
   const [a] = par;
+  // destino: outro setor SEU, não vizinho, que fica CERCADO por setores inimigos (só dá para chegar de avião)
+  const b = await E((a) => {
+    const d = window.__dbg,
+      A = d.regions[a];
+    const c = d.regions.find(
+      (r) => r.nat === A.nat && r.id !== a && !A.adj.includes(r.id) && r.adj.length >= 2 && Math.hypot(A.cx - r.cx, A.cy - r.cy) <= 50 && !r.adj.includes(a),
+    );
+    return c ? c.id : null;
+  }, a);
+  t('há outro setor seu ao alcance da base', b !== null);
+  if (b !== null) {
+    const foe = await E(() => {
+      const d = window.__dbg;
+      return d.regions.find((r) => r.nat > 0 && r.nat !== d.humanNat && !d.nations[r.nat].neutral).nat;
+    });
+    await E(
+      ([b, foe]) => {
+        const d = window.__dbg;
+        for (const j of d.regions[b].adj) if (d.regions[j].nat !== foe) d.send({t: 'sb', k: 'own', r: j, nat: foe});
+      },
+      [b, foe],
+    );
+    await sleep(1500);
+    const cercado = await E((b) => {
+      const d = window.__dbg;
+      return d.regions[b].adj.every((j) => d.regions[j].nat !== d.humanNat);
+    }, b);
+    t('setor de destino está cercado só por setores inimigos', cercado);
+    await E(([a]) => window.__dbg.send({t: 'sb', k: 'arm', r: a, n: 300}), par);
+    await sleep(400);
+    await fitTwo(a, b);
+    await sleep(600);
+    await say('3a) Sem aeroporto: NÃO dá para chegar lá (inimigos no meio)');
+    await drag(a, b);
+    await sleep(1200);
+    const sem = await E(() => window.__dbg.marches.filter((m) => m.nat === window.__dbg.humanNat).length);
+    t('sem aeroporto as tropas não vão para o setor cercado', sem === 0, sem + ' marcha(s)');
+    await pg.screenshot({path: OUT + 'novo-3a-sem-aeroporto.png'});
+  }
+  await say('3b) Com aeroporto: as tropas voam por cima dos setores inimigos');
   let built = false;
   for (let i = 0; i < 60 && !built; i++) {
     await E((a) => window.__dbg.send({t: 'build', r: a, b: 'air'}), a);
@@ -196,12 +236,6 @@ if (par) {
   }
   t('base aérea construída', built);
   if (built) {
-    const b = await E((a) => {
-      const d = window.__dbg,
-        A = d.regions[a];
-      const c = d.regions.find((r) => r.nat === A.nat && r.id !== a && !A.adj.includes(r.id) && Math.hypot(A.cx - r.cx, A.cy - r.cy) <= 50);
-      return c ? c.id : null;
-    }, a);
     if (b === null) t('setor seu ao alcance da base', false);
     else {
       await E(([a]) => window.__dbg.send({t: 'sb', k: 'arm', r: a, n: 300}), par);
@@ -215,7 +249,15 @@ if (par) {
       const kinds = await E(() => window.__dbg.marches.filter((m) => m.nat === window.__dbg.humanNat).map((m) => m.k || ''));
       t('as tropas voam (paraquedistas, marcha direta)', kinds.includes('p'), JSON.stringify(kinds));
       await pg.screenshot({path: OUT + 'novo-3-ponte-aerea.png'});
-      await sleep(3000);
+      const b0 = await E((b) => window.__dbg.regions[b].armies, b);
+      let fim = false;
+      for (let i = 0; i < 60 && !fim; i++) {
+        await sleep(1000);
+        fim = (await E(() => window.__dbg.marches.filter((m) => m.nat === window.__dbg.humanNat).length)) === 0;
+      }
+      const b1 = await E((b) => window.__dbg.regions[b].armies, b);
+      t('as tropas chegaram ao setor cercado', fim && b1 > b0 + 50, Math.floor(b0) + ' -> ' + Math.floor(b1));
+      await pg.screenshot({path: OUT + 'novo-3c-chegaram.png'});
     }
   }
 }
@@ -246,7 +288,11 @@ if (viz) {
     await focus(viz[1], 7);
     await pg.mouse.click(...(await scr(viz[1])));
     await sleep(2200);
-    const txt = await E(() => [...document.querySelectorAll('.cdline[data-cd="oc"]')].map((e) => e.textContent).join(' | '));
+    let txt = '';
+    for (let i = 0; i < 20 && !/Integração|integrar/i.test(txt); i++) {
+      txt = await E(() => [...document.querySelectorAll('.cdline[data-cd="oc"]')].map((e) => e.textContent).join(' | '));
+      if (!txt) await sleep(1000);
+    }
     t('painel mostra o tempo para integrar', /Integração|integrar/i.test(txt), txt);
     const t1 = await E(() => document.querySelector('.cdline[data-cd="oc"]')?.textContent || '');
     await sleep(4000);
@@ -335,6 +381,76 @@ const lg = (await E(() => document.querySelector('#log')?.innerText || '')) + (a
 t('troca concluída com o outro país (200 de ferro por 5 de petróleo)', /Troca concluída/.test(lg), lg.split('\n').slice(0, 3).join(' / '));
 await pg.screenshot({path: OUT + 'novo-7b-resultado.png'});
 t('proposta enviada sem erro', !errs.length, errs[0]);
+
+/* ---------- 8) sino só com avisos do meu país ---------- */
+await say('8) Sino: só avisos de eventos do SEU país (capturas de capital do mundo todo ficam fora)');
+await E(() => document.querySelector('#ntf')?.click()); // abre
+await sleep(600);
+const n0 = await E(() => document.querySelectorAll('#ntfl .ntfi, #ntfl > *').length);
+await E(() => {
+  const d = window.__dbg;
+  for (const [i, n] of d.nations
+    .filter((n) => n && !n.neutral && n.id !== d.humanNat)
+    .slice(0, 3)
+    .entries())
+    d.handle({t: 'lg', x: '★ ' + n.name + ' capturou a capital de Fulano ' + i + '! Tropas de Fulano -25% e metade do ouro saqueado'});
+});
+await sleep(1000);
+const n1 = await E(() => document.querySelectorAll('#ntfl .ntfi, #ntfl > *').length);
+t('capturas de capital de outros países NÃO entram no sino', n1 === n0, n0 + ' -> ' + n1);
+await E(() => {
+  const d = window.__dbg;
+  d.handle({t: 'rv', r: d.regions.find((r) => r.nat === d.humanNat).id});
+});
+await sleep(1000);
+const n2 = await E(() => document.querySelectorAll('#ntfl .ntfi, #ntfl > *').length);
+t('aviso de evento do meu país entra no sino', n2 === n1 + 1, n1 + ' -> ' + n2);
+await pg.screenshot({path: OUT + 'novo-8-sino.png'});
+await E(() => document.querySelector('#ntf')?.click()); // fecha
+await sleep(500);
+
+/* ---------- 9) avisos de diplomacia ---------- */
+await say('9) Diplomacia: aliança, cessar-fogo e ajuda militar mostram resposta na tela');
+const botD = await E(() => {
+  const d = window.__dbg;
+  return d.regions.find((r) => r.nat > 0 && r.nat !== d.humanNat && !d.nations[r.nat].neutral && !d.nations[r.nat].human).nat;
+});
+await E((b) => window.__dbg.send({t: 'sb', k: 'ai', nat: b, v: 1}), botD);
+await sleep(800);
+const toasts = () => E(() => document.querySelector('#toasts')?.innerText || '');
+const seen = async (re, ms = 4000) => {
+  const t0 = Date.now();
+  let all = '';
+  while (Date.now() - t0 < ms) {
+    all += '\n' + (await toasts()) + '\n' + (await E(() => document.querySelector('#ntfl')?.innerText || ''));
+    if (re.test(all)) return all;
+    await sleep(300);
+  }
+  return all;
+};
+await E((b) => window.__dbg.send({t: 'prop', to: b}), botD);
+let tx = await seen(/recusou a aliança|Aliança formada/);
+t('pedido de aliança a um bot: aparece a resposta', /recusou a aliança|Aliança formada/.test(tx), tx.slice(-120));
+await pg.screenshot({path: OUT + 'novo-9a-alianca.png'});
+await sleep(1500);
+await E((b) => window.__dbg.send({t: 'dip', k: 'truce', to: b}), botD);
+tx = await seen(/recusou o cessar-fogo|Cessar-fogo de 2 min/);
+t('pedido de cessar-fogo a um bot: aparece a resposta', /recusou o cessar-fogo|Cessar-fogo de 2 min/.test(tx), tx.slice(-120));
+await pg.screenshot({path: OUT + 'novo-9b-cessar.png'});
+await sleep(1500);
+await E((b) => window.__dbg.send({t: 'dip', k: 'aid', to: b}), botD);
+tx = await seen(/só dá para pedir ajuda|Aguarde|recusou ajudar|já são aliados/i);
+t('pedido de ajuda: aparece resposta', /só dá para pedir ajuda|Aguarde|recusou ajudar/i.test(tx), tx.slice(-120));
+await pg.screenshot({path: OUT + 'novo-9c-ajuda.png'});
+
+/* ---------- 10) cerco ---------- */
+await say('10) Cerco: nenhum setor litorâneo ou com aeroporto aparece cercado');
+const cerc = await E(() => {
+  const d = window.__dbg;
+  const c = d.regions.filter((r) => r.cerco);
+  return {n: c.length, ruins: c.filter((r) => r.coastal || r.air).length};
+});
+t('setores cercados no mundo: nenhum com litoral ou aeroporto', cerc.ruins === 0, JSON.stringify(cerc));
 
 console.log(`\n${bad ? '✘' : '✔'} ${ok} verificações ok, ${bad} falhas. A janela fica aberta por 60 s para você olhar.`);
 await sleep(60000);
