@@ -32,7 +32,13 @@ export function showNews(VER, force) {
       list
         .map(
           (e) =>
-            '<div style="margin:0 0 9px"><b style="color:#7dffb0">v' + esc(e.v) + '</b> <span style="opacity:.55;font-size:12px">' + esc(e.d) + '</span><br>' + esc(e.t) + '</div>',
+            '<div style="margin:0 0 9px"><b style="color:#7dffb0">v' +
+            esc(e.v) +
+            '</b> <span style="opacity:.55;font-size:var(--fs2)">' +
+            esc(e.d) +
+            '</span><br>' +
+            esc(e.t) +
+            '</div>',
         )
         .join('') +
       '<div style="text-align:right;margin-top:12px"><button id="newsx" style="padding:8px 18px;font-size:14px">Entendi</button></div>';

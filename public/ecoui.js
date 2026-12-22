@@ -35,7 +35,7 @@ const eta = (x) => (x[2] > 0 ? 'faltam ' + fmtQ(x[3]) : 'na fila (' + fmtQ(x[3])
 export function queueRow(x, attr) {
   const pct = Math.round(x[2] * 100),
     nm = queueName(x);
-  return `<div class="row" style="font-size:12px;gap:6px;align-items:flex-start" title="${nm[1]}"><div style="flex:1"><div><b>${nm[0]}</b> · ${pct}% · ${eta(x)}</div><div class="muted" style="font-size:11px">${nm[1]}</div>${bar(pct)}</div><button class="alt" ${attr} title="Cancelar e recuperar parte do custo">✕</button></div>`;
+  return `<div class="row" style="font-size:var(--fs2);gap:6px;align-items:flex-start" title="${nm[1]}"><div style="flex:1"><div><b>${nm[0]}</b> · ${pct}% · ${eta(x)}</div><div class="muted" style="font-size:var(--fs1)">${nm[1]}</div>${bar(pct)}</div><button class="alt" ${attr} title="Cancelar e recuperar parte do custo">✕</button></div>`;
 }
 const mmss = (x) => Math.floor(x / 60) + ':' + String(Math.ceil(x) % 60).padStart(2, '0');
 // tempo que falta para integrar um setor conquistado (segundos), contado a partir do último pacote do servidor
@@ -52,7 +52,7 @@ export function sectorEco(r, mine, on, gt = 0, noQ = false) {
   if (!on || !mine || r.eres === undefined) return '';
   const st = r.est | 0,
     q = (r.eq || []).map((x, i) => queueRow(x, `data-qc="${i}"`)).join('');
-  return `<div style="font-size:12px;margin-top:4px"><span style="color:${ECO_STC[st]}">● ${ECO_ST[st]}</span> · <span title="Reservistas voluntários do setor: recrutar usa estes primeiro (barato e rápido). Não reduz a população.">🪖 Reserva <b>${r.eres}</b>/${r.eresMax}</span> · <span title="Civis mobilizáveis: custam mais e demoram mais">👷 Civis <b>${r.eciv}</b>/${r.ecivMax}</span>${r.ebf & 1 ? ' · 🌾 Fazenda' : ''}${r.ebf & 2 ? ' · ⛏ Mina' : ''}</div>${st === 1 && r.occ > 0 ? `<div class="muted cdline" data-cd="oc" style="font-size:12px;margin-top:3px">${integTxt(r, gt)}</div><div class="row"><button class="alt" data-integ ${integWait(r, gt) > 0 ? 'disabled' : ''} title="Custa 60 de ouro e 5 de ferro. Exige o setor estável (pouca agitação) e algum tempo de controle. Encerra a ocupação de uma vez.">🏛 Integrar (60 + 5 ferro)</button></div>` : ''}${noQ ? '' : q}`;
+  return `<div style="font-size:var(--fs2);margin-top:4px"><span style="color:${ECO_STC[st]}">● ${ECO_ST[st]}</span> · <span title="Reservistas voluntários do setor: recrutar usa estes primeiro (barato e rápido). Não reduz a população.">🪖 Reserva <b>${r.eres}</b>/${r.eresMax}</span> · <span title="Civis mobilizáveis: custam mais e demoram mais">👷 Civis <b>${r.eciv}</b>/${r.ecivMax}</span>${r.ebf & 1 ? ' · 🌾 Fazenda' : ''}${r.ebf & 2 ? ' · ⛏ Mina' : ''}</div>${st === 1 && r.occ > 0 ? `<div class="muted cdline" data-cd="oc" style="font-size:var(--fs2);margin-top:3px">${integTxt(r, gt)}</div><div class="row"><button class="alt" data-integ ${integWait(r, gt) > 0 ? 'disabled' : ''} title="Custa 60 de ouro e 5 de ferro. Exige o setor estável (pouca agitação) e algum tempo de controle. Encerra a ocupação de uma vez.">🏛 Integrar (60 + 5 ferro)</button></div>` : ''}${noQ ? '' : q}`;
 }
 // fila do setor como cards separados (construção em âmbar, recrutamento em verde), cada um com barra e ✕
 export function queueCards(r, mine, on) {
@@ -114,10 +114,10 @@ export function ecoModal(E, regionOf) {
       .map(([id, i, x]) => `<div style="margin:2px 0"><small class="muted">${(regionOf(id) || {}).name || '#' + id}</small>${queueRow(x, `data-qc2="${id}:${i}"`)}</div>`)
       .join('');
   return `<div style="font-size:13px"><h3 style="margin:0 0 6px">🏛 Economia do país</h3>
-<div class="muted" style="font-size:12px;line-height:1.5">🌾 Alimentos <b>${f[0]}</b>/${f[5]} (${sg(f[4] * 60)}/min${c[7] ? ' · <span style="color:#ff6a5a">estoque baixo: recrutar custa +50%</span>' : ''}) · 🔩 Ferro <b>${f[1]}</b> (${sg(f[7])}/min) · ⚫ Carvão <b>${f[2]}</b> (${sg(f[8])}/min) · 🪵 Madeira <b>${f[3]}</b> (${sg(f[9])}/min)<br>🪖 Reserva <b>${c[0]}</b>/${c[1]} · 👷 Civis <b>${c[2]}</b>/${c[3]} · 🌾 ${c[4]} fazendas · ⛏ ${c[5]} minas · ${c[6]} itens na fila</div>
-<h4 style="margin:10px 0 4px">Filas (construção e recrutamento)</h4>${qs || '<div class="muted" style="font-size:12px">Nada na fila.</div>'}
+<div class="muted" style="font-size:var(--fs2);line-height:1.5">🌾 Alimentos <b>${f[0]}</b>/${f[5]} (${sg(f[4] * 60)}/min${c[7] ? ' · <span style="color:#ff6a5a">estoque baixo: recrutar custa +50%</span>' : ''}) · 🔩 Ferro <b>${f[1]}</b> (${sg(f[7])}/min) · ⚫ Carvão <b>${f[2]}</b> (${sg(f[8])}/min) · 🪵 Madeira <b>${f[3]}</b> (${sg(f[9])}/min)<br>🪖 Reserva <b>${c[0]}</b>/${c[1]} · 👷 Civis <b>${c[2]}</b>/${c[3]} · 🌾 ${c[4]} fazendas · ⛏ ${c[5]} minas · ${c[6]} itens na fila</div>
+<h4 style="margin:10px 0 4px">Filas (construção e recrutamento)</h4>${qs || '<div class="muted" style="font-size:var(--fs2)">Nada na fila.</div>'}
 <h4 style="margin:10px 0 4px">Setores <small class="muted">(clique para ir ao setor)</small></h4>
-<table style="width:100%;font-size:12px;border-collapse:collapse"><tr class="muted"><th align="left">Setor</th><th align="left">Estado</th><th align="left">Reserva</th><th align="left">Civis</th><th></th><th>Fila</th></tr>${sec}</table></div>`;
+<table style="width:100%;font-size:var(--fs2);border-collapse:collapse"><tr class="muted"><th align="left">Setor</th><th align="left">Estado</th><th align="left">Reserva</th><th align="left">Civis</th><th></th><th>Fila</th></tr>${sec}</table></div>`;
 }
 // aviso de clima no setor: 1 frio intenso, 2 seca
 export const WX_ICON = {1: '🥶', 2: '🌵'};
@@ -151,5 +151,5 @@ export function recTip(q) {
 }
 export function recLine(q) {
   const col = q.occ ? '#ffb86b' : '#a9aca4';
-  return `<div style="font-size:11.5px;margin:2px 0 4px;color:${col}" title="${recTip(q)}"><b>Custo por tropa:</b> 🪖 ${f1(q.u)} <span style="opacity:.8">(reserva)</span> · 👷 ${f1(q.uc)} <span style="opacity:.8">(civil)</span>${q.occ ? ' · 🏴 ocupado: +50%' : ''}${q.scarce ? ' · 🌾 comida escassa: +50%' : ''}</div>`;
+  return `<div class="rcost" style="font-size:var(--fs2);margin:2px 0 4px;color:${col}" title="${recTip(q)}"><b>Custo por tropa:</b> 🪖 ${f1(q.u)} <span style="opacity:.8">(reserva)</span> · 👷 ${f1(q.uc)} <span style="opacity:.8">(civil)</span>${q.occ ? ' · 🏴 ocupado: +50%' : ''}${q.scarce ? ' · 🌾 comida escassa: +50%' : ''}</div>`;
 }

@@ -326,7 +326,7 @@ function autoPlace(el) {
     let y = 0;
     const gap = (end) => {
       const h = end - y - 16;
-      if (!best || (best.h < 220 && h > best.h)) best = {x, end: end - 8, h};
+      if (!best || (best.h < 180 && h > best.h)) best = {x, end: end - 8, h};
     };
     for (const b of boxes.filter((b) => b.left < x + w && b.right > x).sort((a, b) => a.top - b.top)) {
       if (b.top > y) gap(b.top);

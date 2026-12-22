@@ -26,7 +26,7 @@ function actFill() {
   const rc = bb.querySelector('[data-rc]'),
     bs = [...bb.querySelectorAll('[data-b]')];
   if (!rc && !bs.length) {
-    L.innerHTML = '<div class="muted" style="font-size:12px">' + (bb.textContent.trim() || 'Selecione um setor seu para construir ou recrutar') + '</div>';
+    L.innerHTML = '<div class="muted" style="font-size:var(--fs2)">' + (bb.textContent.trim() || 'Selecione um setor seu para construir ou recrutar') + '</div>';
     fin();
     return;
   }
@@ -34,7 +34,7 @@ function actFill() {
   if (hd) {
     const h = document.createElement('div');
     h.className = 'muted';
-    h.style.fontSize = '12px';
+    h.style.fontSize = 'var(--fs2)';
     h.textContent = hd.textContent;
     L.appendChild(h);
   }

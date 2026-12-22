@@ -48,6 +48,7 @@ watchEmojis(); // emojis dos textos viram ícones de linha (depois dos botões a
 import {SCN, SCN_LIST, scBan} from './scenarios.js';
 import {W, H, HIST_END, CONTS, genWorld, fbm, fineNations, linkOk as _linkOk, alliedRoute, seaLink, seaPath, seaPos, reach as _reach, wdx, pfOf, TER, fixPieces} from './world.js';
 import {blurWin, buildChains, contour, labelPath, upWin} from './mapgeom.js';
+import {initKeys, keyOf} from './keys.js';
 import {initLayout, layoutEdit, layoutResetAll} from './layout.js';
 import {copyText, renderPlayers, renderRes, showNews, toggleDip, togglePlayers, initPanelsui} from './panelsui.js';
 import {MV, SBT, bbTipRefresh, mvReset, sbRender, sbSend, toggleHud, updMv, initBuildbar} from './buildbar.js';
@@ -5369,6 +5370,8 @@ function startPlayUI() {
   );
 }
 const TOUCH = matchMedia('(pointer:coarse)').matches; // celular/tablet: sem dicas de teclado/mouse
+$('#arthint').textContent = TOUCH ? 'Toque num setor seu e use Mover' : 'Arraste de um setor seu até o destino';
+if (TOUCH) $('#secbody').textContent = 'Toque num setor para ver detalhes. Para enviar tropas, toque num setor seu e use o botão Mover.';
 function updKeys() {
   const e = document.getElementById('keyhint');
   if (e) e.style.display = !TOUCH && GOV.keys && phase === 'play' && innerWidth >= 1150 ? 'flex' : 'none';
@@ -5678,11 +5681,13 @@ $('#secinfo').addEventListener('click', (e) => {
     updSector();
   }
 });
-const sheetMq = matchMedia('(max-width:760px) and (min-height:521px)'),
+const phoneMq = matchMedia('(max-height:520px) and (pointer:coarse)'),
+  sheetMq = matchMedia('(max-width:760px) and (min-height:521px)'),
   artMq = matchMedia('(min-width:1100px) and (min-height:600px), (pointer:coarse) and (orientation:landscape)');
 function artLayout() {
   const B = document.body,
     play = B.classList.contains('playing');
+  B.classList.toggle('inmenu', phase === 'menu'); // menu inicial: sem chat nem zoom
   B.classList.toggle('picking', $('#selbar').style.display === 'flex');
   if (B.classList.contains('eco')) vmSync();
   // modos de mapa: se a faixa completa colidir com o HUD (nome, mundo, tempo, recursos), vira o menu "Modo ▾" (mesmo do eco)
@@ -5710,7 +5715,7 @@ function artLayout() {
     const bb = $('#bbuild'),
       dentro = bb.parentElement.id === 'bbar',
       art = B.classList.contains('art');
-    toolsNaBarra(art && play && !B.classList.contains('picking'));
+    toolsNaBarra(art && play && !B.classList.contains('picking') && !phoneMq.matches); // celular deitado: coluna à direita, com alvos de 44px
     if (art && !dentro) $('#bbar').insertBefore(bb, $('#bdip2'));
     else if (!art && dentro) $('#botstack').after(bb);
   }
@@ -5814,17 +5819,17 @@ function updSector() {
           const rk = r.revp * 5,
             st = 100 - rk,
             col = rk >= 80 ? '#ff5a4a' : rk >= 50 ? '#ffb03a' : rk >= 25 ? '#ffe27a' : '#8fe3a0';
-          return `<div style="font-size:12px" title="A agitação sobe em setores conquistados e cai com o tempo, guarnição, fortaleza e pacificação. Em 100% o setor entra em revolta.">🕊 Estabilidade <b style="color:${col}">${st}%</b> · risco de revolta <b style="color:${col}">~${rk}%</b> <span style="display:inline-block;width:60px;height:6px;background:#363a34;border-radius:3px;vertical-align:middle"><i style="display:block;height:6px;width:${rk}%;background:${col};border-radius:3px"></i></span></div>`;
+          return `<div style="font-size:var(--fs2)" title="A agitação sobe em setores conquistados e cai com o tempo, guarnição, fortaleza e pacificação. Em 100% o setor entra em revolta.">🕊 Estabilidade <b style="color:${col}">${st}%</b> · risco de revolta <b style="color:${col}">~${rk}%</b> <span style="display:inline-block;width:60px;height:6px;background:#363a34;border-radius:3px;vertical-align:middle"><i style="display:block;height:6px;width:${rk}%;background:${col};border-radius:3px"></i></span></div>`;
         })()
       : ''
   }
-  <div class="muted" style="font-size:12px">${r.rail ? iconImg('rail', 14) + ' Trilho ' : ''}${r.fort ? iconImg('fort', 14) + ' Fortaleza ' : ''}${r.port ? iconImg('port', 14) + ' Porto ' : ''}${r.silo ? iconImg('silo', 14) + ' Silo ' : ''}${r.aa ? iconImg('aa', 14) + ' Antiaéreo ' : ''}${r.radar ? iconImg('radar', 14) + ' Radar ' : ''}${r.air ? iconImg('air', 14) + ' Aeroporto ' : ''}${r.fab ? iconImg('fab', 14) + ' Fábrica estatal ' : ''}${r.uni ? iconImg('uni', 14) + ' Universidade ' : ''}${r.farm ? iconImg('farm', 14) + ' Fazenda ' : ''}${['mfe', 'mca', 'poc', 'ser'].map((k) => (r[k] ? iconImg(k, 14) + ' ' + MINE_NM[k] + ' ' : '')).join('')}${!r.farm && !r.mine && !r.rail && !r.fort && !r.port && !r.silo && !r.aa && !r.radar && !r.air && !r.fab && !r.uni ? 'Sem construções' : ''}</div>
-  <div class="muted" style="font-size:12px">${terTxt(r)}</div>
+  <div class="muted" style="font-size:var(--fs2)">${r.rail ? iconImg('rail', 14) + ' Trilho ' : ''}${r.fort ? iconImg('fort', 14) + ' Fortaleza ' : ''}${r.port ? iconImg('port', 14) + ' Porto ' : ''}${r.silo ? iconImg('silo', 14) + ' Silo ' : ''}${r.aa ? iconImg('aa', 14) + ' Antiaéreo ' : ''}${r.radar ? iconImg('radar', 14) + ' Radar ' : ''}${r.air ? iconImg('air', 14) + ' Aeroporto ' : ''}${r.fab ? iconImg('fab', 14) + ' Fábrica estatal ' : ''}${r.uni ? iconImg('uni', 14) + ' Universidade ' : ''}${r.farm ? iconImg('farm', 14) + ' Fazenda ' : ''}${['mfe', 'mca', 'poc', 'ser'].map((k) => (r[k] ? iconImg(k, 14) + ' ' + MINE_NM[k] + ' ' : '')).join('')}${!r.farm && !r.mine && !r.rail && !r.fort && !r.port && !r.silo && !r.aa && !r.radar && !r.air && !r.fab && !r.uni ? 'Sem construções' : ''}</div>
+  <div class="muted" style="font-size:var(--fs2)">${terTxt(r)}</div>
   ${EVUI.sectorLine(r)}
-  ${r.cerco ? `<div style="font-size:12px;color:#ffb03a">⛓ <b>Cercado</b>: sem litoral, sem aeroporto e rodeado por inimigos — rende metade e as tropas se esgotam aos poucos.</div>` : ''}
-  ${r.rebel ? (r.rarm > 0 ? `<div style="font-size:12px;color:#ff6a5a">🔥 <b>Em revolta</b>: ${r.rarm} rebeldes lutam contra as suas ${Math.floor(r.armies)} tropas. Você pode retirá-las ou mandar reforços; sem sufocar a revolta a tempo, o setor vira país independente.</div>` : '<div style="font-size:12px;color:#ff6a5a">🔥 <b>Em revolta</b>: os rebeldes dominam o setor. Ataque com tropas vizinhas para retomar; se durar demais vira país independente.</div>') : r.revw ? `<div style="font-size:12px;color:#ffc24a">⚠ Agitação ${r.reva ? 'alta' : 'crescente'}: o povo resiste ao domínio estrangeiro. Guarnição, fortaleza e ouro (pacificar) seguram a revolta${mine ? ` · <button class="alt" data-pac style="padding:2px 8px;font-size:11px" ${myGold < Math.ceil(50 * Math.max(0.6, Math.min(1.8, Math.sqrt(r.cells.length / SZ)))) ? 'disabled' : ''} title="Gasta ouro para acalmar o setor por 90 s">☮ Pacificar</button>` : ''}</div>` : ''}
-  ${mine && !spectOnly && r.silo ? `<div class="muted cdline" data-cd="sm" style="font-size:12px">${cdTxt('sm', r)}</div>` : ''}${mine && !spectOnly && r.air ? `<div class="muted cdline" data-cd="sa" style="font-size:12px">${cdTxt('sa', r)}</div>` : ''}
-  ${r.occ ? '<div style="font-size:12px;color:#ffb86b">🏴 Setor ocupado: rende pouco até a ocupação acabar</div>' : ''}${sectorEco(r, mine, ecoOn(), gt, true)}${r.dam ? `<div style="font-size:12px;color:#ff8a7a">💥 Setor ${r.dam > 1 ? 'muito ' : ''}danificado: produção reduzida${mine ? ` · <button class="alt" data-recon style="padding:2px 8px;font-size:11px" ${myGold < Math.ceil(60 * (r.dam > 1 ? 0.7 : 0.3) * Math.max(0.6, Math.min(1.8, Math.sqrt(r.cells.length / SZ)))) ? 'disabled' : ''}>🛠 Reconstruir</button>` : ''}</div>` : ''}`;
+  ${r.cerco ? `<div style="font-size:var(--fs2);color:#ffb03a">⛓ <b>Cercado</b>: sem litoral, sem aeroporto e rodeado por inimigos — rende metade e as tropas se esgotam aos poucos.</div>` : ''}
+  ${r.rebel ? (r.rarm > 0 ? `<div style="font-size:var(--fs2);color:#ff6a5a">🔥 <b>Em revolta</b>: ${r.rarm} rebeldes lutam contra as suas ${Math.floor(r.armies)} tropas. Você pode retirá-las ou mandar reforços; sem sufocar a revolta a tempo, o setor vira país independente.</div>` : '<div style="font-size:var(--fs2);color:#ff6a5a">🔥 <b>Em revolta</b>: os rebeldes dominam o setor. Ataque com tropas vizinhas para retomar; se durar demais vira país independente.</div>') : r.revw ? `<div style="font-size:var(--fs2);color:#ffc24a">⚠ Agitação ${r.reva ? 'alta' : 'crescente'}: o povo resiste ao domínio estrangeiro. Guarnição, fortaleza e ouro (pacificar) seguram a revolta${mine ? ` · <button class="alt" data-pac style="padding:2px 8px;font-size:var(--fs1)" ${myGold < Math.ceil(50 * Math.max(0.6, Math.min(1.8, Math.sqrt(r.cells.length / SZ)))) ? 'disabled' : ''} title="Gasta ouro para acalmar o setor por 90 s">☮ Pacificar</button>` : ''}</div>` : ''}
+  ${mine && !spectOnly && r.silo ? `<div class="muted cdline" data-cd="sm" style="font-size:var(--fs2)">${cdTxt('sm', r)}</div>` : ''}${mine && !spectOnly && r.air ? `<div class="muted cdline" data-cd="sa" style="font-size:var(--fs2)">${cdTxt('sa', r)}</div>` : ''}
+  ${r.occ ? '<div style="font-size:var(--fs2);color:#ffb86b">🏴 Setor ocupado: rende pouco até a ocupação acabar</div>' : ''}${sectorEco(r, mine, ecoOn(), gt, true)}${r.dam ? `<div style="font-size:var(--fs2);color:#ff8a7a">💥 Setor ${r.dam > 1 ? 'muito ' : ''}danificado: produção reduzida${mine ? ` · <button class="alt" data-recon style="padding:2px 8px;font-size:var(--fs1)" ${myGold < Math.ceil(60 * (r.dam > 1 ? 0.7 : 0.3) * Math.max(0.6, Math.min(1.8, Math.sqrt(r.cells.length / SZ)))) ? 'disabled' : ''}>🛠 Reconstruir</button>` : ''}</div>` : ''}`;
   if (!mine && humanNat && !spectOnly) {
     const bs = nations[humanNat].secs.filter((s) => s.air);
     if (bs.length) {
@@ -5833,7 +5838,7 @@ function updSector() {
         g2 = Math.floor(myGold),
         ally = allied(r.nat, humanNat),
         rdA = bs.some((s) => (s.acd || 0) <= gt && Math.hypot(wdx(s.cx, r.cx), s.cy - r.cy) <= AIR.R);
-      h += `<div class="row"><button data-air="b" ${!ok || !rdA || ally || g2 < AIR.cost.b ? 'disabled' : ''} title="Mata até 40% das tropas (máx. 25). Antiaéreo pode abater.">${iconImg('bomber', 15)} Bombardear ${AIR.cost.b}</button><button data-air="s" ${!ok || !rdA || g2 < AIR.cost.s ? 'disabled' : ''} title="Revela os setores ao redor por 25 s">${iconImg('spy', 15)} Espionar ${AIR.cost.s}</button></div>${ok ? `<div class="muted cdline" data-cd="a" data-x="${r.cx}" data-y="${r.cy}" style="font-size:11px">${cdTxt('a', r)}</div>` : `<div class="muted" style="font-size:11px">Fora do alcance do aeroporto (${Math.round(dm)} > ${AIR.R}).</div>`}`;
+      h += `<div class="row"><button data-air="b" ${!ok || !rdA || ally || g2 < AIR.cost.b ? 'disabled' : ''} title="Mata até 40% das tropas (máx. 25). Antiaéreo pode abater.">${iconImg('bomber', 15)} Bombardear ${AIR.cost.b}</button><button data-air="s" ${!ok || !rdA || g2 < AIR.cost.s ? 'disabled' : ''} title="Revela os setores ao redor por 25 s">${iconImg('spy', 15)} Espionar ${AIR.cost.s}</button></div>${ok ? `<div class="muted cdline" data-cd="a" data-x="${r.cx}" data-y="${r.cy}" style="font-size:var(--fs1)">${cdTxt('a', r)}</div>` : `<div class="muted" style="font-size:var(--fs1)">Fora do alcance do aeroporto (${Math.round(dm)} > ${AIR.R}).</div>`}`;
     }
   }
   if (!mine && humanNat && !spectOnly && !allied(r.nat, humanNat)) {
@@ -5842,7 +5847,7 @@ function updSector() {
       const dm = Math.min(...sil.map((s) => Math.hypot(wdx(s.cx, r.cx), s.cy - r.cy)));
       const ok = dm <= MISS.R,
         rd = sil.some((s) => (s.cd || 0) <= gt && Math.hypot(wdx(s.cx, r.cx), s.cy - r.cy) <= MISS.R);
-      h += `<div class="row"><button data-ms ${!ok || !rd || Math.floor(myGold) < MISS.cost ? 'disabled' : ''} title="Destrói as construções do setor (antiaéreo inimigo pode abater). Alcance ${MISS.R}.">${iconImg('missile', 15)} Lançar míssil ${MISS.cost}</button></div><div class="muted" style="font-size:11px">${ok ? `<span class="cdline" data-cd="m" data-x="${r.cx}" data-y="${r.cy}">${cdTxt('m', r)}</span>` : 'Fora do alcance do seu silo mais próximo (' + Math.round(dm) + ' > ' + MISS.R + ').'}</div>`;
+      h += `<div class="row"><button data-ms ${!ok || !rd || Math.floor(myGold) < MISS.cost ? 'disabled' : ''} title="Destrói as construções do setor (antiaéreo inimigo pode abater). Alcance ${MISS.R}.">${iconImg('missile', 15)} Lançar míssil ${MISS.cost}</button></div><div class="muted" style="font-size:var(--fs1)">${ok ? `<span class="cdline" data-cd="m" data-x="${r.cx}" data-y="${r.cy}">${cdTxt('m', r)}</span>` : 'Fora do alcance do seu silo mais próximo (' + Math.round(dm) + ' > ' + MISS.R + ').'}</div>`;
     }
   }
   h += '</div></div>' + queueCards(r, mine, ecoOn());
@@ -5858,7 +5863,7 @@ function updSector() {
   else if (mineB) {
     const g = Math.floor(myGold);
     bh =
-      `<span class="st" class="muted" style="font-size:12px">${li('pin', 14)} ${rn(rb)}</span><div class="row"><select id="rcsel" title="Quantas tropas recrutar por clique"><option value="0">Auto</option>${RECRUIT.opts.map((o) => `<option value="${o}" ${o === recSel ? 'selected' : ''}>+${o}</option>`).join('')}</select><button data-rc ${g < recG() ? 'disabled' : ''} title="Recrutar: compra tropas para este setor (${recQ(rb, recN(rb)) ? recTip(recQ(rb, recN(rb))) : RECRUIT.gold + ' de ouro cada, sem limite por setor'}). Auto = depende da população do setor; ou escolha +10 a +2000 (limitado pelo seu ouro).">${li('swords', 15)}<span class="n"> Recrutar</span> +${recN(rb)} · ${EVUI.recMul() < 1 ? `<b style="color:#6ee787" title="Corrida armamentista">${recCost(rb)} ▼30%</b>` : recCost(rb)} ${li('coin', 14)}</button></div>${recQ(rb, recN(rb)) ? recLine(recQ(rb, recN(rb))) : ''}${(() => {
+      `<span class="st" class="muted" style="font-size:var(--fs2)">${li('pin', 14)} ${rn(rb)}</span><div class="row"><select id="rcsel" title="Quantas tropas recrutar por clique"><option value="0">Auto</option>${RECRUIT.opts.map((o) => `<option value="${o}" ${o === recSel ? 'selected' : ''}>+${o}</option>`).join('')}</select><button data-rc ${g < recG() ? 'disabled' : ''} title="Recrutar: compra tropas para este setor (${recQ(rb, recN(rb)) ? recTip(recQ(rb, recN(rb))) : RECRUIT.gold + ' de ouro cada, sem limite por setor'}). Auto = depende da população do setor; ou escolha +10 a +2000 (limitado pelo seu ouro).">${li('swords', 15)}<span class="n"> Recrutar</span> +${recN(rb)} · ${EVUI.recMul() < 1 ? `<b style="color:#6ee787" title="Corrida armamentista">${recCost(rb)} ▼30%</b>` : recCost(rb)} ${li('coin', 14)}</button></div>${recQ(rb, recN(rb)) ? recLine(recQ(rb, recN(rb))) : ''}${(() => {
         const dm = mOn ? mSel.filter((x) => x.dam > 0.03) : [];
         return dm.length
           ? `<div class="row"><button class="alt" data-recall title="Reconstrói de uma vez todos os setores danificados da seleção (cada um custa ouro)">🛠 Reconstruir ${dm.length} danificados</button></div>`
@@ -5936,7 +5941,7 @@ function updSector() {
         bPopHtml = cur ? `<div class="row">${cur[3].join('')}</div>` : '';
         return `<div class="row bcats">${CATS.map(([k, ic, nm]) => `<button class="alt${k === bCat ? ' on' : ''}" data-cat="${k}">${ic}<span class="n"> ${nm}</span></button>`).join('')}</div>`;
       })() +
-      `<div style="font-size:11px;color:#a9aca4;margin-top:6px">Trilho: +50% tropas e envio instantâneo entre setores ligados. Fortaleza: defesa +1 e mais tropas. Porto: ouro e alcance marítimo.</div>`;
+      `<div style="font-size:var(--fs1);color:#a9aca4;margin-top:6px">Trilho: +50% tropas e envio instantâneo entre setores ligados. Fortaleza: defesa +1 e mais tropas. Porto: ouro e alcance marítimo.</div>`;
   }
   // só refaz o DOM quando algo mudou: recriar os botões a cada 0,25 s fazia o toque/clique se perder (no celular era preciso tocar várias vezes)
   const bbHtml = bh
@@ -6615,7 +6620,7 @@ function openTrade(other, incoming, keep) {
     ecoOn()
       ? `<div class="tres" style="display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;margin:4px 0">${TRK.map(
           ([k, nm, i]) =>
-            `<label style="font-size:12px">${nm}${own && ECOS ? ` <small class="muted">(tem ${ECOS.f[i]})</small>` : ''}<input class="tx" data-x${pre}="${k}" type="number" min="0" value="${(vals && vals[k]) || 0}" ${inc ? 'disabled' : ''} style="width:100%"></label>`,
+            `<label style="font-size:var(--fs2)">${nm}${own && ECOS ? ` <small class="muted">(tem ${ECOS.f[i]})</small>` : ''}<input class="tx" data-x${pre}="${k}" type="number" min="0" value="${(vals && vals[k]) || 0}" ${inc ? 'disabled' : ''} style="width:100%"></label>`,
         ).join('')}</div>`
       : '';
   const tKeep = keep && keep.t ? keep.t : {},
@@ -6779,7 +6784,7 @@ function renderRooms() {
     if (mine.length)
       $('#rooms').insertAdjacentHTML(
         'beforeend',
-        '<div class="muted" style="font-size:12px;margin:10px 0 4px">Suas partidas neste aparelho que não estão na lista (o servidor pode ter reiniciado):</div>' +
+        '<div class="muted" style="font-size:var(--fs2);margin:10px 0 4px">Suas partidas neste aparelho que não estão na lista (o servidor pode ter reiniciado):</div>' +
           mine
             .map(
               (x) =>
@@ -7128,7 +7133,7 @@ function csVoteCast(k) {
 }
 addEventListener('keydown', (e) => {
   if (!VOTE.el || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName)) return;
-  const k = e.key.toLowerCase();
+  const k = keyOf(e.key.toLowerCase());
   if (k !== 'y' && k !== 'n') return;
   e.preventDefault();
   csVoteCast(k === 'y' ? 1 : 0);
@@ -7779,13 +7784,15 @@ addEventListener('resize', () => {
 });
 // quem navega com Tab usa Enter/Espaço para apertar o botão em foco; os atalhos do jogo só valem para quem usa o mouse
 let kbNav = false;
+initKeys();
 addEventListener('keydown', (e) => e.key === 'Tab' && (kbNav = true), true);
 addEventListener('pointerdown', () => (kbNav = false), true);
 addEventListener('keydown', (e) => {
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
   if (kbNav && (e.key === 'Enter' || e.key === ' ') && ['BUTTON', 'A'].includes(e.target.tagName)) return;
-  const k = e.key.toLowerCase(),
+  const k = keyOf(e.key.toLowerCase()),
     play = phase === 'play';
+  if (!k) return; // atalho desligado ou trocado (⚙ Jogabilidade)
   if (k === ' ') {
     // Espaço recruta tropas no setor selecionado (como o botão Recrutar). Sem repetição ao segurar, para não gastar o ouro sem querer.
     e.preventDefault(); // não rola a página nem aperta o botão que está com foco
