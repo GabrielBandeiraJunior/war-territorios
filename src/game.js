@@ -89,6 +89,7 @@ const ROUND = 0.6,
   NEWBIE_TIME = 600, // quem entra com a partida em andamento: tempo sem declarar guerra, atacar nem ser atacado
   BOT_ALLIES = 2, // aliados ao mesmo tempo que um bot aceita (jogadores: sem limite)
   PROP_CD = 120, // depois de uma recusa, espera para propor o mesmo ao mesmo país
+  WAR_BOLD = 600, // bot sem declarar guerra por este tempo fica mais ousado
   WAR_STALL = 300, // guerra sem combate por este tempo: os bots propõem paz
   WAR_MAX = {easy: 1, med: 2, hard: 3}, // guerras ao mesmo tempo que um bot aceita antes de declarar outra
   DIPN = {truce: 'Tratado de paz', nap: 'Proposta de tratado de não agressão', aid: 'Pedido de ajuda militar', pact: 'Presente'},
@@ -433,9 +434,12 @@ export class Game {
         this.dip('truce', n.id, f);
         if (!this.nations[f].human) break;
       }
-    if (this.foes(n.id).length >= (WAR_MAX[this.settings.diff] || WAR_MAX.med)) return;
+    // só ocupa vaga a guerra com combate recente: uma guerra parada (ex.: jogador que ignora a proposta de paz) não impede o bot de lutar com outros
+    const hot = this.foes(n.id).filter((f) => this.gt - (this.fightAt.get(this.allyKey(n.id, f)) ?? 0) <= WAR_STALL).length,
+      calm = Math.max(0, this.gt - (n.warT ?? WAR_GRACE)) / WAR_BOLD; // há quanto tempo não declara guerra: 1 = 10 min
+    if (hot >= (WAR_MAX[this.settings.diff] || WAR_MAX.med) + (calm >= 1 ? 1 : 0)) return;
     const pow = (t) => t.secs.reduce((s, r) => s + r.armies, 0),
-      mine = pow(n) * 1.3,
+      mine = pow(n) * (1.3 + Math.min(1.7, calm * 0.85)), // sem alvo fraco por perto, vai aceitando vizinhos mais fortes (até 3x)
       ok = (t) => t && t.id !== n.id && t.alive && !t.neutral && !this.friendly(n.id, t.id) && !this.atWar(n.id, t.id) && !this.shield(t.id),
       near = new Set();
     for (const s of n.secs) for (const i of reach(R, s)) near.add(R[i].nat);
@@ -460,8 +464,10 @@ export class Game {
     const w = c
       .map((t) => [pow(t), t])
       .filter((x) => x[0] <= mine)
-      .sort((x, y) => x[0] - y[0])[0];
-    if (w) this.declareWar(n.id, w[1].id);
+      .sort((x, y) => x[0] - y[0]);
+    // em geral o mais fraco; às vezes outro ao alcance, para a guerra não girar sempre em torno dos mesmos
+    const t = w[Math.random() < 0.7 ? 0 : (Math.random() * w.length) | 0];
+    if (t && this.declareWar(n.id, t[1].id)) n.warT = this.gt;
   }
   allied(a, b) {
     return a === b || this.nations[a].allies.has(b);
@@ -3158,7 +3164,9 @@ export class Game {
     this.allyAt = new Map(d.allyAt || []);
     this.truces = new Map(d.truces);
     this.newbies = new Map(d.newbies || []);
-    this.wars = new Set(d.wars || []);
+    // versões antigas guardavam guerras com países já eliminados, que ocupariam para sempre as vagas dos bots
+    this.wars = new Set((d.wars || []).filter((k) => this.nations[Math.floor(k / 1000)]?.alive && this.nations[k % 1000]?.alive));
+    for (const n of this.nations) if (n) n.warT = d.gt || 0;
     this.fightAt = new Map(d.fightAt || [...this.wars].map((k) => [k, d.gt || 0])); // salvos antigos: conta a partir de agora
     this.propCd = new Map(d.propCd || []);
     this.naps = new Set(d.naps || []);
