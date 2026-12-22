@@ -1,4 +1,4 @@
-import {climate, tempAt, foodK, depOf} from './climate.js';
+import {climate, tempAt, foodK, depOf, BUILD_RES} from './climate.js';
 import {$, cv} from './dom.js';
 import {initA11y} from './a11y.js';
 import {makeWaterLayer} from './waterlayer.js';
@@ -5813,7 +5813,7 @@ function updSector() {
       })()}` +
       (() => {
         const B = (k, tip, dis, c, lbl, ic = iconImg(k, 15)) =>
-          `<button data-b="${k}" ${dis ? 'disabled' : ''} title="${tip}">${ic}<span class="n"> ${lbl}</span> ${has(k) ? '' : c}${has(k) ? '<span class="bdone">✔ Construído</span>' : ''}</button>`;
+          `<button data-b="${k}" ${dis ? 'disabled' : ''} title="${tip}">${ic}<span class="n"> ${lbl}</span> ${has(k) ? '' : c}${has(k) ? '<span class="bdone">✔ Construído</span>' : `<span class="bmats" data-mk="${k}"></span>`}</button>`;
         const dep = (k, c, x, d) => B(k, `${MINE_NM[k]} ${c} de ouro + ${x}: ${d}`, has(k) || g < c, c, MINE_NM[k]);
         // categorias da barra de baixo: clicar numa mostra só as construções dela
         const CATS = [
@@ -5999,6 +5999,21 @@ function updSector() {
   }
   if (mineB) {
     const gg = Math.floor(myGold);
+    // custo de cada material, quanto você tem e quanto falta (só mexe no texto quando muda, sem refazer os botões)
+    document.querySelectorAll('#bpop .bmats').forEach((sp) => {
+      const k = sp.dataset.mk,
+        ship = k === 'ship',
+        gold = ship ? navyCfg().cost : COST[k] || {farm: 60, mfe: 90, mca: 90, poc: 100, ser: 70}[k] || 0,
+        res = ecoOn() ? (ship ? navyCfg().eco : BUILD_RES[k]) || {} : {},
+        have = ECOS && ECOS.f ? {iron: ECOS.f[1], coal: ECOS.f[2], wood: ECOS.f[3], oil: ECOS.f[12] ?? 0} : {iron: 0, coal: 0, wood: 0, oil: 0},
+        nm = {gold: 'ouro', iron: 'ferro', coal: 'carvão', wood: 'madeira', oil: 'petróleo'},
+        it = [['gold', gold, gg], ...Object.entries(res).map(([m, v]) => [m, v, have[m]])];
+      const html = it.map(([m, v, h]) => `<span class="bm${h < v ? ' bad' : ''}">${nm[m]} ${h}/${v}${h < v ? ` <b>falta ${v - h}</b>` : ''}</span>`).join('');
+      if (sp._h !== html) {
+        sp._h = html;
+        sp.innerHTML = html;
+      }
+    });
     document.querySelectorAll('#bbuild [data-b],#bbuild [data-rc],#bpop [data-b]').forEach((b) => {
       const c = b.dataset.b ? COST[b.dataset.b] || {farm: 60, mfe: 90, mca: 90, poc: 100, ser: 70}[b.dataset.b] || 0 : recCost(rb),
         poor = b.disabled && gg < c;
@@ -6080,7 +6095,7 @@ function shipBtn(rb, g) {
           .map(([a, b]) => b + ' ' + {iron: 'ferro', coal: 'carvão', wood: 'madeira', oil: 'petróleo'}[a])
           .join(' + ')
       : '';
-  return `<div class="row"><button data-ship ${g < c.cost ? 'disabled' : ''} title="${c.name} (${c.ship}) ${c.cost} de ouro${ex}. Guarda um setor litorâneo à sua escolha: afunda navios inimigos e tropas que cruzam o mar dentro do alcance (${c.R}); não ataca terra firme.">⚓<span class="n"> ${c.name}</span> ${c.cost}</button></div>`;
+  return `<div class="row"><button data-ship ${g < c.cost ? 'disabled' : ''} title="${c.name} (${c.ship}) ${c.cost} de ouro${ex}. Guarda um setor litorâneo à sua escolha: afunda navios inimigos e tropas que cruzam o mar dentro do alcance (${c.R}); não ataca terra firme.">⚓<span class="n"> ${c.name}</span> ${c.cost}<span class="bmats" data-mk="ship"></span></button></div>`;
 }
 // recompensa por continente: estado vindo do servidor ({own, title, next} por continente) e quadro no painel lateral
 let ctState = null;

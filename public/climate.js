@@ -224,3 +224,20 @@ export function lakeSectors(reg, W, H) {
   _ls = {reg, set};
   return set;
 }
+// recursos extras (além do ouro) de cada construção na economia avançada; usado pelo servidor (econ.js) e pelos botões do cliente
+export const BUILD_RES = {
+  rail: {iron: 5, wood: 3},
+  fort: {iron: 10},
+  port: {wood: 6},
+  silo: {iron: 12, coal: 6, oil: 8},
+  aa: {iron: 8},
+  radar: {iron: 6},
+  air: {iron: 12, coal: 6, oil: 6},
+  fab: {iron: 10, coal: 8},
+  uni: {wood: 6},
+  farm: {wood: 6},
+  mfe: {wood: 8},
+  mca: {wood: 8},
+  poc: {iron: 6},
+  ser: {iron: 3},
+};

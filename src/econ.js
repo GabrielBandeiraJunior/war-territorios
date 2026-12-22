@@ -1,7 +1,7 @@
 // Economia avançada (opção de sala "eco"): reserva militar por setor, civis, ocupação/integração, recursos (alimentos, ferro, carvão, madeira),
 // fazendas e minas, filas de recrutamento/construção e clima por setor. Os métodos entram na classe Game (mixin, ver game.js).
 // Tudo roda dentro de stepEcon (a cada 0,5 s) e só toca nos setores/nações; nada é recalculado por pixel nem por quadro.
-import {climate, foodK, moveK, tempAt, depOf, riverSectors, lakeSectors} from '../public/climate.js';
+import {climate, foodK, moveK, tempAt, depOf, riverSectors, lakeSectors, BUILD_RES} from '../public/climate.js';
 import {W, H} from '../public/world.js';
 import {wdx} from '../public/world.js';
 
@@ -18,20 +18,20 @@ export const ECO = {
   base: {iron: 0.03, coal: 0.03, oil: 0.02}, // comércio mínimo: ninguém trava por falta total de depósitos
   // construção: segundos e recursos extras (além do ouro de COST)
   B: {
-    rail: {t: 12, r: {iron: 5, wood: 3}},
-    fort: {t: 15, r: {iron: 10}},
-    port: {t: 15, r: {wood: 6}},
-    silo: {t: 25, r: {iron: 12, coal: 6, oil: 8}},
-    aa: {t: 18, r: {iron: 8}},
-    radar: {t: 15, r: {iron: 6}},
-    air: {t: 25, r: {iron: 12, coal: 6, oil: 6}},
-    fab: {t: 25, r: {iron: 10, coal: 8}},
-    uni: {t: 30, r: {wood: 6}},
-    farm: {t: 15, r: {wood: 6}},
-    mfe: {t: 20, r: {wood: 8}}, // mina de ferro
-    mca: {t: 20, r: {wood: 8}}, // mina de carvão
-    poc: {t: 22, r: {iron: 6}}, // poço de petróleo
-    ser: {t: 15, r: {iron: 3}}, // serraria
+    rail: {t: 12, r: BUILD_RES.rail},
+    fort: {t: 15, r: BUILD_RES.fort},
+    port: {t: 15, r: BUILD_RES.port},
+    silo: {t: 25, r: BUILD_RES.silo},
+    aa: {t: 18, r: BUILD_RES.aa},
+    radar: {t: 15, r: BUILD_RES.radar},
+    air: {t: 25, r: BUILD_RES.air},
+    fab: {t: 25, r: BUILD_RES.fab},
+    uni: {t: 30, r: BUILD_RES.uni},
+    farm: {t: 15, r: BUILD_RES.farm},
+    mfe: {t: 20, r: BUILD_RES.mfe}, // mina de ferro
+    mca: {t: 20, r: BUILD_RES.mca}, // mina de carvão
+    poc: {t: 22, r: BUILD_RES.poc}, // poço de petróleo
+    ser: {t: 15, r: BUILD_RES.ser}, // serraria
   },
   refund: 0.7,
   wx: {every: [45, 90], dur: 100},

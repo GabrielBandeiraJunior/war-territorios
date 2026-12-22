@@ -79,10 +79,36 @@ function moreBtn() {
     if (m.parentElement !== B) B.appendChild(m);
   } else if (m.parentElement === B) t.insertBefore(m, t.firstChild);
 }
+// as opções do ☰ abrem logo abaixo do botão (ele fica na barra de cima), não no canto de baixo
+function toolsUnderMore() {
+  const m = el('tmore'),
+    t = el('tools');
+  if (!m || !t) return;
+  const on = usable() && m.parentElement === B && t.classList.contains('open') && !has('tools');
+  if (!on) {
+    if (t.classList.contains('lmore')) {
+      t.classList.remove('lmore');
+      for (const k of ['position', 'top', 'right', 'left', 'bottom', 'flex-wrap', 'justify-content', 'z-index']) t.style.removeProperty(k);
+    }
+    return;
+  }
+  const r = m.getBoundingClientRect();
+  t.classList.add('lmore');
+  const S = (k, v) => t.style.setProperty(k, v, 'important');
+  S('position', 'fixed');
+  S('top', Math.round(r.bottom + 8) + 'px');
+  S('right', Math.max(8, Math.round(innerWidth - r.right)) + 'px');
+  S('left', 'auto');
+  S('bottom', 'auto');
+  S('flex-wrap', 'wrap');
+  S('justify-content', 'flex-end');
+  S('z-index', '9');
+}
 const placeAll = () => {
   B.classList.toggle('lbot', usable() && ['bbar', 'sendp', 'mvbar'].some(has)); // a barra de baixo solta não faz os outros painéis descerem
   moreBtn();
   PANELS.forEach((p) => place(p[0]));
+  toolsUnderMore();
 };
 
 function pin(id) {
@@ -212,6 +238,8 @@ export function initLayout() {
     placeAll();
     if (editing && !usable()) layoutEdit(false);
   });
+  const tl = el('tools');
+  if (tl) new MutationObserver(toolsUnderMore).observe(tl, {attributes: true, attributeFilter: ['class']});
   new MutationObserver(() => {
     if (editing && !usable()) layoutEdit(false);
     placeAll();
