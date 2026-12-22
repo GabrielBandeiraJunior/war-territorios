@@ -1329,8 +1329,9 @@ for (const [x0, y0, x1, y1] of [
   [416, 84, 416, 86], // Bósforo (Mar Negro - Mármara)
   [415, 86, 410, 86],
   [445, 141, 450, 142], // Bab el-Mandeb (Mar Vermelho - Golfo de Áden)
-  [376, 58, 380, 58], // estreitos dinamarqueses (Mar do Norte - Báltico)
-  [381, 58, 384, 58],
+  [410, 48, 412, 48], // Golfo da Finlandia (leste)
+  [403, 52, 405, 52], // Golfo de Riga
+  [384, 55, 385, 57], // Oresund/Belts (Kattegat - Baltico): 1 celula de terra
 ]) {
   const p = y0 * W + x0,
     q = y1 * W + x1;
@@ -1358,6 +1359,22 @@ const nbDiag = (i, reg, lc, ship) => {
   }
   const fd = ship && FORCE_DIAG.get(i); // estreitos finos: só navios de guerra passam (as tropas continuam com as regras antigas)
   if (fd) for (const d of fd) if (reg[d] < 0 && !out.includes(d)) out.push(d);
+  // Arquipelago artico canadense: os canais entre as ilhas sao mais finos que a grade; navios pulam 1 celula de terra
+  if (ship && y < 60 && x > 90 && x < 260 && reg[i] < 0) {
+    for (const [dx, dy] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
+      const x1 = x + dx,
+        y1 = y + dy,
+        x2 = x + 2 * dx,
+        y2 = y + 2 * dy;
+      if (y2 < 0 || y2 >= H || x2 < 0 || x2 >= W) continue;
+      if (reg[y1 * W + x1] >= 0 && reg[y2 * W + x2] < 0) out.push(y2 * W + x2);
+    }
+  }
   return out;
 };
 const waterFlood = (wg, ship) => {

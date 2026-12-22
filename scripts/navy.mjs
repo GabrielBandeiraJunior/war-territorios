@@ -256,6 +256,11 @@ for (const [sc, key] of [
   const P = (lo, la) => [(lo + 180) * 2, (84 - la) * 2];
   t('Gibraltar: navio vai do Atlântico ao Mediterrâneo', !!waterRoute(g.regions, ...P(-30, 35), ...P(18, 35)));
   t('Bósforo: do Mediterrâneo ao Mar Negro', !!waterRoute(g.regions, ...P(25, 38), ...P(34, 43)));
+  t('Golfo da Finlândia (leste) e Golfo de Riga alcançáveis', !!waterRoute(g.regions, ...P(3, 56), 414, 48) && !!waterRoute(g.regions, ...P(3, 56), 406, 52));
+  t(
+    'Passagem do Noroeste: Beaufort ao Mar de Baffin pelo arquipélago canadense',
+    !!waterRoute(g.regions, ...P(-135, 72), ...P(-65, 74)) && !!waterRoute(g.regions, ...P(-135, 72), ...P(-90, 74.3)),
+  );
   t('Báltico liga ao Mar do Norte', !!waterRoute(g.regions, ...P(19, 58), ...P(3, 56)));
   t('Mar Vermelho liga ao Mar da Arábia', !!waterRoute(g.regions, ...P(38, 20), ...P(65, 15)));
 }
