@@ -4821,7 +4821,9 @@ function handle(m) {
         nations[id].bot = botSet.has(id);
       }
       for (const p of players) if (p.nat) nations[p.nat].pl = p.name;
+      const hadNat = realNat;
       realNat = mine ? mine.nat : 0;
+      lateOk = !!mine && !mine.nat && !mine.spec && !mine.played && !cfg.botsOnly && !cfg.tutorial;
       humanNat = cfg.sandbox && isHost && cfg.sb && cfg.sb.ctl ? cfg.sb.ctl : realNat;
       if (cfg.sandbox && isHost && cfg.sb && cfg.sb.god && m.phase === 'play') {
         // todos os países: segue no país em foco (o primeiro, se ainda não há)
@@ -4856,6 +4858,13 @@ function handle(m) {
           }
         }
       }
+      if (phase === 'play' && np === 'play' && !hadNat && realNat && nations[realNat].secs.length) {
+        // entrou com a partida em andamento
+        focusCore(humanNat);
+        inspectReg = nations[humanNat].secs[0];
+        log(`Você comanda ${nations[humanNat].name}. Por 10 minutos você não declara guerra nem pode ser atacado.`);
+      }
+      lateUpd();
       if (phase === 'play') {
         updHud();
         pauseBtnUpd();
@@ -4883,6 +4892,7 @@ function handle(m) {
       marches = m.mk.map(([id, from, to, n, nat, left, k]) => ({id, from, to, n, nat, t: 0, dur: left, k}));
       wars.clear();
       for (const [a, b] of m.wr || []) wars.add(akey(a, b));
+      newbies = new Map(m.nb || []);
       truces.clear();
       naps.clear();
       for (const [a, b, e, np] of m.tc || []) {
@@ -4909,8 +4919,13 @@ function handle(m) {
       updHud();
       break;
     }
+    case 'nb': {
+      newbies.set(m.a, m.e);
+      break;
+    }
     case 'd': {
       gt = m.gt;
+      lateUpd();
       if (m.r) for (const e of m.r) applyReg(e, false);
       if (m.mk)
         for (const [id, from, to, n, nat, dur, k] of m.mk) {
@@ -5313,6 +5328,21 @@ function showStats(st, target) {
   <table class="stt"><tr><th>Nação</th><th>Final</th><th>Pico</th><th>Conquistas</th><th>Perdas</th><th>Baixas causadas</th><th>Ouro</th></tr>${st.map((r) => `<tr class="${r.id === humanNat ? 'me' : ''}"><td>${nm(r)}</td><td>${(r.share * 100).toFixed(1)}%</td><td>${(r.peak * 100).toFixed(1)}%</td><td>${r.conq}</td><td>${r.lost}</td><td>${r.kills}</td><td>${r.gold}</td></tr>`).join('')}</table>`;
   drawEndViz(el);
 }
+let newbies = new Map(),
+  lateOk = false;
+// faixa do topo: convite para quem chegou depois do início e, para quem entrou, o tempo de proteção que falta
+function lateUpd() {
+  const el = $('#latebar'),
+    left = phase === 'play' && realNat ? Math.ceil((newbies.get(realNat) || 0) - gt) : 0,
+    join = phase === 'play' && lateOk;
+  el.style.display = join || left > 0 ? 'flex' : 'none';
+  if (!join && left <= 0) return;
+  $('#latetxt').textContent = join
+    ? 'Partida em andamento: clique num país de bot para assumir, ou'
+    : `🛡 Proteção de recém-chegado: ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} (sem guerra, ninguém te ataca)`;
+  $('#latebtn').style.display = join ? '' : 'none';
+  $('#latebtn').onclick = () => send({t: 'pick', nat: 0});
+}
 function startPlayUI() {
   loadSprites();
   phase = 'play';
@@ -5334,7 +5364,9 @@ function startPlayUI() {
   selReg = null;
   mapDirty = true;
   updHud();
-  log(humanNat ? `Você comanda ${nations[humanNat].name}. Bom jogo!` : 'Você é espectador: a partida já começou, então só dá para assistir.');
+  log(
+    humanNat ? `Você comanda ${nations[humanNat].name}. Bom jogo!` : lateOk ? 'A partida já começou: clique num país de bot para entrar nela.' : 'Você é espectador desta partida.',
+  );
 }
 const TOUCH = matchMedia('(pointer:coarse)').matches; // celular/tablet: sem dicas de teclado/mouse
 function updKeys() {
@@ -5770,7 +5802,8 @@ function updSector() {
           return `<span class="stb" title="Estabilidade do setor (100% = sem agitação; em 0% o setor se revolta)" style="color:${c};border-color:${c}">🕊${100 - rk}%</span>`;
         })()
       : ''
-  }<span class="dot" style="background:${n.color}"></span>${n.name} · ${rn(r)}${n.pl ? ` · 👤 ${n.pl}` : n.bot ? ' · 🤖' : ''}</div>
+  }<span class="dot" style="background:${n.color}"></span>${n.name} · ${rn(r)}${n.pl ? ` · 👤 ${n.pl}` : n.bot ? ' · 🤖' : ''}${(newbies.get(r.nat) || 0) > gt ? ' · 🛡' : ''}</div>
+  ${lateOk && phase === 'play' && !n.pl && !n.neutral ? `<button data-take="${r.nat}">Entrar na partida com ${n.name}</button>` : ''}
   <div class="sectiles"><div><small>Tropas</small><b>${r.fg ? '?' : Math.floor(r.armies)}</b></div><div><small>População</small><b>${r.pop >= 1 ? r.pop.toFixed(r.pop < 10 ? 1 : 0) + ' mi' : r.pop >= 0.01 ? Math.round(r.pop * 1000) + ' mil' : '~0'}</b></div></div>
   ${r.cap ? `<div style="color:#ffd84a">★ Capital${r.capName ? ' · ' + r.capName : ''} <small class="muted">(+ouro, +tropas; perdê-la custa 25% das tropas e metade do ouro)</small></div>` : ''}
   </div><div class="scard sc2${secCol ? ' col' : ''}"><div class="sch"><span>Terreno &amp; Mão de Obra</span><button class="alt sct" aria-label="Recolher ou expandir" title="Recolher ou expandir">${secCol ? '▸' : '▾'}</button></div><div class="scb"><div><span class="poptxt">👥 ~${r.pop >= 1 ? r.pop.toFixed(r.pop < 10 ? 1 : 0) : r.pop >= 0.01 ? Math.round(r.pop * 1000) + ' mil' : 'quase desabitado'}${r.pop >= 1 ? ' mi' : ''} · </span>mobilização ${r.pf < 0.3 ? 'muito lenta' : r.pf < 0.7 ? 'lenta' : r.pf < 1.3 ? 'normal' : 'rápida'}${r.pg && !r.fg ? ` · população ${r.pg > 0 ? '+' : '−'}${Math.abs(r.pg * 100).toFixed(1)}%/min` : ''}${r.coastal ? ' · litoral' : ''}${r.fg ? ' · 🌫 fora de visão' : ''}</div>

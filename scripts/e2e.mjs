@@ -530,11 +530,41 @@ async function avisos() {
   await ctx.close();
 }
 
+/* ---------- entrada com a partida em andamento ---------- */
+async function tardio() {
+  const G = 'entrada tardia',
+    ctxA = await br.newContext(),
+    ctxB = await br.newContext();
+  try {
+    const host = await boot(ctxA);
+    let url = '';
+    host.pg.on('websocket', () => {});
+    url = await host.pg.evaluate(async () => {
+      const l = await (await fetch('/api/rooms')).json();
+      return location.origin + '/?r=' + (l.rooms || l).find((r) => r.id === new URL(location.href).searchParams.get('r')).id + '&go=1&nm=Atrasado';
+    });
+    const pg = await ctxB.newPage(),
+      errs = [];
+    pageErrors(pg, errs);
+    await pg.goto(url);
+    await pg.waitForSelector('#latebtn', {state: 'visible', timeout: 20000});
+    await pg.click('#latebtn');
+    await pg.waitForFunction(() => window.__dbg.humanNat > 0 && document.querySelector('#latetxt').textContent.includes('Proteção'), null, {timeout: 15000});
+    t(G, 'quem chega depois assume um país e vê a proteção', true);
+    t(G, 'sem erros na página', !errs.length, errs.join(' | '));
+  } catch (e) {
+    t(G, 'execução', false, e.message.slice(0, 160));
+  }
+  await ctxA.close();
+  await ctxB.close();
+}
+
 const SCS = ['nap', 'ww1', 'ww2', ''];
 try {
   if (!only || only === 'layout') await layout();
   if (!only || only === 'avisos') await avisos();
   if (!only || only === 'livre') await livre();
+  if (!only || only === 'tardio') await tardio();
   if (!only || only === 'navio') await Promise.all(SCS.map(navio));
   if (!only || only === 'petroleo') await Promise.all(SCS.map(petroleo));
 } finally {

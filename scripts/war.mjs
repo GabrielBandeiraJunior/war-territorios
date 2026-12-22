@@ -157,5 +157,29 @@ for (const k of ['truce', 'ally']) {
   delete d.fightAt;
   t('salvo antigo: conta a partir de agora', ler(d).fightAt.get(h.allyKey(A, B)) === 601);
 }
+// entrada com a partida em andamento: 10 min sem guerra nem ataque
+{
+  const h = new Game(3, {bots: false, goal: 60, warRule: true}, {emit() {}, elim() {}});
+  h.start();
+  h.gt = 601;
+  const x = h.regions[a.id],
+    y = h.regions[b.id];
+  x.armies = 100;
+  y.armies = 100;
+  h.declareWar(A, B);
+  h.sendTroops(x, y, 0.5);
+  h.lateJoin(B, 7);
+  t('recém-chegado: guerra e batalhas acabam', !h.atWar(A, B) && !h.battles.length && h.nations[B].human === 7);
+  t('recém-chegado não é atacado', !h.declareWar(A, B) && !h.sendTroops(x, y, 0.5));
+  t('recém-chegado não declara guerra', !h.declareWar(B, A) && !h.sendTroops(y, x, 0.5));
+  h.settings.warRule = false;
+  t('sem regra de guerra também há proteção', h.peace(A, B));
+  h.settings.warRule = true;
+  const l = new Game(3, h.settings, {emit() {}, elim() {}});
+  l.load(JSON.parse(JSON.stringify(h.dump())));
+  t('salvar guarda a proteção', l.shield(B) > 0);
+  h.gt += 601;
+  t('proteção acaba em 10 min', h.declareWar(A, B));
+}
 console.log(bad ? bad + ' falha(s)' : 'guerra ok');
 process.exit(bad ? 1 : 0);
