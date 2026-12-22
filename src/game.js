@@ -86,8 +86,7 @@ const ROUND = 0.6,
   MAX_TRADE_RES = 100000,
   TRUCE_TIME = 600,
   WAR_GRACE = 600,
-  ALLY_MAX = 2, // aliados ao mesmo tempo (jogadores e bots)
-  NAP_MAX = 3, // tratados de não agressão ao mesmo tempo
+  BOT_ALLIES = 2, // aliados ao mesmo tempo que um bot aceita (jogadores: sem limite)
   PROP_CD = 120, // depois de uma recusa, espera para propor o mesmo ao mesmo país
   WAR_STALL = 300, // guerra sem combate por este tempo: os bots propõem paz
   WAR_MAX = {easy: 1, med: 2, hard: 3}, // guerras ao mesmo tempo que um bot aceita antes de declarar outra
@@ -1571,7 +1570,7 @@ export class Game {
   botAccepts(bot, from) {
     const nb = this.nations[bot],
       nf = this.nations[from];
-    if (!this.D.ally || nb.allies.size >= ALLY_MAX) return false; // bots só fazem aliança no difícil
+    if (!this.D.ally || nb.allies.size >= BOT_ALLIES) return false; // bots só fazem aliança no difícil
     return nf.cells >= nb.cells * 0.5 && Math.random() < 0.55;
   }
   // ainda não pode repetir a proposta: há uma sem resposta ou uma recusa recente (avisa o jogador)
@@ -1591,27 +1590,6 @@ export class Game {
   refused(k, from, to) {
     this.propCd.set(k + ':' + from + '>' + to, this.gt + PROP_CD);
   }
-  // limite de aliados: devolve o motivo (para quem propôs) ou ''
-  allyFull(from, to) {
-    const N = this.nations;
-    return N[from].allies.size >= ALLY_MAX
-      ? '🤝 Limite de ' + ALLY_MAX + ' aliados ao mesmo tempo (você)'
-      : N[to].allies.size >= ALLY_MAX
-        ? '🤝 ' + N[to].name + ' já tem ' + ALLY_MAX + ' aliados'
-        : '';
-  }
-  napCount(id) {
-    let c = 0;
-    for (const k of this.naps) if ((Math.floor(k / 1000) === id || k % 1000 === id) && (this.truces.get(k) || 0) > this.gt) c++;
-    return c;
-  }
-  napFull(from, to) {
-    return this.napCount(from) >= NAP_MAX
-      ? '📜 Limite de ' + NAP_MAX + ' tratados de não agressão (você)'
-      : this.napCount(to) >= NAP_MAX
-        ? '📜 ' + this.nations[to].name + ' já tem ' + NAP_MAX + ' tratados de não agressão'
-        : '';
-  }
   propose(from, to) {
     const N = this.nations,
       F = N[from],
@@ -1623,11 +1601,6 @@ export class Game {
     }
     if (this.atWar(from, to)) {
       if (F.human) this.emit([from], {t: 'lg', d: 1, x: '⚔ Vocês estão em guerra: envie um tratado de paz primeiro'});
-      return;
-    }
-    const full = this.allyFull(from, to);
-    if (full) {
-      if (F.human) this.emit([from], {t: 'lg', d: 1, x: full});
       return;
     }
     if (this.propWait('ally', from, to)) return;
@@ -1651,9 +1624,7 @@ export class Game {
     if (e === undefined || e < this.gt) return;
     this.pend.delete(k);
     if (!this.nations[from].alive || !this.nations[to].alive || this.atWar(from, to) || this.allied(from, to)) return;
-    const full = this.allyFull(from, to);
-    if (full) this.emit([from, to], {t: 'lg', d: 1, x: '🤝 A aliança não foi feita: limite de ' + ALLY_MAX + ' aliados por país'});
-    else this.ally(from, to);
+    this.ally(from, to);
   }
   /* ----- diplomacia: guerra, tratados, ajuda militar, embargo ----- */
   dip(k, from, to) {
@@ -1690,11 +1661,6 @@ export class Game {
       }
       if (this.settings.warRule && this.atWar(from, to) !== (k === 'truce')) {
         if (F.human) this.emit([from], {t: 'lg', d: 1, x: k === 'truce' ? 'Vocês não estão em guerra' : '⚔ Em guerra só vale o tratado de paz'});
-        return;
-      }
-      const full = k === 'nap' ? this.napFull(from, to) : '';
-      if (full) {
-        if (F.human) this.emit([from], {t: 'lg', d: 1, x: full});
         return;
       }
       if (this.propWait(k, from, to)) return;
@@ -1770,9 +1736,7 @@ export class Game {
     if (!this.nations[from].alive || !this.nations[to].alive) return;
     if (k === 'truce') this.truce(from, to);
     else if (k === 'nap') {
-      const full = this.napFull(from, to);
-      if (full) this.emit([from, to], {t: 'lg', d: 1, x: '📜 O tratado não foi feito: limite de ' + NAP_MAX + ' tratados de não agressão por país'});
-      else if (!this.atWar(from, to)) this.truce(from, to, true);
+      if (!this.atWar(from, to)) this.truce(from, to, true);
     } else if (k === 'pact') {
       if (this.pactCount(from) < PACT.max && this.pactCount(to) < PACT.max) this.pact(from, to);
     } else if (k === 'aid' && this.allied(from, to)) this.aidSend(to, from);
@@ -2463,7 +2427,7 @@ export class Game {
       return false;
     };
     const diplo = () => {
-      if (!D.ally || this.settings.botsOnly || Math.random() > 0.1 || n.allies.size >= ALLY_MAX) return false;
+      if (!D.ally || this.settings.botsOnly || Math.random() > 0.1 || n.allies.size >= BOT_ALLIES) return false;
       const nbr = new Set();
       for (const a of secs)
         for (const i of a.adj) {

@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.44.0","d":"2026-12-22","t":"Engrenagem no lugar do menu, chat, zoom e tela cheia na barra, layout personalizavel sem cards sobrepostos e aliancas e nao agressao sem limite"},
 {"v":"1.43.3","d":"2026-12-22","t":"Batalhas terminam em no maximo 10 segundos, com qualquer quantidade de tropas"},
 {"v":"1.43.2","d":"2026-12-22","t":"Guerra: avisos de ataque negado, misseis param com a paz e acordos de paises eliminados acabam"},
 {"v":"1.43.1","d":"2026-12-22","t":"Tropas atravessam o Grande Belt saindo de Fionia"},

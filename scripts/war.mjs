@@ -49,7 +49,7 @@ for (const k of ['truce', 'ally']) {
   h[k](x.nat, y.nat);
   t(k + ': tropas em combate voltam para casa', x.armies === 501 && !h.battles.length);
 }
-// limites e espera entre propostas; vitória só por alianças
+// jogador sem limite de aliados e de não agressão; vitória só por alianças
 {
   const h = new Game(31, {bots: true, goal: 40, wl: 4, diff: 'hard', warRule: true}, {emit() {}, elim() {}});
   h.start();
@@ -63,9 +63,9 @@ for (const k of ['truce', 'ally']) {
     for (const n of vivos) if (n !== me && n.alive) (h.propose(me.id, n.id), h.dip('nap', me.id, n.id));
   }
   t('não vence nos primeiros minutos só com alianças', !w);
-  t('no máximo 2 aliados', me.allies.size === 2);
-  t('no máximo 3 tratados de não agressão', h.napCount(me.id) === 3);
-  t('nenhum bot passa de 2 aliados', !vivos.some((n) => n.allies.size > 2));
+  t('jogador pode passar de 2 aliados', me.allies.size > 2);
+  t('jogador pode passar de 3 tratados de não agressão', h.naps.size > 3);
+  t('nenhum bot passa de 2 aliados', !vivos.some((n) => n !== me && n.allies.size > 2));
 }
 // bots: ilhas declaram guerra pelo mar; guerra sem combate leva a proposta de paz
 {
