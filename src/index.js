@@ -159,7 +159,7 @@ export class Room extends DurableObject {
       selT: this.selT,
       nextId: this.nextId,
       paused: !!this.paused,
-      players: [...this.players.values()].map((p) => ({id: p.id, tok: p.tok, name: p.name, nat: p.nat, host: p.host, spec: !!p.spec})),
+      players: [...this.players.values()].map((p) => ({id: p.id, tok: p.tok, name: p.name, nat: p.nat, host: p.host, spec: !!p.spec, played: !!p.played})),
     };
     if (this.phase === 'play' || this.phase === 'over') o.game = this.game.dump();
     this.ctx.waitUntil(this.persist(o));
@@ -180,7 +180,7 @@ export class Room extends DurableObject {
     this.newGame(s.seed);
     this.nextId = s.nextId || 1;
     for (const q of s.players)
-      this.players.set(q.id, {id: q.id, tok: q.tok, name: q.name, nat: q.nat, host: q.host, spec: q.spec, ws: null, on: false, n: 0, t: 0, leftAt: Date.now()});
+      this.players.set(q.id, {id: q.id, tok: q.tok, name: q.name, nat: q.nat, host: q.host, spec: q.spec, played: q.played, ws: null, on: false, n: 0, t: 0, leftAt: Date.now()});
     this.phase = s.phase;
     this.selT = s.selT;
     this.paused = !!s.paused;
@@ -328,7 +328,10 @@ export class Room extends DurableObject {
     );
     this.phase = 'lobby';
     this.selT = SELECT_TIME;
-    for (const p of this.players.values()) p.nat = 0;
+    for (const p of this.players.values()) {
+      p.nat = 0;
+      p.played = false;
+    }
   }
   /* ----- envio ----- */
   send(p, m) {
@@ -356,7 +359,9 @@ export class Room extends DurableObject {
       t: 'pl',
       phase: this.phase,
       selT: Math.max(0, Math.ceil(this.selT)),
-      players: [...this.players.values()].filter((p) => p.on || p.nat).map((p) => ({id: p.id, name: p.name, nat: p.nat, host: p.host, on: p.on, spec: !!p.spec})),
+      players: [...this.players.values()]
+        .filter((p) => p.on || p.nat)
+        .map((p) => ({id: p.id, name: p.name, nat: p.nat, host: p.host, on: p.on, spec: !!p.spec, played: !!p.played})),
       bots: this.phase === 'play' || this.phase === 'over' ? g.botList() : [],
     };
   }
@@ -402,6 +407,7 @@ export class Room extends DurableObject {
       al: g.allyPairs(),
       tc: g.truceList(),
       wr: g.warList(),
+      nb: g.newbieList(),
       eb: g.embList(),
       mk,
       g: p.nat ? Math.floor(g.nations[p.nat].gold) : 0,
@@ -535,13 +541,16 @@ export class Room extends DurableObject {
       case 'pick': {
         if (p.spec) return;
         const id = m.nat | 0;
+        if (this.phase === 'play') {
+          this.lateJoin(p, id);
+          break;
+        }
         if (!N[id] || !N[id].alive || N[id].neutral || (N[id].human && N[id].human !== p.id)) return;
         if (this.phase === 'lobby' || this.phase === 'select') {
           for (const q of this.players.values()) if (q !== p && q.nat === id) return;
           p.nat = id;
           this.broadcastPl();
         }
-        // com a partida em andamento ninguém entra: quem chega depois (ou é eliminado) só assiste
         break;
       }
       case 'start':
@@ -947,7 +956,10 @@ export class Room extends DurableObject {
           taken.add(pick.id);
         }
       }
-      if (p.nat) g.nations[p.nat].human = p.id;
+      if (p.nat) {
+        g.nations[p.nat].human = p.id;
+        p.played = true;
+      }
     }
     g.start();
     this.phase = 'play';
@@ -956,6 +968,30 @@ export class Room extends DurableObject {
     this.broadcastPl();
     this.save();
     for (const p of this.players.values()) this.send(p, this.snapMsg(p));
+    this.reportLobby();
+  }
+  // entrada com a partida em andamento: só quem ainda não jogou nela (eliminado continua assistindo); id 0 = sorteia um país de bot
+  lateJoin(p, id) {
+    const g = this.game;
+    if (p.nat || p.spec || p.played || g.over || this.cfg.botsOnly || this.cfg.tutorial) return;
+    const taken = new Set([...this.players.values()].map((q) => q.nat));
+    if (this.cfg.sb && this.cfg.sb.ctl) taken.add(this.cfg.sb.ctl);
+    const free = g.nations.filter((n) => n && n.alive && !n.neutral && !n.human && !taken.has(n.id) && n.secs.length);
+    let n = free.find((x) => x.id === id);
+    if (!id) {
+      const big = free.filter((x) => x.secs.length >= 2),
+        opts = big.length ? big : free;
+      n = opts[(Math.random() * opts.length) | 0];
+    }
+    if (!n) return;
+    p.nat = n.id;
+    p.played = true;
+    p.leftAt = 0;
+    g.lateJoin(n.id, p.id);
+    this.all({t: 'lg', x: '👋 ' + p.name + ' entrou na partida com ' + n.name + ' (protegido por 10 min)'});
+    this.broadcastPl();
+    this.send(p, this.snapMsg(p));
+    this.save();
     this.reportLobby();
   }
   broadcastDelta() {

@@ -86,6 +86,7 @@ const ROUND = 0.6,
   MAX_TRADE_RES = 100000,
   TRUCE_TIME = 600,
   WAR_GRACE = 600,
+  NEWBIE_TIME = 600, // quem entra com a partida em andamento: tempo sem declarar guerra, atacar nem ser atacado
   ALLY_MAX = 2, // aliados ao mesmo tempo (jogadores e bots)
   NAP_MAX = 3, // tratados de não agressão ao mesmo tempo
   PROP_CD = 120, // depois de uma recusa, espera para propor o mesmo ao mesmo país
@@ -98,6 +99,8 @@ const ROUND = 0.6,
   CAP_GOLD = 1.2; // alianças duram 10 min de jogo e não podem ser rompidas
 const rn = (r) => r.name || 'setor ' + r.idx;
 const sizeF = (r) => Math.max(0.6, Math.min(1.8, Math.sqrt(r.cells.length / SZ)));
+
+const mmss = (s) => Math.floor(Math.ceil(s) / 60) + ':' + String(Math.ceil(s) % 60).padStart(2, '0');
 
 export class Game {
   constructor(seed, settings, hooks) {
@@ -138,6 +141,7 @@ export class Game {
     this.trades = new Map();
     this.tid = 1;
     this.truces = new Map();
+    this.newbies = new Map(); // nação -> gt em que acaba a proteção de quem entrou depois do início
     this.wars = new Set(); // pares em guerra (só vale com settings.warRule)
     this.naps = new Set(); // chaves de this.truces que são tratados de não agressão (30 min) e não tratados de paz (10 min)
     this.emb = new Map();
@@ -288,7 +292,26 @@ export class Game {
   // não pode atacar: há acordo ou (com a regra de guerra) a guerra não foi declarada; terra sem dono é sempre livre
   peace(a, b) {
     if (this.friendly(a, b)) return true;
+    if ((this.shield(a) || this.shield(b)) && !this.nations[a].neutral && !this.nations[b].neutral) return true;
     return !!this.settings.warRule && !this.nations[a].neutral && !this.nations[b].neutral && !this.atWar(a, b);
+  }
+  // segundos de proteção que restam a um recém-chegado (0 = sem proteção)
+  shield(id) {
+    return Math.max(0, (this.newbies.get(id) || 0) - this.gt);
+  }
+  newbieList() {
+    return [...this.newbies].filter(([, e]) => e > this.gt);
+  }
+  // um jogador assume a nação de um bot no meio da partida: as guerras e os combates dela acabam e começa a proteção
+  lateJoin(id, pid) {
+    const n = this.nations[id];
+    n.human = pid;
+    for (const f of this.foes(id)) this.endWar(id, f);
+    for (const o of this.nations) if (o && o.id !== id && !o.neutral) this.stopFights(id, o.id);
+    const e = +(this.gt + NEWBIE_TIME).toFixed(1);
+    this.newbies.set(id, e);
+    this.refreshAI();
+    this.emit(null, {t: 'nb', a: id, e});
   }
   atWar(a, b) {
     return this.wars.has(this.allyKey(a, b));
@@ -300,6 +323,9 @@ export class Game {
     if (!this.settings.warRule || !F || !T || from === to || !F.alive || !T.alive || F.neutral || T.neutral) return false;
     if (this.gt < WAR_GRACE) return (say('🕊 Ninguém pode declarar guerra nos primeiros 10 minutos (faltam ' + Math.ceil((WAR_GRACE - this.gt) / 60) + ' min)'), false);
     if (this.friendly(from, to)) return (say('🕊 Há aliança ou tratado com ' + T.name + ': ainda não dá para declarar guerra'), false);
+    const own = this.shield(from),
+      other = this.shield(to);
+    if (own || other) return (say('🛡 ' + (own ? 'Você acabou de entrar' : T.name + ' acabou de entrar na partida') + ': sem guerra por mais ' + mmss(own || other)), false);
     if (this.atWar(from, to)) return false;
     this.wars.add(this.allyKey(from, to));
     this.fightAt.set(this.allyKey(from, to), this.gt);
@@ -315,6 +341,14 @@ export class Game {
       T = this.nations[to];
     if (!F.human || this.gt - (F.denyT ?? -99) < 2) return;
     F.denyT = this.gt;
+    const own = this.shield(from),
+      other = this.shield(to);
+    if (own || other)
+      return void this.emit([from], {
+        t: 'lg',
+        d: 1,
+        x: '🛡 ' + (own ? 'Você acabou de entrar e não pode atacar' : T.name + ' acabou de entrar e não pode ser atacado') + ' (mais ' + mmss(own || other) + ')',
+      });
     const w = Math.ceil(WAR_GRACE - this.gt);
     this.emit([from], {
       t: 'lg',
@@ -329,6 +363,7 @@ export class Game {
   }
   // país eliminado (ou vaga reaproveitada por um país novo): acaba com guerras, tratados, presentes, embargos e propostas dele
   dropDeals(id) {
+    this.newbies.delete(id);
     const has = (k) => Math.floor(k / 1000) === id || k % 1000 === id;
     for (const f of this.foes(id)) this.endWar(id, f);
     for (const k of [...this.truces.keys()])
@@ -402,7 +437,7 @@ export class Game {
     if (this.foes(n.id).length >= (WAR_MAX[this.settings.diff] || WAR_MAX.med)) return;
     const pow = (t) => t.secs.reduce((s, r) => s + r.armies, 0),
       mine = pow(n) * 1.3,
-      ok = (t) => t && t.id !== n.id && t.alive && !t.neutral && !this.friendly(n.id, t.id) && !this.atWar(n.id, t.id),
+      ok = (t) => t && t.id !== n.id && t.alive && !t.neutral && !this.friendly(n.id, t.id) && !this.atWar(n.id, t.id) && !this.shield(t.id),
       near = new Set();
     for (const s of n.secs) for (const i of reach(R, s)) near.add(R[i].nat);
     let c = [...near].map((i) => this.nations[i]).filter(ok);
@@ -441,6 +476,7 @@ export class Game {
     this.allyAt.clear();
     this.trades.clear();
     this.truces.clear();
+    this.newbies.clear();
     this.wars.clear();
     this.propCd.clear();
     this.fightAt.clear();
@@ -3064,6 +3100,7 @@ export class Game {
       allyExp: [...this.allyExp],
       allyAt: [...this.allyAt],
       truces: [...this.truces],
+      newbies: [...this.newbies],
       wars: [...this.wars],
       fightAt: [...this.fightAt],
       propCd: [...this.propCd],
@@ -3156,6 +3193,7 @@ export class Game {
     this.allyExp = new Map(d.allyExp);
     this.allyAt = new Map(d.allyAt || []);
     this.truces = new Map(d.truces);
+    this.newbies = new Map(d.newbies || []);
     this.wars = new Set(d.wars || []);
     this.fightAt = new Map(d.fightAt || [...this.wars].map((k) => [k, d.gt || 0])); // salvos antigos: conta a partir de agora
     this.propCd = new Map(d.propCd || []);
