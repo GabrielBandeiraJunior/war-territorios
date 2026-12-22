@@ -843,6 +843,20 @@ if (!QUICK)
   oc.home = (oc.nat % 5) + 1 === oc.nat ? 2 : (oc.nat % 5) + 1;
   for (let k = 0; k < 10; k++) g.step(0.1);
   t('eco: setor ocupado tem reserva máxima menor', g.ecoResMax(oc) < g.ecoResMax(pn.secs[2]) * 0.9 || g.ecoOcc(oc));
+  {
+    // fazenda: o setor cresce 1,5x mais rápido
+    const q = pn.secs[3];
+    q.farm = false;
+    q.dam = 0;
+    q.sg = null;
+    q.occ = 0;
+    q.rebel = false;
+    const g0 = g.popRate(q);
+    q.farm = true;
+    const g1 = g.popRate(q);
+    q.farm = false;
+    t('pop: fazenda multiplica o crescimento do setor por 1,5', g0 <= 0 || Math.abs(g1 / g0 - 1.5) < 0.01 || g1 >= 0.05, g0 + ' -> ' + g1);
+  }
   const before = pn.gold;
   t(
     'eco: fazenda entra na fila e pode ser cancelada com reembolso',

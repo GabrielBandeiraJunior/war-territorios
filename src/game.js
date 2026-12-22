@@ -58,6 +58,7 @@ export const POP = {
   ev: {winter: 0.4, drought: 0.3, droughtLoss: 0.004, crisis: 0.8},
   min: -0.08,
   max: 0.05,
+  farm: 1.5, // fazenda (economia avançada): o setor cresce 1,5x mais rápido
 };
 export const PACT = {t: 360, bonus: 0.1, max: 3}; // PRESENTE (antigo acordo comercial; só com aliado ou cessar-fogo, sem aceitar): +10% de ouro para cada lado (até 3 acordos), dura 6 min
 export const AIR = {R: 55, spd: 40, cd: 12, cost: {b: 60, s: 25}, chance: 0.7, spyDur: 25, spyR: 14, kill: 0.4, maxKill: 25, max: 6}; // aeroporto lança bombardeiros (b) e aviões espiões (s)
@@ -708,6 +709,7 @@ export class Game {
       else if (e.k === 'drought') g = g * POP.ev.drought - POP.ev.droughtLoss;
     }
     if (e && e.k === 'crisis') g *= POP.ev.crisis;
+    if (r.farm && g > 0) g *= POP.farm; // fazenda: +50% de crescimento da população naquele setor
     if (r.dam > 0) g -= r.dam * POP.war.dam;
     if (r.sg) g -= POP.war.siege;
     if (r.occ > 0) g -= POP.war.occ;

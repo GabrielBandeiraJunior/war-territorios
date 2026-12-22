@@ -5871,7 +5871,7 @@ function updSector() {
             '⛏',
             'Recursos',
             [
-              B('farm', 'Fazenda 60 de ouro + 6 madeira: produz bastante alimento', has('farm') || g < 60, 60, 'Fazenda', '🌾'),
+              B('farm', 'Fazenda 60 de ouro + 6 madeira: produz bastante alimento e faz a população do setor crescer 1,5x mais rápido', has('farm') || g < 60, 60, 'Fazenda', '🌾'),
               dep('mfe', 90, '8 madeira', 'extrai ferro (precisa de depósito de ferro)'),
               dep('mca', 90, '8 madeira', 'extrai carvão (precisa de depósito de carvão)'),
               dep('poc', 100, '6 ferro', 'extrai petróleo (precisa de depósito de petróleo)'),

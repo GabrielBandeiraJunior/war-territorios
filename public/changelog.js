@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.42.0","d":"2026-12-21","t":"Fazenda: população do setor cresce 1,5x mais rápido (economia avançada)"},
 {"v":"1.41.5","d":"2026-12-21","t":"Tutorial: card maior e texto mais legível"},
 {"v":"1.41.4","d":"2026-12-21","t":"Navios: Dinamarca sem cortar terra, golfos da Finlândia e Riga, arquipélago ártico canadense"},
 {"v":"1.41.3","d":"2026-12-21","t":"Navio nunca corta terra em linha reta ao refazer a rota; navio em terra volta para a água"},
