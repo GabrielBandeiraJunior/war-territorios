@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.43.1","d":"2026-12-22","t":"Tropas atravessam o Grande Belt saindo de Fionia"},
 {"v":"1.43.0","d":"2026-12-21","t":"Guerra declarada, 10 min de tregua inicial e tratado de paz"},
 {"v":"1.42.2","d":"2026-12-21","t":"Corrige travamento ao abrir as opções do ☰ (laço no ajuste de posição)"},
 {"v":"1.42.1","d":"2026-12-21","t":"Renumera: tutorial maior e fazenda (antes v1.41.5)"},

@@ -1321,7 +1321,7 @@ const landLabels = (reg) => {
   }
   return lc;
 };
-// estreitos mais finos que a grade que o mapa não liga sozinho: pares de células de água em diagonal que o navio pode cruzar
+// estreitos mais finos que a grade que o mapa não liga sozinho: pares de células de água que o navio pode cruzar
 const FORCE_DIAG = new Map();
 for (const [x0, y0, x1, y1] of [
   [471, 115, 472, 114], // Ormuz (Golfo Pérsico - Golfo de Omã)
@@ -1338,6 +1338,11 @@ for (const [x0, y0, x1, y1] of [
   FORCE_DIAG.set(p, [...(FORCE_DIAG.get(p) || []), q]);
   FORCE_DIAG.set(q, [...(FORCE_DIAG.get(q) || []), p]);
 }
+// Grande Belt: a água ao norte de Fionia ficava presa numa célula só, e nada saía de lá nem chegava por mar
+const BELT = new Map([
+  [56 * W + 381, [55 * W + 382]],
+  [55 * W + 382, [56 * W + 381]],
+]);
 const nbDiag = (i, reg, lc, ship) => {
   const x = i % W,
     y = (i / W) | 0,
@@ -1357,7 +1362,7 @@ const nbDiag = (i, reg, lc, ship) => {
       else if (lv && lh && lc[v] !== lc[hx]) out.push(d);
     }
   }
-  const fd = ship && FORCE_DIAG.get(i); // estreitos finos: só navios de guerra passam (as tropas continuam com as regras antigas)
+  const fd = (ship && FORCE_DIAG.get(i)) || BELT.get(i); // estreitos finos: só navios de guerra passam, menos o Grande Belt (vale também para tropas)
   if (fd) for (const d of fd) if (reg[d] < 0 && !out.includes(d)) out.push(d);
   // Arquipelago artico canadense: os canais entre as ilhas sao mais finos que a grade; navios pulam 1 celula de terra
   if (ship && y < 60 && x > 90 && x < 260 && reg[i] < 0) {

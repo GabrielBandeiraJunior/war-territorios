@@ -75,6 +75,9 @@ const dist = (a, b) => Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy);
     'estreito: toda travessia tem rota',
     R.every((r) => (r.strait || []).every((s) => seaPath(R, r, R[s.to]))),
   );
+  const fy = R[195]; // Fionia
+  fy.port = true;
+  t('estreito: tropas saem de Fionia para a Suécia', linkOk(R, fy, R[161]) && !!seaPath(R, fy, R[161]));
   t('sem a divisão (layout 2) o setor é um só', !genWorld(5, 2).regions.some((r) => r.name === 'Trácia'));
 }
 // construções, recrutar

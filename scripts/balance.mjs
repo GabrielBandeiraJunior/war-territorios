@@ -8,7 +8,11 @@ const diff = process.argv[2] || 'med',
 const SC = {atual: ['', 4], 1914: ['ww1', 4], 1938: ['ww2', 4], 1803: ['nap', 4]}[MAP] || ['', 4];
 const out = [];
 for (let k = 0; k < N; k++) {
-  const g = new Game(11 + k * 17, {wl: SC[1], sc: SC[0], bots: true, botsOnly: false, goal: 100, diff, eco: true}, {emit() {}, elim() {}});
+  const g = new Game(
+    11 + k * 17,
+    {wl: SC[1], sc: SC[0], bots: true, botsOnly: false, goal: 100, diff, eco: true, warRule: !process.argv.includes('semguerra')},
+    {emit() {}, elim() {}},
+  );
   const B = []; // batalhas terminadas
   const rr = g.resolveRound.bind(g);
   g.resolveRound = (b) => {

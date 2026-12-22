@@ -140,6 +140,9 @@ const pick = (g, far) => {
   g.declineProp(A.id, B.id);
   t('recusa humana: quem propôs é avisado', /recusou a aliança/.test(last()), last());
   g.propose(A.id, B.id);
+  t('repetir logo após a recusa: pede para esperar', /tente de novo em/.test(last()) && !g.pend.size, last());
+  g.propCd.clear();
+  g.propose(A.id, B.id);
   g.accept(A.id, B.id);
   t(
     'aceite: aviso de aliança formada',
@@ -153,6 +156,7 @@ const pick = (g, far) => {
   t('cessar-fogo: "enviado"', /enviado/.test(last()), last());
   g.dipDecline('truce', A.id, B.id);
   t('cessar-fogo recusado: aviso', /recusou o tratado de paz/.test(last()), last());
+  g.propCd.clear();
   g.dip('truce', A.id, B.id);
   g.gt += 40;
   g.pendExpire();
