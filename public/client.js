@@ -27,7 +27,7 @@ import {navyInit, navyLoad, navySet, navyShot, navyDraw, navyPanel, navyPicking,
     bplay: 'users',
     bdip: 'scroll',
     bchat: 'chat',
-    bgear: 'sliders',
+    bgear: 'gear',
     bfull: 'full',
     bhelp: 'help',
     bzin: 'plus',
@@ -5695,7 +5695,7 @@ function artLayout() {
           vr = vm.getBoundingClientRect(),
           right = innerWidth - parseFloat(cs.right || 0),
           px = {l: right - vmFullW - 12, r: right + 12, t: vr.top, b: vr.top + Math.max(vr.height, 40)},
-          hit = [...$('#hud').children].some((e) => {
+          hit = [...$('#hud').children, $('#tools')].some((e) => {
             const r = e.getBoundingClientRect();
             return r.width && r.height && r.left < px.r && r.right > px.l && r.top < px.b && r.bottom > px.t;
           });
@@ -5710,6 +5710,7 @@ function artLayout() {
     const bb = $('#bbuild'),
       dentro = bb.parentElement.id === 'bbar',
       art = B.classList.contains('art');
+    toolsNaBarra(art && play && !B.classList.contains('picking'));
     if (art && !dentro) $('#bbar').insertBefore(bb, $('#bdip2'));
     else if (!art && dentro) $('#botstack').after(bb);
   }
@@ -6997,6 +6998,35 @@ $('#secbody').addEventListener('click', (e) => {
 });
 // altura real da coluna inferior (send/build/ouro): tools, minimapa e avisos sobem junto, sem offsets fixos
 new ResizeObserver(() => document.body.style.setProperty('--bh', $('#botstack').offsetHeight + 'px')).observe($('#botstack'));
+// altura só da barra de baixo: o painel de nações termina acima dela (ela quebra em duas linhas em telas estreitas)
+new ResizeObserver(() => $('#bbar').offsetHeight && document.body.style.setProperty('--bbh', $('#bbar').offsetHeight + 'px')).observe($('#bbar'));
+// chat, tela cheia, zoom e engrenagem: no layout Padrão entram no espaço livre da barra de cima, antes de pausar/sair
+function toolsNaBarra(on) {
+  const tl = $('#tools'),
+    hud = $('#hud'),
+    dentro = tl.parentElement === hud,
+    fim = [...hud.children].filter((e) => e !== tl).pop();
+  let cabe = false,
+    folga = 0;
+  if (on && hud.clientWidth) {
+    const vm = $('#vmodes').getBoundingClientRect(),
+      cs = getComputedStyle(hud),
+      gap = parseFloat(cs.columnGap) || 0,
+      itens = [...hud.children].filter((e) => e !== tl && e.offsetWidth),
+      usado = itens.reduce((s, e) => s + e.offsetWidth + gap, parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight));
+    // o botão de modos de mapa flutua sobre a barra: a engrenagem para antes dele
+    folga = vm.width ? Math.max(0, Math.round(fim.getBoundingClientRect().left - vm.left)) : 0;
+    cabe = usado + folga + (tl.offsetWidth || 180) <= hud.clientWidth;
+  }
+  if (cabe) {
+    if (!dentro) hud.insertBefore(tl, fim);
+    tl.style.marginRight = folga + 'px';
+  } else if (dentro) {
+    tl.style.marginRight = '';
+    document.body.insertBefore(tl, $('#vmodes'));
+  }
+}
+
 let vmFullW = 0;
 function vmSync() {
   const on = document.querySelector('#vmodes button[data-vm].on');

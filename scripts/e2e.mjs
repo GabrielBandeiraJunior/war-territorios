@@ -86,25 +86,29 @@ async function layout() {
     ],
     PAIRS = [
       ['bbar', 'sendp'],
-      ['bbar', 'bhud'],
-      ['sendp', 'bhud'],
+      ['bbar', 'tools'],
+      ['sendp', 'tools'],
       ['bbar', 'mvbar'],
       ['sendp', 'mvbar'],
       ['fleet', 'bbar'],
       ['fleet', 'sendp'],
-      ['fleet', 'bhud'],
+      ['fleet', 'tools'],
       ['fleet', 'mini'],
       ['mini', 'bbar'],
-      ['mini', 'bhud'],
+      ['mini', 'tools'],
       ['hud', 'secinfo'],
       ['ntf', 'bbar'],
       ['ntf', 'sendp'],
-      ['ntf', 'bhud'],
+      ['ntf', 'tools'],
       ['ntf', 'mvbar'],
       ['ntf', 'fleet'],
       ['ntf', 'mini'],
       ['ntf', 'hud'],
       ['ntf', 'secinfo'],
+      ['side', 'bbar'],
+      ['side', 'ntf'],
+      ['tools', 'vmodes'],
+      ['fleet', 'secinfo'],
     ];
   for (const th of ['', 'light', 'tt-atlas'])
     for (const eco of [true, false])
@@ -151,7 +155,7 @@ async function layout() {
                 hh = Math.min(A[3], B[3]) - Math.max(A[1], B[1]);
               if (ww > 4 && hh > 4) ov.push(`${a}×${b}`);
             }
-            const off = ['bbar', 'sendp', 'bhud'].filter((i) => {
+            const off = ['bbar', 'sendp', 'tools'].filter((i) => {
               const A = box(i);
               return A && (A[2] > innerWidth + 2 || A[0] < -2 || A[3] > innerHeight + 2);
             });
@@ -397,21 +401,20 @@ async function livre() {
     ctx = await br.newContext({viewport: {width: 1400, height: 850}});
   try {
     const {pg, errs} = await boot(ctx, {sc: '', eco: true});
-    const tm = await pg.evaluate(() => {
-      const r = document.getElementById('tmore').getBoundingClientRect();
-      return r.width > 0 && r.top < 74 && r.bottom <= 74;
+    const tm = await pg.evaluate(() =>
+      ['bchat', 'bfull', 'bzout', 'bzin', 'bgear'].every((id) => {
+        const r = document.getElementById(id).getBoundingClientRect();
+        return r.width > 0 && r.top < 74 && r.bottom <= 74;
+      }),
+    );
+    t(G, 'chat, tela cheia, zoom e engrenagem na barra de cima', tm);
+    const cfg = await pg.evaluate(() => {
+      document.getElementById('bgear').click();
+      const ok = ['bvm', 'bmt', 'btheme', 'bhud', 'bplay', 'bdip', 'bhelp'].every((id) => document.getElementById(id).offsetWidth > 0);
+      document.getElementById('gearx').click();
+      return ok;
     });
-    t(G, 'botão ☰ fixo na barra de cima', tm);
-    await pg.evaluate(() => document.getElementById('tmore').click());
-    await sleep(300);
-    const um = await pg.evaluate(() => {
-      const m = document.getElementById('tmore').getBoundingClientRect(),
-        tl = document.getElementById('tools'),
-        r = tl.getBoundingClientRect();
-      return tl.classList.contains('open') && r.top >= m.bottom - 1 && r.top < m.bottom + 40 && r.right <= innerWidth && r.right >= m.right - 4 && r.left > innerWidth / 3;
-    });
-    t(G, 'opções do ☰ abrem logo abaixo do botão', um);
-    await pg.evaluate(() => document.getElementById('tmore').click());
+    t(G, 'engrenagem mostra os botões do mapa e da partida', cfg);
     const ok = await pg.evaluate(async () => (await import('./layout.js')).layoutEdit(true));
     t(G, 'modo de edição abre no layout padrão', ok === true);
     await sleep(300);
@@ -443,6 +446,118 @@ async function livre() {
     t(G, 'sem erros JS', !errs.length, errs[0]);
   } catch (e) {
     t(G, 'execução', false, e.message.slice(0, 120));
+  }
+  await ctx.close();
+}
+
+/* ---------- 5) cards: frota sem cobrir nada; minimizar, redimensionar, arrastar e salvar ---------- */
+async function cards() {
+  const G = 'cards',
+    ctx = await br.newContext({viewport: {width: 1440, height: 860}});
+  try {
+    const {pg, errs} = await boot(ctx, {sc: '', sandbox: true, eco: false});
+    const rid = await pg.evaluate(() => {
+      const d = window.__dbg,
+        m = d.regions.filter((r) => r.nat === d.humanNat && r.coastal).slice(0, 4);
+      for (const r of m) d.send({t: 'build', r: r.id, b: 'port'});
+      return m.map((r) => r.id);
+    });
+    await pg.waitForFunction((r) => r.every((i) => window.__dbg.regions[i].port), rid, {timeout: 20000});
+    for (let i = 0; i < 6; i++) {
+      await pg.evaluate((r) => window.__dbg.send({t: 'shipb', r}), rid[i % rid.length]);
+      await sleep(150);
+    }
+    await pg.waitForFunction(() => document.getElementById('fleet')?.offsetWidth > 0, null, {timeout: 15000});
+    await pg.evaluate((r) => {
+      const d = window.__dbg,
+        q = d.regions[r];
+      Object.assign(d.cam, {k: 5, x: innerWidth / 2 - q.cx * 5, y: innerHeight / 2 - q.cy * 5});
+    }, rid[0]);
+    await sleep(500);
+    await pg.mouse.click(720, 430);
+    const rect = (id) =>
+      pg.evaluate((id) => {
+        const r = document.getElementById(id).getBoundingClientRect();
+        return {x: r.left, y: r.top, w: r.width, h: r.height};
+      }, id);
+    const seen = (id) => pg.evaluate((id) => getComputedStyle(document.getElementById(id)).visibility !== 'hidden', id);
+
+    for (const [w, h] of [
+      [1920, 1075],
+      [1440, 860],
+      [1280, 720],
+      [1100, 640],
+    ]) {
+      await pg.setViewportSize({width: w, height: h});
+      await sleep(1200);
+      const ov = await pg.evaluate(() => {
+        const ids = ['secinfo', 'fleet', 'mini', 'tools', 'vmodes', 'side', 'sendp', 'mvbar', 'bbar', 'ntf'];
+        const R = ids
+          .map((i) => [i, document.getElementById(i)])
+          .filter(([, e]) => e && e.offsetWidth)
+          .map(([i, e]) => [i, e.getBoundingClientRect()]);
+        const out = [];
+        R.forEach(([a, A], n) =>
+          R.slice(n + 1).forEach(([b, B]) => {
+            if (Math.min(A.right, B.right) - Math.max(A.left, B.left) > 4 && Math.min(A.bottom, B.bottom) - Math.max(A.top, B.top) > 4) out.push(a + '×' + b);
+          }),
+        );
+        return out;
+      });
+      t(G, `posições padrão com frota sem sobreposição ${w}x${h}`, !ov.length, ov.join(','));
+      if (ov.length) await pg.screenshot({path: `${OUT}FALHA-cards_${w}x${h}.png`});
+    }
+    await pg.setViewportSize({width: 1440, height: 860});
+    await sleep(800);
+
+    // minimizar pelo botão do canto e maximizar pelo nome
+    const f = await rect('fleet');
+    await pg.mouse.move(f.x + f.w / 2, f.y + 10);
+    await pg.click('#lminbtn');
+    t(G, 'botão do canto minimiza a frota', !(await seen('fleet')) && (await pg.isVisible('.lchip[data-id="fleet"]')));
+    await sleep(700);
+    t(G, 'frota continua minimizada com o jogo rodando', !(await seen('fleet')));
+    await pg.click('.lchip[data-id="fleet"]');
+    t(G, 'clicar no nome maximiza', (await seen('fleet')) && !(await pg.isVisible('.lchip[data-id="fleet"]')));
+
+    // modo de edição: arrastar, altura, largura e minimizar
+    await pg.evaluate(async () => (await import('./layout.js')).layoutEdit(true));
+    await sleep(300);
+    const drag = async (sel, dx, dy, at) => {
+      const b = await pg.locator(sel).boundingBox(),
+        x = b.x + b.width / 2,
+        y = b.y + (at ?? b.height / 2);
+      await pg.mouse.move(x, y);
+      await pg.mouse.down();
+      await pg.mouse.move(x + dx, y + dy, {steps: 5});
+      await pg.mouse.up();
+      await sleep(100);
+    };
+    const a = await rect('fleet');
+    await drag('.lov[data-id="fleet"]', 400, -100, 40);
+    const b = await rect('fleet');
+    t(G, 'frota pode ser arrastada', Math.abs(b.x - a.x - 400) < 3 && Math.abs(b.y - a.y + 100) < 3, JSON.stringify([a, b]));
+    await drag('.lov[data-id="fleet"] .lht', 0, 90);
+    await drag('.lov[data-id="fleet"] .lwh', 60, 0);
+    const c = await rect('fleet');
+    t(G, 'frota muda de altura e largura', Math.abs(c.h - b.h - 90) < 4 && Math.abs(c.w - b.w - 60) < 4, JSON.stringify([b, c]));
+    await pg.click('.lov[data-id="side"] [data-a="n"]');
+    await pg.evaluate(async () => (await import('./layout.js')).layoutEdit(false));
+    await sleep(800);
+    const d = await rect('fleet');
+    t(G, 'o jogo não desfaz a posição escolhida', Math.abs(d.x - c.x) < 3 && Math.abs(d.y - c.y) < 3 && Math.abs(d.h - c.h) < 3, JSON.stringify([c, d]));
+    t(G, 'minimizar no modo de edição vale fora dele', !(await seen('side')) && (await pg.isVisible('.lchip[data-id="side"]')));
+
+    // a escolha é salva: outra partida no mesmo navegador abre igual
+    const sv = await pg.evaluate(() => JSON.parse(localStorage.getItem('war.layout.v1') || '{}'));
+    t(G, 'escolha é salva', !!(sv.fleet?.h && sv.fleet?.w && sv.side?.min), JSON.stringify(sv));
+    const two = await boot(ctx, {sc: '', eco: false});
+    t(G, 'partida nova mantém o card minimizado', await two.pg.isVisible('.lchip[data-id="side"]'));
+    await two.pg.evaluate(async () => (await import('./layout.js')).layoutResetAll());
+    t(G, 'restaurar tudo maximiza', (await two.pg.evaluate(() => getComputedStyle(document.getElementById('side')).visibility)) === 'visible');
+    t(G, 'sem erros JS', !errs.length && !two.errs.length, errs[0] || two.errs[0]);
+  } catch (e) {
+    t(G, 'execução', false, e.message.slice(0, 200));
   }
   await ctx.close();
 }
@@ -562,6 +677,7 @@ async function tardio() {
 const SCS = ['nap', 'ww1', 'ww2', ''];
 try {
   if (!only || only === 'layout') await layout();
+  if (!only || only === 'layout' || only === 'cards') await cards();
   if (!only || only === 'avisos') await avisos();
   if (!only || only === 'livre') await livre();
   if (!only || only === 'tardio') await tardio();

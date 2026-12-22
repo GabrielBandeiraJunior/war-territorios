@@ -4,6 +4,7 @@ import {NAVY, NAVYC, navyKey} from './navydata.js';
 import {W, wdx} from './world.js';
 const escN = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
 import {sample} from './audio.js';
+import {layoutPlace} from './layout.js';
 
 let ships = [];
 let shots = [];
@@ -307,12 +308,52 @@ export function navyDraw(ctx, o) {
   }
 }
 
-// painel "Frota" (só mostra quando o jogador tem navio ou está escolhendo o posto)
+// lugar padrão: o maior vão livre de uma coluna (à esquerda; se não couber, ao lado do card do setor), sem cobrir nenhum card
+const AROUND = ['#hud', '#evbar', '#secinfo', '#props', '#mini', '#tools', '#chatbox', '#gearbox', '#mvbar', '#sendp', '#bbar', '#ntf', '#side', '.lchip'];
+function autoPlace(el) {
+  const boxes = [...document.querySelectorAll(AROUND.join())]
+      .filter((o) => o.offsetWidth && o.offsetHeight && getComputedStyle(o).visibility !== 'hidden')
+      .map((o) => o.getBoundingClientRect()),
+    w = Math.min(250, innerWidth - 20),
+    cols = [10];
+  for (const id of ['secinfo', 'props']) {
+    const o = document.getElementById(id);
+    if (o && o.offsetWidth) cols.push(Math.round(o.getBoundingClientRect().right) + 8);
+  }
+  let best = null;
+  for (const x of cols) {
+    if (x + w > innerWidth - 8) continue;
+    let y = 0;
+    const gap = (end) => {
+      const h = end - y - 16;
+      if (!best || (best.h < 220 && h > best.h)) best = {x, end: end - 8, h};
+    };
+    for (const b of boxes.filter((b) => b.left < x + w && b.right > x).sort((a, b) => a.top - b.top)) {
+      if (b.top > y) gap(b.top);
+      y = Math.max(y, b.bottom);
+    }
+    if (innerHeight > y) gap(innerHeight);
+  }
+  if (!best) return;
+  el.classList.toggle('tight', best.h < 90); // sem espaço: fica só o título
+  el.style.left = best.x + 'px';
+  el.style.bottom = Math.round(innerHeight - best.end) + 'px';
+  el.style.maxHeight = Math.max(30, Math.round(best.h)) + 'px';
+}
+
+// o modo de personalizar layout (e restaurar/minimizar) pede para redesenhar o painel
+addEventListener('war:layout', () => {
+  panelSig = '';
+  if (H) navyPanel();
+});
+
+// painel "Frota" (só mostra quando o jogador tem navio, está escolhendo o posto ou personalizando o layout)
 export function navyPanel() {
   if (H && !['play', 'over'].includes(H.phase())) navyReset();
   let el = document.getElementById('fleet');
   const mine = H && H.phase() === 'play' && H.human() ? ships.filter((s) => s.nat === H.human()) : [];
-  if (!mine.length) {
+  const editing = document.body.classList.contains('layedit');
+  if (!mine.length && !editing) {
     if (el) el.style.display = 'none';
     return;
   }
@@ -320,31 +361,13 @@ export function navyPanel() {
     el = document.createElement('div');
     el.id = 'fleet';
     el.className = 'panel';
-    el.style.cssText = 'position:absolute;left:10px;bottom:232px;z-index:7;width:250px;padding:8px;font-size:12px;display:none;overflow:auto';
     document.body.appendChild(el);
+    layoutPlace('fleet');
   }
   const cfg = navyCfg(),
     sig = mine.map((s) => [s.id, Math.round((s.hp / cfg.hp) * 20), s.sail ? 1 : 0, s.at].join()).join('|') + '#' + pickId;
   el.style.display = 'block';
-  // fica logo acima do que estiver no canto inferior esquerdo (minimapa, ferramentas, chat) e abaixo do topo, sem cobrir nada
-  {
-    let top = innerHeight;
-    for (const id of ['mini', 'tools', 'chatbox', 'gearbox']) {
-      const o = document.getElementById(id);
-      if (!o || o.offsetParent === null) continue;
-      const b = o.getBoundingClientRect();
-      if (b.left < 280 && b.width) top = Math.min(top, b.top);
-    }
-    let floor = 60;
-    for (const id of ['hud', 'topstack', 'props']) {
-      const o = document.getElementById(id);
-      if (!o || o.offsetParent === null) continue;
-      const b = o.getBoundingClientRect();
-      if (b.left < 280 && b.bottom < innerHeight / 2) floor = Math.max(floor, b.bottom);
-    }
-    el.style.bottom = Math.round(innerHeight - top + 8) + 'px';
-    el.style.maxHeight = Math.max(80, Math.round(top - 8 - floor - 8)) + 'px';
-  }
+  if (!el.classList.contains('lfree')) autoPlace(el); // posição escolhida pelo jogador (layout.js) tem prioridade
   if (sig === panelSig) return;
   panelSig = sig;
   const key = navyKey(H.sc());
@@ -362,6 +385,7 @@ export function navyPanel() {
         );
       })
       .join('') +
+    (mine.length ? '' : '<div style="opacity:.7">Seus navios aparecem aqui.</div>') +
     (pickId
       ? '<div style="color:#8ec5ff">Clique em qualquer ponto do mar (ou num setor litorâneo): o navio protege o círculo ao redor e atira em tropas e navios inimigos que entrarem. Esc cancela.</div>'
       : '');

@@ -93,6 +93,7 @@ function syncAudioBtns() {
 }
 
 const GTABS = [
+  ['map', 'map', 'Mapa'],
   ['gfx', 'monitor', 'Gráficos'],
   ['aud', 'volume', 'Áudio'],
   ['play', 'gamepad', 'Jogabilidade'],
@@ -100,7 +101,7 @@ const GTABS = [
   ['cred', 'help', 'Créditos'],
 ];
 
-let gtab = 'gfx';
+let gtab = 'map';
 
 function gearTab(t) {
   gtab = t;
@@ -232,7 +233,12 @@ export function initChatui() {
       CREDITS.cc0.map(([t, au, u]) => row(t, au, 'CC0', u)).join('') +
       '<div class="gs"><small>Obrigado aos artistas. Fonte: OpenGameArt.org.</small></div>';
   }
-  gearTab('gfx');
+  gearTab('map');
+
+  // os botões que abrem outra tela (ou mudam o mapa todo) fecham as configurações
+  document.querySelector('#gearbox .gtab[data-tab=map]').addEventListener('click', (e) => {
+    if (e.target.closest('#bvm,#bhud,#bplay,#bdip,#bhelp,#sbbtn')) gearShow(false);
+  });
 
   $('#bgear').onclick = () => gearShow($('#gearbox').style.display === 'none');
 

@@ -341,8 +341,6 @@ export function initBuildbar() {
   $('#bdip2').onclick = () => $('#bdip').click();
 
   $('#bhud').onclick = $('#showhud').onclick = toggleHud;
-
-  $('#tmore').onclick = () => $('#tmore').setAttribute('aria-expanded', $('#tools').classList.toggle('open'));
 }
 
 export {MV, SBT, bbTipRefresh, mvReset, sbRender, sbSend, toggleHud, updMv};
