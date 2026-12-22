@@ -82,8 +82,9 @@ const ROUND = 0.6,
   TRADE_RES_NAME = {food: 'alimentos', iron: 'ferro', coal: 'carvão', wood: 'madeira', oil: 'petróleo'},
   TRADE_RES_VAL = {food: 0.4, iron: 2, coal: 1.5, wood: 1, oil: 3}, // valor em ouro por unidade: os bots só aceitam se receberem 10% a mais do que dão
   MAX_TRADE_RES = 100000,
-  TRUCE_TIME = 120,
-  DIPN = {truce: 'Pedido de cessar-fogo', nap: 'Proposta de tratado de não agressão', aid: 'Pedido de ajuda militar', pact: 'Presente'},
+  TRUCE_TIME = 600,
+  WAR_GRACE = 600,
+  DIPN = {truce: 'Tratado de paz', nap: 'Proposta de tratado de não agressão', aid: 'Pedido de ajuda militar', pact: 'Presente'},
   EMB_TIME = 120,
   EMB_COST = 80,
   AID_CD = 90,
@@ -128,6 +129,7 @@ export class Game {
     this.trades = new Map();
     this.tid = 1;
     this.truces = new Map();
+    this.wars = new Set(); // pares em guerra (só vale com settings.warRule)
     this.naps = new Set(); // chaves de this.truces que são tratados de não agressão (30 min) e não cessar-fogo (2 min)
     this.emb = new Map();
     this.aidCd = new Map();
@@ -270,8 +272,49 @@ export class Game {
   initStats() {
     this.st = this.nations.map((n) => (n ? {conq: 0, lost: 0, kills: 0, dead: 0, gold: 0, peak: 0} : null));
   }
-  peace(a, b) {
+  // acordo de fato: mesma nação, aliança, tratado de paz ou de não agressão
+  friendly(a, b) {
     return a === b || this.nations[a].allies.has(b) || (this.truces.get(this.allyKey(a, b)) || 0) > this.gt;
+  }
+  // não pode atacar: há acordo ou (com a regra de guerra) a guerra não foi declarada; terra sem dono é sempre livre
+  peace(a, b) {
+    if (this.friendly(a, b)) return true;
+    return !!this.settings.warRule && !this.nations[a].neutral && !this.nations[b].neutral && !this.atWar(a, b);
+  }
+  atWar(a, b) {
+    return this.wars.has(this.allyKey(a, b));
+  }
+  declareWar(from, to) {
+    const F = this.nations[from],
+      T = this.nations[to],
+      say = (x) => F.human && this.emit([from], {t: 'lg', d: 1, x});
+    if (!this.settings.warRule || !F || !T || from === to || !F.alive || !T.alive || F.neutral || T.neutral) return false;
+    if (this.gt < WAR_GRACE) return (say('🕊 Ninguém pode declarar guerra nos primeiros 10 minutos (faltam ' + Math.ceil((WAR_GRACE - this.gt) / 60) + ' min)'), false);
+    if (this.friendly(from, to)) return (say('🕊 Há aliança ou tratado com ' + T.name + ': ainda não dá para declarar guerra'), false);
+    if (this.atWar(from, to)) return false;
+    this.wars.add(this.allyKey(from, to));
+    this.emit(null, {t: 'wr', a: from, b: to, v: 1});
+    this.emit(null, {t: 'lg', x: '⚔ ' + F.name + ' declarou guerra a ' + T.name});
+    this.emit([to], {t: 'lg', d: 1, x: '⚔ ' + F.name + ' declarou guerra a você'});
+    return true;
+  }
+  endWar(a, b) {
+    if (this.wars.delete(this.allyKey(a, b))) this.emit(null, {t: 'wr', a, b, v: 0});
+  }
+  warList() {
+    const o = [];
+    for (const k of this.wars) o.push([Math.floor(k / 1000), k % 1000]);
+    return o;
+  }
+  // bots: sem guerra em curso, de vez em quando declaram ao vizinho mais fraco
+  aiWar(n) {
+    if (!this.settings.warRule || this.gt < WAR_GRACE || Math.random() > 0.08) return;
+    const near = new Set();
+    for (const s of n.secs) for (const i of s.adj) near.add(this.regions[i].nat);
+    const c = [...near].map((i) => this.nations[i]).filter((t) => t.id !== n.id && t.alive && !t.neutral && !this.friendly(n.id, t.id));
+    if (!c.length || c.some((t) => this.atWar(n.id, t.id))) return;
+    c.sort((x, y) => x.cells - y.cells);
+    this.declareWar(n.id, c[0].id);
   }
   allied(a, b) {
     return a === b || this.nations[a].allies.has(b);
@@ -285,6 +328,7 @@ export class Game {
     this.allyAt.clear();
     this.trades.clear();
     this.truces.clear();
+    this.wars.clear();
     this.naps.clear();
     this.emb.clear();
     this.aidCd.clear();
@@ -1360,6 +1404,7 @@ export class Game {
     this.allyExp.set(this.allyKey(a, b), e);
     this.allyAt.set(this.allyKey(a, b), this.gt);
     this.truces.delete(this.allyKey(a, b));
+    this.endWar(a, b);
     this.battles = this.battles.filter((x) => !((x.nat === a && this.regions[x.to].nat === b) || (x.nat === b && this.regions[x.to].nat === a)));
     this.emit(null, {t: 'al', a, b, v: 1, e});
     this.emit([a, b], {t: 'lg', d: 1, x: `✔ Aliança formada: ${this.nations[a].name} + ${this.nations[b].name}`});
@@ -1390,6 +1435,10 @@ export class Game {
       if (F.human) this.emit([from], {t: 'lg', d: 1, x: 'Vocês já são aliados de ' + T.name});
       return;
     }
+    if (this.atWar(from, to)) {
+      if (F.human) this.emit([from], {t: 'lg', d: 1, x: '⚔ Vocês estão em guerra: envie um tratado de paz primeiro'});
+      return;
+    }
     if (T.human) {
       if (!F.human && this.gt - (T.lastProp || -99) < 50) return;
       if (F.human) this.emit([from], {t: 'lg', d: 1, x: `✉ Proposta de aliança enviada para ${T.name}. Aguardando resposta.`});
@@ -1406,7 +1455,7 @@ export class Game {
       e = this.pend.get(k);
     if (e === undefined || e < this.gt) return;
     this.pend.delete(k);
-    if (this.nations[from].alive && this.nations[to].alive) this.ally(from, to);
+    if (this.nations[from].alive && this.nations[to].alive && !this.atWar(from, to)) this.ally(from, to);
   }
   /* ----- diplomacia: cessar-fogo, ajuda militar, embargo ----- */
   dip(k, from, to) {
@@ -1415,12 +1464,13 @@ export class Game {
       T = N[to];
     if (!F || !T || from === to || !F.alive || !T.alive || T.neutral) return;
     if (k === 'emb') return this.embargo(from, to);
+    if (k === 'war') return void this.declareWar(from, to);
     if (k === 'pact') {
       // presente: só entre aliados ou com cessar-fogo ativo; vale na hora, o outro lado não precisa aceitar
       const say = (x) => {
         if (F.human) this.emit([from], {t: 'lg', d: 1, x});
       };
-      if (!this.peace(from, to)) {
+      if (!this.friendly(from, to)) {
         say('🎁 Presente só com aliados ou com cessar-fogo ativo (você está em guerra com ' + T.name + ')');
         return;
       }
@@ -1436,8 +1486,12 @@ export class Game {
       return;
     }
     if (k === 'truce' || k === 'nap') {
-      if (this.peace(from, to)) {
-        if (F.human) this.emit([from], {t: 'lg', d: 1, x: 'Já há aliança, cessar-fogo ou tratado com ' + T.name});
+      if (this.friendly(from, to)) {
+        if (F.human) this.emit([from], {t: 'lg', d: 1, x: 'Já há aliança ou tratado com ' + T.name});
+        return;
+      }
+      if (this.settings.warRule && this.atWar(from, to) !== (k === 'truce')) {
+        if (F.human) this.emit([from], {t: 'lg', d: 1, x: k === 'truce' ? 'Vocês não estão em guerra' : '⚔ Em guerra só vale o tratado de paz'});
         return;
       }
     } else if (k === 'aid') {
@@ -1462,7 +1516,7 @@ export class Game {
       else if (F.human) this.emit([from], {t: 'lg', d: 1, x: '❌ ' + T.name + ' recusou o tratado de não agressão'});
     } else if (k === 'truce') {
       if (Math.random() < 0.5) this.truce(from, to);
-      else if (F.human) this.emit([from], {t: 'lg', d: 1, x: '❌ ' + T.name + ' recusou o cessar-fogo'});
+      else if (F.human) this.emit([from], {t: 'lg', d: 1, x: '❌ ' + T.name + ' recusou o tratado de paz'});
     } else if (Math.random() < 0.7) this.aidSend(to, from);
     else if (F.human) this.emit([from], {t: 'lg', d: 1, x: '❌ ' + T.name + ' recusou ajudar'});
   }
@@ -1481,7 +1535,7 @@ export class Game {
       this.emit([from], {
         t: 'lg',
         d: 1,
-        x: '❌ ' + T.name + ' recusou ' + (k === 'truce' ? 'o cessar-fogo' : k === 'nap' ? 'o tratado de não agressão' : k === 'aid' ? 'ajudar' : 'o presente'),
+        x: '❌ ' + T.name + ' recusou ' + (k === 'truce' ? 'o tratado de paz' : k === 'nap' ? 'o tratado de não agressão' : k === 'aid' ? 'ajudar' : 'o presente'),
       });
   }
   // propostas sem resposta (30 s): quem propôs é avisado
@@ -1503,20 +1557,26 @@ export class Game {
     this.pend.delete(key);
     if (!this.nations[from].alive || !this.nations[to].alive) return;
     if (k === 'truce') this.truce(from, to);
-    else if (k === 'nap') this.truce(from, to, true);
-    else if (k === 'pact') {
+    else if (k === 'nap') {
+      if (!this.atWar(from, to)) this.truce(from, to, true);
+    } else if (k === 'pact') {
       if (this.pactCount(from) < PACT.max && this.pactCount(to) < PACT.max) this.pact(from, to);
     } else if (k === 'aid' && this.allied(from, to)) this.aidSend(to, from);
   }
   truce(a, b, nap) {
-    if (this.peace(a, b)) return;
+    if (this.friendly(a, b)) return;
+    this.endWar(a, b);
     const e = +(this.gt + (nap ? NAP_TIME : TRUCE_TIME)).toFixed(1);
     this.truces.set(this.allyKey(a, b), e);
     if (nap) this.naps.add(this.allyKey(a, b));
     else this.naps.delete(this.allyKey(a, b));
     this.battles = this.battles.filter((x) => !((x.nat === a && this.regions[x.to].nat === b) || (x.nat === b && this.regions[x.to].nat === a)));
     this.emit(null, {t: 'tc', a, b, v: 1, e, nap: nap ? 1 : 0});
-    this.emit([a, b], {t: 'lg', d: 1, x: (nap ? '✔ Tratado de não agressão (30 min): ' : '✔ Cessar-fogo de 2 min: ') + this.nations[a].name + ' + ' + this.nations[b].name});
+    this.emit([a, b], {
+      t: 'lg',
+      d: 1,
+      x: (nap ? '✔ Tratado de não agressão (30 min): ' : '✔ Tratado de paz (10 min sem guerra): ') + this.nations[a].name + ' + ' + this.nations[b].name,
+    });
   }
   aidSend(helper, needy) {
     const R = this.regions,
@@ -1876,7 +1936,7 @@ export class Game {
       rate *= r.armies >= gq * 8 ? REV.garr8 : r.armies >= gq * 3 ? REV.garr3 : r.armies >= gq ? REV.garr : r.armies >= this.garrison(r) / 2 ? REV.garrHalf : 1;
     } // guarnição
     if (r.fort) rate *= REV.fort;
-    if (r.prev && r.prev !== r.nat && this.nations[r.prev] && (this.allied(r.nat, r.prev) || this.peace(r.nat, r.prev))) rate *= REV.ally; // aliança/trégua com a nação de origem
+    if (r.prev && r.prev !== r.nat && this.nations[r.prev] && (this.allied(r.nat, r.prev) || this.friendly(r.nat, r.prev))) rate *= REV.ally; // aliança/trégua com a nação de origem
     {
       let dm = 1e9;
       for (const c of n.secs) if (c.cap) dm = Math.min(dm, Math.hypot(wdx(r.cx, c.cx), r.cy - c.cy));
@@ -1974,6 +2034,7 @@ export class Game {
       nn.rp = 0;
       nn.tech = {m: 0, r: 0, a: 0};
       nn.allies.clear();
+      for (const k of this.wars) if (Math.floor(k / 1000) === nn.id || k % 1000 === nn.id) this.wars.delete(k);
       nn.lastProp = -99;
       nn.aiT = 2 + Math.random() * 4;
       nn.human = 0;
@@ -1992,7 +2053,7 @@ export class Game {
     if (into) this.rvs.join++;
     else this.rvs.indep++;
     this.emit(null, {t: 'lg', x: into ? `🏴 ${rn(r)} juntou-se a ${nn.name}, que se separou de ${old.name}` : `🏴 ${nn.name} declarou independência de ${old.name} (${rn(r)})!`});
-    if (!into && this.nations[prev].alive && !this.peace(nn.id, prev)) this.truce(nn.id, prev);
+    if (!into && this.nations[prev].alive && !this.friendly(nn.id, prev)) this.truce(nn.id, prev);
   }
   newName() {
     const A = [
@@ -2060,6 +2121,7 @@ export class Game {
       secs = n.secs,
       P = this.pz(n);
     if (!secs.length) return;
+    this.aiWar(n);
     if (this.navyAI(n)) return;
     if (secs.some((x) => x.rebel || x.rev >= 0.4) && Math.random() < 0.9) {
       // reage a revoltas: retoma rebeldes, pacifica e reforça a guarnição
@@ -2327,7 +2389,7 @@ export class Game {
   aiRecruit(n) {
     const R = this.regions;
     if (n.gold < RECRUIT.n * RECRUIT.gold * 1.5) return false;
-    const pool = n.secs.filter((s) => s.port || s.adj.some((i) => R[i].nat !== n.id && !this.peace(R[i].nat, n.id))),
+    const pool = n.secs.filter((s) => s.port || s.adj.some((i) => R[i].nat !== n.id && !this.friendly(R[i].nat, n.id))),
       fr = (pool.length ? pool : n.secs).slice().sort((x, y) => y.armies - x.armies)[0];
     if (!fr) return false;
     return this.recruit(fr);
@@ -2572,7 +2634,10 @@ export class Game {
         const a = Math.floor(k / 1000),
           b = k % 1000;
         this.emit(null, {t: 'tc', a, b, v: 0});
-        this.emit([a, b], {t: 'lg', x: (wasNap ? 'O tratado de não agressão entre ' : 'O cessar-fogo entre ') + this.nations[a].name + ' e ' + this.nations[b].name + ' terminou'});
+        this.emit([a, b], {
+          t: 'lg',
+          x: (wasNap ? 'O tratado de não agressão entre ' : 'O tratado de paz entre ') + this.nations[a].name + ' e ' + this.nations[b].name + ' terminou',
+        });
       }
     for (const [k, e] of this.emb)
       if (e <= this.gt) {
@@ -2778,6 +2843,7 @@ export class Game {
       allyExp: [...this.allyExp],
       allyAt: [...this.allyAt],
       truces: [...this.truces],
+      wars: [...this.wars],
       naps: [...this.naps],
       emb: [...this.emb],
       aidCd: [...this.aidCd],
@@ -2867,6 +2933,7 @@ export class Game {
     this.allyExp = new Map(d.allyExp);
     this.allyAt = new Map(d.allyAt || []);
     this.truces = new Map(d.truces);
+    this.wars = new Set(d.wars || []);
     this.naps = new Set(d.naps || []);
     this.emb = new Map(d.emb);
     this.aidCd = new Map(d.aidCd);

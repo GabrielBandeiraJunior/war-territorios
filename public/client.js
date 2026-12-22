@@ -2643,7 +2643,16 @@ function showNatCard(nid, x, y) {
     natCard.style.display = 'none';
     return;
   }
-  const rel = !humanNat || nid === humanNat ? '' : allied(nid, humanNat) ? '🤝 aliado' : peaceC(nid, humanNat) ? '🕊 em trégua' : '⚔ sem acordo';
+  const rel =
+    !humanNat || nid === humanNat
+      ? ''
+      : allied(nid, humanNat)
+        ? '🤝 aliado'
+        : friendlyC(nid, humanNat)
+          ? '🕊 em paz (tratado)'
+          : wars.has(akey(nid, humanNat))
+            ? '⚔ em guerra'
+            : 'sem guerra';
   let tr = 0,
     vis = 0;
   for (const r of n.secs)
@@ -4353,10 +4362,12 @@ const tkR = (nat, k) => {
 const fabK = () => (humanNat ? Math.min(3, nations[humanNat].secs.filter((s) => s.fab).length) : 0),
   recG = () => RECRUIT.gold * (1 - 0.15 * fabK()) * EVUI.recMul();
 const truces = new Map(),
+  wars = new Set(), // pares "a,b" em guerra
   naps = new Set(), // chaves de truces que são tratados de não agressão (30 min)
   embs = new Map(),
   rn = (r) => r.name || 'setor ' + r.idx,
-  peaceC = (a, b) => allied(a, b) || (truces.get(akey(a, b)) || 0) > gt;
+  friendlyC = (a, b) => allied(a, b) || (truces.get(akey(a, b)) || 0) > gt,
+  peaceC = (a, b) => friendlyC(a, b) || (!nations[a]?.neutral && !nations[b]?.neutral && !wars.has(akey(a, b)));
 const isHist = (e) => e === HIST_END; // aliança histórica do cenário: acaba sozinha aos 10 min (world.js)
 const allyExp = new Map(); // par "a,b" -> tempo de jogo em que a aliança expira
 const akey = (a, b) => (a < b ? a + ',' + b : b + ',' + a);
@@ -4870,6 +4881,8 @@ function handle(m) {
         allyExp.set(akey(a, b), e);
       }
       marches = m.mk.map(([id, from, to, n, nat, left, k]) => ({id, from, to, n, nat, t: 0, dur: left, k}));
+      wars.clear();
+      for (const [a, b] of m.wr || []) wars.add(akey(a, b));
       truces.clear();
       naps.clear();
       for (const [a, b, e, np] of m.tc || []) {
@@ -5078,6 +5091,12 @@ function handle(m) {
     case 'ct':
       ctApply(m.c, m);
       break;
+    case 'wr': {
+      if (m.v) wars.add(akey(m.a, m.b));
+      else wars.delete(akey(m.a, m.b));
+      updRank();
+      break;
+    }
     case 'tc': {
       if (m.v) {
         dropProp('truce' + m.a);
@@ -5113,7 +5132,7 @@ function handle(m) {
             ? `${f.name} enviou um presente (+10% de ouro, 6 min)`
             : m.k === 'nap'
               ? `${f.name} propõe um tratado de não agressão (30 min)`
-              : `${f.name} propõe cessar-fogo de 2 min`,
+              : `${f.name} propõe um tratado de paz (10 min sem guerra)`,
         30,
         [
           ['Aceitar', () => send({t: 'dpa', k: m.k, from: m.from})],
@@ -6235,7 +6254,7 @@ function updRank() {
               ? `<button class="alt" disabled title="Aliança não pode ser rompida">${(hh ? '★ ' : '') + mm + ':' + ss}</button>`
               : `<button class="alt" data-a="${n.id}" title="Propor aliança a ${n.name}: aliados não se atacam e podem pedir ajuda militar. Dura 30 minutos e não pode ser rompida. Bots podem recusar; jogadores recebem a proposta e decidem.">Aliar</button>`
             : '';
-        return `<div class="rk ${n.id === humanNat ? 'me' : ''}" data-n="${n.id}">${flagImg(n.id)}<span>${n.name}${n.pl ? ` 👤${n.pl}` : ''}${al ? ' 🤝' : humanNat && n.id !== humanNat && peaceC(n.id, humanNat) ? ' 🕊' : ''}</span><b>${((n.cells / totalLand) * 100).toFixed(1)}%</b>${btn}</div>`;
+        return `<div class="rk ${n.id === humanNat ? 'me' : ''}" data-n="${n.id}">${flagImg(n.id)}<span>${n.name}${n.pl ? ` 👤${n.pl}` : ''}${al ? ' 🤝' : humanNat && n.id !== humanNat && friendlyC(n.id, humanNat) ? ' 🕊' : humanNat && wars.has(akey(n.id, humanNat)) ? ' ⚔' : ''}</span><b>${((n.cells / totalLand) * 100).toFixed(1)}%</b>${btn}</div>`;
       })
       .join(''),
     rkB = $('#rankbody');
@@ -6382,15 +6401,22 @@ function showNatMenu(nid, x, y) {
       ? '<div class="ci">Sua nação</div>'
       : !humanNat
         ? '<div class="ci">Entre numa nação para negociar</div>'
-        : `<button data-o="ally" ${al ? 'disabled' : ''}>${al ? (isHist(allyExp.get(akey(nid, humanNat))) ? 'Aliados históricos ★ · acabam em ' : 'Aliados · restam ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')) : '🤝 Propor aliança (30 min)'}</button><button data-o="trade" ${embOn(nid) ? 'disabled' : ''}>⇄ Propor troca…${embOn(nid) ? ' (embargo)' : ''}</button><button data-o="pact" ${embOn(nid) || (pacts.get(akey(nid, humanNat)) || 0) > gt || !peaceC(nid, humanNat) ? 'disabled' : ''} title="Presente: +10% de ouro para os dois por 6 min, na hora (sem precisar aceitar). Só com aliados ou cessar-fogo. Até 3 ao mesmo tempo.">${(pacts.get(akey(nid, humanNat)) || 0) > gt ? '🎁 Presente ativo' : '🎁 Presente (+10% ouro)'}</button>` +
+        : `<button data-o="ally" ${al || wars.has(akey(nid, humanNat)) ? 'disabled' : ''}>${al ? (isHist(allyExp.get(akey(nid, humanNat))) ? 'Aliados históricos ★ · acabam em ' : 'Aliados · restam ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')) : '🤝 Propor aliança (30 min)'}</button><button data-o="trade" ${embOn(nid) ? 'disabled' : ''}>⇄ Propor troca…${embOn(nid) ? ' (embargo)' : ''}</button><button data-o="pact" ${embOn(nid) || (pacts.get(akey(nid, humanNat)) || 0) > gt || !friendlyC(nid, humanNat) ? 'disabled' : ''} title="Presente: +10% de ouro para os dois por 6 min, na hora (sem precisar aceitar). Só com aliados ou cessar-fogo. Até 3 ao mesmo tempo.">${(pacts.get(akey(nid, humanNat)) || 0) > gt ? '🎁 Presente ativo' : '🎁 Presente (+10% ouro)'}</button>` +
           (al
             ? '<button data-o="aid">🛡 Pedir ajuda militar</button>'
             : (() => {
-                const tl = Math.ceil((truces.get(akey(nid, humanNat)) || 0) - gt),
-                  eo = (embs.get(humanNat + '>' + nid) || 0) > gt;
+                const tl = Math.ceil((truces.get(akey(nid, humanNat)) || 0) - gt);
                 const np = naps.has(akey(nid, humanNat)),
                   ts = Math.floor(tl / 60) + ':' + String(tl % 60).padStart(2, '0');
-                return `<button data-o="truce" ${tl > 0 ? 'disabled' : ''}>${tl > 0 ? (np ? '📜 Não agressão · restam ' : '🕊 Cessar-fogo · restam ') + ts : '🕊 Propor cessar-fogo (2 min)'}</button>${tl > 0 ? '' : '<button data-o="nap" title="Tratado de não agressão: nenhum dos dois pode atacar o outro por 30 min. Não dá passagem de tropas nem visão (isso é da aliança).">📜 Propor não agressão (30 min)</button>'}<button data-o="emb" ${eo || myGold < 80 ? 'disabled' : ''}>${eo ? '⛔ Embargo ativo' : '⛔ Impor embargo (80 ouro)'}</button>`;
+                const war = wars.has(akey(nid, humanNat)),
+                  wait = Math.max(0, Math.ceil(600 - gt));
+                const main =
+                  tl > 0
+                    ? `<button disabled>${(np ? '📜 Não agressão · restam ' : '🕊 Tratado de paz · restam ') + ts}</button>`
+                    : war
+                      ? '<button data-o="truce">🕊 Enviar tratado de paz</button>'
+                      : `<button data-o="war" ${wait > 0 ? 'disabled' : ''}>⚔ Declarar guerra${wait > 0 ? ' · libera em ' + Math.floor(wait / 60) + ':' + String(wait % 60).padStart(2, '0') : ''}</button>`;
+                return `${main}${tl > 0 || war ? '' : '<button data-o="nap" title="Tratado de não agressão: nenhum dos dois pode atacar o outro por 30 min. Não dá passagem de tropas nem visão (isso é da aliança).">📜 Propor não agressão (30 min)</button>'}`;
               })()));
   cmenu.style.display = 'block';
   const w = cmenu.offsetWidth,
@@ -6401,7 +6427,7 @@ function showNatMenu(nid, x, y) {
     send({t: 'prop', to: nid});
     hideMenu();
   });
-  for (const k of ['aid', 'truce', 'nap', 'emb', 'pact'])
+  for (const k of ['war', 'aid', 'truce', 'nap', 'emb', 'pact'])
     cmenu.querySelector('[data-o=' + k + ']')?.addEventListener('click', () => {
       send({t: 'dip', k, to: nid});
       hideMenu();
@@ -8276,7 +8302,7 @@ const TUTS = [
     () => viewMode !== 'normal' || TUT.did.view,
   ],
   [
-    '<b>Diplomacia</b>: <b>botão direito</b> numa nação (toque longo no celular) ou o painel <b>Nações</b>. Há <b>aliança</b>, <b>cessar-fogo</b>, <b>não agressão</b>, <b>ajuda militar</b>, <b>troca</b> de setores/ouro e <b>embargo</b>. <b>G</b> lista seus acordos e quanto falta para cada um acabar.',
+    '<b>Diplomacia</b>: <b>botão direito</b> numa nação (toque longo no celular) ou o painel <b>Nações</b>. Só se invade um país depois de <b>declarar guerra</b> (liberado aos 10 min); a guerra acaba com um <b>tratado de paz</b> aceito (10 min sem guerra). Há <b>aliança</b>, <b>não agressão</b>, <b>ajuda militar</b>, <b>troca</b> de setores/ouro e <b>embargo</b>. <b>G</b> lista seus acordos e quanto falta para cada um acabar.',
     () => false,
   ],
   [
@@ -8295,7 +8321,7 @@ const TUTS = [
 ];
 function tutStart() {
   TUT = {auto: 1, step: 0, did: {}};
-  createRoom({name: 'Tutorial', bots: false, goal: 40, fog: false, diff: 'easy'});
+  createRoom({name: 'Tutorial', tutorial: true, bots: false, goal: 40, fog: false, diff: 'easy'});
 }
 function tutSeen(o) {
   if (!TUT || TUT.auto) return;
@@ -8483,6 +8509,7 @@ export {
   toast,
   totalLand,
   truces,
+  wars,
   naps,
   tutEnd,
   tutShow,

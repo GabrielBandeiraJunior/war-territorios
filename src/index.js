@@ -209,6 +209,7 @@ export class Room extends DurableObject {
         ev: !!c.ev, // eventos mundiais (PLANO-EVENTOS.md), desligados por padrão
 
         botsOnly: bo,
+        tutorial: !!c.tutorial,
         diff: ['easy', 'med', 'hard'].includes(c.diff) ? c.diff : 'med',
         wl: 4,
       }; // wl: layout do mapa (3 = setores cortados por água ficam separados); salas sem wl usam o layout antigo
@@ -308,19 +309,23 @@ export class Room extends DurableObject {
   }
   newGame(seed) {
     this.seed = seed || (Math.random() * 2 ** 31) | 0;
-    this.game = new Game(this.seed, this.cfg, {
-      emit: (nats, m) => this.route(nats, m),
-      elim: (nid, pid) => {
-        const p = this.players.get(pid);
-        if (p) {
-          p.nat = 0;
-          p.spec = true;
-          this.send(p, {t: 'elim', stats: this.game ? this.game.statsOut() : []});
-          this.broadcastPl();
-          if (this.phase === 'play') this.send(p, this.snapMsg(p));
-        }
+    this.game = new Game(
+      this.seed,
+      {...this.cfg, warRule: !this.cfg.tutorial},
+      {
+        emit: (nats, m) => this.route(nats, m),
+        elim: (nid, pid) => {
+          const p = this.players.get(pid);
+          if (p) {
+            p.nat = 0;
+            p.spec = true;
+            this.send(p, {t: 'elim', stats: this.game ? this.game.statsOut() : []});
+            this.broadcastPl();
+            if (this.phase === 'play') this.send(p, this.snapMsg(p));
+          }
+        },
       },
-    });
+    );
     this.phase = 'lobby';
     this.selT = SELECT_TIME;
     for (const p of this.players.values()) p.nat = 0;
@@ -396,6 +401,7 @@ export class Room extends DurableObject {
       regs: g.fullRegs(v, L),
       al: g.allyPairs(),
       tc: g.truceList(),
+      wr: g.warList(),
       eb: g.embList(),
       mk,
       g: p.nat ? Math.floor(g.nations[p.nat].gold) : 0,
@@ -776,7 +782,7 @@ export class Room extends DurableObject {
         if (this.phase === 'play' && n && !g.over) g.answerTrade(m.id | 0, p.nat, true, Array.isArray(m.dst) ? m.dst.slice(0, 400) : null);
         break;
       case 'dip':
-        if (this.phase === 'play' && n && !g.over && ['truce', 'nap', 'aid', 'emb', 'pact'].includes(m.k)) {
+        if (this.phase === 'play' && n && !g.over && ['war', 'truce', 'nap', 'aid', 'emb', 'pact'].includes(m.k)) {
           const to = m.to | 0;
           if (to !== p.nat) g.dip(m.k, p.nat, to);
         }

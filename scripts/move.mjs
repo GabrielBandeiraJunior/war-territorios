@@ -152,7 +152,7 @@ const pick = (g, far) => {
   g.dip('truce', A.id, B.id);
   t('cessar-fogo: "enviado"', /enviado/.test(last()), last());
   g.dipDecline('truce', A.id, B.id);
-  t('cessar-fogo recusado: aviso', /recusou o cessar-fogo/.test(last()), last());
+  t('cessar-fogo recusado: aviso', /recusou o tratado de paz/.test(last()), last());
   g.dip('truce', A.id, B.id);
   g.gt += 40;
   g.pendExpire();
