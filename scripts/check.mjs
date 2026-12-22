@@ -37,6 +37,7 @@ const S = [
   ['países sem mar', () => run('node', ['scripts/semmar.mjs'])],
   ['lógica', () => run('node', ['scripts/logic.mjs'])],
   ['guerra', () => run('node', ['scripts/war.mjs'])],
+  ['batalhas até 10 s', () => run('node', ['scripts/battle.mjs'])],
   ['marinha e petróleo', () => run('node', ['scripts/navy.mjs'])],
   ['movimento de tropas', () => run('node', ['scripts/move.mjs'])],
   ['testes rápidos', () => run('node', ['scripts/test.mjs', '--quick'])],

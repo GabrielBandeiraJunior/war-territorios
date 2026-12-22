@@ -71,6 +71,8 @@ export const RECRUIT = {n: 10, gold: 3, opts: [10, 50, 100, 500, 1000, 2000]}; /
 const ROUND = 0.6,
   BATTLE_SUP_MIN = 0.25, // perda mínima do atacante com superioridade esmagadora (ver resolveRound)
   BATTLE_SPEED_MAX = 40,
+  BATTLE_MAX = 10, // nenhuma batalha passa deste tempo (s), qualquer que seja o número de tropas
+  BATTLE_TICK = 0.25, // maior passo do servidor: a batalha termina um passo antes do limite
   SIEGE_MAX = 150,
   ALLY_TIME = 1800, // aliança: 30 min
   NAP_TIME = 1800, // tratado de não agressão: 30 min (proíbe atacar; não dá passagem nem visão)
@@ -1217,7 +1219,22 @@ export class Game {
     this.battles = this.battles.filter((x) => x.n > 0);
     if ((r.sg && r.sg.own !== r.nat) || !this.battles.some((x) => x.to === r.id)) r.sg = null;
   }
-  resolveRound(b) {
+  // limite de tempo: se no ritmo normal a batalha passaria de BATTLE_MAX, faz mais rodadas (e cada dado vale k tropas quando os exércitos são
+  // enormes), espalhadas pelo tempo que falta. As chances são as mesmas; só o ritmo muda. No fim do prazo luta até um lado acabar.
+  battleRush(b, dt) {
+    const r = this.regions[b.to];
+    if (b.t0 === undefined) b.t0 = this.gt - dt;
+    const left = BATTLE_MAX - BATTLE_TICK - (this.gt - b.t0),
+      end = left <= 1e-6,
+      small = () => Math.min(b.n, Math.max(1, r.armies));
+    // rodadas (de ~1,2 baixa no lado menor) que cabem neste passo para terminar no prazo, descontando as que o ritmo normal já faz
+    let need = end ? Infinity : Math.ceil(small() / 1.2 / Math.max(1, left / dt)) - Math.floor((2 * dt) / ROUND);
+    const k = end ? 0 : Math.max(1, Math.ceil(need / 40));
+    if (!end) need = Math.min(need, 40);
+    for (let i = 0; i < need && b.n > 0; i++) this.resolveRound(b, k || Math.max(1, Math.ceil(small() / 10)));
+  }
+  // k: quantas tropas cada dado representa (1 no ritmo normal)
+  resolveRound(b, k = 1) {
     const r = this.regions[b.to];
     if (r.nat === b.nat && (!r.rebel || r.rarm > 0)) {
       r.armies += b.n;
@@ -1255,10 +1272,14 @@ export class Game {
     if (la) {
       const pk = Math.max(BATTLE_SUP_MIN, Math.min(1, (3 * Math.max(1, r.armies)) / b.n));
       if (pk < 1) {
-        let k = 0;
-        for (let i = 0; i < la; i++) if (Math.random() < pk) k++;
-        la = k;
+        let c = 0;
+        for (let i = 0; i < la; i++) if (Math.random() < pk) c++;
+        la = c;
       }
+    }
+    if (k > 1) {
+      la = Math.min(la * k, b.n);
+      ld = Math.min(ld * k, Math.floor(r.armies));
     }
     if (ld + la > 0) this.refugees(r, REF.round);
     b.n -= la;
@@ -2797,6 +2818,7 @@ export class Game {
         b.timer -= ROUND;
         this.resolveRound(b);
       }
+      if (b.n > 0) this.battleRush(b, dt);
     }
     this.battles = this.battles.filter((b) => b.n > 0);
     // cerco longo demais (exércitos gigantes se desgastando): decide pelo lado com mais tropas, para nunca travar
