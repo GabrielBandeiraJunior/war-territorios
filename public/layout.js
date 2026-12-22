@@ -93,7 +93,7 @@ function toolsUnderMore() {
     return;
   }
   const r = m.getBoundingClientRect();
-  t.classList.add('lmore');
+  if (!t.classList.contains('lmore')) t.classList.add('lmore'); // só se faltar: mexer na classe dispara o observador de novo (laço infinito)
   const S = (k, v) => t.style.setProperty(k, v, 'important');
   S('position', 'fixed');
   S('top', Math.round(r.bottom + 8) + 'px');
