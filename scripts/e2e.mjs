@@ -402,6 +402,16 @@ async function livre() {
       return r.width > 0 && r.top < 74 && r.bottom <= 74;
     });
     t(G, 'botão ☰ fixo na barra de cima', tm);
+    await pg.evaluate(() => document.getElementById('tmore').click());
+    await sleep(300);
+    const um = await pg.evaluate(() => {
+      const m = document.getElementById('tmore').getBoundingClientRect(),
+        tl = document.getElementById('tools'),
+        r = tl.getBoundingClientRect();
+      return tl.classList.contains('open') && r.top >= m.bottom - 1 && r.top < m.bottom + 40 && r.right <= innerWidth && r.right >= m.right - 4 && r.left > innerWidth / 3;
+    });
+    t(G, 'opções do ☰ abrem logo abaixo do botão', um);
+    await pg.evaluate(() => document.getElementById('tmore').click());
     const ok = await pg.evaluate(async () => (await import('./layout.js')).layoutEdit(true));
     t(G, 'modo de edição abre no layout padrão', ok === true);
     await sleep(300);
