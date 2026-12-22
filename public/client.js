@@ -4367,7 +4367,7 @@ const truces = new Map(),
   embs = new Map(),
   rn = (r) => r.name || 'setor ' + r.idx,
   friendlyC = (a, b) => allied(a, b) || (truces.get(akey(a, b)) || 0) > gt,
-  peaceC = (a, b) => friendlyC(a, b) || (!nations[a]?.neutral && !nations[b]?.neutral && !wars.has(akey(a, b)));
+  peaceC = (a, b) => friendlyC(a, b) || (!cfg?.tutorial && !nations[a]?.neutral && !nations[b]?.neutral && !wars.has(akey(a, b)));
 const isHist = (e) => e === HIST_END; // aliança histórica do cenário: acaba sozinha aos 10 min (world.js)
 const allyExp = new Map(); // par "a,b" -> tempo de jogo em que a aliança expira
 const akey = (a, b) => (a < b ? a + ',' + b : b + ',' + a);
@@ -5074,7 +5074,7 @@ function handle(m) {
         }
       }
       if (/^⚓ (Sem rota|Posto inválido)/.test(m.x) || (m.x.startsWith('⚓') && /exige|custa/.test(m.x))) toast(m.x);
-      if (m.d) toast(m.x, null, 'diplo'); // resposta/andamento de proposta (aliança, cessar-fogo, ajuda, troca): aparece no topo e no sino
+      if (m.d) toast(m.x, null, 'diplo'); // resposta/andamento de proposta (aliança, tratado de paz, ajuda, troca): aparece no topo e no sino
       log(m.x);
       if (m.x.startsWith('🪂') && m.x.includes('Antiaéreo')) sfx('flak');
       if (m.x.startsWith('★') && humanNat && m.x.includes(nations[humanNat].name)) sfx('capital');
@@ -6401,7 +6401,7 @@ function showNatMenu(nid, x, y) {
       ? '<div class="ci">Sua nação</div>'
       : !humanNat
         ? '<div class="ci">Entre numa nação para negociar</div>'
-        : `<button data-o="ally" ${al || wars.has(akey(nid, humanNat)) ? 'disabled' : ''}>${al ? (isHist(allyExp.get(akey(nid, humanNat))) ? 'Aliados históricos ★ · acabam em ' : 'Aliados · restam ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')) : '🤝 Propor aliança (30 min)'}</button><button data-o="trade" ${embOn(nid) ? 'disabled' : ''}>⇄ Propor troca…${embOn(nid) ? ' (embargo)' : ''}</button><button data-o="pact" ${embOn(nid) || (pacts.get(akey(nid, humanNat)) || 0) > gt || !friendlyC(nid, humanNat) ? 'disabled' : ''} title="Presente: +10% de ouro para os dois por 6 min, na hora (sem precisar aceitar). Só com aliados ou cessar-fogo. Até 3 ao mesmo tempo.">${(pacts.get(akey(nid, humanNat)) || 0) > gt ? '🎁 Presente ativo' : '🎁 Presente (+10% ouro)'}</button>` +
+        : `<button data-o="ally" ${al || wars.has(akey(nid, humanNat)) ? 'disabled' : ''}>${al ? (isHist(allyExp.get(akey(nid, humanNat))) ? 'Aliados históricos ★ · acabam em ' : 'Aliados · restam ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')) : '🤝 Propor aliança (30 min)'}</button><button data-o="trade" ${embOn(nid) ? 'disabled' : ''}>⇄ Propor troca…${embOn(nid) ? ' (embargo)' : ''}</button><button data-o="pact" ${embOn(nid) || (pacts.get(akey(nid, humanNat)) || 0) > gt || !friendlyC(nid, humanNat) ? 'disabled' : ''} title="Presente: +10% de ouro para os dois por 6 min, na hora (sem precisar aceitar). Só com aliados ou tratado. Até 3 ao mesmo tempo.">${(pacts.get(akey(nid, humanNat)) || 0) > gt ? '🎁 Presente ativo' : '🎁 Presente (+10% ouro)'}</button>` +
           (al
             ? '<button data-o="aid">🛡 Pedir ajuda militar</button>'
             : (() => {
@@ -6415,7 +6415,9 @@ function showNatMenu(nid, x, y) {
                     ? `<button disabled>${(np ? '📜 Não agressão · restam ' : '🕊 Tratado de paz · restam ') + ts}</button>`
                     : war
                       ? '<button data-o="truce">🕊 Enviar tratado de paz</button>'
-                      : `<button data-o="war" ${wait > 0 ? 'disabled' : ''}>⚔ Declarar guerra${wait > 0 ? ' · libera em ' + Math.floor(wait / 60) + ':' + String(wait % 60).padStart(2, '0') : ''}</button>`;
+                      : cfg?.tutorial
+                        ? ''
+                        : `<button data-o="war" ${wait > 0 ? 'disabled' : ''}>⚔ Declarar guerra${wait > 0 ? ' · libera em ' + Math.floor(wait / 60) + ':' + String(wait % 60).padStart(2, '0') : ''}</button>`;
                 return `${main}${tl > 0 || war ? '' : '<button data-o="nap" title="Tratado de não agressão: nenhum dos dois pode atacar o outro por 30 min. Não dá passagem de tropas nem visão (isso é da aliança).">📜 Propor não agressão (30 min)</button>'}`;
               })()));
   cmenu.style.display = 'block';

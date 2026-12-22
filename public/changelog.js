@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.43.2","d":"2026-12-22","t":"Guerra: avisos de ataque negado, misseis param com a paz e acordos de paises eliminados acabam"},
 {"v":"1.43.1","d":"2026-12-22","t":"Tropas atravessam o Grande Belt saindo de Fionia"},
 {"v":"1.43.0","d":"2026-12-21","t":"Guerra declarada, 10 min de tregua inicial e tratado de paz"},
 {"v":"1.42.2","d":"2026-12-21","t":"Corrige travamento ao abrir as opções do ☰ (laço no ajuste de posição)"},

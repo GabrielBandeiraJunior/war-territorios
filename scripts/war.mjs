@@ -84,5 +84,78 @@ for (const k of ['truce', 'ally']) {
   for (const r of [...jp.secs]) h.setOwner(r, f);
   t('país eliminado sai das guerras', !h.foes(jp.id).length);
 }
+// avisos de ataque negado, míssil no ar, presente, país renascido e salvamento
+{
+  const ev = [],
+    novo = () => {
+      const h = new Game(3, {bots: false, goal: 60, warRule: true}, {emit: (n, m) => ev.push([n, m]), elim() {}});
+      h.start();
+      h.gt = 601;
+      return [h, h.regions[a.id], h.regions[b.id]];
+    },
+    aviso = (re) => ev.some(([, m]) => m.t === 'lg' && m.d && re.test(m.x));
+  let [h, x, y] = novo();
+  h.nations[A].human = 1;
+  x.armies = 100;
+  h.sendTroops(x, y, 0.5);
+  t('ataque sem guerra: aviso manda declarar guerra', aviso(/declare guerra primeiro \(botão/));
+  ev.length = 0;
+  h.sendTroops(x, y, 0.5);
+  t('aviso não se repete em sequência', !ev.length);
+  h.gt += 3;
+  h.launchMissile(A, y.id);
+  t('míssil sem guerra: avisa', aviso(/declare guerra primeiro/));
+  h.gt = 100;
+  h.nations[A].denyT = undefined;
+  ev.length = 0;
+  h.sendTroops(x, y, 0.5);
+  t('na trégua inicial: aviso diz quando libera', aviso(/liberado em 8:20/));
+  h.gt = 700;
+  h.truce(A, B);
+  ev.length = 0;
+  h.sendTroops(x, y, 0.5);
+  t('com tratado: aviso fala do acordo', aviso(/tratado de paz/));
+
+  [h, x, y] = novo();
+  h.nations[A].gold = 9999;
+  h.nations[A].oil = 999;
+  x.silo = true;
+  y.armies = 300;
+  h.truce(A, B);
+  h.pact(A, B);
+  h.truces.clear();
+  h.declareWar(A, B);
+  t('declarar guerra acaba com o presente', !h.hasPact(A, B));
+  t('míssil sai em guerra', h.launchMissile(A, y.id));
+  h.truce(A, B);
+  const ms = h.missiles[0];
+  ms.hit = true;
+  h.missileLand(ms);
+  t('míssil no ar não causa dano depois da paz', !(y.dam > 0));
+
+  [h, x, y] = novo();
+  const C = h.nations.find((n) => n && n.alive && !n.neutral && n.id !== A && n.id !== B).id;
+  h.truce(B, C);
+  h.truce(B, A, true);
+  h.embargo(A, B);
+  h.propCd.set('nap:' + A + '>' + B, 9999);
+  ev.length = 0;
+  for (const r of [...h.nations[B].secs]) h.setOwner(r, A);
+  t('país eliminado não deixa tratados', !h.friendly(B, C) && !h.friendly(B, A) && !h.naps.size && !h.propCd.size);
+  t('clientes são avisados do fim dos tratados', ev.filter(([, m]) => m.t === 'tc' && !m.v).length === 2);
+
+  [h, x, y] = novo();
+  h.declareWar(A, B);
+  h.refused('truce', A, B);
+  const d = JSON.parse(JSON.stringify(h.dump())),
+    ler = (v) => {
+      const g2 = new Game(3, h.settings, {emit() {}, elim() {}});
+      g2.load(v);
+      return g2;
+    };
+  t('salvar guarda o último combate e a espera', ler(d).fightAt.get(h.allyKey(A, B)) === 601 && ler(d).propCd.size === 1);
+  delete d.fightAt;
+  t('salvo antigo: conta a partir de agora', ler(d).fightAt.get(h.allyKey(A, B)) === 601);
+}
 console.log(bad ? bad + ' falha(s)' : 'guerra ok');
 process.exit(bad ? 1 : 0);

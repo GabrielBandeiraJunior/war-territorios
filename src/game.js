@@ -60,7 +60,7 @@ export const POP = {
   max: 0.05,
   farm: 1.5, // fazenda (economia avançada): o setor cresce 1,5x mais rápido
 };
-export const PACT = {t: 360, bonus: 0.1, max: 3}; // PRESENTE (antigo acordo comercial; só com aliado ou cessar-fogo, sem aceitar): +10% de ouro para cada lado (até 3 acordos), dura 6 min
+export const PACT = {t: 360, bonus: 0.1, max: 3}; // PRESENTE (antigo acordo comercial; só com aliado ou tratado, sem aceitar): +10% de ouro para cada lado (até 3 acordos), dura 6 min
 export const AIR = {R: 55, spd: 40, cd: 12, cost: {b: 60, s: 25}, chance: 0.7, spyDur: 25, spyR: 14, kill: 0.4, maxKill: 25, max: 6}; // aeroporto lança bombardeiros (b) e aviões espiões (s)
 export const PARA = {R: AIR.R, spd: 30, aa: 0.35, max: 0.9}; // paraquedistas: saem de um aeroporto até um setor INTERIOR inimigo (alcance R); antiaéreo na região abate aa+nível das tropas (máx. 90%)
 export const MISS = {oil: 15, cost: 40, R: 60, AAR: 30, cd: 25, spd: 25, chance: 0.8, max: 4, win: 60, radarR: 35}; // míssil: custo, alcance máx. (células), alcance do antiaéreo, recarga do silo (s), velocidade, chance de abate
@@ -137,7 +137,7 @@ export class Game {
     this.tid = 1;
     this.truces = new Map();
     this.wars = new Set(); // pares em guerra (só vale com settings.warRule)
-    this.naps = new Set(); // chaves de this.truces que são tratados de não agressão (30 min) e não cessar-fogo (2 min)
+    this.naps = new Set(); // chaves de this.truces que são tratados de não agressão (30 min) e não tratados de paz (10 min)
     this.emb = new Map();
     this.aidCd = new Map();
     this.pacts = new Map();
@@ -301,10 +301,51 @@ export class Game {
     if (this.atWar(from, to)) return false;
     this.wars.add(this.allyKey(from, to));
     this.fightAt.set(this.allyKey(from, to), this.gt);
+    this.breakPact(from, to); // o presente de ouro acaba com a guerra
     this.emit(null, {t: 'wr', a: from, b: to, v: 1});
     this.emit(null, {t: 'lg', x: '⚔ ' + F.name + ' declarou guerra a ' + T.name});
     this.emit([to], {t: 'lg', d: 1, x: '⚔ ' + F.name + ' declarou guerra a você'});
     return true;
+  }
+  // ataque negado por falta de guerra ou por acordo: diz ao jogador o motivo (no máximo um aviso a cada 2 s: um arrasto pode envolver vários setores)
+  denyAttack(from, to) {
+    const F = this.nations[from],
+      T = this.nations[to];
+    if (!F.human || this.gt - (F.denyT ?? -99) < 2) return;
+    F.denyT = this.gt;
+    const w = Math.ceil(WAR_GRACE - this.gt);
+    this.emit([from], {
+      t: 'lg',
+      d: 1,
+      x: this.friendly(from, to)
+        ? '🕊 Não dá para atacar ' + T.name + ': há aliança, tratado de paz ou não agressão entre vocês'
+        : '⚔ Para atacar ' +
+          T.name +
+          ', declare guerra primeiro' +
+          (w > 0 ? ' (liberado em ' + Math.floor(w / 60) + ':' + String(w % 60).padStart(2, '0') + ')' : ' (botão direito no país)'),
+    });
+  }
+  // país eliminado (ou vaga reaproveitada por um país novo): acaba com guerras, tratados, presentes, embargos e propostas dele
+  dropDeals(id) {
+    const has = (k) => Math.floor(k / 1000) === id || k % 1000 === id;
+    for (const f of this.foes(id)) this.endWar(id, f);
+    for (const k of [...this.truces.keys()])
+      if (has(k)) {
+        this.truces.delete(k);
+        this.naps.delete(k);
+        this.emit(null, {t: 'tc', a: Math.floor(k / 1000), b: k % 1000, v: 0});
+      }
+    for (const k of [...this.pacts.keys()]) if (has(k)) this.breakPact(Math.floor(k / 1000), k % 1000);
+    for (const k of [...this.emb.keys()])
+      if (has(k)) {
+        this.emb.delete(k);
+        this.emit(null, {t: 'eb', from: Math.floor(k / 1000), to: k % 1000, v: 0});
+      }
+    for (const m of [this.pend, this.propCd])
+      for (const k of [...m.keys()]) {
+        const p = /(\d+)>(\d+)$/.exec(k);
+        if (p && (+p[1] === id || +p[2] === id)) m.delete(k);
+      }
   }
   endWar(a, b) {
     this.fightAt.delete(this.allyKey(a, b));
@@ -624,7 +665,7 @@ export class Game {
       old.alive = false;
       this.gone.add(old.id);
       for (const a of [...old.allies]) this.breakAlly(old.id, a, true);
-      for (const f of this.foes(old.id)) this.endWar(old.id, f);
+      this.dropDeals(old.id);
       this.emit(null, {t: 'lg', x: `${old.name} foi eliminada`});
       this.extPay(old);
       if (old.human) {
@@ -973,8 +1014,7 @@ export class Game {
     } else {
       rk = this.route(a, b, 1);
       if (rk && this.peace(a.nat, b.nat)) {
-        if (this.nations[a.nat].human)
-          this.emit([a.nat], {t: 'lg', x: '🕊 não dá para atacar ' + rn(b) + ': há aliança, cessar-fogo ou não agressão com ' + this.nations[b.nat].name});
+        this.denyAttack(a.nat, b.nat);
         return false;
       }
       if (!rk) return false;
@@ -1333,7 +1373,9 @@ export class Game {
     const R = this.regions,
       to = Number.isInteger(toId) ? R[toId] : null,
       n = this.nations[nat];
-    if (!to || !n || !n.alive || to.nat === nat || this.peace(to.nat, nat) || n.gold < this.wcost(n, MISS.cost)) return false;
+    if (!to || !n || !n.alive || to.nat === nat) return false;
+    if (this.peace(to.nat, nat)) return (this.denyAttack(nat, to.nat), false);
+    if (n.gold < this.wcost(n, MISS.cost)) return false;
     if (this.ecoOn() && n.oil < MISS.oil) {
       this.emit([nat], {t: 'lg', x: '🚀 Míssil exige ' + MISS.oil + ' de petróleo'});
       return false;
@@ -1373,7 +1415,9 @@ export class Game {
       to = Number.isInteger(toId) ? R[toId] : null,
       n = this.nations[nat];
     k = k === 's' ? 's' : 'b';
-    if (!to || !n || !n.alive || to.nat === nat || (k === 'b' && this.peace(to.nat, nat)) || n.gold < this.wcost(n, AIR.cost[k])) return false;
+    if (!to || !n || !n.alive || to.nat === nat) return false;
+    if (k === 'b' && this.peace(to.nat, nat)) return (this.denyAttack(nat, to.nat), false);
+    if (n.gold < this.wcost(n, AIR.cost[k])) return false;
     if (k === 'b') {
       n.bq = (n.bq || []).filter((t) => t > this.gt - 60);
       if (n.bq.length >= AIR.max) {
@@ -1420,6 +1464,14 @@ export class Game {
       return;
     }
     if (r.nat !== ms.def) return;
+    if (this.peace(ms.nat, ms.def)) {
+      // a paz foi assinada durante o voo
+      this.emit([ms.nat, ms.def], {
+        t: 'lg',
+        x: '🕊 ' + (ms.k === 'b' ? 'Bombardeiro' : 'Míssil') + ' de ' + this.nations[ms.nat].name + ' abortado: não há mais guerra com ' + this.nations[ms.def].name,
+      });
+      return;
+    }
     if (ms.k === 'b') {
       if (!ms.hit) {
         this.emit([ms.nat, ms.def], {t: 'lg', x: '🛡 Antiaéreo de ' + this.nations[ms.def].name + ' abateu um bombardeiro de ' + this.nations[ms.nat].name});
@@ -1582,7 +1634,7 @@ export class Game {
     if (full) this.emit([from, to], {t: 'lg', d: 1, x: '🤝 A aliança não foi feita: limite de ' + ALLY_MAX + ' aliados por país'});
     else this.ally(from, to);
   }
-  /* ----- diplomacia: cessar-fogo, ajuda militar, embargo ----- */
+  /* ----- diplomacia: guerra, tratados, ajuda militar, embargo ----- */
   dip(k, from, to) {
     const N = this.nations,
       F = N[from],
@@ -1591,12 +1643,12 @@ export class Game {
     if (k === 'emb') return this.embargo(from, to);
     if (k === 'war') return void this.declareWar(from, to);
     if (k === 'pact') {
-      // presente: só entre aliados ou com cessar-fogo ativo; vale na hora, o outro lado não precisa aceitar
+      // presente: só entre aliados ou com tratado ativo; vale na hora, o outro lado não precisa aceitar
       const say = (x) => {
         if (F.human) this.emit([from], {t: 'lg', d: 1, x});
       };
       if (!this.friendly(from, to)) {
-        say('🎁 Presente só com aliados ou com cessar-fogo ativo (você está em guerra com ' + T.name + ')');
+        say('🎁 Presente só com aliados ou com tratado ativo (' + T.name + ')');
         return;
       }
       if (this.hasPact(from, to) || this.embargoed(from, to)) {
@@ -2175,7 +2227,7 @@ export class Game {
       nn.rp = 0;
       nn.tech = {m: 0, r: 0, a: 0};
       nn.allies.clear();
-      for (const k of this.wars) if (Math.floor(k / 1000) === nn.id || k % 1000 === nn.id) this.wars.delete(k);
+      this.dropDeals(nn.id);
       nn.lastProp = -99;
       nn.aiT = 2 + Math.random() * 4;
       nn.human = 0;
@@ -2991,6 +3043,8 @@ export class Game {
       allyAt: [...this.allyAt],
       truces: [...this.truces],
       wars: [...this.wars],
+      fightAt: [...this.fightAt],
+      propCd: [...this.propCd],
       naps: [...this.naps],
       emb: [...this.emb],
       aidCd: [...this.aidCd],
@@ -3081,6 +3135,8 @@ export class Game {
     this.allyAt = new Map(d.allyAt || []);
     this.truces = new Map(d.truces);
     this.wars = new Set(d.wars || []);
+    this.fightAt = new Map(d.fightAt || [...this.wars].map((k) => [k, d.gt || 0])); // salvos antigos: conta a partir de agora
+    this.propCd = new Map(d.propCd || []);
     this.naps = new Set(d.naps || []);
     this.emb = new Map(d.emb);
     this.aidCd = new Map(d.aidCd);
