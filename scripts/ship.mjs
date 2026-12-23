@@ -34,6 +34,24 @@ const localDate = () => {
 }; // data local (toISOString dava o dia seguinte à noite)
 const out = (c) => execSync(c, {cwd: root, encoding: 'utf8'}).trim();
 const step = (t) => console.log('\n\x1b[36m▶ ' + t + '\x1b[0m');
+// Cópia atrasada em relação ao GitHub: para ANTES do deploy (senão o site iria ao ar sem o que outra sessão já publicou e o push falharia depois)
+function checkRemote() {
+  try {
+    execSync('git fetch -q --tags origin', {cwd: root, stdio: 'pipe', timeout: 60000});
+  } catch (e) {
+    console.error('\nNão consegui consultar o GitHub; nada foi publicado.\n' + String(e.stderr || e.message).trim());
+    process.exit(1);
+  }
+  if (!out('git branch -r --list origin/' + branch)) return; // branch nova, ainda não enviada
+  const news = out('git log --format="%h %s" HEAD..origin/' + branch);
+  if (!news) return;
+  console.error(
+    `\nSua cópia está atrasada: o GitHub tem ${news.split('\n').length} commit(s) que não estão aqui. Nada foi publicado.\n${news}\n\nCommite, junte com:  git pull --no-rebase origin ${branch}\ne rode o ship de novo.`,
+  );
+  process.exit(1);
+}
+step('Conferindo se a cópia está em dia com o GitHub');
+checkRemote();
 step('Conferindo a sintaxe');
 const checkFiles = [
   ...['client', 'host', 'audio', 'news', 'world', 'semmar', 'data'].map((n) => 'public/' + n + '.js'),
@@ -78,6 +96,7 @@ if (live && release && verTxt) {
   }
 }
 if (live) {
+  checkRemote(); // de novo: alguém pode ter publicado durante as conferências
   step('Deploy na Cloudflare');
   sh('npm run deploy', {env: {...process.env, WAR_SITE_VERSION: verTxt}});
 } else console.log('\nBranch ' + branch + ': sem deploy (só main vai ao ar).');

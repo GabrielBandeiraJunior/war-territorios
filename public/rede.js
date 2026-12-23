@@ -98,16 +98,10 @@ function toggleEcoModal() {
     'position:fixed;left:50%;top:80px;transform:translateX(-50%);width:min(620px,94vw);max-height:70vh;z-index:30;display:flex;flex-direction:column;padding:12px 14px';
   m.innerHTML = '<button class="alt" style="position:absolute;right:8px;top:8px" aria-label="Fechar">✕</button><div class="ecob" style="overflow:auto"></div>';
   const close = () => {
-    m.remove();
-    document.removeEventListener('keydown', esc);
-    const b = $('#ecobtn');
-    if (b) b.focus();
+    m.remove(); // Esc e volta do foco: modal.js
   };
-  const esc = (e) => e.key === 'Escape' && close();
   m.querySelector('button').onclick = close;
-  document.addEventListener('keydown', esc);
   document.body.appendChild(m);
-  m.querySelector('button').focus();
   refreshEcoModal();
 }
 const ecoOn = () => !!(cfg && cfg.eco);

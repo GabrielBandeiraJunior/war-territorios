@@ -1,6 +1,7 @@
 import {climate, tempAt, foodK, depOf, BUILD_RES} from './climate.js';
 import {$, cv} from './dom.js';
 import {initA11y} from './a11y.js';
+import {initModal} from './modal.js';
 import {makeWaterLayer} from './waterlayer.js';
 import {sectorEco, queueCards, hudEco, ecoModal, WX_ICON, recQuote, recTip, recLine, integTxt, integWait} from './ecoui.js';
 import {BUILD, VER} from './build.js';
@@ -5371,6 +5372,7 @@ addEventListener('resize', () => {
 let kbNav = false;
 window.__ver = VER; // vai junto no registro de erros
 initKeys();
+initModal(); // depois das teclas personalizadas (que podem usar o Esc) e antes dos atalhos do jogo
 initConforto({
   playing: () => phase === 'play' || phase === 'over',
   pan: (dx, dy) => {
