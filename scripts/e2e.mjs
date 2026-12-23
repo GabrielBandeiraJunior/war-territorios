@@ -687,6 +687,25 @@ async function desenho() {
         await sleep(200);
         t(G, 'dois dedos movem o mapa e a seleção continua', (await cam()) !== c1 && (await sel()).length === b.length, (await sel()).length);
       }
+      // redistribuir: origens e destinos também podem ser desenhados
+      await pg.evaluate(() => (window.__dbg.multi.clear(), document.querySelector('#mvx').click()));
+      await pg.keyboard.press('r');
+      await sleep(600);
+      if (!toque) {
+        const c2 = await cam();
+        await risca([
+          [cx, cy],
+          [cx + 60, cy + 40],
+        ]);
+        t(G, 'redistribuir: sem o lápis, arrastar o mouse move o mapa', (await cam()) !== c2);
+        await pg.keyboard.press('e');
+      }
+      await risca(volta);
+      const org = (await sel()).length;
+      t(G, 'redistribuir: origens desenhadas', org > 2 && (await pg.isVisible('#rdnext')), org);
+      await pg.evaluate(() => document.querySelector('#rdnext').click());
+      await sleep(300);
+      t(G, 'redistribuir: segue para o destino', await pg.isVisible('#rdgo'));
       t(G, 'sem erro de script', !errs.length, errs[0] || '');
     } finally {
       await ctx.close();

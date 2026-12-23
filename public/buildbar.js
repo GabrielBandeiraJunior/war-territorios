@@ -231,13 +231,15 @@ function sbRender() {
   $('#sbn').style.display = SBT.tool === 2 ? '' : 'none';
 }
 
-const MV = {on: false, sel: false, from: null, to: null}; // sel: marcando vários setores com o dedo
+const MV = {on: false, sel: false, from: null, to: null, rd: null, src: []}; // sel: marcando vários setores; rd: redistribuindo ('from' | 'to')
 
 function mvReset() {
   MV.on = false;
   MV.sel = false;
   MV.from = null;
   MV.to = null;
+  MV.rd = null;
+  MV.src = [];
 }
 
 function updMv() {
@@ -246,7 +248,7 @@ function updMv() {
   document.body.classList.toggle('tmv', !!t && TOUCH);
   document.body.classList.toggle('pcmv', !!t && !TOUCH);
   document.body.classList.toggle('tmvc', !!(t && MV.on && MV.to));
-  document.body.classList.toggle('mvsel', !!t && MV.sel && !MV.on);
+  document.body.classList.toggle('mvsel', !!t && TOUCH && MV.sel && !MV.on);
   $('#bdraw').classList.toggle('on', document.body.classList.contains('mvsel') || document.body.classList.contains('drawing'));
   const bar = $('#mvbar');
   if (!bar) return;
@@ -258,12 +260,19 @@ function updMv() {
   if (!TOUCH) go.style.display = own && !MV.on ? '' : 'none';
   const show = t && !MV.to && (MV.on || MV.sel || (own && TOUCH));
   bar.classList.toggle('on', !!show);
+  bar.classList.toggle('rd', !!MV.rd);
+  $('#rdnext').style.display = MV.rd === 'from' ? '' : 'none';
+  $('#rdgo').style.display = MV.rd === 'to' ? '' : 'none';
   if (show) {
     const n = selAll().length;
     if (TOUCH) go.style.display = MV.on || !n ? 'none' : '';
     $('#mvsel').style.display = TOUCH && !MV.on && !MV.sel ? '' : 'none';
     $('#mvx').style.display = MV.on || MV.sel ? '' : 'none';
     const de = n > 1 ? n + ' setores' : MV.on ? rn(MV.from) : '';
+    if (MV.rd) {
+      $('#mvtxt').textContent = (MV.rd === 'from' ? '1/2 · Marque DE ONDE tirar' : '2/2 · Marque PARA ONDE enviar') + ' (' + n + ')';
+      return;
+    }
     $('#mvtxt').textContent = MV.on
       ? (TOUCH ? 'Toque' : 'Clique') + ' no setor de destino (' + de + ' →) — arraste e dê zoom no mapa à vontade'
       : MV.sel

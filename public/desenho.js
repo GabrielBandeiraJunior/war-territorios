@@ -3,6 +3,7 @@
 // O resultado é a seleção múltipla comum: recrutar, construir, mover, integrar e reconstruir usam a mesma.
 import {$} from './dom.js';
 import {H, W} from './world.js';
+import {MV} from './buildbar.js';
 import {TOUCH, cam, humanNat, multi, phase, regions, selReg, setSel, spectOnly, toast, updMv} from './client.js';
 
 let on = false, // PC: próximo arrasto desenha
@@ -103,7 +104,8 @@ export function drawEnd(q) {
   updMv();
   const n = multi.size;
   if (!q.n) toast('Contorne o centro (número) dos seus setores', null, 'desenho');
-  else if (!TOUCH) toast('✔ ' + (n > 1 ? n + ' setores selecionados' : '1 setor selecionado') + ' — recrute, construa ou arraste até o destino (Esc limpa)', null, 'desenho');
+  else if (!TOUCH && !MV.rd)
+    toast('✔ ' + (n > 1 ? n + ' setores selecionados' : '1 setor selecionado') + ' — recrute, construa ou arraste até o destino (Esc limpa)', null, 'desenho');
 }
 // segundo dedo na tela ou gesto interrompido: desfaz o traço
 export function drawCancel(q) {
@@ -114,7 +116,8 @@ export function drawCancel(q) {
 export function initDesenho() {
   $('#bdraw').onclick = (e) => {
     e.currentTarget.blur();
-    if (TOUCH) $(document.body.classList.contains('mvsel') ? '#mvx' : '#mvsel').click();
+    if (TOUCH && MV.rd) toast('Desenhe com um dedo em volta dos setores; dois dedos movem o mapa', null, 'desenho');
+    else if (TOUCH) $(document.body.classList.contains('mvsel') ? '#mvx' : '#mvsel').click();
     else drawMode(!on);
   };
   addEventListener(

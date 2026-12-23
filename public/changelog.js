@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.57.0","d":"2026-12-23","t":"Redistribuir: escolha de onde tirar e para onde enviar as tropas, e tecla R"},
 {"v":"1.56.0","d":"2026-12-23","t":"Aba Versões nas configurações: o que foi resolvido em cada versão, com busca por número, data ou texto"},
 {"v":"1.55.0","d":"2026-12-23","t":"Volume dos efeitos sonoros (0 a 150%) e trilha do menu sem o silencio nas pontas"},
 {"v":"1.54.1","d":"2026-12-23","t":"Créditos mostram só a arte, os sons e os dados que o jogo usa"},

@@ -178,8 +178,8 @@ const send = (r, p, m) => {
   send(r, A, {t: 'skip'});
   if (r.phase !== 'play') r.beginMatch();
   const g = r.game,
-    n = g.nations[A.nat],
-    S = n.secs,
+    n = g.nations.filter((x) => x && !x.neutral).sort((x, y) => y.secs.length - x.secs.length)[0],
+    S = ((A.nat = n.id), n.secs),
     soma = () => S.reduce((s, x) => s + x.armies, 0);
   S.forEach((x, i) => (x.armies = i ? 2 : 100));
   S[S.length - 1].rebel = true;
@@ -193,9 +193,27 @@ const send = (r, p, m) => {
   t('redistribuir: setor em revolta fica como está', S[S.length - 1].armies === fora);
   t(
     'redistribuir: avisa o jogador',
-    A.inbox.some((m) => m.t === 'lg' && m.x.includes('redistribuídas')),
+    A.inbox.some((m) => m.t === 'lg' && m.x.includes('Redistribuídas')),
     A.inbox.slice(-3),
   );
+  // origens e destinos escolhidos
+  S[S.length - 1].rebel = false;
+  const [a, b, c] = S,
+    ordem = (fm, to) => {
+      send(r, A, {t: 'redist', fm: fm.map((x) => x.id), more: 1});
+      send(r, A, {t: 'redist', to: to.map((x) => x.id), more: 1});
+      send(r, A, {t: 'redist', sel: 1});
+    },
+    zera = () => ([a.armies, b.armies, c.armies] = [21, 11, 5]);
+  zera();
+  ordem([a, b], [c]);
+  t('redistribuir: tira das origens deixando 1 e soma no destino', a.armies === 1 && b.armies === 1 && c.armies === 35, [a.armies, b.armies, c.armies]);
+  zera();
+  ordem([a, b], [a, b]);
+  t('redistribuir: mesmos setores ficam iguais', a.armies === 16 && b.armies === 16 && c.armies === 5, [a.armies, b.armies, c.armies]);
+  zera();
+  ordem([a, b], [b, c]);
+  t('redistribuir: origem que também é destino entra na divisão', a.armies === 1 && b.armies === 16 && c.armies === 20, [a.armies, b.armies, c.armies]);
 }
 
 /* ---------- registro de erros ---------- */
