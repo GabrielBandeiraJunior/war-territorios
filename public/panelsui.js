@@ -1,6 +1,7 @@
 // Módulo extraído de client.js (pesquisa, jogadores e diplomacia). Usa o estado do client.js por importação circular (ligações vivas).
 import {$} from './dom.js';
-import {initHost} from './host.js';
+import {initHost, SINFO} from './host.js';
+import {initGpu} from './gpu.js';
 import {VER} from './build.js';
 import {sfx} from './audio.js';
 import {showNews as showNewsImpl} from './news.js';
@@ -480,6 +481,7 @@ export function initPanelsui() {
   };
 
   initHost({$, toast, copyText, getCfg: () => cfg, getPhase: () => phase, VER});
+  initGpu({$, toast, SINFO});
 
   $('#bdip').onclick = toggleDip;
 

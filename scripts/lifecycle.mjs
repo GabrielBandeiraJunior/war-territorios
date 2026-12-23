@@ -13,6 +13,7 @@ const local = path.join(root, 'local');
 const {build} = createRequire(pathToFileURL(path.join(local, 'package.json')))('esbuild');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'war-life-'));
 const bundle = path.join(tmp, 'srv.cjs');
+process.env.WAR_APP_DIR = path.join(tmp, 'app');
 const PORT = 20000 + Math.floor(Math.random() * 20000);
 const base = (p) => `http://127.0.0.1:${PORT}${p}`;
 const pids = new Set();
@@ -168,6 +169,18 @@ try {
     logLines[0],
   );
   t('servidor.log existe na pasta do servidor', fs.existsSync(path.join(tmp, 'servidor.log')));
+
+  // 6b) janela do jogo: GPU ligada por padrão, opção salva, preferências do perfil antigo e só o anfitrião muda
+  const gpu = async () => (await get('/api/gpu')).on;
+  t('GPU vem ligada por padrão', (await gpu()) === true);
+  await post('/api/gpu?on=0');
+  t('GPU desligada fica salva', (await gpu()) === false && (await (await fetch(base('/app'))).text()).includes('"gpu":"0"'));
+  await post('/api/gpu?on=1');
+  t('GPU religada', (await gpu()) === true);
+  await fetch(base('/api/prefs'), {method: 'POST', headers: {'x-war': '1'}, body: JSON.stringify({war_name: '</script>Zé', outra: 'x'})});
+  const pg = await (await fetch(base('/app?r=abc123'))).text();
+  t('janela recebe as preferências (só as do WAR, sem quebrar o HTML)', pg.includes('\\u003c/script>Zé') && !pg.includes('outra') && pg.includes('/?r=abc123'), pg);
+  t('sem o cabeçalho do painel a opção não muda', (await fetch(base('/api/gpu?on=0'), {method: 'POST'})).status === 403 && (await gpu()) === true);
 
   // 7) outros endereços só respondem ao anfitrião (host de outra origem não passa)
   const status = await new Promise((res) => {

@@ -4,12 +4,12 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import {exec} from 'node:child_process';
 import {WebSocketServer} from 'ws';
 import worker, {Room, Lobby} from '../src/index.js';
 import {PORT, VERSION, STANDBY, NO_OPEN, RETRY, TAKEOVER, ROOM_ID, CSRF_HEADER, HOME, sea, localUrl, hostOnly, isLoop} from './config.mjs';
 import {installLogger, logFile, logTail} from './log.mjs';
 import {S} from './state.mjs';
+import {openApp, reopenApp, appPage, gpuOn, setGpu, savePrefs} from './appwin.mjs';
 import {addrs, lanStart, peerRooms} from './lan.mjs';
 import {serveStatic, serveLive} from './static.mjs';
 import {checkUpdate, applyUpdate} from './update.mjs';
@@ -205,6 +205,22 @@ const handler = async (req, res) => {
       }
       return send(res, ok ? 200 : 403, {ok: !!ok});
     }
+    // janela do jogo (só no PC do anfitrião): página de entrada, opção da GPU e preferências do perfil antigo
+    if (p === '/app' && isLoop(req)) {
+      res.writeHead(200, {'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store'});
+      return void res.end(appPage(u.searchParams.get('r') || ''));
+    }
+    if (p === '/api/gpu' && isLoop(req) && !post) return send(res, 200, {on: gpuOn(), can: process.platform === 'win32'});
+    if (post && (p === '/api/gpu' || p === '/api/gpu/reopen' || p === '/api/prefs')) {
+      if (!hostOnly(req)) return send(res, 403, {});
+      if (p === '/api/gpu') setGpu(u.searchParams.get('on') !== '0');
+      else if (p === '/api/prefs') {
+        let b = '';
+        for await (const c of req.setEncoding('utf8')) if ((b += c).length > 4e6) return send(res, 413, {});
+        savePrefs(JSON.parse(b));
+      } else if (!process.env.WAR_NO_OPEN) setTimeout(() => reopenApp(u.searchParams.get('r') || '').catch((e) => console.error('reabrir a janela:', e)), 300);
+      return send(res, 200, {ok: true, on: gpuOn()});
+    }
     if (post && p === '/api/quit') {
       if (!hostOnly(req)) return send(res, 403, {});
       const delay = clampDelay(u.searchParams.get('delay'));
@@ -313,14 +329,6 @@ S.onUpgrade = async (req, socket, head) => {
 if (!STANDBY) S.server.on('upgrade', S.onUpgrade);
 initLifecycle();
 
-// abre numa janela de aplicativo (sem barra de abas); se não der, no navegador padrão
-function openApp() {
-  const url = 'http://localhost:' + PORT;
-  exec(`start "" msedge --app="${url}" --window-size=1360,820`, (e) => {
-    if (e) exec(`start "" "${url}"`);
-  });
-}
-
 const alreadyInUse = () => console.error(`\n  A porta ${PORT} já está em uso. Feche o outro servidor ou rode com:  WAR-Servidor.exe --port=8800\n`);
 S.server.on('error', (e) => {
   const inUse = e.code === 'EADDRINUSE';
@@ -352,7 +360,7 @@ S.server.on('error', (e) => {
 S.server.listen(PORT, '0.0.0.0', () => {
   if (STANDBY) {
     console.log('\n  WAR — servidor desligado. Abra http://localhost:' + PORT + ' e clique em "Ligar servidor".\n');
-    if (!NO_OPEN) openApp();
+    if (!NO_OPEN) openApp({plain: true});
     return;
   }
   const a = addrs();
