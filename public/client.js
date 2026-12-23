@@ -4086,12 +4086,59 @@ addEventListener('keydown', (e) => {
   }
 });
 $('#mvint').onclick = integAll;
-holdPress(
-  $('#redist'),
-  () => send({t: 'redist'}),
-  1000,
-  () => toast('Segure o botão por 1 segundo para redistribuir as tropas'),
-);
+// redistribuir: toque curto escolhe origens e depois destinos; segurar 1 s executa
+const meus = () => selAll().filter((x) => x.nat === humanNat);
+function rdSend(fm, to) {
+  if (!fm) return send({t: 'redist'});
+  for (let i = 0; i < fm.length; i += 150) send({t: 'redist', fm: fm.slice(i, i + 150), more: 1});
+  for (let i = 0; i < to.length; i += 150) send({t: 'redist', to: to.slice(i, i + 150), more: 1});
+  send({t: 'redist', sel: 1});
+}
+function rdEnd() {
+  multi.clear();
+  mvReset();
+  updSector();
+  updMv();
+}
+function rdTap() {
+  if (MV.rd === 'from') return rdNext();
+  if (MV.rd === 'to') return toast('Segure por 1 segundo para redistribuir');
+  mvReset();
+  MV.rd = 'from';
+  MV.sel = true;
+  for (const x of meus()) multi.add(x.id);
+  updSector();
+  updMv();
+  toast('Marque de onde tirar e toque em Próximo. Para o país todo, segure o botão por 1 segundo.');
+}
+function rdNext() {
+  if (!meus().length) return toast('Marque pelo menos um setor de onde tirar as tropas');
+  MV.src = meus().map((x) => x.id);
+  MV.rd = 'to'; // a marcação continua: é só acrescentar ou tirar setores
+  updSector();
+  updMv();
+}
+function rdRun() {
+  if (MV.rd === 'to') {
+    const to = meus().map((x) => x.id);
+    if (!to.length) return toast('Marque pelo menos um setor de destino');
+    rdSend(MV.src, to);
+    return rdEnd();
+  }
+  if (MV.rd === 'from') return toast('Primeiro toque em Próximo e marque o destino');
+  const L = meus().map((x) => x.id);
+  if (L.length > 1) rdSend(L, L);
+  else rdSend();
+}
+const rdBtn = holdPress($('#redist'), rdRun, 1000, rdTap),
+  rdGo = holdPress($('#rdgo'), rdRun, 1000, () => toast('Segure por 1 segundo para redistribuir'));
+$('#rdnext').onclick = rdNext;
+addEventListener('keyup', (e) => {
+  if (keyOf(e.key.toLowerCase()) !== 'r') return;
+  rdBtn.solta({type: 'keyup'});
+  rdGo.solta({type: 'keyup'});
+});
+addEventListener('blur', () => (rdBtn.solta(), rdGo.solta()));
 $('#mvsel').onclick = () => {
   MV.sel = true;
   if (selReg && selReg.nat === humanNat) multi.add(selReg.id);
@@ -5122,7 +5169,7 @@ cv.addEventListener('pointerdown', (e) => {
     drag.marq = {x: e.clientX, y: e.clientY, base, sh: e.shiftKey, n: -1};
     return;
   }
-  if (e.button === 0 && phase === 'play' && humanNat && !spectOnly && e.pointerType === 'mouse' && !TOUCH && !MV.on) {
+  if (e.button === 0 && phase === 'play' && humanNat && !spectOnly && e.pointerType === 'mouse' && !TOUCH && !MV.on && !MV.rd) {
     const r0 = regionAt(e);
     if (r0 && r0.nat === humanNat && (e.pointerType === 'mouse' || selReg === r0)) {
       drag.order = r0;
@@ -5328,7 +5375,7 @@ cv.addEventListener('pointerup', (e) => {
     return;
   } // sandbox: ferramenta de mapa
   if (MV.sel && !MV.on) {
-    if (r.nat !== humanNat) return toast('Marque só setores seus; depois toque em ➜ Mover');
+    if (r.nat !== humanNat) return toast(MV.rd ? 'Marque só setores seus' : 'Marque só setores seus; depois toque em ➜ Mover');
     multiSet(r, !(multi.size ? multi.has(r.id) : selReg === r));
     if (!multi.size && selReg === r && !selAll().length) selReg = null;
     inspectReg = selReg;
@@ -5526,8 +5573,10 @@ addEventListener('keydown', (e) => {
     camT = performance.now();
   } else if (play && k === 'c' && humanNat && nations[humanNat].secs.length) {
     focusCore(humanNat);
-  } else if (play && humanNat && selReg && selReg.nat === humanNat && ['r', 'f', 'p'].includes(k)) {
-    build(selReg, {r: 'rail', f: 'fort', p: 'port'}[k]);
+  } else if (play && humanNat && !spectOnly && k === 'r') {
+    if (!e.repeat) (MV.rd === 'to' ? rdGo : rdBtn).segura(); // segurar R = segurar o botão
+  } else if (play && humanNat && selReg && selReg.nat === humanNat && ['f', 'p'].includes(k)) {
+    build(selReg, {f: 'fort', p: 'port'}[k]);
   } else return;
   if (k.startsWith('arrow') || k === '+' || k === '-') e.preventDefault();
 });

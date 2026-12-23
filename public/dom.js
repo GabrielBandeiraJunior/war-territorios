@@ -27,4 +27,5 @@ export function holdPress(btn, fn, ms = 1000, curto) {
     segura();
   });
   btn.addEventListener('contextmenu', (e) => e.preventDefault()); // toque longo no celular
+  return {segura, solta};
 }

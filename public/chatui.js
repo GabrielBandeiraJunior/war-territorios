@@ -233,7 +233,6 @@ export function initChatui() {
       CREDITS.groups.map(([g, items]) => `<div class="gl" style="margin-top:10px">${esc(g)}</div>` + items.map(([t, au, lic, u]) => row(t, au, lic, u)).join('')).join('') +
       '<div class="gs"><small>Obrigado aos artistas.</small></div>';
   }
-  showVersions = initVersoes(() => VER);
   gearTab('map');
 
   // os botões que abrem outra tela (ou mudam o mapa todo) fecham as configurações
