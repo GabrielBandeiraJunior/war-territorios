@@ -2,7 +2,7 @@
 import {scBan} from '../public/scenarios.js';
 import {CONTS, HIST_END, genWorld, W, H, SZ, linkOk, alliedRoute, seaAccess, seaLink, seaPath, reach, wdx, pfOf, TER} from '../public/world.js';
 import {EVT, EVS, evInfo} from '../public/events.js';
-import {ecoMethods, ECO_COST, BUILD_NAMES, climOf} from './econ.js';
+import {ecoMethods, ECO, ECO_COST, BUILD_NAMES, climOf} from './econ.js';
 import {navyMethods} from './navy.js';
 export const DIFF = {
   easy: {ally: false, dom: 0.5, iv: 2, max: 1, minDiff: 5, ratio: 0.6, mis: 0, prod: 0.85, build: 0.4, camp: 0.2},
@@ -713,6 +713,7 @@ export class Game {
     old.cells -= r.wc;
     r.rebel = false;
     r.rarm = 0;
+    if (r.q) r.q = []; // obras e treinos em andamento não passam para o novo dono
     r.nat = nid;
     const n = this.nations[nid];
     n.secs.push(r);
@@ -939,7 +940,8 @@ export class Game {
     let d = (r.pop * g * dt) / 60;
     if (g > 0) d *= Math.max(0, 1 - r.pop / cap);
     if (r.pop > cap) d -= (r.pop - cap) * dt * 0.0005;
-    if (r.pop < p0 * 0.999 && !r.sg) d += p0 * dt * 0.0002; // recuperação de perdas (refugiados, combates), como antes: ~1,2% da população inicial por minuto
+    if (r.draft) r.draft = r.draft < 1e-4 ? 0 : r.draft * Math.max(0, 1 - dt / ECO.rec.popBack); // recrutados voltam à população bem devagar
+    if (r.pop < (p0 - (r.draft || 0)) * 0.999 && !r.sg) d += p0 * dt * 0.0002; // recuperação de perdas (refugiados, combates), como antes: ~1,2% da população inicial por minuto
     if (r.pop > p0 * REF.max && g <= 0) d -= (r.pop - p0 * REF.max) * dt * 0.0003; // refugiados em excesso se dispersam
     if (d) this.setPop(r, r.pop + d);
   }
@@ -1229,6 +1231,7 @@ export class Game {
     r.uni = false;
     r.sg = null;
     r.occ = OCC.t;
+    r.res = r.civ = 0; // o povo ocupado não se alista de imediato (economia avançada)
     r.dam = Math.min(r.dam || 0, 0.3);
     this.refugees(r, REF.conq);
     this.nations[att].gold += loot + take;
@@ -1404,7 +1407,7 @@ export class Game {
     if (!n || !n.alive || (this.settings.botsOnly && this.champ && nat !== this.champ)) return 0;
     const rs = this.manyRegs(nat, ids).filter((r) => !r.rebel);
     if (!rs.length) return 0;
-    if (this.settings.eco) return rs.reduce((a, r) => a + (this.ecoRecruit(r, want) ? 1 : 0), 0);
+    if (this.settings.eco) return this.ecoRecruitList(rs, want);
     const u = this.recGold(n),
       avail = Math.floor(n.gold / u + 1e-9),
       wants = rs.map((r) => (RECRUIT.opts.includes(want) ? want : this.recruitN(r))),

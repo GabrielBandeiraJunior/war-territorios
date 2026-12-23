@@ -864,7 +864,7 @@ if (LONGA) {
   const a0 = r.armies,
     g0 = pn.gold;
   t('eco: recrutar entra na fila (tropas não aparecem na hora)', g.recruit(r, 10) && r.armies <= a0 + 1 && r.q.length === 1 && pn.gold < g0);
-  t('eco: reserva diminui e população não', r.res < res0 && r.pop === pop0);
+  t('eco: reserva e população diminuem ao recrutar', r.res < res0 && r.pop < pop0);
   for (let k = 0; k < 80; k++) g.step(0.1);
   t('eco: fila entrega as tropas', r.armies >= a0 + 10 && r.q.length === 0);
   const f1 = pn.food;
@@ -1131,6 +1131,85 @@ if (LONGA) {
           if (n !== P.n || Math.abs(gold - nat.gold - P.cost) > 1e-6) ruim.push([res, civ, w, gold, food, L.length, P.n, n]);
         }
       t('recrutar: o botão mostra a quantidade e o preço que o servidor entrega', !ruim.length, ruim.slice(0, 4));
+    }
+    {
+      // recrutamento mais realista: ouro dividido, reservistas primeiro, população, filas separadas, ataque, conquista e ocupação
+      const L = nat.secs.slice(0, 3),
+        zera = (res, civ) => {
+          for (const r of L) {
+            Object.assign(r, {pop: r.pop0, draft: 0, home: nat.id, occ: 0, integ: true, rebel: 0, rev: 0, sg: null, rail: false, q: [], res, civ});
+          }
+          nat.food = 1e6;
+        };
+      zera(100, 100);
+      nat.gold = 150 * u;
+      ge.recruitMany(
+        nat.id,
+        L.map((r) => r.id),
+        100,
+      );
+      t(
+        'recrutar: pouco ouro é dividido por igual entre os setores',
+        L.every((r) => r.q.length === 1 && r.q[0].n === 50),
+        L.map((r) => r.q.map((x) => x.n)),
+      );
+      zera(100, 150);
+      nat.gold = 300 * u;
+      ge.ecoRecruit(s1, 2000);
+      const n2000 = s1.q.reduce((a, x) => a + x.n, 0);
+      t('recrutar: pedir mais nunca entrega menos (reservistas primeiro)', s1.q[0].n === 100 && n2000 > 100, n2000);
+      zera(100, 0);
+      nat.gold = 1e6;
+      const p0 = s1.pop;
+      ge.ecoRecruit(s1, 100);
+      t('recrutar: os recrutas saem da população do setor', Math.abs(p0 - s1.pop - 100 * ECO.rec.pop) < 1e-9 && s1.draft > 0, [p0, s1.pop]);
+      ge.ecoCancel(nat.id, s1, 0);
+      t('recrutar: cancelar devolve as pessoas à população', Math.abs(p0 - s1.pop) < 1e-9 && s1.draft < 1e-9);
+      zera(100, 0);
+      s1.q = [{k: 'b', b: 'silo', d: 999, g: 0, rs: {}}];
+      ge.ecoRecruit(s1, 100);
+      const a0 = s1.armies,
+        anda = (seg, atk) => {
+          for (let i = 0; i < seg; i++) {
+            ge.gt += 1;
+            ge.ecoQueue(s1, nat, 1, atk);
+          }
+        };
+      anda(7, false);
+      t('recrutar: o treino não espera a obra do setor', s1.armies === a0 + 100 && s1.q.length === 1 && s1.q[0].b === 'silo', s1.armies - a0);
+      s1.q = [];
+      s1.res = 100;
+      ge.ecoRecruit(s1, 100);
+      const a1 = s1.armies;
+      anda(7, true);
+      const cedo = s1.armies === a1;
+      anda(6, true);
+      t('recrutar: sob ataque o treino leva o dobro do tempo', cedo && s1.armies === a1 + 100, [cedo, s1.armies - a1]);
+      s1.occ = 240;
+      s1.home = -1;
+      s1.integ = false;
+      const c0 = ge.ecoResMax(s1);
+      s1.occ = 120;
+      const c1 = ge.ecoResMax(s1);
+      s1.occ = 0;
+      const c2 = ge.ecoResMax(s1);
+      s1.rev = 0.5;
+      t('recrutar: setor ocupado libera voluntários aos poucos, com a estabilidade', c0 === 0 && c1 > 0 && c2 > c1 && ge.ecoResMax(s1) < c2, [c0, c1, c2]);
+      zera(100, 100);
+      nat.gold = 1e6;
+      ge.ecoRecruit(s2, 100);
+      const inimigo = ge.nations.find((n) => n && n.alive && !n.neutral && n.id !== nat.id);
+      ge.conquer({nat: inimigo.id, n: 10, from: inimigo.secs[0].id, to: s2.id}, s2);
+      const tropas = s2.armies;
+      for (let i = 0; i < 20; i++) {
+        ge.gt += 1;
+        ge.ecoStep(1);
+      }
+      t(
+        'recrutar: quem conquista não leva a fila nem os recrutas do inimigo',
+        s2.nat === inimigo.id && !s2.q.some((x) => x.k !== 'b') && s2.armies <= tropas + 5 && s2.res < ge.ecoResMax(s2) + 1,
+        [s2.q.length, tropas, s2.armies],
+      );
     }
     t('recrutar: a cotação do cliente bate com o cobrado', Math.abs(qNat - cNat) < 1e-6 && Math.abs(qOcc - cOcc) < 1e-6);
   }
