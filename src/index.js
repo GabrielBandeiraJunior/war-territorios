@@ -52,6 +52,10 @@ const SB_ACT = new Set([
   'dip',
   'dpa',
   'trn',
+  'pz',
+  'pzq',
+  'pza',
+  'pzn',
 ]); // ordens que o anfitrião do sandbox dá em nome do país controlado
 export class Lobby extends DurableObject {
   rooms = new Map();
@@ -807,6 +811,16 @@ export class Room extends DurableObject {
         break;
       case 'dpa':
         if (this.phase === 'play' && n && ['truce', 'nap', 'aid', 'pact'].includes(m.k)) g.dipAccept(m.k, m.from | 0, p.nat);
+        break;
+      case 'pz':
+        if (this.phase === 'play' && n && !g.over) g.proposePeace(p.nat, m.to | 0, m);
+        break;
+      case 'pzq':
+        if (this.phase === 'play' && n && !g.over) g.peaceQuote(p.nat, m.to | 0, m);
+        break;
+      case 'pza':
+      case 'pzn':
+        if (this.phase === 'play' && n && !g.over) g.answerPeace(m.id | 0, p.nat, m.t === 'pza');
         break;
       case 'trn':
         if (this.phase === 'play' && n) g.answerTrade(m.id | 0, p.nat, false);

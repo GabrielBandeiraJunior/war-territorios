@@ -68,11 +68,13 @@ import {
   dropProp,
   hideMenu,
   openTrade,
+  peaceQuote,
   propBox,
   props,
   renderProps,
   setFocusCont,
   showNatMenu,
+  showPeace,
   tdlg,
   tickProps,
   tpbar,
@@ -3721,6 +3723,17 @@ function handle(m) {
       ]);
       break;
     }
+    case 'pz': {
+      const f = nations[m.from];
+      addProp('pz' + m.from, m.from, `${f.name} ${m.counter ? 'fez uma contraproposta de paz' : 'exige paz com condições'}`, 90, [
+        ['Ver', () => showPeace(m), true],
+        ['Recusar', () => send({t: 'pzn', id: m.id})],
+      ]);
+      break;
+    }
+    case 'pzq':
+      peaceQuote(m);
+      break;
     case 'lg':
       {
         const mg = /Saque em .*?\+(\d+) de ouro/.exec(m.x || '');
@@ -3760,6 +3773,8 @@ function handle(m) {
     }
     case 'tc': {
       if (m.v) {
+        dropProp('pz' + m.a);
+        dropProp('pz' + m.b);
         dropProp('truce' + m.a);
         dropProp('truce' + m.b);
         dropProp('nap' + m.a);
@@ -5302,7 +5317,7 @@ cv.addEventListener('pointerup', (e) => {
     return;
   }
   if (!r) return;
-  if (tradePick) {
+  if (tradePick && !tradePick.view) {
     const s = r.nat === humanNat ? tradePick.give : r.nat === tradePick.other ? tradePick.get : null;
     if (!s) toast('Escolha setores seus ou de ' + (nations[tradePick.other] || {}).name);
     else {

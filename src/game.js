@@ -4,6 +4,7 @@ import {CONTS, HIST_END, genWorld, W, H, SZ, linkOk, alliedRoute, seaAccess, sea
 import {EVT, EVS, evInfo} from '../public/events.js';
 import {ecoMethods, ECO_COST, BUILD_NAMES, climOf} from './econ.js';
 import {navyMethods} from './navy.js';
+import {peaceMethods} from './peace.js';
 export const DIFF = {
   easy: {ally: false, dom: 0.5, iv: 2, max: 1, minDiff: 5, ratio: 0.6, mis: 0, prod: 0.85, build: 0.4, camp: 0.2},
   med: {ally: false, dom: 1, iv: 1, max: 3, minDiff: 2, ratio: 0.75, mis: 1, prod: 1, build: 1, camp: 0.4},
@@ -98,6 +99,7 @@ const ROUND = 0.6,
   EMB_COST = 80,
   AID_CD = 90,
   CAP_GOLD = 1.2; // alianças duram 10 min de jogo e não podem ser rompidas
+export {TRADE_RES, TRADE_RES_VAL};
 const rn = (r) => r.name || 'setor ' + r.idx;
 const sizeF = (r) => Math.max(0.6, Math.min(1.8, Math.sqrt(r.cells.length / SZ)));
 
@@ -140,6 +142,10 @@ export class Game {
     this.allyExp = new Map();
     this.allyAt = new Map(); // início de cada aliança (a duração varia: alianças históricas duram mais)
     this.trades = new Map();
+    this.peaces = new Map(); // exigências de paz aguardando resposta
+    this.tribs = []; // tributos em andamento
+    this.peaces = new Map(); // exigências de paz aguardando resposta
+    this.tribs = []; // tributos em andamento
     this.tid = 1;
     this.truces = new Map();
     this.newbies = new Map(); // nação -> gt em que acaba a proteção de quem entrou depois do início
@@ -379,6 +385,8 @@ export class Game {
         this.emb.delete(k);
         this.emit(null, {t: 'eb', from: Math.floor(k / 1000), to: k % 1000, v: 0});
       }
+    this.tribs = this.tribs.filter((t) => t.from !== id && t.to !== id);
+    for (const [k, p] of this.peaces) if (p.from === id || p.to === id) this.peaces.delete(k);
     for (const m of [this.pend, this.propCd])
       for (const k of [...m.keys()]) {
         const p = /(\d+)>(\d+)$/.exec(k);
@@ -430,6 +438,7 @@ export class Game {
     if (!this.settings.warRule || this.gt < WAR_GRACE || Math.random() > 0.08) return;
     const R = this.regions,
       foes = this.foes(n.id);
+    for (const f of foes) if (this.aiPeace(n, f)) return;
     for (const f of foes)
       if (this.gt - (this.fightAt.get(this.allyKey(n.id, f)) ?? 0) > WAR_STALL && !this.propWait('truce', n.id, f)) {
         this.dip('truce', n.id, f);
@@ -481,6 +490,8 @@ export class Game {
     this.allyExp.clear();
     this.allyAt.clear();
     this.trades.clear();
+    this.peaces.clear();
+    this.tribs = [];
     this.truces.clear();
     this.newbies.clear();
     this.wars.clear();
@@ -1830,10 +1841,11 @@ export class Game {
       if (this.pactCount(from) < PACT.max && this.pactCount(to) < PACT.max) this.pact(from, to);
     } else if (k === 'aid' && this.allied(from, to)) this.aidSend(to, from);
   }
-  truce(a, b, nap) {
+  truce(a, b, nap, secs) {
     if (this.friendly(a, b)) return;
+    for (const [k, p] of this.peaces) if ((p.from === a && p.to === b) || (p.from === b && p.to === a)) this.peaces.delete(k);
     this.endWar(a, b);
-    const e = +(this.gt + (nap ? NAP_TIME : TRUCE_TIME)).toFixed(1);
+    const e = +(this.gt + (nap ? NAP_TIME : secs || TRUCE_TIME)).toFixed(1);
     this.truces.set(this.allyKey(a, b), e);
     if (nap) this.naps.add(this.allyKey(a, b));
     else this.naps.delete(this.allyKey(a, b));
@@ -1842,7 +1854,11 @@ export class Game {
     this.emit([a, b], {
       t: 'lg',
       d: 1,
-      x: (nap ? '✔ Tratado de não agressão (30 min): ' : '✔ Tratado de paz (10 min sem guerra): ') + this.nations[a].name + ' + ' + this.nations[b].name,
+      x:
+        (nap ? '✔ Tratado de não agressão (30 min): ' : '✔ Tratado de paz (' + (secs || TRUCE_TIME) / 60 + ' min sem guerra): ') +
+        this.nations[a].name +
+        ' + ' +
+        this.nations[b].name,
     });
   }
   aidSend(helper, needy) {
@@ -1941,10 +1957,10 @@ export class Game {
   regValue(r) {
     return Math.round(150 * sizeF(r) + r.armies * 2 + (r.fort ? COST.fort : 0) + (r.port ? COST.port : 0) + (r.rail ? COST.rail : 0));
   }
-  cleanSide(s) {
+  cleanSide(s, max = MAX_TRADE_REGS) {
     const r = [],
       seen = new Set();
-    for (const x of Array.isArray(s && s.r) ? s.r.slice(0, MAX_TRADE_REGS) : []) {
+    for (const x of Array.isArray(s && s.r) ? s.r.slice(0, max) : []) {
       const id = x | 0;
       if (!seen.has(id) && this.regions[id]) {
         seen.add(id);
@@ -2104,7 +2120,7 @@ export class Game {
     to.forEach((r, i) => (r.armies += per + (i < tot - per * to.length ? 1 : 0)));
     return tot;
   }
-  executeTrade(o, dst) {
+  executeTrade(o, dst, quiet) {
     const F = this.nations[o.from],
       T = this.nations[o.to];
     const tg = this.tradeTroops(o.give, o.from, o.to, dst),
@@ -2160,7 +2176,7 @@ export class Game {
       ]
         .filter(Boolean)
         .join(' + ') || 'nada';
-    this.emit([o.from, o.to], {t: 'lg', d: 1, x: '✔ Troca concluída: ' + F.name + ' deu ' + desc(o.give) + ' e recebeu ' + desc(o.get) + ' de ' + T.name});
+    if (!quiet) this.emit([o.from, o.to], {t: 'lg', d: 1, x: '✔ Troca concluída: ' + F.name + ' deu ' + desc(o.give) + ' e recebeu ' + desc(o.get) + ' de ' + T.name});
     this.shares();
   }
   /* ----- revoltas (branch futuro) ----- */
@@ -2931,6 +2947,7 @@ export class Game {
         if (F && F.human && T) this.emit([o.from], {t: 'lg', d: 1, x: '⏳ ' + T.name + ' não respondeu: a proposta de troca expirou'});
       }
     this.pendExpire();
+    this.peaceExpire();
     for (const [k, e] of this.truces)
       if (e <= this.gt) {
         this.truces.delete(k);
@@ -2954,7 +2971,9 @@ export class Game {
     }
     this.econAcc += dt;
     if (this.econAcc >= 0.5) {
+      const antes = this.tribSnap();
       this.stepEcon(this.econAcc);
+      this.tribPay(antes);
       this.researchTick(this.econAcc);
       this.econAcc = 0;
     }
@@ -3128,6 +3147,7 @@ export class Game {
       ]),
       gone: [...this.gone],
       pacts: [...this.pacts],
+      tribs: this.tribs,
       popBase: 0,
       nat: this.nations.map((n) =>
         n
@@ -3263,6 +3283,8 @@ export class Game {
     }
     this.pend.clear();
     this.trades.clear();
+    this.peaces.clear();
+    this.tribs = d.tribs || [];
     this.mk = [];
     this.ar = [];
     this.last.fill(-9);
@@ -3280,4 +3302,4 @@ export class Game {
     return o;
   }
 }
-Object.assign(Game.prototype, ecoMethods, navyMethods);
+Object.assign(Game.prototype, ecoMethods, navyMethods, peaceMethods);

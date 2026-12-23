@@ -327,4 +327,60 @@ for (const sc of ['nap', 'ww1', 'ww2']) {
   );
   t(sc + ': sem paraquedas banido', !g.ban.has('para') || !g.marches.some((m) => m.k === 'p'));
 }
+// paz com exigências
+{
+  const mkp = () => {
+    const g = mk(),
+      [a, b] = pair(g),
+      A = g.nations[a.nat],
+      B = g.nations[b.nat];
+    A.gold = 100;
+    B.gold = 500;
+    g.wars.add(g.allyKey(A.id, B.id));
+    return {g, A, B};
+  };
+  {
+    const {g, A, B} = mkp();
+    B.human = 9;
+    const ids = B.secs.slice(0, 1).map((r) => r.id);
+    g.proposePeace(A.id, B.id, {get: {g: 9999, r: ids, pct: 20}, dur: 20, tmin: 5});
+    const o = [...g.peaces.values()][0];
+    t('exigências: ouro limitado ao estoque', o && o.get.g === 500, o && o.get.g);
+    g.answerPeace(o.id, B.id, true);
+    t('exigências aceitas: setor muda de dono', g.regions[ids[0]].nat === A.id);
+    t('exigências aceitas: ouro pago', A.gold === 600 && B.gold === 0, A.gold + '/' + B.gold);
+    t('exigências aceitas: fim da guerra por 20 min', !g.atWar(A.id, B.id) && g.truces.get(g.allyKey(A.id, B.id)) === g.gt + 1200);
+    const antes = g.tribSnap();
+    B.gold += 100;
+    g.tribPay(antes);
+    t('tributo: 20% do que entra', Math.abs(B.gold - 80) < 1e-6 && Math.abs(A.gold - 620) < 1e-6, A.gold + '/' + B.gold);
+    g.gt += 301;
+    g.tribPay(g.tribSnap());
+    t('tributo acaba no prazo', g.tribs.length === 0);
+  }
+  {
+    const {g, A, B} = mkp();
+    B.human = 9;
+    g.proposePeace(A.id, B.id, {get: {r: B.secs.slice(0, g.peaceMax(B.id) + 1).map((r) => r.id)}});
+    t('exigências: no máximo metade dos setores', g.peaces.size === 0);
+    g.proposePeace(A.id, B.id, {get: {g: 10}});
+    g.answerPeace([...g.peaces.keys()][0], B.id, false);
+    g.proposePeace(A.id, B.id, {get: {g: 10}});
+    t('exigências: espera depois da recusa', g.peaces.size === 0 && g.atWar(A.id, B.id));
+    g.gt += 61;
+    g.proposePeace(A.id, B.id, {get: {g: 10}});
+    const id = [...g.peaces.keys()][0];
+    A.human = 8;
+    g.proposePeace(B.id, A.id, {give: {g: 5}, cid: id});
+    t('contraproposta substitui a original', g.peaces.size === 1 && [...g.peaces.values()][0].from === B.id);
+    g.gt += 91;
+    g.peaceExpire();
+    t('exigências sem resposta expiram', g.peaces.size === 0);
+  }
+  {
+    const {g, A, B} = mkp();
+    const o = g.peaceClean(A.id, B.id, {give: {g: 100}});
+    t('bot: aceita mais quando só recebe', g.peaceChance(o) > g.peaceChance(g.peaceClean(A.id, B.id, {get: {g: 500}})));
+  }
+}
 console.log(bad ? `✘ ${bad}` : '✔ lógica ok');

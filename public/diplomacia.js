@@ -158,7 +158,8 @@ function showNatMenu(nid, x, y) {
     send({t: 'prop', to: nid});
     hideMenu();
   });
-  for (const k of ['aid', 'truce', 'nap', 'emb', 'pact'])
+  cmenu.querySelector('[data-o=truce]')?.addEventListener('click', () => peaceChoice(nid));
+  for (const k of ['aid', 'nap', 'emb', 'pact'])
     cmenu.querySelector('[data-o=' + k + ']')?.addEventListener('click', () => {
       send({t: 'dip', k, to: nid});
       hideMenu();
@@ -279,6 +280,155 @@ const TRK = [
   ['wood', '🪵 Madeira', 3],
   ['oil', '🛢 Petróleo', 12],
 ];
+/* ---------- paz: como está, ou com exigências ---------- */
+const PTR = TRK.map(([k, nm]) => [k, nm]);
+let peaceRef = null; // janela de exigências aberta: {other}
+function peaceChoice(nid) {
+  const b = cmenu.querySelector('[data-o=truce]');
+  if (!b) return;
+  b.outerHTML =
+    '<button data-p="asis" title="Cada um fica com os setores que ocupa agora; 10 min sem guerra">🕊 Paz como está</button><button data-p="dem" title="Escolher setores, ouro, recursos, tributo e duração">📜 Impor exigências</button>';
+  cmenu.querySelector('[data-p=asis]').addEventListener('click', () => {
+    send({t: 'dip', k: 'truce', to: nid});
+    hideMenu();
+  });
+  cmenu.querySelector('[data-p=dem]').addEventListener('click', () => {
+    hideMenu();
+    openPeace(nid);
+  });
+  const h = cmenu.offsetHeight;
+  cmenu.style.top = Math.min(parseFloat(cmenu.style.top) || 0, innerHeight - h - 8) + 'px';
+}
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+function peaceSide(pre, n, v) {
+  const sel = v.r || [];
+  return (
+    `<label>Ouro <small class="muted" data-has="${pre}g">${pre === 'v' ? '(tem ' + Math.floor(myGold) + ')' : ''}</small><input class="tx" id="p${pre}g" type="number" min="0" value="${v.g || 0}"></label>` +
+    (ecoOn()
+      ? `<div class="tres" style="display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;margin:4px 0">${PTR.map(
+          ([k, nm], j) =>
+            `<label style="font-size:var(--fs2)">${nm} <small class="muted" data-has="${pre}${k}">${pre === 'v' && ECOS ? '(tem ' + ECOS.f[TRK[j][2]] + ')' : ''}</small><input class="tx" data-p${pre}="${k}" type="number" min="0" value="${(v.x && v.x[k]) || 0}"></label>`,
+        ).join('')}</div>`
+      : '') +
+    `<label>Tributo (ouro${ecoOn() ? ' e recursos' : ''} que entrarem)<select class="tx" id="p${pre}t">${[0, 10, 20, 30].map((p) => `<option value="${p}" ${v.pct === p ? 'selected' : ''}>${p ? p + '%' : 'nenhum'}</option>`).join('')}</select></label>` +
+    `<input class="tx ts" type="search" placeholder="Buscar setor"><div class="tl">${n.secs
+      .slice()
+      .sort((a, b) => a.idx - b.idx)
+      .map(
+        (r) =>
+          `<label><input type="checkbox" data-s${pre}="${r.id}" ${sel.includes(r.id) ? 'checked' : ''}> ${rn(r)}${r.cap ? ' ★' : ''} · ${r.armies < 0 ? '?' : Math.floor(r.armies)} tropas</label>`,
+      )
+      .join('')}</div>`
+  );
+}
+function peaceRead() {
+  const side = (pre) => {
+    const x = {};
+    tdlg.querySelectorAll('[data-p' + pre + ']').forEach((i) => {
+      const v = Math.max(0, Math.floor(+i.value || 0));
+      if (v) x[i.dataset['p' + pre]] = v;
+    });
+    return {
+      g: Math.max(0, Math.floor(+$('#p' + pre + 'g').value || 0)),
+      x,
+      pct: +$('#p' + pre + 't').value,
+      r: [...tdlg.querySelectorAll('[data-s' + pre + ']:checked')].map((i) => +i.getAttribute('data-s' + pre)),
+    };
+  };
+  // e = exijo (get), v = ofereço (give)
+  return {get: side('e'), give: side('v'), dur: +$('#pdur').value, tmin: +$('#ptmin').value, cid: peaceRef && peaceRef.cid};
+}
+let quoteT = 0;
+function peaceAsk() {
+  clearTimeout(quoteT);
+  quoteT = setTimeout(() => {
+    if (peaceRef && $('#pchance') && tdlg.style.display !== 'none') send({t: 'pzq', to: peaceRef.other, ...peaceRead()});
+  }, 250);
+}
+// resposta do servidor: chance estimada, limite de setores e o que o outro tem
+function peaceQuote(m) {
+  if (!peaceRef || peaceRef.other !== m.to || !$('#pchance')) return;
+  $('#pchance').innerHTML = m.c ? 'Chance de aceitar: <b>' + m.c + '</b>' : 'Um jogador decide: ele pode aceitar, recusar ou fazer contraproposta';
+  $('#pmax').textContent = 'Setores exigidos: no máximo ' + m.max + ' (metade)';
+  tdlg.querySelectorAll('[data-has^=e]').forEach((e) => {
+    const k = e.dataset.has.slice(1);
+    e.textContent = '(tem ' + m.has[k === 'g' ? 'gold' : k] + ')';
+  });
+}
+function openPeace(other, draft) {
+  const me2 = nations[humanNat],
+    ot = nations[other];
+  if (!humanNat || !ot || !ot.alive) return;
+  const d = draft || {get: {}, give: {}, dur: 10, tmin: 5};
+  peaceRef = {other, cid: d.cid};
+  const opt = (list, v) => list.map((n) => `<option value="${n}" ${v === n ? 'selected' : ''}>${n} min</option>`).join('');
+  tdlg.innerHTML = `<div class="card tcard"><h2>${d.cid ? 'Contraproposta para ' : 'Exigências de paz a '}${esc(ot.name)}</h2>
+  <div class="tcols"><div><h4>EU EXIJO</h4>${peaceSide('e', ot, d.get)}</div><div><h4>EU OFEREÇO</h4>${peaceSide('v', me2, d.give)}</div></div>
+  <div style="display:flex;gap:12px;flex-wrap:wrap"><label>Sem guerra por <select class="tx" id="pdur">${opt([10, 20, 30], d.dur)}</select></label><label>Tributo por <select class="tx" id="ptmin">${opt([5, 10], d.tmin)}</select></label></div>
+  <small class="muted" id="pmax"></small><div id="pchance" class="muted"></div>
+  <div class="tbtn" style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button id="tmap" class="alt" title="Fechar esta janela e clicar nos setores direto no mapa">📍 Escolher no mapa</button><button id="tno" class="alt">Cancelar</button><button id="tok">Enviar exigências</button></div></div>`;
+  tdlg.style.display = 'flex';
+  tdlg.querySelectorAll('.ts').forEach((i) => {
+    i.oninput = () => {
+      const q = i.value.trim().toLowerCase();
+      i.nextElementSibling.querySelectorAll('label').forEach((l) => (l.style.display = !q || l.textContent.toLowerCase().includes(q) ? '' : 'none'));
+    };
+  });
+  tdlg.querySelector('.tcard').addEventListener('input', (e) => {
+    if (!e.target.classList.contains('ts')) peaceAsk();
+  });
+  $('#tmap').onclick = () => {
+    const v = peaceRead();
+    tradePick = {other, peace: v, give: new Set(v.give.r), get: new Set(v.get.r)};
+    tdlg.style.display = 'none';
+    tradeBar();
+  };
+  $('#tok').onclick = () => {
+    send({t: 'pz', to: other, ...peaceRead()});
+    tdlg.style.display = 'none';
+  };
+  $('#tno').onclick = () => (tdlg.style.display = 'none');
+  peaceAsk();
+}
+// exigências recebidas: m.get é o que o outro quer de mim, m.give o que ele oferece
+function showPeace(m) {
+  const ot = nations[m.from];
+  if (!humanNat || !ot || !ot.alive) return;
+  peaceRef = null;
+  const list = (s) =>
+    [
+      ...s.r.map((id) => '📍 ' + rn(regions[id])),
+      s.g ? '💰 ' + s.g + ' de ouro' : '',
+      ...PTR.filter(([k]) => s.x[k]).map(([k, nm]) => nm + ': ' + s.x[k]),
+      s.pct ? '⏳ Tributo de ' + s.pct + '% por ' + m.tmin + ' min' : '',
+    ]
+      .filter(Boolean)
+      .map((t) => `<div>${t}</div>`)
+      .join('') || '<div class="muted">nada</div>';
+  const done = () => {
+    dropProp('pz' + m.from);
+    tdlg.style.display = 'none';
+  };
+  tdlg.innerHTML = `<div class="card tcard"><h2>${m.counter ? 'Contraproposta de ' : 'Exigências de paz de '}${esc(ot.name)}</h2>
+  <div class="tcols"><div><h4>VOCÊ CEDE</h4>${list(m.get)}</div><div><h4>VOCÊ RECEBE</h4>${list(m.give)}</div></div>
+  <div class="muted">Sem guerra por ${m.dur} min</div>
+  <div class="tbtn" style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button id="tmap" class="alt">📍 Ver no mapa</button><button id="tno" class="alt">Recusar</button><button id="tcounter" class="alt">Contraproposta</button><button id="tok">Aceitar</button></div></div>`;
+  tdlg.style.display = 'flex';
+  $('#tok').onclick = () => {
+    send({t: 'pza', id: m.id});
+    done();
+  };
+  $('#tno').onclick = () => {
+    send({t: 'pzn', id: m.id});
+    done();
+  };
+  $('#tcounter').onclick = () => openPeace(m.from, {get: m.give, give: m.get, dur: m.dur, tmin: m.tmin, cid: m.id});
+  $('#tmap').onclick = () => {
+    tradePick = {other: m.from, view: m, give: new Set(m.get.r), get: new Set(m.give.r)};
+    tdlg.style.display = 'none';
+    tradeBar();
+  };
+}
 function openTrade(other, incoming, keep) {
   if (!humanNat) return;
   const me2 = nations[humanNat],
@@ -393,11 +543,22 @@ function tradeBar() {
   }
   const o = nations[tradePick.other];
   tpbar.style.display = 'flex';
+  if (tradePick.view) {
+    const m = tradePick.view;
+    tpbar.innerHTML = `<span>📍 <b style="color:#ff8a8a">Vermelho: você cede</b> · <b style="color:#7dffa0">verde: você recebe</b></span><button id="tpok">Voltar</button>`;
+    $('#tpok').onclick = () => {
+      tradePick = null;
+      tradeBar();
+      showPeace(m);
+    };
+    return;
+  }
   tpbar.innerHTML = `<span>📍 Clique nos setores no mapa: <b style="color:#ff8a8a">seus (você dá: ${tradePick.give.size})</b> e <b style="color:#7dffa0">de ${o ? o.name : 'outro país'} (você recebe: ${tradePick.get.size})</b></span><button id="tpok">Voltar à troca</button><button id="tpno" class="alt">Cancelar</button>`;
   $('#tpok').onclick = () => {
     const t = tradePick;
     tradePick = null;
     tradeBar();
+    if (t.peace) return openPeace(t.other, {...t.peace, get: {...t.peace.get, r: [...t.get]}, give: {...t.peace.give, r: [...t.give]}});
     openTrade(t.other, null, {g: [...t.give], r: [...t.get], gg: t.gg, gr: t.gr, xg: t.xg, xr: t.xr, t: t.t});
   };
   $('#tpno').onclick = () => {
@@ -406,4 +567,24 @@ function tradeBar() {
   };
 }
 
-export {addProp, applyColOv, cmenu, dropProp, hideMenu, openTrade, propBox, props, renderProps, setFocusCont, showNatMenu, tdlg, tickProps, tpbar, tradeBar, tradePick};
+export {
+  addProp,
+  applyColOv,
+  cmenu,
+  dropProp,
+  hideMenu,
+  openPeace,
+  openTrade,
+  peaceQuote,
+  showPeace,
+  propBox,
+  props,
+  renderProps,
+  setFocusCont,
+  showNatMenu,
+  tdlg,
+  tickProps,
+  tpbar,
+  tradeBar,
+  tradePick,
+};

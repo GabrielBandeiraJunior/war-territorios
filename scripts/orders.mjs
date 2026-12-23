@@ -157,6 +157,28 @@ id = offer();
 send(r, B, {t: 'tra', id});
 t('aceitar troca', !g.trades.has(id) && target.nat === na, [target.nat, na]);
 
+// paz com exigências
+g.nations[na].allies.delete(nb);
+g.nations[nb].allies.delete(na);
+g.truces.delete(g.allyKey(na, nb));
+g.wars.add(g.allyKey(na, nb));
+g.nations[nb].gold = 300;
+send(r, A, {t: 'pzq', to: nb, get: {g: 10}});
+t('prévia das exigências', last(A, 'pzq')?.max >= 0, last(A, 'pzq'));
+const exigir = () => {
+  send(r, A, {t: 'pz', to: nb, get: {g: 100}, dur: 10});
+  return last(B, 'pz')?.id;
+};
+let pz = exigir();
+t('propor exigências', g.peaces.has(pz), last(A, 'lg'));
+send(r, B, {t: 'pzn', id: pz});
+t('recusar exigências', !g.peaces.has(pz) && g.atWar(na, nb));
+g.propCd.clear();
+pz = exigir();
+send(r, B, {t: 'pza', id: pz});
+t('aceitar exigências', !g.peaces.has(pz) && !g.atWar(na, nb), last(A, 'lg'));
+g.truces.delete(g.allyKey(na, nb));
+
 // construção, reserva, fila e pesquisa
 rich();
 inner.occ = 0;
