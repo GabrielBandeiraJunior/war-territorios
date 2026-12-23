@@ -139,16 +139,24 @@ try {
     const {ctx, pg} = await play({viewport: {width: 1366, height: 768}}, errs);
     t('PC: relógio normal sem limite', /^Tempo/.test(await pg.evaluate(() => document.querySelector('#htime').parentElement.textContent)));
     const x0 = await pg.evaluate(() => window.__dbg.cam.x);
-    await pg.mouse.move(3, 384);
-    await sleep(500);
-    t('borda: desligada por padrão', Math.abs((await pg.evaluate(() => window.__dbg.cam.x)) - x0) < 1);
-    await pg.evaluate(() => document.querySelector('[data-conf="borda"]').click());
     await pg.mouse.move(600, 384);
     await pg.mouse.move(1363, 384);
     await sleep(500);
     const x1 = await pg.evaluate(() => window.__dbg.cam.x);
     await pg.mouse.move(600, 384);
-    t('borda: ligada, o mapa anda', Math.abs(x1 - x0) > 50, [x0, x1]);
+    t('borda: ligada por padrão, o mapa anda', Math.abs(x1 - x0) > 50, [x0, x1]);
+    // com o botão apertado (arrastando ordem ou quadrado de seleção) o mapa também anda
+    await pg.keyboard.down('Control');
+    await pg.mouse.down();
+    const x2 = await pg.evaluate(() => window.__dbg.cam.x);
+    await pg.mouse.move(1363, 390, {steps: 4});
+    await sleep(500);
+    const x3 = await pg.evaluate(() => window.__dbg.cam.x);
+    await pg.mouse.move(600, 384);
+    await pg.mouse.up();
+    await pg.keyboard.up('Control');
+    await pg.keyboard.press('Escape');
+    t('borda: anda com o botão apertado', Math.abs(x3 - x2) > 50, [x2, x3]);
     // vários setores: quantidade nos botões, reconstruir só os danificados e guerra com confirmação
     // o centro de um setor pequeno ou recortado pode cair fora dele: tenta os próximos
     for (let n = 0; n < 6 && !(await shown(pg, '#mvgo')); n++) {
