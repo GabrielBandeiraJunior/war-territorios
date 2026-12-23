@@ -5110,8 +5110,14 @@ function marqUpd(q, x, y) {
   // o mapa se repete na tela (mundo contínuo): com zoom afastado o setor pode estar numa cópia do mundo, então testa todas as cópias visíveis
   const P = W * cam.k,
     Q = H * cam.k,
-    cxs = copyIdx().map((i) => i * P),
-    cys = copyIdy().map((j) => j * Q);
+    // cópias do mundo que o quadrado cobre, mesmo a parte que já saiu da tela com o mapa andando pela borda
+    copias = (a, b, c, p) => {
+      const o = [];
+      for (let i = Math.floor((a - c) / p) - 1; i <= Math.ceil((b - c) / p); i++) o.push(i * p);
+      return o;
+    },
+    cxs = copias(x0, x1, rc.left + cam.x, P),
+    cys = copias(y0, y1, rc.top + cam.y, Q);
   for (const r of regions) {
     if (r.nat !== humanNat) continue;
     const bx = rc.left + r.cx * cam.k + cam.x,
@@ -5227,6 +5233,8 @@ cv.addEventListener('pointermove', (e) => {
   if (drag && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 4) clearTimeout(lp);
   if (drag && drag.marq) {
     const q = drag.marq;
+    q.px = e.clientX;
+    q.py = e.clientY;
     if (!drag.moved && Math.hypot(e.clientX - q.x, e.clientY - q.y) <= 5) return;
     drag.moved = true;
     marqUpd(q, e.clientX, e.clientY);
@@ -5492,10 +5500,22 @@ initModal(); // depois das teclas personalizadas (que podem usar o Esc) e antes 
 initConforto({
   playing: () => phase === 'play' || phase === 'over',
   pan: (dx, dy) => {
+    if (drag && !drag.order && !drag.marq) {
+      if (drag.moved) return; // já está arrastando o próprio mapa: a borda brigaria com a mão
+      drag.cx += dx;
+      drag.cy += dy;
+    }
     cam.x += dx;
     cam.y += dy;
     clampCam();
     camT = performance.now();
+    const q = drag && drag.marq;
+    if (q && q.px !== undefined) {
+      // o canto inicial do quadrado de seleção fica preso ao mapa
+      q.x += dx;
+      q.y += dy;
+      if (drag.moved) marqUpd(q, q.px, q.py);
+    }
   },
 });
 addEventListener('keydown', (e) => e.key === 'Tab' && (kbNav = true), true);
