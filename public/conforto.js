@@ -3,7 +3,7 @@
 import {$} from './dom.js';
 
 const LS = 'war_conforto';
-const opt = {vibra: true, tela: true, borda: false};
+const opt = {vibra: true, tela: true, canto: true}; // canto: nome novo para quem já tinha o antigo (desligado) salvo
 try {
   const s = JSON.parse(localStorage.getItem(LS) || '{}') || {};
   for (const k in opt) if (typeof s[k] === 'boolean') opt[k] = s[k];
@@ -57,7 +57,8 @@ export function initConforto({playing, pan}) {
   };
   const stop = () => (dx = dy = 0);
   addEventListener('pointermove', (e) => {
-    if (!opt.borda || e.pointerType !== 'mouse' || e.buttons) return stop();
+    // com o botão apertado só vale se o gesto começou no mapa (ordem, quadrado de seleção); minimapa e controles da tela ficam de fora
+    if (!opt.canto || e.pointerType !== 'mouse' || (e.buttons && e.target.id !== 'c')) return stop();
     dx = e.clientX <= EDGE ? 1 : e.clientX >= innerWidth - 1 - EDGE ? -1 : 0;
     dy = e.clientY <= EDGE ? 1 : e.clientY >= innerHeight - 1 - EDGE ? -1 : 0;
     if ((dx || dy) && !raf) {
@@ -67,6 +68,8 @@ export function initConforto({playing, pan}) {
   });
   document.addEventListener('mouseout', (e) => !e.relatedTarget && stop()); // o mouse saiu da janela
   addEventListener('blur', stop);
+  // soltou o botão fora da janela (arrastando): não chega mais movimento para parar o mapa
+  addEventListener('pointerup', (e) => (e.clientX < 0 || e.clientY < 0 || e.clientX >= innerWidth || e.clientY >= innerHeight) && stop());
 
   for (const c of document.querySelectorAll('[data-conf]')) {
     const k = c.dataset.conf;

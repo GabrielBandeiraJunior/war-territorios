@@ -1,5 +1,8 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.60.0","d":"2026-12-23","t":"Desenhar em linha livre no mapa para selecionar setores (botão do lápis ou tecla E; no celular, com um dedo)"},
+{"v":"1.59.1","d":"2026-12-23","t":"Fechar a janela do jogo encerra o servidor: nada fica em segundo plano"},
+{"v":"1.59.0","d":"2026-12-23","t":"O mapa anda com o mouse na borda da tela, ligado por padrão, inclusive arrastando tropas ou seleção"},
 {"v":"1.58.0","d":"2026-12-23","t":"Recrutamento mais realista e sem os tres erros de fila, ouro e varios setores"},
 {"v":"1.57.0","d":"2026-12-23","t":"Redistribuir: escolha de onde tirar e para onde enviar as tropas, e tecla R"},
 {"v":"1.56.0","d":"2026-12-23","t":"Aba Versões nas configurações: o que foi resolvido em cada versão, com busca por número, data ou texto"},

@@ -55,6 +55,7 @@ import {initLayout, layoutEdit, layoutResetAll} from './layout.js';
 import {copyText, renderPlayers, renderRes, showNews, toggleDip, togglePlayers, initPanelsui} from './panelsui.js';
 import {MV, SBT, bbTipRefresh, mvReset, sbRender, sbSend, toggleHud, updMv, initBuildbar} from './buildbar.js';
 import {initBuildfab} from './buildfab.js';
+import {drawCancel, drawEnd, drawMove, drawOn, drawPan, drawStart, initDesenho} from './desenho.js';
 import {initConforto, vibra} from './conforto.js';
 import {soldado} from './soldado.js';
 import {chAdd, chEsc, chOpen, chRender, chat, gearShow, qr, toggleHelp, initChatui} from './chatui.js';
@@ -4028,6 +4029,7 @@ $('#ntfclr').onclick = () => {
 };
 initBuildbar();
 initBuildfab();
+initDesenho();
 $('#secinfo').addEventListener('click', (e) => {
   if (e.target.closest('.secx')) {
     inspectReg = null;
@@ -5125,8 +5127,14 @@ function marqUpd(q, x, y) {
   // o mapa se repete na tela (mundo contínuo): com zoom afastado o setor pode estar numa cópia do mundo, então testa todas as cópias visíveis
   const P = W * cam.k,
     Q = H * cam.k,
-    cxs = copyIdx().map((i) => i * P),
-    cys = copyIdy().map((j) => j * Q);
+    // cópias do mundo que o quadrado cobre, mesmo a parte que já saiu da tela com o mapa andando pela borda
+    copias = (a, b, c, p) => {
+      const o = [];
+      for (let i = Math.floor((a - c) / p) - 1; i <= Math.ceil((b - c) / p); i++) o.push(i * p);
+      return o;
+    },
+    cxs = copias(x0, x1, rc.left + cam.x, P),
+    cys = copias(y0, y1, rc.top + cam.y, Q);
   for (const r of regions) {
     if (r.nat !== humanNat) continue;
     const bx = rc.left + r.cx * cam.k + cam.x,
@@ -5139,6 +5147,10 @@ function marqUpd(q, x, y) {
   const sig = set.size + ':' + (last ? last.id : -1);
   if (sig === q.n) return;
   q.n = sig;
+  setSel(set, last);
+}
+// troca a seleção de setores (quadrado, desenho)
+function setSel(set, last) {
   multi = set;
   selReg = last || (set.size ? regions[[...set].pop()] : null);
   inspectReg = selReg;
@@ -5168,9 +5180,15 @@ cv.addEventListener('pointerdown', (e) => {
   if (ptrs.size === 2) {
     const [a, b] = [...ptrs.values()];
     pinch = {d: Math.hypot(a.x - b.x, a.y - b.y) || 1, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2};
+    if (drag && drag.draw && drag.moved) drawCancel(drag.draw);
     drag = null;
     ord = null;
     clearTimeout(lp);
+    return;
+  }
+  if (e.button === 0 && phase === 'play' && humanNat && !spectOnly && (drawOn() || (MV.sel && !MV.on && e.pointerType !== 'mouse'))) {
+    // desenhar para selecionar (desenho.js); toque sem arrastar continua marcando um setor
+    drag = {x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false, btn: 0, order: null, draw: drawStart(e, MV.sel || e.shiftKey)};
     return;
   }
   if (e.button === 0 && godOn()) {
@@ -5222,6 +5240,7 @@ cv.addEventListener('pointercancel', (e) => {
   clearTimeout(lp);
   ptrs.delete(e.pointerId);
   pinch = null;
+  if (drag && drag.draw && drag.moved) drawCancel(drag.draw);
   drag = null;
 });
 cv.addEventListener('pointermove', (e) => {
@@ -5240,8 +5259,17 @@ cv.addEventListener('pointermove', (e) => {
     return;
   }
   if (drag && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 4) clearTimeout(lp);
+  if (drag && drag.draw) {
+    if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) <= 6) return;
+    drag.moved = true;
+    $('#tip').style.display = 'none';
+    drawMove(drag.draw, e);
+    return;
+  }
   if (drag && drag.marq) {
     const q = drag.marq;
+    q.px = e.clientX;
+    q.py = e.clientY;
     if (!drag.moved && Math.hypot(e.clientX - q.x, e.clientY - q.y) <= 5) return;
     drag.moved = true;
     marqUpd(q, e.clientX, e.clientY);
@@ -5292,6 +5320,7 @@ cv.addEventListener('pointerup', (e) => {
   drag = null;
   const od = ord;
   ord = null;
+  if (d && d.draw && d.moved) return drawEnd(d.draw);
   if (d && d.marq) {
     marqHide();
     if (d.moved) {
@@ -5507,10 +5536,23 @@ initModal(); // depois das teclas personalizadas (que podem usar o Esc) e antes 
 initConforto({
   playing: () => phase === 'play' || phase === 'over',
   pan: (dx, dy) => {
+    if (drag && !drag.order && !drag.marq && !drag.draw) {
+      if (drag.moved) return; // já está arrastando o próprio mapa: a borda brigaria com a mão
+      drag.cx += dx;
+      drag.cy += dy;
+    }
     cam.x += dx;
     cam.y += dy;
     clampCam();
     camT = performance.now();
+    if (drag && drag.draw && drag.moved) drawPan(drag.draw, dx, dy);
+    const q = drag && drag.marq;
+    if (q && q.px !== undefined) {
+      // o canto inicial do quadrado de seleção fica preso ao mapa
+      q.x += dx;
+      q.y += dy;
+      if (drag.moved) marqUpd(q, q.px, q.py);
+    }
   },
 });
 addEventListener('keydown', (e) => e.key === 'Tab' && (kbNav = true), true);
@@ -5552,6 +5594,8 @@ addEventListener('keydown', (e) => {
     toggleHelp();
   } else if (k === 't') {
     setTheme(!light);
+  } else if (k === 'e' && play && humanNat) {
+    $('#bdraw').click();
   } else if (k === 'v' && phase !== 'menu') {
     toggleHud();
   } else if (k === 'l' && phase !== 'menu') {
@@ -6410,6 +6454,9 @@ export {
   totalLand,
   truces,
   wars,
+  setSel,
+  updMv,
+  copyIdy,
   naps,
   tutEnd,
   tutShow,

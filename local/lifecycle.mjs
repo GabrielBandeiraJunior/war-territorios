@@ -7,7 +7,8 @@
 import http from 'node:http';
 import net from 'node:net';
 import {spawn} from 'node:child_process';
-import {PORT, FIRST_RUN, VERSION, EXE_DIR, relaunch, selfArgs, localUrl, INTERNAL_HEADER, CSRF_HEADER, hostOnly} from './config.mjs';
+import {presence, dropPresence} from './presence.mjs';
+import {PORT, FIRST_RUN, VERSION, EXE_DIR, relaunch, selfArgs, localUrl, INTERNAL_HEADER, CSRF_HEADER, hostOnly, isLoop} from './config.mjs';
 import {S} from './state.mjs';
 import {lastErrorLine} from './log.mjs';
 
@@ -79,9 +80,18 @@ export function proxyWs(req, socket, head) {
 }
 
 export function initLifecycle() {
+  let lost = 0; // desde quando a porta pública está sem servidor (quem assumiu já fechou)
   // versão antiga aposentada: encerra quando não resta sala, jogador nem sala ainda mais antiga atrás dela
   setInterval(async () => {
     await legacyRefresh();
+    if (S.retired) {
+      const up = await fetch(localUrl(PORT, '/api/serverinfo'), {signal: AbortSignal.timeout(1500)}).then(
+        () => true,
+        () => false,
+      );
+      lost = up ? 0 : lost || Date.now();
+      if (lost && Date.now() - lost > 45000) process.exit(0);
+    }
     if (S.retired && !S.env.ROOM.count() && !S.pipes && !(S.legacy && S.legacy.ids.size) && !S.wss.clients.size) process.exit(0);
   }, RETIRED_TICK_MS).unref();
   if (S.legacy) legacyRefresh();
@@ -99,6 +109,7 @@ export async function retire() {
   const ip = inner.address().port;
   S.server.close();
   S.retired = true;
+  dropPresence();
   S.server.closeIdleConnections();
   return {ip, inner};
 }
@@ -227,6 +238,7 @@ const standbyHtml = () => `<!doctype html><meta charset="utf-8"><meta name="view
 <button id="b" style="padding:12px 26px;font-size:17px;font-weight:800;border:0;border-radius:999px;background:linear-gradient(180deg,#7dffb0,#2fd66f);color:#05230f;cursor:pointer">⏻ ${FIRST_RUN ? 'Ligar servidor' : 'Religar servidor'}</button>
 <button id="x" style="padding:12px 18px;font-size:14px;border:1px solid #3a4a5c;border-radius:999px;background:none;color:#9db4cd;cursor:pointer">Fechar de vez</button></div>
 <script>
+  new EventSource('/api/presence');
 const $=i=>document.getElementById(i),m=$("m");
 $("b").onclick=async()=>{
   $("b").disabled=true;m.textContent="Ligando o servidor…";
@@ -254,6 +266,7 @@ const json = (res, code, obj) => {
 export const standbyHandler = (req, res) => {
   try {
     const u = new URL(req.url, 'http://x');
+    if (u.pathname === '/api/presence' && isLoop(req)) return void presence(req, res);
     if (u.pathname === '/api/serverinfo') return json(res, 200, {local: true, standby: true, port: PORT, version: VERSION, pid: process.pid, err: startErr, starting});
     if (req.method === 'POST' && (u.pathname === '/api/start' || u.pathname === '/api/quit')) {
       if (!hostOnly(req)) return json(res, 403, {});

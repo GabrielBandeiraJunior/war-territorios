@@ -30,6 +30,7 @@ import {
   toStandby,
   standbyHandler,
 } from './lifecycle.mjs';
+import {presence, initPresence} from './presence.mjs';
 
 installLogger();
 if (TAKEOVER) S.legacy = {port: +TAKEOVER, ids: new Set()};
@@ -171,6 +172,7 @@ const handler = async (req, res) => {
     const u = new URL(req.url, 'http://x');
     const p = u.pathname;
     const post = req.method === 'POST';
+    if (p === '/api/presence' && isLoop(req)) return void presence(req, res);
     if (p === '/api/serverinfo')
       return send(res, 200, {
         local: true,
@@ -328,6 +330,7 @@ S.onUpgrade = async (req, socket, head) => {
 };
 if (!STANDBY) S.server.on('upgrade', S.onUpgrade);
 initLifecycle();
+initPresence();
 
 const alreadyInUse = () => console.error(`\n  A porta ${PORT} já está em uso. Feche o outro servidor ou rode com:  WAR-Servidor.exe --port=8800\n`);
 S.server.on('error', (e) => {

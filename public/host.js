@@ -27,6 +27,10 @@ async function loadInfo() {
 }
 export const SINFO = loadInfo();
 window.__SINFO = SINFO;
+// servidor neste PC: esta conexão aberta diz que a janela existe; fechou a última, o servidor encerra
+SINFO.then((j) => {
+  if (j && j.local && ['localhost', '127.0.0.1'].includes(location.hostname)) new EventSource('/api/presence');
+});
 SINFO.then((j) => {
   SRV = j;
 });
