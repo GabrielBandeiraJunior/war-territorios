@@ -4,10 +4,12 @@
 import {climate, foodK, moveK, tempAt, depOf, riverSectors, lakeSectors, BUILD_RES} from '../public/climate.js';
 import {W, H, pfOf} from '../public/world.js';
 import {wdx} from '../public/world.js';
+import {recSplit} from '../public/recruit.js';
 
 export const ECO = {
   res: {perPf: 60, regen: 1 / 240, civ: 1.5, civRegen: 1 / 600, occVol: 0.4}, // reserva proporcional à população (ver ecoResK); enche em 4 min; civis 1,5 x a reserva, 10 min
-  rec: {res: [1.5, 0.03], civ: [3, 0.08], civGold: 2.2, occGold: 1.5, occTime: 1.5, food: 0.2, max: 4, railTime: 0.7}, // tempo = a + b*tropas (s); civis custam 2,2x e demoram mais; ocupado: +50%
+  rec: {res: [1.5, 0.03], civ: [3, 0.08], civGold: 2.2, occGold: 1.5, occTime: 1.5, food: 0.2, max: 4, railTime: 0.7, pop: 0.001, popBack: 1800, underFire: 0.5}, // tempo = a + b*tropas (s); civis custam 2,2x e demoram mais; ocupado: +50%
+  // pop: milhões de habitantes que cada tropa tira do setor; popBack: segundos em que essa perda vai sendo reposta; underFire: ritmo do treino sob ataque ou cerco
   food: {warn: 0.2, prod: 0.05, cons: 0.0006, farm: 0.4, start: 140, cap: 260, att: 0.0012, floor: 12},
   integ: {cost: 60, iron: 5, cut: 0.25, maxRev: 0.5, occT: 240, minAge: 0.9}, // pagar a integração encerra a ocupação
   res0: {iron: 40, coal: 30, wood: 50, oil: 20, per: 3}, // estoque inicial: base + 3 por setor
@@ -86,6 +88,7 @@ export const ecoMethods = {
       r.res = this.ecoResMax(r);
       r.civ = this.ecoCivMax(r);
       r.q = [];
+      r.draft = 0;
       r.farm = false;
       r.mine = r.mfe = r.mca = r.poc = r.ser = false;
       r.integ = r.home === r.nat;
@@ -124,11 +127,19 @@ export const ecoMethods = {
     }
     return this._resK;
   },
+  // setor ocupado: começa sem voluntários e vai liberando (até 40%) com o tempo de ocupação e a estabilidade
+  ecoOccF(r) {
+    const age = 1 - Math.min(1, Math.max(0, r.occ || 0) / ECO.integ.occT),
+      calm = 1 - Math.min(1, Math.max(0, r.rev || 0));
+    return ECO.res.occVol * age * calm;
+  },
   ecoResMax(r) {
-    return Math.max(2, Math.round(r.pop * this.ecoResK() * (this.ecoOcc(r) ? ECO.res.occVol : 1)));
+    const v = r.pop * this.ecoResK();
+    return this.ecoOcc(r) ? Math.round(v * this.ecoOccF(r)) : Math.max(2, Math.round(v));
   },
   ecoCivMax(r) {
-    return Math.max(4, Math.round(r.pop * this.ecoResK() * ECO.res.civ * (this.ecoOcc(r) ? ECO.res.occVol : 1)));
+    const v = r.pop * this.ecoResK() * ECO.res.civ;
+    return this.ecoOcc(r) ? Math.round(v * this.ecoOccF(r)) : Math.max(4, Math.round(v));
   },
   // velocidade das tropas pelo clima do destino (só com eco)
   ecoMove(b) {
@@ -194,6 +205,7 @@ export const ecoMethods = {
       N = this.nations,
       ev = this.popEv;
     for (const n of N) if (n) n._f = {prod: 0, cons: 0, iron: ECO.base.iron, coal: ECO.base.coal, wood: 0, oil: ECO.base.oil};
+    const hot = new Set(this.battles.map((b) => b.to));
     for (const r of this.regions) {
       const n = N[r.nat];
       if (!n || n.neutral) continue;
@@ -225,7 +237,7 @@ export const ecoMethods = {
         cold = tempAt(c, sea) < -10 ? 0.7 : 1;
       r.res = r.res > mx ? mx : Math.min(mx, r.res + mx * ECO.res.regen * dt * cold);
       r.civ = r.civ > cm ? cm : Math.min(cm, r.civ + cm * ECO.res.civRegen * dt * cold);
-      if (r.q.length) this.ecoQueue(r, n);
+      if (r.q.length) this.ecoQueue(r, n, dt, !!r.sg || hot.has(r.id));
     }
     for (const n of N) {
       if (!n || n.neutral || !n._f) continue;
@@ -263,19 +275,22 @@ export const ecoMethods = {
       this.ecoSend();
     }
   },
-  // item da fila: o primeiro de cada setor anda; ao terminar, entrega
-  ecoQueue(r, n) {
-    const it = r.q[0];
-    if (it.t0 === undefined) it.t0 = this.gt;
-    if (this.gt - it.t0 < it.d) return;
-    r.q.shift();
-    if (it.k === 'b') {
-      if (!r[it.b]) r[it.b] = true;
-      if (MINES[it.b]) mineSync(r);
-      if (n.human) this.emit([n.id], {t: 'lg', x: '✅ ' + (BUILD_NAMES[it.b] || it.b) + ' concluído' + (r.name ? ' em ' + r.name : '')});
-    } else {
-      r.armies += it.n;
-      if (n.human && it.n >= 100) this.emit([n.id], {t: 'lg', x: '🪖 ' + it.n + ' tropas prontas' + (r.name ? ' em ' + r.name : '')});
+  // duas filas independentes por setor (obras e treino): o primeiro item de cada uma anda; ao terminar, entrega
+  ecoQueue(r, n, dt = 0, underFire = false) {
+    for (const it of [r.q.find((x) => x.k === 'b'), r.q.find((x) => x.k !== 'b')]) {
+      if (!it) continue;
+      if (it.t0 === undefined) it.t0 = this.gt;
+      else if (underFire && it.k !== 'b') it.t0 = Math.min(this.gt, it.t0 + dt * (1 - ECO.rec.underFire)); // sob ataque o treino rende menos
+      if (this.gt - it.t0 < it.d) continue;
+      r.q.splice(r.q.indexOf(it), 1);
+      if (it.k === 'b') {
+        if (!r[it.b]) r[it.b] = true;
+        if (MINES[it.b]) mineSync(r);
+        if (n.human) this.emit([n.id], {t: 'lg', x: '✅ ' + (BUILD_NAMES[it.b] || it.b) + ' concluído' + (r.name ? ' em ' + r.name : '')});
+      } else {
+        r.armies += it.n;
+        if (n.human && it.n >= 100) this.emit([n.id], {t: 'lg', x: '🪖 ' + it.n + ' tropas prontas' + (r.name ? ' em ' + r.name : '')});
+      }
     }
   },
   ecoCan(n, cost, rs) {
@@ -285,33 +300,46 @@ export const ecoMethods = {
   },
   // recrutar com reserva (barato e rápido), depois civis (caro e lento); gasta ouro e comida; entra na fila do setor
   ecoRecruit(r, want) {
-    const n = this.nations[r.nat];
-    if (!n || !n.alive || r.rebel || n.neutral) return false;
-    if (this.settings.botsOnly && this.champ && r.nat !== this.champ) return false;
-    if (r.q.filter((x) => x.k !== 'b').length >= ECO.rec.max) return false;
-    const w = [10, 50, 100, 500, 1000, 2000].includes(want) ? want : this.recruitN(r),
-      occ = this.ecoOcc(r),
-      u = this.recGold(n) * (occ ? ECO.rec.occGold : 1) * (n.scarce ? 1.5 : 1);
-    let fr = Math.min(w, Math.floor(r.res)),
-      fc = Math.min(w - fr, Math.floor(r.civ));
-    if (fr + fc < 1) return false;
-    const cost = () => fr * u + fc * u * ECO.rec.civGold,
-      food = () => (fr + fc) * ECO.rec.food;
-    const s = Math.min(1, n.gold / Math.max(1e-9, cost()), n.food / Math.max(1e-9, food()));
-    if (s < 1) {
-      fr = Math.floor(fr * s);
-      fc = Math.floor(fc * s);
+    return this.ecoRecruitList([r], want) > 0;
+  },
+  // vários setores do mesmo país de uma vez: ouro e comida são divididos entre eles (ver recSplit); devolve quantos receberam
+  ecoRecruitList(regs, want) {
+    const n = regs[0] && this.nations[regs[0].nat];
+    if (!n || !n.alive || n.neutral) return 0;
+    if (this.settings.botsOnly && this.champ && n.id !== this.champ) return 0;
+    const base = this.recGold(n) * (n.scarce ? 1.5 : 1),
+      items = [];
+    for (const r of regs) {
+      if (r.rebel || r.q.filter((x) => x.k !== 'b').length >= ECO.rec.max) continue;
+      const w = [10, 50, 100, 500, 1000, 2000].includes(want) ? want : this.recruitN(r),
+        occ = this.ecoOcc(r),
+        fr = Math.min(w, Math.floor(r.res));
+      items.push({reg: r, occ, r: fr, c: Math.min(w - fr, Math.floor(r.civ)), u: base * (occ ? ECO.rec.occGold : 1)});
     }
-    if (fr + fc < 1 || n.food < food()) return false;
-    n.gold -= cost();
-    n.food -= food();
-    r.res -= fr;
-    r.civ -= fc;
-    const rk = r.rail ? ECO.rec.railTime : 1,
-      oc = occ ? ECO.rec.occTime : 1;
-    if (fr) r.q.push({k: 'r', n: fr, d: (ECO.rec.res[0] + ECO.rec.res[1] * fr) * oc * rk, g: fr * u, f: fr * ECO.rec.food});
-    if (fc) r.q.push({k: 'c', n: fc, d: (ECO.rec.civ[0] + ECO.rec.civ[1] * fc) * oc * rk, g: fc * u * ECO.rec.civGold, f: fc * ECO.rec.food});
-    return true;
+    const got = recSplit(items, n.gold, n.food, ECO.rec.civGold, ECO.rec.food);
+    let done = 0;
+    items.forEach(({reg: r, occ, u}, i) => {
+      const {fr, fc} = got[i];
+      if (fr + fc < 1) return;
+      n.gold -= (fr + fc * ECO.rec.civGold) * u;
+      n.food -= (fr + fc) * ECO.rec.food;
+      r.res -= fr;
+      r.civ -= fc;
+      this.ecoDraft(r, fr + fc);
+      const rk = r.rail ? ECO.rec.railTime : 1,
+        oc = occ ? ECO.rec.occTime : 1;
+      if (fr) r.q.push({k: 'r', n: fr, d: (ECO.rec.res[0] + ECO.rec.res[1] * fr) * oc * rk, g: fr * u, f: fr * ECO.rec.food});
+      if (fc) r.q.push({k: 'c', n: fc, d: (ECO.rec.civ[0] + ECO.rec.civ[1] * fc) * oc * rk, g: fc * u * ECO.rec.civGold, f: fc * ECO.rec.food});
+      done++;
+    });
+    return done;
+  },
+  // quem vira soldado sai da população do setor (k < 0 devolve, ao cancelar)
+  ecoDraft(r, k) {
+    const antes = r.pop,
+      p = k > 0 ? k * ECO.rec.pop : -Math.min(-k * ECO.rec.pop, r.draft || 0);
+    this.setPop(r, r.pop - p);
+    r.draft = Math.max(0, (r.draft || 0) + antes - r.pop); // só conta quem saiu de verdade (há um piso de habitantes)
   },
   // motivo de uma construção ser recusada (null = pode); usado para avisar o jogador em vez de falhar em silêncio
   ecoWhy(r, type) {
@@ -360,6 +388,7 @@ export const ecoMethods = {
       for (const x of RK) if (it.rs && it.rs[x]) n[x] += it.rs[x] * k;
     } else {
       n.food += it.f;
+      this.ecoDraft(r, -it.n);
       if (it.k === 'r') r.res = Math.min(this.ecoResMax(r), r.res + it.n);
       else r.civ = Math.min(this.ecoCivMax(r), r.civ + it.n);
     }
@@ -541,7 +570,7 @@ export const ecoMethods = {
   },
   ecoDump() {
     return {
-      r: this.regions.map((r) => [Math.round(r.res * 10) / 10, Math.round(r.civ * 10) / 10, (r.farm ? 1 : 0) | mineBits(r) | (r.integ ? 4 : 0), r.q]),
+      r: this.regions.map((r) => [Math.round(r.res * 10) / 10, Math.round(r.civ * 10) / 10, (r.farm ? 1 : 0) | mineBits(r) | (r.integ ? 4 : 0), r.q, r.draft || 0]),
       n: this.nations.map((n) => (n ? [Math.round(n.food), Math.round(n.iron), Math.round(n.coal), Math.round(n.wood), Math.round(n.oil)] : 0)),
       wx: this.wx,
     };
@@ -563,6 +592,7 @@ export const ecoMethods = {
       mineSync(r);
       r.integ = !!((e[2] || 0) & 4);
       r.q = e[3] || [];
+      r.draft = e[4] || 0;
     });
     this.nations.forEach((n, i) => {
       if (!n) return;
