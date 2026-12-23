@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.55.0","d":"2026-12-23","t":"Volume dos efeitos sonoros (0 a 150%) e trilha do menu sem o silencio nas pontas"},
 {"v":"1.54.1","d":"2026-12-23","t":"Créditos mostram só a arte, os sons e os dados que o jogo usa"},
 {"v":"1.54.0","d":"2026-12-23","t":"Tropas atravessam os estreitos do Báltico, Mar Negro, Golfo Pérsico e Mar Vermelho, e lagos em países sem mar; ataque sem caminho mostra o motivo na tela"},
 {"v":"1.53.0","d":"2026-12-23","t":"Botao de redistribuir tropas por igual entre os setores (segurar 1 segundo)"},

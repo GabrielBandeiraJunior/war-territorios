@@ -1,7 +1,7 @@
 // Módulo extraído de client.js (ajuda, ranking, engrenagem e chat). Usa o estado do client.js por importação circular (ligações vivas).
 import {$, cv} from './dom.js';
 import {SCN} from './scenarios.js';
-import {AU, sfx, auCtx, setMusicVol} from './audio.js';
+import {AU, sfx, auCtx, setMusicVol, setSfxVol} from './audio.js';
 import {li} from './icons.js';
 import {CREDITS} from './credits.js';
 import {
@@ -91,6 +91,8 @@ function syncAudioBtns() {
   $('#bmus').style.opacity = 1;
   $('#bmus').textContent = AU.mus ? '🎵 Música' : '🎵 Música (off)';
   $('#bmusm').textContent = AU.musMenu ? '🎵 Trilha do menu' : '🎵 Trilha do menu (off)';
+  $('#sfxvol').value = Math.round(AU.sfxVol * 100);
+  $('#sfxvolv').textContent = Math.round(AU.sfxVol * 100) + '%';
   $('#musvol').value = Math.round(AU.vol * 100);
   $('#musvolv').textContent = Math.round(AU.vol * 100) + '%';
 }
@@ -326,6 +328,16 @@ export function initChatui() {
     if (AU.musMenu) auCtx();
     syncAudioBtns();
   };
+
+  $('#sfxvol').oninput = () => {
+    setSfxVol($('#sfxvol').value / 100);
+    try {
+      localStorage.setItem('war_sfxvol', AU.sfxVol);
+    } catch {}
+    syncAudioBtns();
+  };
+  // ao soltar o controle, toca um som para ouvir o volume escolhido
+  $('#sfxvol').onchange = () => sfx('notify');
 
   $('#musvol').oninput = () => {
     setMusicVol($('#musvol').value / 100);
