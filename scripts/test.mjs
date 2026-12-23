@@ -8,7 +8,9 @@ import {REC, recQuote, recPlan} from '../public/ecoui.js';
 import {genWorld, HIST_END, wdx, TER, linkOk, seaPath, canalSector, alliedRoute, pfOf} from '../public/world.js';
 import {ARMY, POP_SC} from '../public/efetivos.js';
 // --quick: pula as simulações longas de bots (o resto roda igual); as longas usam sorteio com semente fixa (resultado repetível)
+// --longa=1 ou 2: só uma das simulações longas (rápido + longa 1 + longa 2 = completo; o check roda as três ao mesmo tempo)
 const QUICK = process.argv.includes('--quick'),
+  LONGA = +(process.argv.find((a) => a.startsWith('--longa=')) || '').slice(8) || 0,
   T0 = Date.now();
 const seeded = (seed, fn) => {
   let a = seed >>> 0;
@@ -256,7 +258,7 @@ const dist = (a, b) => Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy);
   t('radar revela setores', !far || (!was && v1[far.id] === 1));
 }
 // modo só bots termina (simulação longa: só no teste completo)
-if (!QUICK)
+if (!QUICK && LONGA !== 2)
   seeded(99, () => {
     const g = mk({botsOnly: true, goal: 100, seed: 99});
     let w = null;
@@ -264,7 +266,7 @@ if (!QUICK)
     t('modo só bots tem vencedor', !!w && w.pct >= 0.999);
   });
 // dificuldade dos bots: fácil não usa mísseis/aviões; difícil conquista mais que fácil
-if (!QUICK)
+if (!QUICK && LONGA !== 1)
   seeded(21, () => {
     const run = (d) => {
       const g = mk({seed: 21, diff: d});
@@ -281,6 +283,10 @@ if (!QUICK)
     t('fácil: bots não lançam mísseis/aviões', e.ms === 0);
     t('difícil: bots lançam mísseis/aviões', h.ms > 0);
   });
+if (LONGA) {
+  console.log((bad ? `\n${bad} falha(s), ${ok} ok` : `✔ ${ok} testes passaram`) + ' (longa ' + LONGA + ') em ' + ((Date.now() - T0) / 1000).toFixed(0) + 's');
+  process.exit(bad ? 1 : 0);
+}
 
 // população: setores quase desabitados mobilizam bem mais devagar que os populosos
 {

@@ -1,7 +1,11 @@
 // Teste de desfecho em todos os cenários: roda partidas SÓ BOTS (meta 100%) em cada mapa e aponta travas
 // (partida que não termina, ilha inalcançável, nação eliminada sem vencedor etc.).
 //   node scripts/scen.mjs [partidasPorMapa=1] [limiteMinutosDeJogo=300]        (npm run scen)
+import {fileURLToPath} from 'node:url';
 import {Game} from '../src/game.js';
+import {emPartes} from './par.mjs';
+// sem --mapa=N os mapas rodam ao mesmo tempo, cada um no seu processo
+const MAPA = process.argv.find((a) => a.startsWith('--mapa='));
 const N = +process.argv[2] || 1,
   LIM = (+process.argv[3] || 300) * 4 * 60;
 const MAPS = [
@@ -13,9 +17,14 @@ const MAPS = [
   ['1914', 'ww1', 4],
   ['1938', 'ww2', 4],
 ];
+if (!MAPA)
+  await emPartes(
+    fileURLToPath(import.meta.url),
+    MAPS.map((_, i) => [String(N), String(+process.argv[3] || 300), '--mapa=' + i]),
+  );
 let bad = 0,
   ok = 0;
-for (const [nome, sc, wl] of MAPS) {
+for (const [nome, sc, wl] of [MAPS[+MAPA.slice(7)]]) {
   for (let k = 0; k < N; k++) {
     const g = new Game(7 + k * 13, {wl, sc, bots: true, botsOnly: true, goal: 100, eco: wl === 4}, {emit() {}, elim() {}});
     g.start();

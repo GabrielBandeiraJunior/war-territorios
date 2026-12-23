@@ -1,6 +1,16 @@
 // Teste dos 3 modos de sala no mundo atual NOVO (wl:3, o que as salas novas usam): comum, só bots (até 100%) e sandbox.
 // node scripts/modes.mjs [seedsSóBots=3]
+import {fileURLToPath} from 'node:url';
 import {Game} from '../src/game.js';
+import {emPartes} from './par.mjs';
+// sem --parte=X as partes rodam ao mesmo tempo: comum, cada semente do só bots e sandbox
+const seeds = [99, 7, 21].slice(0, +process.argv[2] || 3),
+  PARTE = (process.argv.find((a) => a.startsWith('--parte=')) || '').slice(8);
+if (!PARTE)
+  await emPartes(
+    fileURLToPath(import.meta.url),
+    [...seeds, 'comum', 'sandbox'].map((x) => ['3', '--parte=' + x]),
+  );
 let ok = 0,
   bad = 0;
 const t = (n, c, x = '') => {
@@ -31,12 +41,14 @@ const sane = (g) => {
 const alive = (g) => g.nations.filter((n) => n && n.alive).length;
 const owners = (g) => g.regions.map((r) => r.nat).join(',');
 
-console.log('\n== 1) Modo comum (bots, meta 40%, 25 min de jogo, 3 dificuldades) ==');
-for (const [seed, diff] of [
-  [11, 'easy'],
-  [12, 'med'],
-  [13, 'hard'],
-]) {
+if (PARTE === 'comum') console.log('\n== 1) Modo comum (bots, meta 40%, 25 min de jogo, 3 dificuldades) ==');
+for (const [seed, diff] of PARTE !== 'comum'
+  ? []
+  : [
+      [11, 'easy'],
+      [12, 'med'],
+      [13, 'hard'],
+    ]) {
   const g = mk(seed, {bots: true, goal: 40, diff});
   const a0 = alive(g),
     o0 = owners(g);
@@ -61,9 +73,8 @@ for (const [seed, diff] of [
   t(`${diff}: soma das fatias ≈ 100%`, s.sh > 0.95 && s.sh < 1.05, (s.sh * 100).toFixed(1) + '%');
 }
 
-console.log('\n== 2) Só bots até 100% (meta 100%, sem revoltas) ==');
-const seeds = [99, 7, 21].slice(0, +process.argv[2] || 3);
-for (const seed of seeds) {
+for (const seed of seeds.filter((x) => String(x) === PARTE)) {
+  console.log('\n== 2) Só bots até 100% (meta 100%, sem revoltas) ==');
   const g = mk(seed, {bots: true, botsOnly: true, goal: 100});
   let w = null,
     err = null,
@@ -87,8 +98,8 @@ for (const seed of seeds) {
   t(`seed ${seed}: estado válido`, s.badN === 0, 'inválidos=' + s.badN);
 }
 
-console.log('\n== 3) Sandbox ==');
-{
+if (PARTE === 'sandbox') {
+  console.log('\n== 3) Sandbox ==');
   const g = mk(31, {bots: true, sandbox: true, sb: {def: 0, ov: {}, inf: 1, spd: 1}, goal: 40});
   const hum = g.nations.find((n) => n && n.alive && n.secs.length > 1);
   hum.human = 'host';
@@ -128,5 +139,6 @@ console.log('\n== 3) Sandbox ==');
   const s = sane(g);
   t('estado válido ao fim', s.badN === 0, 'inválidos=' + s.badN);
 }
+if (!ok && !bad) bad++; // parte desconhecida: nada foi testado
 console.log(`\n${bad ? '✘ ' + bad + ' falha(s), ' : ''}${ok} ok`);
 process.exit(bad ? 1 : 0);

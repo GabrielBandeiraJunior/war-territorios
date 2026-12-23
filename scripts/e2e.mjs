@@ -960,13 +960,23 @@ async function livre() {
     ctx = await br.newContext({viewport: {width: 1400, height: 850}});
   try {
     const {pg, errs} = await boot(ctx, {sc: '', eco: true});
-    const tm = await pg.evaluate(() =>
-      ['bchat', 'bfull', 'bzout', 'bzin', 'bgear'].every((id) => {
-        const r = document.getElementById(id).getBoundingClientRect();
-        return r.width > 0 && r.top < 74 && r.bottom <= 74;
-      }),
-    );
+    // em 1400 px os botões descem para baixo da barra quando os números do país não deixam espaço (de propósito): confere numa tela larga
+    await pg.setViewportSize({width: 1800, height: 850});
+    const tm = await pg
+      .waitForFunction(
+        () =>
+          ['bchat', 'bfull', 'bzout', 'bzin', 'bgear'].every((id) => {
+            const r = document.getElementById(id).getBoundingClientRect();
+            return r.width > 0 && r.top < 74 && r.bottom <= 74;
+          }),
+        null,
+        {timeout: 5000},
+      )
+      .then(() => true)
+      .catch(() => false);
     t(G, 'chat, tela cheia, zoom e engrenagem na barra de cima', tm);
+    await pg.setViewportSize({width: 1400, height: 850});
+    await sleep(600);
     const cfg = await pg.evaluate(() => {
       document.getElementById('bgear').click();
       const ok = ['bvm', 'bmt', 'btheme', 'bhud', 'bplay', 'bdip', 'bhelp'].every((id) => document.getElementById(id).offsetWidth > 0);

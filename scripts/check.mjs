@@ -1,11 +1,11 @@
 // Verificação automática em UM comando, com saída mínima (só o resumo e o que falhou).
-//   npm run check        rápido (~2 min): formato, sintaxe, semmar, lógica, guerra, marinha, ordens, regras, ciclo de vida
-//   npm run check:ui     + navegador sem janela: layout, marinha, petróleo e todos os botões (~6 min)
-//   npm run check:full   + npm test, cenários, erros de jogador, fuzz, modos, partida longa e multiplayer (~30 min)
-import {spawnSync} from 'node:child_process';
+//   npm run check        rápido: formato, sintaxe, semmar, lógica, guerra, marinha, ordens, regras, ciclo de vida
+//   npm run check:ui     + navegador sem janela: layout, marinha, petróleo e todos os botões
+//   npm run check:full   + npm test, cenários, erros de jogador, fuzz, modos, partida longa e multiplayer
+// As etapas rodam ao mesmo tempo (limite em par.mjs). SERIE=1 volta a rodar uma de cada vez.
 import fs from 'node:fs';
+import {exec, node, pool, MAXP} from './par.mjs';
 const lvl = process.argv[2] || 'fast';
-const run = (cmd, args) => spawnSync(cmd, args, {encoding: 'utf8', shell: process.platform === 'win32', maxBuffer: 1 << 28});
 const files = [
   'public/client.js',
   'public/world.js',
@@ -23,64 +23,66 @@ const files = [
     .filter((f) => f.endsWith('.mjs'))
     .map((f) => 'local/' + f),
 ];
-const syntax = () => {
+const syntax = async () => {
   for (const f of new Set(files)) {
     if (!fs.existsSync(f)) continue;
-    const r = run('node', ['--check', f]);
-    if (r.status) return {status: 1, stdout: '', stderr: f + '\n' + r.stderr};
+    const r = await node('--check', f);
+    if (r.status) return {status: 1, out: f + '\n' + r.out};
   }
-  return {status: 0, stdout: '', stderr: ''};
+  return {status: 0, out: ''};
 };
-const S = [
-  ['formatação', () => run('npx', ['prettier', '--check', 'public/*.js', 'local/*.mjs', 'src/*.js', 'scripts/*.mjs'])],
-  ['sintaxe', syntax],
-  ['países sem mar', () => run('node', ['scripts/semmar.mjs'])],
-  ['lógica', () => run('node', ['scripts/logic.mjs'])],
-  ['guerra', () => run('node', ['scripts/war.mjs'])],
-  ['batalhas até 10 s', () => run('node', ['scripts/battle.mjs'])],
-  ['marinha e petróleo', () => run('node', ['scripts/navy.mjs'])],
-  ['movimento de tropas', () => run('node', ['scripts/move.mjs'])],
-  ['testes rápidos', () => run('node', ['scripts/test.mjs', '--quick'])],
-  ['ordens do servidor e rotas', () => run('node', ['scripts/orders.mjs'])],
-  ['regras do jogo', () => run('node', ['scripts/rules.mjs'])],
-  ['névoa, limite de tempo e erros', () => run('node', ['scripts/itens.mjs'])],
-  ['ciclo de vida do servidor', () => run('node', ['scripts/lifecycle.mjs'])],
-];
-if (lvl === 'ui' || lvl === 'full')
-  S.push(
-    ['navegador (layout, marinha, petróleo)', () => run('node', ['scripts/e2e.mjs'])],
-    ['todos os botões (PC e celular)', () => run('node', ['scripts/botoes.mjs'])],
-    ['recursos novos na tela', () => run('node', ['scripts/itens-ui.mjs'])],
-  );
+const s = (nome, args, tipo = 'cpu') => ({nome, tipo, fn: () => node(...args.map((a, i) => (i ? a : 'scripts/' + a + '.mjs')))});
+// grupos lidos do próprio e2e.mjs: grupo novo entra sozinho ('cards' já roda junto do 'layout')
+const e2e = [...new Set([...fs.readFileSync('scripts/e2e.mjs', 'utf8').matchAll(/only === '(\w+)'/g)].map((m) => m[1]))].filter((g) => g !== 'cards');
+// tipos: tela = navegador, rede = servidor com tempos curtos (poucos de cada vez, senão a lentidão vira falha falsa), cpu = o resto
+const S = [];
 if (lvl === 'full')
   S.push(
-    ['testes completos', () => run('node', ['scripts/test.mjs'])],
-    ['cenários só-bots', () => run('node', ['scripts/scen.mjs'])],
-    ['ações de jogadores (erros comuns)', () => run('node', ['scripts/ux.mjs'])],
-    ['ordens aleatórias e hostis', () => run('node', ['scripts/fuzz.mjs', '3', '12'])],
-    ['modos de sala', () => run('node', ['scripts/modes.mjs'])],
-    ['partida longa com guerra', () => run('node', ['scripts/longa.mjs'])],
-    ['multiplayer pela rede', () => run('node', ['scripts/rede.mjs'])],
+    // as mais longas primeiro, para não sobrar uma sozinha no fim
+    ...[99, 7, 21, 'comum', 'sandbox'].map((x) => s('modos de sala: ' + x, ['modes', '3', '--parte=' + x])),
+    ...[0, 1, 2, 3, 4, 5, 6].map((x) => s('cenário só-bots ' + (x + 1), ['scen', '1', '300', '--mapa=' + x])),
+    s('simulação longa 1', ['test', '--longa=1']),
+    s('simulação longa 2', ['test', '--longa=2']),
+    s('multiplayer pela rede', ['rede'], 'rede'),
+    s('partida longa com guerra', ['longa']),
+    s('ordens aleatórias e hostis', ['fuzz', '3', '12']),
+    s('ações de jogadores (erros comuns)', ['ux']),
   );
+if (lvl === 'ui' || lvl === 'full')
+  S.push(...e2e.map((g) => s('tela: ' + g, ['e2e', g], 'tela')), s('todos os botões (PC e celular)', ['botoes'], 'tela'), s('recursos novos na tela', ['itens-ui'], 'tela'));
+S.push(
+  s('testes rápidos', ['test', '--quick']),
+  {nome: 'formatação', tipo: 'cpu', fn: () => exec('npx prettier --check "public/*.js" "local/*.mjs" "src/*.js" "scripts/*.mjs"', [], true)},
+  {nome: 'sintaxe', tipo: 'cpu', fn: syntax},
+  s('países sem mar', ['semmar']),
+  s('lógica', ['logic']),
+  s('guerra', ['war']),
+  s('batalhas até 10 s', ['battle']),
+  s('marinha e petróleo', ['navy']),
+  s('movimento de tropas', ['move']),
+  s('ordens do servidor e rotas', ['orders'], 'rede'),
+  s('regras do jogo', ['rules']),
+  s('névoa, limite de tempo e erros', ['itens']),
+  s('ciclo de vida do servidor', ['lifecycle'], 'rede'),
+);
 let bad = 0;
 const t0 = Date.now();
-for (const [nome, fn] of S) {
-  const t = Date.now(),
-    r = fn(),
-    s = Math.round((Date.now() - t) / 1000);
-  if (r.status === 0) console.log(`✔ ${nome} (${s}s)`);
-  else {
+await pool(
+  S,
+  ({nome}, r, seg) => {
+    if (r.status === 0) return console.log(`✔ ${nome} (${seg}s)`);
     bad++;
-    console.log(`✘ ${nome} (${s}s)`);
-    const txt = ((r.stdout || '') + (r.stderr || '')).split('\n').filter((l) => /✘|FALHOU|Error|erro|warn|falh|×/.test(l) || false);
-    const all = ((r.stdout || '') + (r.stderr || '')).trim().split('\n');
+    const all = r.out.trim().split('\n'),
+      txt = all.filter((l) => /✘|FALHOU|Error|erro|warn|falh|×/.test(l));
+    console.log(`✘ ${nome} (${seg}s)`);
     console.log(
       (txt.length ? txt : all.slice(-15))
         .slice(0, 25)
         .map((l) => '    ' + l)
         .join('\n'),
     );
-  }
-}
-console.log(`\n${bad ? '✘ ' + bad + ' etapa(s) com falha' : '✔ tudo certo'} — ${Math.round((Date.now() - t0) / 1000)}s`);
+  },
+  {max: process.env.SERIE ? 1 : MAXP, lim: {tela: 2, rede: 1}},
+);
+console.log(`\n${bad ? '✘ ' + bad + ' etapa(s) com falha' : '✔ tudo certo'} — ${S.length} etapas em ${Math.round((Date.now() - t0) / 1000)}s`);
 process.exit(bad ? 1 : 0);

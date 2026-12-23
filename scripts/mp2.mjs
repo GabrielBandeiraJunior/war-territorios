@@ -74,10 +74,17 @@ const armiesOf = (id) => {
   }
 };
 for (const p of [0.05, 0.15, 0.45]) {
-  const b0 = armiesOf(a.id);
-  A.send({t: 'send', from: a.id, to: a.adj.map((i) => R[i]).find((x) => regsA.get(x.id)[1] === 7)?.id ?? b.id, p});
-  await w(700);
-  const b1 = armiesOf(a.id);
+  // 5% de um setor pequeno é uma tropa só, e a produção pode repor no mesmo instante: tenta de novo até ver a queda (ordem recusada nunca cai)
+  let b0, b1;
+  for (let k = 0; k < 4; k++) {
+    b0 = b1 = armiesOf(a.id);
+    A.send({t: 'send', from: a.id, to: a.adj.map((i) => R[i]).find((x) => regsA.get(x.id)[1] === 7)?.id ?? b.id, p});
+    for (let ms = 0; ms < 2000 && b1 >= b0; ms += 50) {
+      await w(50);
+      b1 = armiesOf(a.id);
+    }
+    if (b1 < b0) break;
+  }
   t(`envio ${p * 100}% aceito`, b1 < b0 || b0 < 3 || Math.floor((b0 - 1) * p) < 1, `${b0}->${b1}`);
 }
 A.send({t: 'send', from: a.id, to: b.id, p: 0.33});
