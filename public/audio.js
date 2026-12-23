@@ -3,21 +3,24 @@ const ctl = {atk: () => 0, sc: () => '', synth: () => true};
 export const bindAudio = (o) => Object.assign(ctl, o);
 /* ---------- áudio (sintetizado, sem arquivos) ---------- */
 // mus = música na partida; musMenu = trilha do menu; vol = volume da música (0 a 1), separado dos efeitos
-export const AU = {ctx: null, master: null, music: null, sfx: true, mus: false, musMenu: true, vol: 1, t: {}, ch: 0};
+export const AU = {ctx: null, master: null, music: null, sfx: true, mus: false, musMenu: true, vol: 1, sfxVol: 1, t: {}, ch: 0};
 const MUSGAIN = 0.55;
+const SFXGAIN = 0.55; // sfxVol vai até 1.5 (150%)
 try {
   AU.sfx = localStorage.getItem('war_sfx') !== '0';
   AU.mus = localStorage.getItem('war_mus') === '1';
   AU.musMenu = localStorage.getItem('war_musmenu') !== '0';
   const v = parseFloat(localStorage.getItem('war_musvol'));
   if (v >= 0 && v <= 1) AU.vol = v;
+  const e = parseFloat(localStorage.getItem('war_sfxvol'));
+  if (e >= 0 && e <= 1.5) AU.sfxVol = e;
 } catch {}
 export function auCtx() {
   if (!AU.ctx) {
     try {
       AU.ctx = new (window.AudioContext || window.webkitAudioContext)();
       AU.master = AU.ctx.createGain();
-      AU.master.gain.value = 0.55;
+      AU.master.gain.value = SFXGAIN * AU.sfxVol;
       AU.master.connect(AU.ctx.destination);
       AU.music = AU.ctx.createGain();
       AU.music.gain.value = MUSGAIN * AU.vol;
@@ -32,6 +35,10 @@ export function auCtx() {
 export function setMusicVol(v) {
   AU.vol = Math.max(0, Math.min(1, v));
   if (AU.music) AU.music.gain.value = MUSGAIN * AU.vol;
+}
+export function setSfxVol(v) {
+  AU.sfxVol = Math.max(0, Math.min(1.5, v));
+  if (AU.master) AU.master.gain.value = SFXGAIN * AU.sfxVol;
 }
 let bus = null; // saída atual de tone/noise: a música usa o próprio volume
 function comoMusica(fn) {

@@ -1,9 +1,11 @@
 // Módulo extraído de client.js (ajuda, ranking, engrenagem e chat). Usa o estado do client.js por importação circular (ligações vivas).
 import {$, cv} from './dom.js';
 import {SCN} from './scenarios.js';
-import {AU, sfx, auCtx, setMusicVol} from './audio.js';
+import {AU, sfx, auCtx, setMusicVol, setSfxVol} from './audio.js';
 import {li} from './icons.js';
 import {CREDITS} from './credits.js';
+import {initVersoes} from './versoes.js';
+import {VER} from './build.js';
 import {
   BAN,
   cfg,
@@ -91,6 +93,8 @@ function syncAudioBtns() {
   $('#bmus').style.opacity = 1;
   $('#bmus').textContent = AU.mus ? '🎵 Música' : '🎵 Música (off)';
   $('#bmusm').textContent = AU.musMenu ? '🎵 Trilha do menu' : '🎵 Trilha do menu (off)';
+  $('#sfxvol').value = Math.round(AU.sfxVol * 100);
+  $('#sfxvolv').textContent = Math.round(AU.sfxVol * 100) + '%';
   $('#musvol').value = Math.round(AU.vol * 100);
   $('#musvolv').textContent = Math.round(AU.vol * 100) + '%';
 }
@@ -101,13 +105,16 @@ const GTABS = [
   ['aud', 'volume', 'Áudio'],
   ['play', 'gamepad', 'Jogabilidade'],
   ['ui', 'layout', 'Interface'],
+  ['ver', 'scroll', 'Versões'],
   ['cred', 'help', 'Créditos'],
 ];
 
 let gtab = 'map';
+let showVersions;
 
 function gearTab(t) {
   gtab = t;
+  if (t === 'ver') showVersions?.();
   document.querySelectorAll('#gtabs .gtb').forEach((b) => {
     const on = b.dataset.t === t;
     b.classList.toggle('on', on);
@@ -230,12 +237,10 @@ export function initChatui() {
     const row = (t, au, lic, u) =>
       `<div class="gs" style="display:block"><a style="color:#8ec5ff" href="${esc(u)}" target="_blank" rel="noopener noreferrer"><b>${esc(t)}</b></a><br><small>${esc(au)}${lic ? ' · ' + (CREDITS.lic[lic] ? `<a style="color:#8ec5ff" href="${CREDITS.lic[lic]}" target="_blank" rel="noopener noreferrer">${esc(lic)}</a>` : esc(lic)) : ''}</small></div>`;
     $('#credlist').innerHTML =
-      '<div class="gl">Arte de terceiros (CC-BY: atribuição)</div>' +
-      CREDITS.by.map(([t, au, lic, u]) => row(t, au, lic, u)).join('') +
-      '<div class="gl" style="margin-top:10px">Domínio público (CC0)</div>' +
-      CREDITS.cc0.map(([t, au, u]) => row(t, au, 'CC0', u)).join('') +
-      '<div class="gs"><small>Obrigado aos artistas. Fonte: OpenGameArt.org.</small></div>';
+      CREDITS.groups.map(([g, items]) => `<div class="gl" style="margin-top:10px">${esc(g)}</div>` + items.map(([t, au, lic, u]) => row(t, au, lic, u)).join('')).join('') +
+      '<div class="gs"><small>Obrigado aos artistas.</small></div>';
   }
+  showVersions = initVersoes(() => VER);
   gearTab('map');
 
   // os botões que abrem outra tela (ou mudam o mapa todo) fecham as configurações
@@ -329,6 +334,16 @@ export function initChatui() {
     if (AU.musMenu) auCtx();
     syncAudioBtns();
   };
+
+  $('#sfxvol').oninput = () => {
+    setSfxVol($('#sfxvol').value / 100);
+    try {
+      localStorage.setItem('war_sfxvol', AU.sfxVol);
+    } catch {}
+    syncAudioBtns();
+  };
+  // ao soltar o controle, toca um som para ouvir o volume escolhido
+  $('#sfxvol').onchange = () => sfx('notify');
 
   $('#musvol').oninput = () => {
     setMusicVol($('#musvol').value / 100);

@@ -2,7 +2,7 @@
 import {scBan} from '../public/scenarios.js';
 import {CONTS, HIST_END, genWorld, W, H, SZ, linkOk, alliedRoute, seaAccess, seaLink, seaPath, reach, wdx, pfOf, TER} from '../public/world.js';
 import {EVT, EVS, evInfo} from '../public/events.js';
-import {ecoMethods, ECO_COST, BUILD_NAMES, climOf} from './econ.js';
+import {ecoMethods, ECO, ECO_COST, BUILD_NAMES, climOf} from './econ.js';
 import {navyMethods} from './navy.js';
 import {peaceMethods} from './peace.js';
 export const DIFF = {
@@ -724,6 +724,7 @@ export class Game {
     old.cells -= r.wc;
     r.rebel = false;
     r.rarm = 0;
+    if (r.q) r.q = []; // obras e treinos em andamento não passam para o novo dono
     r.nat = nid;
     const n = this.nations[nid];
     n.secs.push(r);
@@ -950,7 +951,8 @@ export class Game {
     let d = (r.pop * g * dt) / 60;
     if (g > 0) d *= Math.max(0, 1 - r.pop / cap);
     if (r.pop > cap) d -= (r.pop - cap) * dt * 0.0005;
-    if (r.pop < p0 * 0.999 && !r.sg) d += p0 * dt * 0.0002; // recuperação de perdas (refugiados, combates), como antes: ~1,2% da população inicial por minuto
+    if (r.draft) r.draft = r.draft < 1e-4 ? 0 : r.draft * Math.max(0, 1 - dt / ECO.rec.popBack); // recrutados voltam à população bem devagar
+    if (r.pop < (p0 - (r.draft || 0)) * 0.999 && !r.sg) d += p0 * dt * 0.0002; // recuperação de perdas (refugiados, combates), como antes: ~1,2% da população inicial por minuto
     if (r.pop > p0 * REF.max && g <= 0) d -= (r.pop - p0 * REF.max) * dt * 0.0003; // refugiados em excesso se dispersam
     if (d) this.setPop(r, r.pop + d);
   }
@@ -1240,6 +1242,7 @@ export class Game {
     r.uni = false;
     r.sg = null;
     r.occ = OCC.t;
+    r.res = r.civ = 0; // o povo ocupado não se alista de imediato (economia avançada)
     r.dam = Math.min(r.dam || 0, 0.3);
     this.refugees(r, REF.conq);
     this.nations[att].gold += loot + take;
@@ -1415,7 +1418,7 @@ export class Game {
     if (!n || !n.alive || (this.settings.botsOnly && this.champ && nat !== this.champ)) return 0;
     const rs = this.manyRegs(nat, ids).filter((r) => !r.rebel);
     if (!rs.length) return 0;
-    if (this.settings.eco) return rs.reduce((a, r) => a + (this.ecoRecruit(r, want) ? 1 : 0), 0);
+    if (this.settings.eco) return this.ecoRecruitList(rs, want);
     const u = this.recGold(n),
       avail = Math.floor(n.gold / u + 1e-9),
       wants = rs.map((r) => (RECRUIT.opts.includes(want) ? want : this.recruitN(r))),
@@ -1987,23 +1990,34 @@ export class Game {
     }
     return {g, r, x, t};
   }
-  // divide por igual as tropas paradas do país entre os setores; setores em revolta ou em combate ficam como estão
-  redistribute(nat) {
+  // redistribui tropas paradas; setores em revolta ou em combate ficam como estão. Sem listas: o país todo.
+  // Com listas: tira das origens e divide entre os destinos. Origem que não é destino fica com 1 tropa;
+  // origem que também é destino entra com tudo na conta; destino que não é origem soma a sua parte ao que já tem.
+  redistribute(nat, from, to) {
     const n = this.nations[nat];
     if (!n || !n.alive) return null;
-    const S = n.secs.filter((r) => !r.rebel && !r.sg && !this.battles.some((b) => b.to === r.id));
-    if (S.length < 2) return null;
-    const total = S.reduce((s, r) => s + r.armies, 0),
-      q = Math.floor(total / S.length),
-      sobra = total - q * S.length;
-    if (q < 1) for (const r of S) r.armies = total / S.length;
-    else {
-      // a sobra vai de 1 em 1 para os primeiros (a fração que resta, para o primeiro)
-      const um = Math.floor(sobra);
-      S.forEach((r, i) => (r.armies = q + (i < um ? 1 : 0)));
-      S[0].armies += sobra - um;
+    const livre = (r) => r && r.nat === nat && !r.rebel && !r.sg && !this.battles.some((b) => b.to === r.id),
+      pick = (ids) => (ids ? [...new Set(ids)].map((i) => this.regions[i]) : n.secs),
+      pedidos = new Set([...pick(from), ...pick(to)]),
+      F = pick(from).filter(livre),
+      T = pick(to).filter(livre),
+      dest = new Set(T),
+      orig = new Set(F);
+    if (!F.length || !T.length || (T.length === 1 && F.length === 1 && orig.has(T[0]))) return null;
+    let pool = 0;
+    for (const r of F) {
+      const leva = dest.has(r) ? r.armies : Math.max(0, Math.floor(r.armies - 1));
+      pool += leva;
+      r.armies -= leva;
     }
-    return {n: S.length, q: Math.floor(total / S.length), fora: n.secs.length - S.length};
+    const q = Math.floor(pool / T.length),
+      um = Math.floor(pool - q * T.length);
+    if (q < 1) for (const r of T) r.armies += pool / T.length;
+    else {
+      T.forEach((r, i) => (r.armies += q + (i < um ? 1 : 0)));
+      T[0].armies += pool - q * T.length - um;
+    }
+    return {n: T.length, q: Math.floor(pool / T.length), total: Math.floor(pool), fora: [...pedidos].filter((r) => r && r.nat === nat && !livre(r)).length};
   }
   tradeError(o) {
     const N = this.nations,

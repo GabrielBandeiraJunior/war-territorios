@@ -1,3 +1,4 @@
+import {recSplit} from './recruit.js';
 // Interface da economia avançada: funções puras que montam o HTML (a barra de recursos, o painel do setor e o painel do país).
 // O client.js só liga os eventos; assim o código da economia fica fora do client.js e pode ser testado sem navegador.
 export const ECO_ST = ['Nacional', 'Ocupado', 'Integrado', 'Em disputa'];
@@ -133,11 +134,11 @@ export function recQuote(r, w, base, scarce) {
     fc = Math.min(w - fr, r.eciv | 0);
   return {w, fr, fc, u, uc: u * REC.civGold, occ, scarce: !!scarce, cost: fr * u + fc * u * REC.civGold};
 }
-// quantas tropas saem de verdade e quanto custam, somando os setores na ordem em que o servidor atende (mesma conta de ecoRecruit):
-// reserva, depois civis, limitado por ouro, comida e fila. want(r) = tropas pedidas no setor
+// quantas tropas saem de verdade e quanto custam nos setores selecionados (mesma conta do servidor: recSplit). want(r) = tropas pedidas no setor
 export function recPlan(L, want, base, scarce, gold, food) {
   const P = {w: 0, n: 0, fr: 0, fc: 0, cost: 0, why: ''},
-    lim = new Set();
+    lim = new Set(),
+    items = [];
   for (const r of L) {
     const w = want(r);
     P.w += w;
@@ -146,24 +147,18 @@ export function recPlan(L, want, base, scarce, gold, food) {
       continue;
     }
     const q = recQuote(r, w, base, scarce);
-    let {fr, fc} = q;
-    if (fr + fc < w) lim.add('acabaram os reservistas e civis disponíveis');
-    if (fr + fc < 1) continue;
-    const sg = gold / Math.max(1e-9, q.cost),
-      sf = food / Math.max(1e-9, (fr + fc) * REC.food),
-      s = Math.min(1, sg, sf);
-    if (s < 1) {
-      fr = Math.floor(fr * s);
-      fc = Math.floor(fc * s);
-      lim.add(sg <= sf ? 'falta ouro' : 'falta comida');
-    }
-    if (fr + fc < 1) continue;
-    const c = fr * q.u + fc * q.uc;
-    gold -= c;
-    food -= (fr + fc) * REC.food;
+    if (q.fr + q.fc < w) lim.add('acabaram os reservistas e civis disponíveis');
+    items.push({r: q.fr, c: q.fc, u: q.u});
+  }
+  recSplit(items, gold, food, REC.civGold, REC.food).forEach(({fr, fc}, i) => {
     P.fr += fr;
     P.fc += fc;
-    P.cost += c;
+    P.cost += (fr + fc * REC.civGold) * items[i].u;
+  });
+  if (P.fr + P.fc < items.reduce((a, x) => a + x.r + x.c, 0)) {
+    const need = items.reduce((a, x) => a + (x.r + x.c * REC.civGold) * x.u, 0),
+      troops = items.reduce((a, x) => a + x.r + x.c, 0);
+    lim.add(gold / need <= food / (troops * REC.food) ? 'falta ouro' : 'falta comida');
   }
   P.n = P.fr + P.fc;
   P.why = [...lim].join('; ');

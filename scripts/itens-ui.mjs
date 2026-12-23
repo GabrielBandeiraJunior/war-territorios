@@ -103,10 +103,30 @@ try {
       await pg.locator('#redist').dispatchEvent('pointerup', {button: 0});
       await sleep(1000);
       t('redistribuir: toque curto não envia', n() === 0, n());
+      const barra = () => pg.evaluate(() => (document.querySelector('#mvbar.on.rd') ? document.querySelector('#mvtxt').textContent : ''));
+      t('redistribuir: toque curto pede a origem', /DE ONDE/.test(await barra()), await barra());
+      await pg.evaluate(() => document.querySelector('#rdnext').click());
+      await sleep(200);
+      t('redistribuir: depois pede o destino', /PARA ONDE/.test(await barra()), await barra());
+      await pg.locator('#rdgo').dispatchEvent('pointerdown', {button: 0});
+      await sleep(1300);
+      await pg.locator('#rdgo').dispatchEvent('pointerup', {button: 0});
+      t(
+        'redistribuir: envia origem e destino',
+        n() === 3 && !(await barra()),
+        pg.sent.filter((x) => x.includes('"redist"')),
+      );
+      pg.sent.length = 0;
       await pg.locator('#redist').dispatchEvent('pointerdown', {button: 0});
       await sleep(1300);
       await pg.locator('#redist').dispatchEvent('pointerup', {button: 0});
       t('redistribuir: segurar 1 s envia uma vez', n() === 1, n());
+      pg.sent.length = 0;
+      await pg.evaluate(() => document.activeElement?.blur());
+      await pg.keyboard.down('r');
+      await sleep(1300);
+      await pg.keyboard.up('r');
+      t('redistribuir: segurar R envia uma vez', n() === 1 && !(await barra()), n());
       await pg.screenshot({path: process.env.FOTO || 'scripts/ui-out/redist.png'}).catch(() => {});
     }
     t('toque: ✕ limpa a marcação', (await pg.evaluate(() => window.__dbg.multi.size)) === 0);
