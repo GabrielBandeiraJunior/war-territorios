@@ -108,15 +108,12 @@ const ecoOn = () => !!(cfg && cfg.eco);
 const build = (r, type) => {
   const L = selAll();
   if (L.length > 1) {
-    // só os setores que podem receber a construção (sem revolta, sem ela já feita, porto só no litoral); os outros são ignorados
-    const ok = L.filter((x) => !x.rebel && !x[type] && !(type === 'port' && !x.coastal) && !(MINE_RES[type] && ecoOn() && !mineOkC(x, type)));
-    if (ok.length)
-      sendMany(
-        'build',
-        ok.map((x) => x.id),
-        {b: type},
-      );
-    toast(ok.length ? 'Construindo em ' + ok.length + ' de ' + L.length + ' setores selecionados' : 'Nenhum dos setores selecionados pode receber isso');
+    // vai a seleção inteira: o servidor constrói onde dá e responde com o resultado real (aviso no topo)
+    sendMany(
+      'build',
+      L.map((x) => x.id),
+      {b: type},
+    );
   } else if (MINE_RES[type] && ecoOn() && !mineOkC(r, type)) {
     toast(
       type === 'ser'

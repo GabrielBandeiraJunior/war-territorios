@@ -3724,6 +3724,7 @@ function handle(m) {
         }
       }
       if (/^⚓ (Sem rota|Posto inválido)/.test(m.x) || (m.x.startsWith('⚓') && /exige|custa/.test(m.x))) toast(m.x);
+      if (m.b) toast(m.x); // resultado da construção: em quantos setores começou e por que os outros ficaram de fora
       if (m.d) toast(m.x, null, 'diplo'); // resposta/andamento de proposta (aliança, tratado de paz, ajuda, troca): aparece no topo e no sino
       log(m.x);
       if (m.x.startsWith('🪂') && m.x.includes('Antiaéreo')) sfx('flak');

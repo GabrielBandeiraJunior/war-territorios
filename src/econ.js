@@ -45,7 +45,7 @@ const mineSync = (r) => (r.mine = !!(r.mfe || r.mca || r.poc || r.ser));
 const mineBits = (r) => Object.entries(MINE_BIT).reduce((a, [k, b]) => a | (r[k] ? b : 0), 0);
 // pedido antigo de "mina": vira a extração que o setor comporta e ainda não tem (petróleo > ferro > carvão)
 const mineOf = (r) => ['poc', 'mfe', 'mca'].find((k) => mineOk(r, k) && !r[k] && !r.q.some((x) => x.b === k)) || 'mfe';
-const ECO_NAMES = {
+export const BUILD_NAMES = {
   farm: 'Fazenda',
   mfe: 'Mina de ferro',
   mca: 'Mina de carvão',
@@ -272,7 +272,7 @@ export const ecoMethods = {
     if (it.k === 'b') {
       if (!r[it.b]) r[it.b] = true;
       if (MINES[it.b]) mineSync(r);
-      if (n.human) this.emit([n.id], {t: 'lg', x: '✅ ' + (ECO_NAMES[it.b] || it.b) + ' concluído' + (r.name ? ' em ' + r.name : '')});
+      if (n.human) this.emit([n.id], {t: 'lg', x: '✅ ' + (BUILD_NAMES[it.b] || it.b) + ' concluído' + (r.name ? ' em ' + r.name : '')});
     } else {
       r.armies += it.n;
       if (n.human && it.n >= 100) this.emit([n.id], {t: 'lg', x: '🪖 ' + it.n + ' tropas prontas' + (r.name ? ' em ' + r.name : '')});
