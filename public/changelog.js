@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.52.0","d":"2026-12-23","t":"Recrutar mostra o total e o preco reais, guerra segurando 1 segundo, quantidade nas construcoes, reconstruir so danificados e Mover no card Enviar"},
 {"v":"1.51.1","d":"2026-12-23","t":"Construir em vários setores avisa em quantos a obra começou e por que os outros ficaram de fora"},
 {"v":"1.51.0","d":"2026-12-23","t":"Tropas iniciais, população e reserva seguem estimativas reais da época"},
 {"v":"1.50.0","d":"2026-12-23","t":"Varios setores no toque, integrar em lote, limite de tempo, soldado novo e nevoa corrigida"},
