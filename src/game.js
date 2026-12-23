@@ -2,7 +2,7 @@
 import {scBan} from '../public/scenarios.js';
 import {CONTS, HIST_END, genWorld, W, H, SZ, linkOk, alliedRoute, seaAccess, seaLink, seaPath, reach, wdx, pfOf, TER} from '../public/world.js';
 import {EVT, EVS, evInfo} from '../public/events.js';
-import {ecoMethods, ECO_COST, climOf} from './econ.js';
+import {ecoMethods, ECO_COST, BUILD_NAMES, climOf} from './econ.js';
 import {navyMethods} from './navy.js';
 export const DIFF = {
   easy: {ally: false, dom: 0.5, iv: 2, max: 1, minDiff: 5, ratio: 0.6, mis: 0, prod: 0.85, build: 0.4, camp: 0.2},
@@ -1422,6 +1422,38 @@ export class Game {
     let done = 0;
     for (const r of this.manyRegs(nat, ids)) if (this.build(r, type)) done++;
     return done;
+  }
+  // por que o setor não pode receber a construção agora ('' = pode)
+  buildWhy(r, type) {
+    if (!Object.hasOwn(BUILD_NAMES, type)) return 'construção inválida';
+    const n = this.nations[r.nat];
+    if ((type === 'radar' && !this.tl(n, 'r')) || (type === 'aa' && !this.tl(n, 'a'))) return 'precisa de pesquisa';
+    if (type === 'port' && !r.coastal) return 'só em setor no litoral';
+    if (this.settings.eco) return this.ecoWhy(r, type) || '';
+    if (r.rebel) return 'setor em revolta';
+    if (!COST[type] || this.ban.has(type)) return 'construção banida nesta sala';
+    if (r[type]) return 'já construído';
+    return n.gold < COST[type] ? 'faltam ' + Math.ceil(COST[type] - n.gold) + ' de ouro' : '';
+  }
+  // constrói em vários setores e devolve o texto do resultado real; os motivos são lidos DEPOIS de cada tentativa (o ouro acaba no meio da lista)
+  buildReport(nat, ids, type) {
+    const rs = this.manyRegs(nat, ids),
+      c = {};
+    let done = 0;
+    for (const r of rs) {
+      if (this.build(r, type)) done++;
+      else {
+        const w = this.buildWhy(r, type) || 'não é possível agora';
+        c[w] = (c[w] || 0) + 1;
+      }
+    }
+    const nm = Object.hasOwn(BUILD_NAMES, type) ? BUILD_NAMES[type] : 'Construção',
+      top = Object.entries(c)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 3)
+        .map(([w, k]) => `${w} (${k} ${k > 1 ? 'setores' : 'setor'})`)
+        .join('; ');
+    return {done, total: rs.length, x: `🏗 ${nm}: ${done ? 'construindo em ' + done : 'nenhum'} de ${rs.length} setores${top ? '. Ficou de fora: ' + top : ''}`};
   }
   // reconstrói só os que estão danificados (os demais da seleção são ignorados) enquanto houver ouro
   reconMany(nat, ids) {

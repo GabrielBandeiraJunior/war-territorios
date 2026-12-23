@@ -467,6 +467,60 @@ async function construir() {
 }
 
 /* ---------- janelas: o teclado entra, não sai com Tab, Esc fecha só ela e o foco volta ao botão ---------- */
+// construir com vários setores selecionados: o aviso traz o resultado real do servidor, não a quantidade pedida
+async function lote() {
+  const G = 'construir em lote',
+    ctx = await br.newContext({viewport: {width: 1400, height: 850}});
+  try {
+    const {pg, errs} = await boot(ctx, {eco: true, longo: false, nat: 'oil'});
+    const ids = await pg.evaluate(() => {
+      const d = window.__dbg;
+      return d.regions
+        .filter((r) => r.nat === d.humanNat && !r.rail && !r.rebel)
+        .map((r) => r.id)
+        .slice(0, 12);
+    });
+    t(G, 'país com vários setores', ids.length >= 4, ids.length);
+    await focus(pg, ids[0], 5);
+    await sleep(600);
+    await pg.keyboard.down('Control');
+    await pg.mouse.move(420, 180);
+    await pg.mouse.down();
+    await pg.mouse.move(700, 400, {steps: 4});
+    await pg.mouse.move(1040, 660, {steps: 4});
+    await pg.mouse.up();
+    await pg.keyboard.up('Control');
+    await sleep(500);
+    const sel = await pg.evaluate(() => window.__dbg.multi.size);
+    t(G, 'Ctrl+arrastar seleciona vários setores', sel > 1, sel);
+    // a mesma obra duas vezes: na segunda, os que já começaram ficam "na fila" e os outros esbarram em ouro ou material
+    const clica = async () => {
+      await pg.evaluate(() => {
+        document.querySelectorAll('#toasts .toast').forEach((x) => x.remove());
+        if (!document.querySelector('#bpop.on [data-b="rail"]')) document.querySelector('#bbuild [data-cat="inf"]').click();
+      });
+      await sleep(300);
+      await pg.evaluate(() => {
+        const b = document.querySelector('#bpop [data-b="rail"]');
+        b.disabled = false;
+        b.click();
+      });
+      await sleep(1500);
+      return pg.evaluate(() => [...document.querySelectorAll('#toasts .toast')].map((x) => x.textContent).find((x) => x.includes('Ferrovia:')) || '');
+    };
+    const x = await clica(),
+      m = /Ferrovia: (?:construindo em (\d+)|nenhum) de (\d+) setores/.exec(x);
+    t(G, 'aviso com quantos começaram', !!m && +m[2] === sel, x);
+    t(G, 'aviso diz por que os outros ficaram de fora', !!m && (+m[1] === +m[2] || /Ficou de fora: .+\(\d+ setor/.test(x)), x);
+    const y = await clica();
+    t(G, 'repetir a obra avisa que já está na fila', !m || !m[1] || /já está na fila|já construído/.test(y), y);
+    console.log('   aviso: ' + x + '\n   repetindo: ' + y);
+    await pg.screenshot({path: OUT + 'lote.png'});
+    t(G, 'sem erro de script', !errs.length, errs[0] || '');
+  } finally {
+    await ctx.close();
+  }
+}
 async function janelas() {
   const G = 'janelas',
     ctx = await br.newContext({viewport: {width: 1440, height: 860}});
@@ -1280,6 +1334,7 @@ try {
   if (!only || only === 'barra') await barra();
   if (!only || only === 'celular') await celular();
   if (!only || only === 'construir') await construir();
+  if (!only || only === 'lote') await lote();
   if (!only || only === 'janelas') await janelas();
   if (!only || only === 'claro') await claro();
   if (!only || only === 'teclas') await teclas();

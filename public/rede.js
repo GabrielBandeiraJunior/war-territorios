@@ -128,21 +128,11 @@ const buildFit = (L, type) => {
 const build = (r, type) => {
   const L = selAll();
   if (L.length > 1) {
-    // só os setores que podem receber a construção; os outros são ignorados
-    const {ok, can, lim} = buildFit(L, type);
-    if (ok.length)
-      sendMany(
-        'build',
-        ok.map((x) => x.id),
-        {b: type},
-      );
-    const falta = lim.length ? ' (falta ' + lim.join(' e ') + ')' : '';
-    toast(
-      !ok.length
-        ? 'Nenhum dos setores selecionados pode receber isso'
-        : can
-          ? 'Construindo em ' + can + ' de ' + L.length + ' setores selecionados' + falta
-          : 'Recursos insuficientes para construir' + falta,
+    // vai a seleção inteira: o servidor constrói onde dá e responde com o resultado real (aviso no topo)
+    sendMany(
+      'build',
+      L.map((x) => x.id),
+      {b: type},
     );
   } else if (MINE_RES[type] && ecoOn() && !mineOkC(r, type)) {
     toast(

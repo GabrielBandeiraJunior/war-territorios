@@ -394,6 +394,14 @@ if (!QUICK)
     Nm.gold = 100000;
     const bt = gm.buildMany(nat, ids, 'rail');
     t('construir em lote: todos que podem', bt === mine.length && mine.every((r) => r.rail));
+    // ouro para dois setores só: o resultado diz quantos começaram e por que os outros não (antes o jogador lia "construindo em todos")
+    const f0 = mine.filter((r) => !r.fort).length;
+    Nm.gold = 190;
+    const rp = gm.buildReport(nat, ids, 'fort');
+    t(
+      'construir em lote: aviso com o resultado real',
+      f0 > 2 && rp.done === 2 && rp.done === mine.filter((r) => r.fort).length && rp.x.includes('construindo em 2 de ' + rp.total) && /faltam \d+ de ouro/.test(rp.x),
+    );
   }
   const g4 = mk({bots: false}),
     v = g4.regions.find((r) => r.adj.some((i) => g4.regions[i].nat === r.nat)),
