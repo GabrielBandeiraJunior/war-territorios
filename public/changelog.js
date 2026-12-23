@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.50.0","d":"2026-12-23","t":"Varios setores no toque, integrar em lote, limite de tempo, soldado novo e nevoa corrigida"},
 {"v":"1.49.0","d":"2026-12-23","t":"Esc fecha todas as janelas, teclado não sai da janela aberta, tema claro legível e menu inicial claro"},
 {"v":"1.48.0","d":"2026-12-23","t":"Aceleracao grafica (GPU) ligada por padrao no .exe, com opcao na engrenagem"},
 {"v":"1.47.0","d":"2026-12-23","t":"Botão Construir no celular: segure, arraste até a construção e solte (ou só toque)"},
