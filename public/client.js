@@ -1,6 +1,7 @@
 import {climate, tempAt, foodK, depOf, BUILD_RES} from './climate.js';
 import {$, cv} from './dom.js';
 import {initA11y} from './a11y.js';
+import {initModal} from './modal.js';
 import {makeWaterLayer} from './waterlayer.js';
 import {sectorEco, queueCards, hudEco, ecoModal, WX_ICON, recQuote, recTip, recLine, integTxt, integWait} from './ecoui.js';
 import {BUILD, VER} from './build.js';
@@ -4480,16 +4481,10 @@ function toggleEcoModal() {
     'position:fixed;left:50%;top:80px;transform:translateX(-50%);width:min(620px,94vw);max-height:70vh;z-index:30;display:flex;flex-direction:column;padding:12px 14px';
   m.innerHTML = '<button class="alt" style="position:absolute;right:8px;top:8px" aria-label="Fechar">✕</button><div class="ecob" style="overflow:auto"></div>';
   const close = () => {
-    m.remove();
-    document.removeEventListener('keydown', esc);
-    const b = $('#ecobtn');
-    if (b) b.focus();
+    m.remove(); // Esc e volta do foco: modal.js
   };
-  const esc = (e) => e.key === 'Escape' && close();
   m.querySelector('button').onclick = close;
-  document.addEventListener('keydown', esc);
   document.body.appendChild(m);
-  m.querySelector('button').focus();
   refreshEcoModal();
 }
 const ecoOn = () => !!(cfg && cfg.eco);
@@ -7844,6 +7839,7 @@ addEventListener('resize', () => {
 // quem navega com Tab usa Enter/Espaço para apertar o botão em foco; os atalhos do jogo só valem para quem usa o mouse
 let kbNav = false;
 initKeys();
+initModal(); // depois das teclas personalizadas (que podem usar o Esc) e antes dos atalhos do jogo
 addEventListener('keydown', (e) => e.key === 'Tab' && (kbNav = true), true);
 addEventListener('pointerdown', () => (kbNav = false), true);
 addEventListener('keydown', (e) => {

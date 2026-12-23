@@ -1,4 +1,4 @@
-// Testes de navegador SEM janela (Edge/Chrome headless), tudo automático: node scripts/e2e.mjs [layout|teclas|barra|celular|construir|navio|petroleo]
+// Testes de navegador SEM janela (Edge/Chrome headless), tudo automático: node scripts/e2e.mjs [layout|teclas|barra|celular|construir|janelas|claro|navio|petroleo]
 // Imprime só as falhas e um resumo. Prints de falha em scripts/ui-out/.
 import fs from 'node:fs';
 import {startServer, launchBrowser} from './srv.mjs';
@@ -464,6 +464,217 @@ async function construir() {
     await ctx.close();
   };
   await Promise.all([um(844, 390), um(667, 375), um(390, 844), um(360, 640)]);
+}
+
+/* ---------- janelas: o teclado entra, não sai com Tab, Esc fecha só ela e o foco volta ao botão ---------- */
+async function janelas() {
+  const G = 'janelas',
+    ctx = await br.newContext({viewport: {width: 1440, height: 860}});
+  try {
+    const pg0 = await ctx.newPage();
+    await pg0.goto(srv.url);
+    await pg0.waitForSelector('#create');
+    const testa = async (pg, id, abre, nome = id) => {
+      const aberta = () => pg.evaluate((id) => !!document.getElementById(id)?.getClientRects().length, id),
+        dentro = () => pg.evaluate((id) => !!document.getElementById(id)?.contains(document.activeElement), id);
+      await pg.focus(abre);
+      await pg.keyboard.press('Enter');
+      await sleep(300);
+      t(G, nome + ' abre pelo teclado', await aberta());
+      t(G, nome + ': foco entra na janela', await dentro());
+      let saiu = 0;
+      for (let i = 0; i < 30; i++) {
+        await pg.keyboard.press(i % 7 === 6 ? 'Shift+Tab' : 'Tab');
+        if (!(await dentro())) saiu++;
+      }
+      t(G, nome + ': Tab não sai da janela', !saiu, String(saiu));
+      await pg.keyboard.press('Escape');
+      await sleep(250);
+      t(G, nome + ': Esc fecha', !(await aberta()));
+      t(
+        G,
+        nome + ': foco volta ao botão',
+        await pg.evaluate((s) => document.activeElement === document.querySelector(s), abre),
+        await pg.evaluate(() => document.activeElement.id || document.activeElement.tagName),
+      );
+    };
+    await testa(pg0, 'roomsov', '#showrooms', 'Salas');
+    await testa(pg0, 'rankov', '#showrank', 'Ranking');
+    await testa(pg0, 'gearbox', '#bgear', 'Configurações no menu');
+    await pg0.close();
+    const {pg, errs} = await boot(ctx, {eco: true});
+    await pg.keyboard.press('Tab'); // quem navega com Tab usa Enter para apertar botões (sem isso, Enter abre o chat)
+    await testa(pg, 'resov', '#bres', 'Pesquisa');
+    await testa(pg, 'dipov', '#bdip2', 'Acordos');
+    await testa(pg, 'ecomodal', '#ecobtn', 'Economia');
+    await testa(pg, 'gearbox', '#bgear', 'Configurações');
+    // uma janela aberta de dentro da engrenagem: ao fechar, volta para a engrenagem
+    await pg.click('#bgear');
+    await pg.evaluate(() => document.querySelector('#gtabs .gtb').click());
+    await pg.focus('#bhelp');
+    await pg.keyboard.press('Enter');
+    await sleep(300);
+    await pg.keyboard.press('Escape');
+    await sleep(250);
+    t(
+      G,
+      'Ajuda aberta pela engrenagem: Esc fecha e volta para ⚙',
+      await pg.evaluate(() => !document.getElementById('helpov').getClientRects().length && document.activeElement.id === 'bgear'),
+      await pg.evaluate(() => document.activeElement.id),
+    );
+    // Esc na janela mantém o setor escolhido; Espaço não recruta por trás dela
+    await pg.evaluate(() => {
+      const d = window.__dbg,
+        q = d.nations[d.humanNat].secs[0];
+      Object.assign(d.cam, {k: 6, x: innerWidth / 2 - q.cx * 6, y: innerHeight / 2 - q.cy * 6});
+      window.__ord = [];
+      const s = WebSocket.prototype.send;
+      WebSocket.prototype.send = function (m) {
+        if (typeof m === 'string') window.__ord.push(m);
+        return s.call(this, m);
+      };
+    });
+    await sleep(400);
+    await pg.mouse.click(720, 430);
+    await pg.waitForFunction(() => document.querySelector('#rcsel')?.offsetWidth > 0, null, {timeout: 8000});
+    await pg.click('#bres');
+    await pg.keyboard.press('Space');
+    await pg.keyboard.press('Escape');
+    await sleep(400);
+    t(G, 'Esc na janela não tira a seleção do setor', await pg.evaluate(() => document.querySelector('#rcsel')?.offsetWidth > 0));
+    t(G, 'Espaço com janela aberta não recruta', !(await pg.evaluate(() => window.__ord.some((m) => /"t":"rec/.test(m)))));
+    t(G, 'sem erros JS', !errs.length, errs[0]);
+  } catch (e) {
+    t(G, 'fluxo', false, e.message.slice(0, 160));
+  }
+  await ctx.close();
+}
+
+/* ---------- tema claro: todo texto com contraste suficiente (4,5:1; 3:1 para letra grande) e opção marcada visível ---------- */
+const semContraste = () => {
+  const P = (c) => {
+      const m = c.match(/[\d.]+/g).map(Number);
+      return [m[0], m[1], m[2], m[3] === undefined ? 1 : m[3]];
+    },
+    L = (c) => {
+      const f = (v) => {
+        v /= 255;
+        return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      };
+      return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
+    };
+  const mix = (a, b) => [0, 1, 2].map((i) => a[i] * a[3] + b[i] * (1 - a[3])).concat(1);
+  const bgOf = (e) => {
+    const st = [];
+    for (let x = e; x; x = x.parentElement) {
+      const cs = getComputedStyle(x);
+      let b = P(cs.backgroundColor);
+      const g = cs.backgroundImage;
+      if (g.includes('gradient')) {
+        const m = g.match(/rgba?\([^)]*\)/g);
+        if (m && b[3] < 1) {
+          const q = P(m[m.length >> 1]);
+          if (q[3] > 0.02) b = b[3] ? mix(q, b.slice(0, 3).concat(1)) : q;
+        }
+      }
+      st.push(b);
+      if (b[3] >= 0.99) break;
+      if (x.id === 'menuov' || x === document.body) break;
+    }
+    let c = document.body.classList.contains('light') ? [200, 220, 235, 1] : [20, 30, 40, 1];
+    for (const b of st.reverse()) if (b[3]) c = mix(b, c);
+    return c;
+  };
+  const seen = new Map(),
+    w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (w.nextNode()) {
+    const t = w.currentNode.nodeValue.trim(),
+      e = w.currentNode.parentElement;
+    if (!t || !/[\p{L}\d]/u.test(t) || /^(SCRIPT|STYLE|OPTION)$/.test(e.tagName)) continue;
+    const r = e.getBoundingClientRect();
+    if (!r.width || r.bottom < 0 || r.top > innerHeight) continue;
+    const cs = getComputedStyle(e);
+    if (cs.visibility === 'hidden' || parseFloat(cs.fontSize) < 1) continue;
+    let op = 1;
+    for (let x = e; x; x = x.parentElement) op *= +getComputedStyle(x).opacity;
+    if (e.closest('[disabled]') || op < 0.05) continue;
+    const top = document.elementFromPoint(Math.min(innerWidth - 2, Math.max(1, r.left + r.width / 2)), Math.min(innerHeight - 2, Math.max(1, r.top + r.height / 2)));
+    if (!top || !(top === e || e.contains(top) || top.contains(e))) continue;
+    const bg = bgOf(e),
+      fg = mix(
+        P(cs.color)
+          .slice(0, 3)
+          .concat(P(cs.color)[3] * op),
+        bg,
+      ),
+      a = L(fg),
+      b = L(bg),
+      c = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    const big = parseFloat(cs.fontSize) >= 24 || (parseFloat(cs.fontSize) >= 18.6 && +cs.fontWeight >= 700);
+    if (c < (big ? 3 : 4.5)) {
+      const path = [];
+      for (let x = e; x && path.length < 4; x = x.parentElement) {
+        path.unshift(x.id ? '#' + x.id : x.tagName.toLowerCase() + (x.className && typeof x.className === 'string' ? '.' + x.className.trim().split(/\s+/).join('.') : ''));
+        if (x.id) break;
+      }
+      const k = path.join('>');
+      if (!seen.has(k)) seen.set(k, c.toFixed(1) + ' ' + k + ' "' + t.slice(0, 22) + '" ' + fg.slice(0, 3).map((v) => v | 0) + ' / ' + bg.slice(0, 3).map((v) => v | 0));
+    }
+  }
+  return [...seen.values()];
+};
+async function claro() {
+  const um = async (w, h, m) => {
+    const G = `claro ${w}x${h}`,
+      ctx = await br.newContext({viewport: {width: w, height: h}, hasTouch: m, isMobile: m});
+    try {
+      await ctx.addInitScript(() => {
+        localStorage.setItem('war_theme', 'light');
+        addEventListener('DOMContentLoaded', () => document.body.classList.add('rotok'));
+      });
+      const ve = async (pg, nome) => {
+          await sleep(450);
+          const r = await pg.evaluate(semContraste);
+          t(G, nome + ' legível', !r.length, r.slice(0, 4).join(' | '));
+        },
+        p0 = await ctx.newPage();
+      await p0.goto(srv.url);
+      await p0.waitForSelector('#create');
+      await sleep(500);
+      await ve(p0, 'menu inicial');
+      const marca = await p0.evaluate(() => {
+        const c = (s) => getComputedStyle(document.querySelector(s)).backgroundColor;
+        return [c('#modeSeg button.on'), c('#modeSeg button:not(.on)'), c('#menuov')];
+      });
+      t(G, 'opção marcada em azul-escuro', marca[0] === 'rgb(18, 58, 102)' && marca[1] !== marca[0], marca.join(' '));
+      t(G, 'menu inicial claro', marca[2] === 'rgb(217, 229, 240)', marca[2]);
+      await p0.close();
+      const {pg, errs} = await boot(ctx, {eco: true});
+      await ve(pg, 'partida');
+      for (const [nome, abre, fecha] of [
+        ['Pesquisa', '#bres', '#resclose'],
+        ['Acordos', '#bdip', '#dipclose'],
+        ['Jogadores', '#bplay', '#plclose'],
+        ['Ajuda', '#bhelp', '#closehelp'],
+        ['Economia', '#ecobtn', '#ecomodal button'],
+      ]) {
+        await pg.evaluate((s) => document.querySelector(s).click(), abre);
+        await ve(pg, nome);
+        await pg.evaluate((s) => document.querySelector(s).click(), fecha);
+      }
+      await pg.evaluate(() => document.querySelector('#bgear').click());
+      const n = await pg.evaluate(() => document.querySelectorAll('#gtabs .gtb').length);
+      for (let i = 0; i < n; i++) {
+        await pg.evaluate((i) => document.querySelectorAll('#gtabs .gtb')[i].click(), i);
+        await ve(pg, 'configurações, aba ' + (i + 1));
+      }
+      t(G, 'sem erros JS', !errs.length, errs[0]);
+    } catch (e) {
+      t(G, 'fluxo', false, e.message.slice(0, 160));
+    }
+    await ctx.close();
+  };
+  await Promise.all([um(1440, 860, false), um(390, 844, true), um(844, 390, true)]);
 }
 
 /* ---------- 2) marinha: por cenário, sandbox controlando um país ---------- */
@@ -1069,6 +1280,8 @@ try {
   if (!only || only === 'barra') await barra();
   if (!only || only === 'celular') await celular();
   if (!only || only === 'construir') await construir();
+  if (!only || only === 'janelas') await janelas();
+  if (!only || only === 'claro') await claro();
   if (!only || only === 'teclas') await teclas();
   if (!only || only === 'avisos') await avisos();
   if (!only || only === 'livre') await livre();

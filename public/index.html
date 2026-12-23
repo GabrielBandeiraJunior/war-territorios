@@ -1222,6 +1222,48 @@ body.playing.art:not(.tmv) #bbar #bbuild button{flex:none}
 @media (min-width:1101px){body.eco.playing.art:not(.tmv) #ecobtn{margin-right:98px}}
 @media (max-width:1400px){body.eco.playing.art #hud #hnat{max-width:150px}body.eco.playing.art #hud #hnat b{white-space:nowrap}body.eco.playing.art #hud{gap:10px!important}body.eco.playing.art #hud #heco{gap:7px!important}body.eco.playing.art #hud button{white-space:nowrap}body.eco.playing.art #hud #hgoal{display:none}}
 @media (max-width:1200px){body.playing.art:not(.tmv) #sendp #pcts button{padding-left:5px;padding-right:5px;min-width:0}body.playing.art:not(.tmv) #bbar:has(#rcsel) :is(#bres,#bdip2){font-size:0;padding:0 10px;min-height:44px}body.playing.art:not(.tmv) #bbar:has(#rcsel) :is(#bres,#bdip2)>.li{margin:0}}
+/* ===== tema claro: legibilidade ===== */
+/* a janela recebe o foco ao abrir (modal.js); o contorno fica só nos botões */
+:is(.overlay,#gearbox,#ecomodal,#newsov)[tabindex="-1"]:focus{outline:0!important}
+/* opção marcada: azul-escuro com texto branco e ✓ (as porcentagens ficam sem o ✓, por falta de espaço) */
+body.light:not(.tt-atlas):not(.ui-mil):not(.ui-car) button.on:not(.gtb):not(.rn):not(#bfab):not(#bflayer button),body.light:not(.tt-atlas):not(.ui-mil):not(.ui-car) :is(#menuwrap .seg,#sendp #pcts,#vmodes) button.on{background:#123a66!important;border-color:#123a66!important;color:#fff!important}
+body.light:not(.tt-atlas):not(.ui-mil):not(.ui-car) .seg:not(#pcts) button.on::before{content:"✓";margin-right:5px;font-weight:700}
+/* texto de apoio e cores feitas para fundo escuro */
+body.light:not(.tt-atlas):not(.ui-mil):not(.ui-car) :is(#sendn,.rcost,.rcost span,#bbuild .hint,.scb>div,.sectiles small,#dipbody h4,#dipbody .dn,#plbody small,#gearbox small,#golist .gogr,#selsub span){color:#3f556c!important}
+body.light:not(.tt-atlas):not(.ui-mil):not(.ui-car) :is(.sectiles b,.scb b,#sendn b,#plov h2,#dipov h2,#actdrawer .ah span){color:#0b1a2b!important}
+body.light:not(.tt-atlas):not(.ui-mil):not(.ui-car) .sectiles,body.light:not(.tt-atlas):not(.ui-mil):not(.ui-car) .sectiles *,body.light:not(.tt-atlas):not(.ui-mil):not(.ui-car) .rcost span{opacity:1!important}
+body.light:not(.tt-atlas):not(.ui-mil):not(.ui-car) :is(#link,#golist .gogr,#credlist a){color:#0b4f8a!important}
+body.light:not(.tt-atlas):not(.ui-mil):not(.ui-car) :is(#resbody .rpts b,#plbody .pct){color:#14693a!important}
+body.light:not(.tt-atlas):not(.ui-mil):not(.ui-car) #resbody .rn.lock{opacity:1}body.light:not(.tt-atlas):not(.ui-mil):not(.ui-car) #resbody .rn.lock *{opacity:1;color:#4d6076}
+body.light:not(.tt-atlas):not(.ui-mil):not(.ui-car) [style*="color:#a9aca4"]{color:#3f556c!important}
+body.light:not(.tt-atlas):not(.ui-mil):not(.ui-car) :is([style*="color:#8fe3a0"],[style*="color:#7dffb0"],[style*="color:#6ee787"]){color:#14693a!important}
+body.light:not(.tt-atlas):not(.ui-mil):not(.ui-car) #newsov>div{background:#f4f8fc!important;color:#0b1a2b!important;border-color:#a9bfd4!important}body.light:not(.tt-atlas):not(.ui-mil):not(.ui-car) #newsov span{opacity:1!important}
+/* menu inicial claro: mesmo desenho, com as cores invertidas */
+body.light #menuov{background:#d9e5f0!important}
+body.light #menuov::before{background-image:linear-gradient(#0b1a2b0d 1px,transparent 1px),linear-gradient(90deg,#0b1a2b0d 1px,transparent 1px)!important}
+body.light #menuov #menuwrap{color:#0b1a2b}
+body.light #menuov #menuwrap #mhead{border-bottom-color:#a9bfd4}
+body.light #menuov #menuwrap h1{-webkit-text-fill-color:#0b1a2b!important;color:#0b1a2b!important}
+body.light #menuov #menuwrap :is(.sub,#mname .mntx small,.mhs,.mdesc,label,.opt>label,#madvsum){color:#3f556c!important}
+body.light #menuov #menuwrap #mextra button{background:#f7fafd!important;border-color:#a9bfd4!important;color:#0b1a2b!important}
+body.light #menuov #menuwrap #mextra button:hover{background:#e6eef7!important;border-color:#b8321a!important}
+body.light #menuov #menuwrap :is(.mcol,#mname){background:#f7fafd!important;border-color:#a9bfd4!important}
+body.light #menuov #menuwrap :is(.mh,.mhrow .mh,#mname .mntx b,#madv summary){color:#0b1a2b!important}
+body.light #menuov #menuwrap .mhrow{border-bottom-color:#c4d3e2!important}
+body.light #menuov #menuwrap :is(input.tx,select){background:#fff!important;border-color:#8ea6be!important;color:#0b1a2b!important}
+body.light #menuov #menuwrap input.tx::placeholder{color:#5a6f86!important;opacity:1}
+body.light #menuov #menuwrap input.tx:focus{border-color:#b8321a!important}
+body.light #menuov #menuwrap .seg button,body.light #sccards .sccard{background:#e6eef7!important;border-color:#a9bfd4!important;color:#22384f!important}
+body.light #menuov #menuwrap .seg button:hover{color:#0b1a2b!important;border-color:#b8321a!important}
+body.light #menuov #menuwrap .seg button.on,body.light #sccards .sccard.on{background:#123a66!important;border-color:#123a66!important;color:#fff!important}
+body.light #sccards .sccard .y{opacity:1}body.light #sccards .sccard.on .t::before{content:"✓ "}
+body.light #menuov #menuwrap #goalv{color:#7a4a00}
+body.light #menuov #menuwrap :is(#madv,.mbox,#scDesc,#mtheater){background:#edf3f9!important;border-color:#a9bfd4!important}
+body.light #menuov #menuwrap :is(#scDesc,#mtheater){color:#3f556c}body.light #menuov #menuwrap #mtheater .th,body.light #menuov #menuwrap #mtheater .th span+span{color:#7a4a00}
+body.light #menuov #menuwrap #srvon:disabled{color:#14693a!important;opacity:1!important}body.light #menuov #menuwrap #scDesc b{color:#7a4a00!important}
+body.light #menuov #menuwrap #madv summary::before{color:#b8321a}
+body.light #menuov #menuwrap #hostinfo summary *,body.light:not(.tt-atlas):not(.ui-mil):not(.ui-car) #link{opacity:1!important}body.light:not(.tt-atlas):not(.ui-mil):not(.ui-car) #sendp #sendn b{color:#0b1a2b!important}
+body.light #menuov #menuwrap #hostinfo{background:#f7fafd!important;border-color:#a9bfd4!important}
 /* ===== Pesquisa: cores iguais às da legenda (a regra geral dos botões pintava tudo de verde) ===== */
 #resov{--rdone:#6ee7a0;--rnext:#f0bf5c;--rlock:rgba(150,180,215,.55)}
 body.light #resov{--rdone:#1a8a4c;--rnext:#a87000;--rlock:#8796a8}
