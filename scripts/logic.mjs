@@ -1,4 +1,5 @@
 import {Game, COST, TECH, OCC, PACT, PARA} from '../src/game.js';
+import {searchLog} from '../public/versoes.js';
 import {isStrait, seaPath, seaAccess, seaPos, wdx, W, H} from '../public/world.js';
 let bad = 0;
 const t = (n, c, x = '') => {
@@ -326,5 +327,19 @@ for (const sc of ['nap', 'ww1', 'ww2']) {
     g.regions.every((r) => ![...g.ban].some((b) => COST[b] && r[b])),
   );
   t(sc + ': sem paraquedas banido', !g.ban.has('para') || !g.marches.some((m) => m.k === 'p'));
+}
+// aba Versões: busca por número, data e texto
+{
+  const log = [
+    {v: '1.51.1', d: '2026-12-23', t: 'Correção da névoa'},
+    {v: '1.5.0', d: '2026-12-10', t: 'Ferrovias', x: ['Botão novo']},
+  ];
+  const vs = (q) =>
+    searchLog(q, log)
+      .map((e) => e.v)
+      .join();
+  t('versões: número não mistura 1.5 com 1.51', vs('1.5') === '1.5.0' && vs('v1.51') === '1.51.1');
+  t('versões: data e texto sem acento', vs('23/12') === '1.51.1' && vs('botao') === '1.5.0');
+  t('versões: busca sem resultado', vs('xyz') === '');
 }
 console.log(bad ? `✘ ${bad}` : '✔ lógica ok');

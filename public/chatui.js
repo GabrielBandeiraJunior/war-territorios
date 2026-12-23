@@ -4,6 +4,8 @@ import {SCN} from './scenarios.js';
 import {AU, sfx, auCtx, setMusicVol, setSfxVol} from './audio.js';
 import {li} from './icons.js';
 import {CREDITS} from './credits.js';
+import {initVersoes} from './versoes.js';
+import {VER} from './build.js';
 import {
   BAN,
   cfg,
@@ -103,13 +105,16 @@ const GTABS = [
   ['aud', 'volume', 'Áudio'],
   ['play', 'gamepad', 'Jogabilidade'],
   ['ui', 'layout', 'Interface'],
+  ['ver', 'scroll', 'Versões'],
   ['cred', 'help', 'Créditos'],
 ];
 
 let gtab = 'map';
+let showVersions;
 
 function gearTab(t) {
   gtab = t;
+  if (t === 'ver') showVersions?.();
   document.querySelectorAll('#gtabs .gtb').forEach((b) => {
     const on = b.dataset.t === t;
     b.classList.toggle('on', on);
