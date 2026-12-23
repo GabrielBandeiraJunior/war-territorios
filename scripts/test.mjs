@@ -5,7 +5,8 @@ import {ECO, MINES, mineOk} from '../src/econ.js';
 import {seaLos} from '../src/navy.js';
 import {NAVY} from '../public/navydata.js';
 import {REC, recQuote} from '../public/ecoui.js';
-import {genWorld, HIST_END, wdx, TER, linkOk, seaPath, canalSector, alliedRoute} from '../public/world.js';
+import {genWorld, HIST_END, wdx, TER, linkOk, seaPath, canalSector, alliedRoute, pfOf} from '../public/world.js';
+import {ARMY, POP_SC} from '../public/efetivos.js';
 // --quick: pula as simulações longas de bots (o resto roda igual); as longas usam sorteio com semente fixa (resultado repetível)
 const QUICK = process.argv.includes('--quick'),
   T0 = Date.now();
@@ -819,8 +820,8 @@ if (!QUICK)
 // economia avançada (reserva por setor, civis, filas, comida, clima)
 {
   const g = mk({bots: false, eco: true, seed: 5});
-  const pn = g.nations.find((n) => n && !n.neutral && n.secs.length > 3);
-  const r = pn.secs[0];
+  const pn = g.nations.find((n) => n && !n.neutral && n.secs.length > 3 && n.secs[0].res >= 10);
+  const r = pn.secs[0]; // reserva >= 10: o pedido cabe num item só da fila
   pn.gold = 5000;
   const pop0 = r.pop,
     res0 = r.res;
@@ -1168,6 +1169,20 @@ if (!QUICK)
   cs.nat = pe.nat;
   const p1 = seaPath(R, pe, cu).len;
   t('canal: quem controla o setor atravessa direto do Pacífico ao Atlântico', p1 < p0 * 0.5);
+}
+
+// tropas iniciais e reserva seguem os dados reais (public/efetivos.js)
+for (const sc of ['', 'nap', 'ww1', 'ww2']) {
+  const g = mk({sc, eco: true}),
+    L = g.nations.filter((n) => n && !n.neutral && n.secs.length),
+    R = g.regions.filter((r) => !g.nations[r.nat].neutral),
+    tot = R.reduce((a, r) => a + r.armies, 0);
+  t('efetivos ' + (sc || 'atual') + ': total mundial ~6 por setor e mínimo de 3', Math.abs(tot - 6 * R.length) < L.length && R.every((r) => r.armies >= 3), [tot, R.length]);
+  const falta = Object.keys({...ARMY[sc], ...POP_SC[sc]}).filter((k) => !g.nations.some((n) => n && n.name === k));
+  t('efetivos ' + (sc || 'atual') + ': todo nome da tabela existe no mapa', !falta.length, falta);
+  const res = R.reduce((a, r) => a + g.ecoResMax(r), 0),
+    pf = R.reduce((a, r) => a + pfOf(r.pop0) * 60, 0);
+  t('efetivos ' + (sc || 'atual') + ': reserva total igual à antiga', Math.abs(res - pf) / pf < 0.1, [res, pf]);
 }
 
 console.log((bad ? `\n${bad} falha(s), ${ok} ok` : `✔ ${ok} testes passaram`) + (QUICK ? ' (rápido)' : '') + ' em ' + ((Date.now() - T0) / 1000).toFixed(0) + 's');

@@ -67,6 +67,7 @@ export const MISS = {oil: 15, cost: 40, R: 60, AAR: 30, cd: 25, spd: 25, chance:
 // recompensa por continente (opção da sala): prêmio único ao dominar (por setor do continente; metade dos setores iniciais de cada um não conta),
 // bônus em ouro a cada 2 min de domínio; setor recebido por troca só conta após 5 min; aliança só soma se tiver 60 s
 export const CONT = {prize: 30, per: 10, tick: 120, trade: 300, ally: 60, every: 2, ai: {from: 0.15, margin: 1.5, after: 300}}; // ai (bots): alvo = continente em que já têm 15%; folga de tropas no ataque; campanha só após 5 min (chance por decisão: DIFF.camp)
+export const START = {base: 3, share: 3}; // tropas iniciais: fixas por setor e parte média (por setor do mundo) que segue o exército real
 export const RECRUIT = {n: 10, gold: 3, opts: [10, 50, 100, 500, 1000, 2000]}; // recrutamento: até 10 tropas por clique, 3 de ouro cada (sem teto por setor)
 const ROUND = 0.6,
   BATTLE_SUP_MIN = 0.25, // perda mínima do atacante com superioridade esmagadora (ver resolveRound)
@@ -522,6 +523,7 @@ export class Game {
         r.armies = 0; // terra sem dono: sem tropas, só ocupar
         r.acc = 0;
       }
+    this.startTroops();
     this.popClock();
     for (const r of this.regions) r.pgS = r.pg = this.popRate(r); // taxa inicial de crescimento (o cliente a recebe no 1º snapshot)
     this.histAllies();
@@ -529,6 +531,17 @@ export class Game {
     this.contStart();
     this.refreshAI();
     this.shares();
+  }
+  // tropas iniciais: metade fixa (3 por setor) + metade repartida entre os países na proporção do efetivo militar real (ver public/efetivos.js)
+  startTroops() {
+    const L = this.nations.filter((n) => n && !n.neutral && n.secs.length),
+      secs = L.reduce((a, n) => a + n.secs.length, 0),
+      army = L.reduce((a, n) => a + n.army, 0);
+    for (const n of L) {
+      const extra = Math.round((START.share * secs * n.army) / army),
+        base = Math.floor(extra / n.secs.length);
+      n.secs.forEach((r, i) => (r.armies = START.base + base + (i < extra - base * n.secs.length ? 1 : 0)));
+    }
   }
   // alianças da época (cenários, opção hb): valem desde o início e acabam sozinhas aos 10 min de partida (HIST_END)
   histAllies() {

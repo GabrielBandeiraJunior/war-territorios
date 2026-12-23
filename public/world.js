@@ -3,6 +3,7 @@ import {NAMES, FRASTER, RREG, RNAT, RNAME, RCAP, RCN, RREG1, RNAME1, RCAP1, RREG
 import {terrainGrid} from './terrain.js';
 import {CITIES} from './cities.js';
 import {SCN, NEUTRAL_KEY} from './scenarios.js';
+import {POP_FIX, POP_SC, ARMY} from './efetivos.js';
 import {SEM_MAR} from './semmar.js';
 import {LAKES} from './waters.js';
 // alianças históricas dos cenários: acabam sozinhas aos 10 min de partida (tempo de jogo); o .05 as distingue das alianças dos jogadores
@@ -1122,6 +1123,7 @@ export function genWorld(seed, wl = 3, sc = '') {
       154: 25,
       157: 4.3,
     };
+    for (const [nm, v] of Object.entries(POP_FIX)) if (idOf.get(nm)) P[idOf.get(nm)] = v;
     if (SCd && SCd.popf) for (const id of Object.keys(P)) P[id] *= SCd.popf; // mundo inteiro: países sem população própria usam a atual reduzida pelo fator da época
     if (SCd)
       for (const [nm, v] of Object.entries(SCd.pop)) {
@@ -1176,6 +1178,22 @@ export function genWorld(seed, wl = 3, sc = '') {
       g.pop0 = g.pop;
       g.pf = pfOf(g.pop);
     } // fator de mobilização: 1 = setor típico (~2,5 milhões)
+    // cenários: a população total de cada dono (com colônias) segue a estimativa da época
+    const alvo = (SCd && POP_SC[sc]) || {},
+      armies = ARMY[SCd ? sc : ''];
+    for (let id = 1; id <= NN; id++) {
+      const n = nations[id];
+      if (n.neutral || !n.secs.length) continue;
+      const sum = n.secs.reduce((a, g) => a + g.pop, 0);
+      if (alvo[n.name] && sum > 0)
+        for (const g of n.secs) {
+          g.pop *= alvo[n.name] / sum;
+          g.pop0 = g.pop;
+          g.pf = pfOf(g.pop);
+        }
+      // efetivo militar (milhares); sem dado, 0,4% da população
+      n.army = armies[n.name] ?? (alvo[n.name] ?? sum) * 4;
+    }
   }
   for (let id = 1; id <= NN; id++) {
     const n = nations[id];

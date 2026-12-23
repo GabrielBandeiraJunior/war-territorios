@@ -2,11 +2,11 @@
 // fazendas e minas, filas de recrutamento/construção e clima por setor. Os métodos entram na classe Game (mixin, ver game.js).
 // Tudo roda dentro de stepEcon (a cada 0,5 s) e só toca nos setores/nações; nada é recalculado por pixel nem por quadro.
 import {climate, foodK, moveK, tempAt, depOf, riverSectors, lakeSectors, BUILD_RES} from '../public/climate.js';
-import {W, H} from '../public/world.js';
+import {W, H, pfOf} from '../public/world.js';
 import {wdx} from '../public/world.js';
 
 export const ECO = {
-  res: {perPf: 60, regen: 1 / 240, civPerPf: 90, civRegen: 1 / 600, occVol: 0.4}, // reserva por setor (tropas) = 60 x fator de mobilização; enche em 4 min; civis 90 x fator, 10 min
+  res: {perPf: 60, regen: 1 / 240, civ: 1.5, civRegen: 1 / 600, occVol: 0.4}, // reserva proporcional à população (ver ecoResK); enche em 4 min; civis 1,5 x a reserva, 10 min
   rec: {res: [1.5, 0.03], civ: [3, 0.08], civGold: 2.2, occGold: 1.5, occTime: 1.5, food: 0.2, max: 4, railTime: 0.7}, // tempo = a + b*tropas (s); civis custam 2,2x e demoram mais; ocupado: +50%
   food: {warn: 0.2, prod: 0.05, cons: 0.0006, farm: 0.4, start: 140, cap: 260, att: 0.0012, floor: 12},
   integ: {cost: 60, iron: 5, cut: 0.25, maxRev: 0.5, occT: 240, minAge: 0.9}, // pagar a integração encerra a ocupação
@@ -110,11 +110,25 @@ export const ecoMethods = {
     if (r.home === r.nat) return 0;
     return this.ecoOcc(r) ? 1 : 2;
   },
+  // tropas de reserva por milhão de habitantes: o total do mundo é o de sempre (60 x soma dos fatores), repartido pela população
+  ecoResK() {
+    if (!this._resK) {
+      let pf = 0,
+        pop = 0;
+      for (const r of this.regions) {
+        if (this.nations[r.nat] && this.nations[r.nat].neutral) continue;
+        pf += pfOf(r.pop0);
+        pop += r.pop0;
+      }
+      this._resK = pop > 0 ? (pf * ECO.res.perPf) / pop : 0;
+    }
+    return this._resK;
+  },
   ecoResMax(r) {
-    return Math.max(2, Math.round(r.pf * ECO.res.perPf * (this.ecoOcc(r) ? ECO.res.occVol : 1)));
+    return Math.max(2, Math.round(r.pop * this.ecoResK() * (this.ecoOcc(r) ? ECO.res.occVol : 1)));
   },
   ecoCivMax(r) {
-    return Math.max(4, Math.round(r.pf * ECO.res.civPerPf * (this.ecoOcc(r) ? ECO.res.occVol : 1)));
+    return Math.max(4, Math.round(r.pop * this.ecoResK() * ECO.res.civ * (this.ecoOcc(r) ? ECO.res.occVol : 1)));
   },
   // velocidade das tropas pelo clima do destino (só com eco)
   ecoMove(b) {
