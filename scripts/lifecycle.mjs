@@ -193,6 +193,19 @@ try {
   });
   t('POST com host estranho é recusado', status === 403);
   t('servidor continua de pé depois do POST estranho', !!(await info()).pid);
+  // 8) fechou a janela do jogo, o processo do servidor acaba (nada em segundo plano)
+  process.env.WAR_PRESENCE_MS = '1500';
+  for (const pid of pids) if (alive(pid)) process.kill(pid, 'SIGKILL');
+  await sleep(800);
+  const J = start();
+  await waitUp();
+  const janela = new AbortController();
+  await fetch(base('/api/presence'), {signal: janela.signal});
+  await sleep(6000);
+  t('com a janela aberta o servidor continua', J.exitCode === null);
+  janela.abort();
+  t('fechou a janela, o servidor encerra', !!(await until(() => J.exitCode !== null, 8000)));
+  delete process.env.WAR_PRESENCE_MS;
 } catch (e) {
   bad++;
   console.log('✘ ERRO no teste:', e);
