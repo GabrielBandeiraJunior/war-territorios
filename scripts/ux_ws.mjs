@@ -99,7 +99,7 @@ const phase = (c) => c.last.pl?.phase;
   L.send({t: 'build', r: 1, b: 'fort'});
   L.send({t: 'send', from: 1, to: 2, p: 1});
   await w(400);
-  t('W3 tardio não assume nação', !me(L)?.nat);
+  t('W3 entrada tardia assume um país de bot', me(L)?.nat === 12, me(L));
   // reconexão rápida
   const tok = B.tok;
   B.ws.close();

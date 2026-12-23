@@ -2,7 +2,7 @@
 import {$} from './dom.js';
 import {li} from './icons.js';
 import {EVS} from './events.js';
-import {S, TOUCH, cfg, flagImg, humanNat, inspectReg, isHost, nations, phase, realNat, rn, selReg, send, spectOnly} from './client.js';
+import {S, TOUCH, cfg, flagImg, humanNat, inspectReg, isHost, nations, phase, realNat, rn, selAll, selReg, send, spectOnly} from './client.js';
 const escN = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
 
 // gaveta de ações (celular): lista rolável de recrutar/construir, montada a partir dos botões do setor
@@ -231,10 +231,11 @@ function sbRender() {
   $('#sbn').style.display = SBT.tool === 2 ? '' : 'none';
 }
 
-const MV = {on: false, from: null, to: null};
+const MV = {on: false, sel: false, from: null, to: null}; // sel: marcando vários setores com o dedo
 
 function mvReset() {
   MV.on = false;
+  MV.sel = false;
   MV.from = null;
   MV.to = null;
 }
@@ -248,12 +249,19 @@ function updMv() {
   const bar = $('#mvbar');
   if (!bar) return;
   const own = t && selReg && selReg.nat === humanNat;
-  const show = t && !MV.to && (MV.on || own);
+  const show = t && !MV.to && (MV.on || MV.sel || own);
   bar.classList.toggle('on', !!show);
   if (show) {
-    $('#mvgo').style.display = MV.on ? 'none' : '';
-    $('#mvx').style.display = MV.on ? '' : 'none';
-    $('#mvtxt').textContent = MV.on ? (TOUCH ? 'Toque' : 'Clique') + ' no setor de destino (' + rn(MV.from) + ' →) — arraste e dê zoom no mapa à vontade' : rn(selReg);
+    const n = selAll().length;
+    $('#mvgo').style.display = MV.on || !n ? 'none' : '';
+    $('#mvsel').style.display = TOUCH && !MV.on && !MV.sel ? '' : 'none';
+    $('#mvx').style.display = MV.on || MV.sel ? '' : 'none';
+    const de = n > 1 ? n + ' setores' : MV.on ? rn(MV.from) : '';
+    $('#mvtxt').textContent = MV.on
+      ? (TOUCH ? 'Toque' : 'Clique') + ' no setor de destino (' + de + ' →) — arraste e dê zoom no mapa à vontade'
+      : MV.sel
+        ? 'Toque nos seus setores para marcar (' + n + ')'
+        : rn(selReg);
   }
 }
 

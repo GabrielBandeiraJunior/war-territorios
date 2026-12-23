@@ -1,0 +1,478 @@
+// Todas as ordens que o navegador manda ao servidor, mais as rotas HTTP: node scripts/orders.mjs
+// Roda a sala (src/index.js) dentro deste processo, sem rede, para conferir o efeito de cada ordem no estado do jogo.
+// Uma ordem nova em src/index.js sem teste aqui faz este arquivo falhar.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {createRequire} from 'node:module';
+import {pathToFileURL, fileURLToPath} from 'node:url';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const {build} = createRequire(path.join(root, 'local/package.json'))('esbuild');
+const out = path.join(os.tmpdir(), 'war-ordens-' + process.pid + '.mjs');
+await build({
+  stdin: {contents: "import './local/shim.mjs'; export * from './src/index.js'; export {default} from './src/index.js';", resolveDir: root},
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  outfile: out,
+  logLevel: 'error',
+  alias: {'cloudflare:workers': path.join(root, 'local/shim.mjs')},
+});
+const M = await import(pathToFileURL(out));
+fs.rmSync(out, {force: true});
+
+let ok = 0,
+  bad = 0;
+const t = (name, cond, extra) => {
+  if (cond) ok++;
+  else {
+    bad++;
+    console.log('✘ FALHOU: ' + name, extra === undefined ? '' : JSON.stringify(extra));
+  }
+};
+const used = new Set(),
+  sbUsed = new Set();
+const ctx = () => {
+  const m = new Map();
+  return {
+    storage: {get: async (k) => m.get(k), put: async (k, v) => void m.set(k, v), delete: async (k) => void m.delete(k), setAlarm: async () => {}},
+    blockConcurrencyWhile: (f) => f(),
+    waitUntil: (p) => p,
+    acceptWebSocket() {},
+  };
+};
+const env = {LOBBY: {idFromName: () => 1, get: () => ({fetch: async () => new Response('{}')})}};
+
+async function room(cfg) {
+  const r = new M.Room(ctx(), env);
+  r.startTimer = () => {};
+  await r.fetch(new Request('https://room/init', {method: 'POST', body: JSON.stringify({id: 'abc', name: 'T', bots: true, goal: 80, ...cfg})}));
+  return r;
+}
+async function join(r, name) {
+  await r.fetch({url: 'https://room/ws?name=' + name, headers: new Headers({Upgrade: 'websocket'})});
+  const p = [...r.players.values()].at(-1);
+  p.inbox = [];
+  p.ws = {send: (s) => p.inbox.push(JSON.parse(s)), close() {}};
+  return p;
+}
+const send = (r, p, m) => {
+  p.n = 0;
+  used.add(m.t);
+  if (m.t === 'sb') sbUsed.add(m.k);
+  r.onMsg(p, p.ws, JSON.stringify(m));
+};
+const last = (p, type) => p.inbox.findLast((m) => m.t === type);
+
+/* ---------- sala normal com dois jogadores ---------- */
+const r = await room({ev: false});
+const A = await join(r, 'Ana'),
+  B = await join(r, 'Beto');
+send(r, A, {t: 'ping'});
+t('ping responde pong', !!last(A, 'pong'));
+send(r, B, {t: 'start'});
+t('só o anfitrião inicia', r.phase === 'lobby');
+const N = () => r.game.nations,
+  R = () => r.game.regions;
+// dois países vizinhos com alguns setores
+let na, nb;
+for (const n of N()) {
+  if (!n || !n.alive || n.neutral || n.secs.length < 5) continue;
+  const viz = n.secs.flatMap((s) => s.adj.map((i) => R()[i].nat)).find((i) => i !== n.id && !N()[i].neutral && N()[i].secs.length >= 5);
+  if (viz) {
+    na = n.id;
+    nb = viz;
+    break;
+  }
+}
+send(r, A, {t: 'pick', nat: na});
+send(r, B, {t: 'pick', nat: na});
+t('não dá para escolher país já escolhido', B.nat !== na);
+send(r, B, {t: 'pick', nat: nb});
+send(r, A, {t: 'start'});
+t('anfitrião vai para a escolha', r.phase === 'select', r.phase);
+send(r, A, {t: 'skip'});
+r.tick();
+t('pular inicia a partida', r.phase === 'play', r.phase);
+
+const g = r.game;
+g.gt = 700; // passa a proteção de 10 min sem guerra
+const me = N()[na],
+  you = N()[nb];
+const rich = () => {
+  me.gold = you.gold = 1e6;
+  me.rp = 1e6;
+  for (const k of ['iron', 'oil', 'food', 'uran']) if (me[k] !== undefined) me[k] = you[k] = 1e6;
+};
+rich();
+const border = me.secs.find((s) => s.adj.some((i) => R()[i].nat === nb)),
+  target = R()[border.adj.find((i) => R()[i].nat === nb)],
+  inner = me.secs.find((s) => s !== border);
+border.armies = 500;
+inner.armies = 500;
+target.armies = 100;
+
+send(r, A, {t: 'send', from: border.id, to: target.id, p: 0.5});
+t('sem guerra o ataque é recusado', !g.battles.length);
+send(r, A, {t: 'dip', k: 'war', to: nb});
+t('declarar guerra', g.atWar(na, nb));
+send(r, B, {t: 'send', from: border.id, to: target.id, p: 0.5});
+t('ninguém ordena tropas de outro país', !g.battles.length);
+send(r, A, {t: 'send', from: border.id, to: target.id, p: 0.5});
+t('atacar', g.battles.length === 1);
+send(r, A, {t: 'retreat', r: target.id});
+t('recuar', !g.battles.length);
+border.armies = 500;
+send(r, A, {t: 'send', from: border.id, to: inner.id, n: 7});
+t('mover número exato de tropas', border.armies === 493, border.armies);
+
+send(r, A, {t: 'dip', k: 'truce', to: nb});
+send(r, B, {t: 'dpd', k: 'truce', from: na});
+t('recusar tratado de paz mantém a guerra', g.atWar(na, nb));
+g.gt += 200;
+send(r, A, {t: 'dip', k: 'truce', to: nb});
+send(r, B, {t: 'dpa', k: 'truce', from: na});
+t('aceitar tratado de paz encerra a guerra', !g.atWar(na, nb));
+
+send(r, A, {t: 'prop', to: nb});
+send(r, B, {t: 'pdn', from: na});
+t('recusar aliança', !g.allied(na, nb));
+g.gt += 200;
+send(r, A, {t: 'prop', to: nb});
+send(r, B, {t: 'acc', from: na});
+t('aceitar aliança', g.allied(na, nb));
+
+const offer = () => {
+  g.gt += 60;
+  rich();
+  send(r, A, {t: 'trade', to: nb, give: {g: 50}, get: {r: [target.id]}});
+  return [...g.trades.keys()].at(-1);
+};
+let id = offer();
+t('propor troca', id !== undefined, last(A, 'lg'));
+send(r, B, {t: 'trn', id});
+t('recusar troca', !g.trades.has(id));
+id = offer();
+send(r, B, {t: 'tra', id});
+t('aceitar troca', !g.trades.has(id) && target.nat === na, [target.nat, na]);
+
+// construção, reserva, fila e pesquisa
+rich();
+inner.occ = 0;
+send(r, A, {t: 'build', r: inner.id, b: 'fort'});
+t('construir', inner.fort || inner.q?.length > 0, last(A, 'lg'));
+if (inner.q?.length) {
+  const n0 = inner.q.length;
+  send(r, A, {t: 'ecoc', r: inner.id, i: 0});
+  t('cancelar item da fila', (inner.q?.length || 0) === n0 - 1);
+} else send(r, A, {t: 'ecoc', r: inner.id, i: 0});
+inner.occ = 100;
+inner.rev = 0;
+rich();
+send(r, A, {t: 'ecoi', r: inner.id});
+t('integrar setor ocupado', inner.integ !== undefined || inner.occ < 100 || me.gold < 1e6, last(A, 'lg'));
+inner.occ = 0;
+send(r, A, {t: 'build', rs: me.secs.map((s) => s.id), b: 'fort'});
+t('construir em vários setores', me.secs.filter((s) => s.fort || s.q?.length).length > 1, last(A, 'lg'));
+rich();
+const q0 = JSON.stringify(inner.q || []),
+  a0 = inner.armies;
+send(r, A, {t: 'recruit', r: inner.id, n: 10});
+t('recrutar', inner.armies > a0 || JSON.stringify(inner.q || []) !== q0 || me.gold < 1e6, last(A, 'lg'));
+rich();
+const g0 = me.gold;
+send(r, A, {t: 'recruit', rs: me.secs.slice(0, 5).map((s) => s.id), n: 5});
+t('recrutar em vários setores', me.gold < g0, last(A, 'lg'));
+rich();
+const tec = JSON.stringify(me.tech);
+for (const k of ['m', 'r', 'a']) send(r, A, {t: 'tech', k});
+t('pesquisar', JSON.stringify(me.tech) !== tec, me.tech);
+inner.rev = 0.5;
+send(r, A, {t: 'pacify', r: inner.id});
+t('pacificar', inner.rev < 0.5);
+inner.dam = 0.5;
+send(r, A, {t: 'recon', r: inner.id});
+t('reconstruir', !inner.dam);
+inner.dam = 0.5;
+send(r, A, {t: 'recon', rs: [inner.id]});
+t('reconstruir vários', !inner.dam);
+
+// guerra de novo, para mísseis, aviação e marinha
+g.gt += 700;
+send(r, A, {t: 'dip', k: 'war', to: nb});
+if (g.allied(na, nb)) g.ally && (me.allies.delete(nb), you.allies.delete(na), send(r, A, {t: 'dip', k: 'war', to: nb}));
+t('guerra depois da paz', g.atWar(na, nb), [g.allied(na, nb), g.friendly(na, nb)]);
+// o par de setores (meu, dele) mais próximo: silo e aeroporto ficam ao alcance
+const perto = me.secs.flatMap((x) => you.secs.map((y) => [Math.hypot(x.cx - y.cx, x.cy - y.cy), x, y])).sort((x, y) => x[0] - y[0])[0],
+  base = perto[1],
+  foe = perto[2];
+me.oil = 1e6;
+base.silo = base.air = true;
+base.cd = base.acd = base.occ = 0;
+base.rebel = false;
+rich();
+const nm = g.missiles.length;
+send(r, A, {t: 'missile', r: foe.id});
+t('lançar míssil', g.missiles.length > nm || me.gold < 1e6, last(A, 'lg'));
+rich();
+const ng = me.gold;
+send(r, A, {t: 'air', r: foe.id, k: 'b'});
+t('bombardeio aéreo', me.gold < ng, last(A, 'lg'));
+const porto = me.secs.find((s) => s.coastal) || R().find((s) => s.coastal);
+if (porto.nat !== na) g.setOwner(porto, na);
+porto.port = true;
+porto.occ = 0;
+porto.rev = 0;
+rich();
+const ships = () => g.ships.filter((s) => s.nat === na);
+send(r, A, {t: 'shipb', r: porto.id});
+t('encomendar navio', ships().length > 0 || porto.q?.length > 0 || me.gold < 1e6, last(A, 'lg'));
+if (!ships().length) g.ships.push({id: 999, nat: na, x: porto.cx, y: porto.cy, hp: 100, path: []});
+if (ships().length) {
+  const s = ships()[0];
+  send(r, A, {t: 'shipg', id: s.id, r: porto.id});
+  send(r, A, {t: 'shipx', id: s.id});
+  t('afundar o próprio navio', !g.ships.some((x) => x.id === s.id));
+}
+
+// relações que não mudam a guerra
+send(r, A, {t: 'dip', k: 'emb', to: nb});
+t('embargo', (last(B, 'lg')?.x || '').length > 0 || me.emb?.has?.(nb) || g.emb?.size > 0);
+send(r, A, {t: 'dip', k: 'pact', to: nb});
+send(r, B, {t: 'dpd', k: 'pact', from: na});
+
+// chat, pausa, espectador, visibilidade
+send(r, A, {t: 'chat', x: 'oi a todos'});
+t('chat geral chega ao outro', last(B, 'chat')?.x === 'oi a todos');
+A.ct = 0;
+send(r, A, {t: 'chat', x: 'segredo', c: 'pm', to: B.id});
+t('chat privado', last(B, 'chat')?.c === 'pm');
+A.ct = 0;
+send(r, A, {t: 'chat', x: 'aliados', c: 'ally'});
+t('chat de aliados não vaza', last(B, 'chat')?.x !== 'aliados' || g.allied(na, nb));
+send(r, B, {t: 'vis', v: 0});
+t('aba escondida', B.hid === true);
+const inbox = B.inbox.length;
+send(r, B, {t: 'vis', v: 1});
+t('voltar à aba recebe o mapa', B.inbox.length > inbox);
+send(r, B, {t: 'spec', v: 1});
+t('virar espectador', B.spec === true);
+send(r, B, {t: 'spec', v: 0});
+send(r, B, {t: 'pause', v: 1});
+send(r, A, {t: 'pvote', v: 1});
+t('pausa por votação', r.paused === true);
+send(r, B, {t: 'pause', v: 0});
+t('só o anfitrião retoma', r.paused === true);
+send(r, A, {t: 'pause', v: 0});
+t('anfitrião retoma', r.paused === false);
+send(r, A, {t: 'again'});
+t('jogar de novo não vale no meio da partida', r.phase === 'play');
+send(r, A, {t: 'sb', k: 'gold', nat: na, n: 5});
+t('comando de sandbox é recusado em sala normal', me.gold !== 5);
+g.over = true;
+r.phase = 'over';
+send(r, A, {t: 'again'});
+t('jogar de novo', r.phase === 'lobby', r.phase);
+
+/* ---------- sandbox ---------- */
+const s = await room({sandbox: true, ev: true});
+const H = await join(s, 'Ana'),
+  G = await join(s, 'Beto');
+send(s, H, {t: 'start'});
+send(s, H, {t: 'skip'});
+s.tick();
+t('sandbox inicia', s.phase === 'play', s.phase);
+const sg = s.game,
+  sr = sg.regions[0],
+  dono = sr.nat,
+  outro = sg.nations.find((n) => n && n.alive && !n.neutral && n.id !== dono && n.id !== H.nat).id;
+const sb = (k, o) => send(s, H, {t: 'sb', k, ...o});
+send(s, G, {t: 'sb', k: 'arm', r: 0, n: 777});
+t('só o anfitrião mexe no sandbox', sr.armies !== 777);
+sb('arm', {r: 0, n: 777});
+t('sandbox: tropas', sr.armies === 777);
+sb('own', {r: 0, nat: outro});
+t('sandbox: dono do setor', sr.nat === outro);
+sb('gold', {nat: outro, n: 4321});
+t('sandbox: ouro', sg.nations[outro].gold === 4321);
+for (const k of ['def', 'inf', 'god']) {
+  sb(k, {v: 0});
+  t('sandbox: desligar ' + k, s.cfg.sb[k] === 0);
+  sb(k, {v: 1});
+  t('sandbox: ligar ' + k, s.cfg.sb[k] === 1);
+}
+sb('ai', {nat: outro, v: 0});
+t('sandbox: desligar o bot de um país', s.cfg.sb.ov[outro] === 0);
+sb('ctl', {nat: outro});
+t('sandbox: controlar outro país', s.cfg.sb.ctl === outro);
+sb('ctl', {nat: 0});
+t('sandbox: voltar ao meu país', s.cfg.sb.ctl === 0);
+sb('spd', {v: 4});
+t('sandbox: velocidade', s.cfg.sb.spd === 4);
+sb('spd', {v: 3});
+t('sandbox: velocidade inválida vira 1', s.cfg.sb.spd === 1);
+const n0 = H.inbox.length;
+sb('ev', {v0: 'seca'});
+sb('ev', {v0: 'nao-existe'});
+t('sandbox: forçar evento não derruba a sala', H.inbox.length >= n0);
+sb('xpto', {});
+
+/* ---------- entradas inválidas em todas as ordens ---------- */
+const code = fs.readFileSync(path.join(root, 'src/index.js'), 'utf8');
+const body = code.slice(code.indexOf('  onMsg0('), code.indexOf('  onLeave('));
+const [sbPart] = body.slice(body.indexOf("case 'sb':")).split(/case 'skip':/);
+const sbKeys = [...sbPart.matchAll(/case '(\w+)':/g)].map((m) => m[1]).filter((k) => k !== 'sb');
+const orders = [...body.matchAll(/case '(\w+)':/g)].map((m) => m[1]).filter((k) => !sbKeys.includes(k));
+const junk = [undefined, null, -1, 0, 1e9, 1.5, 'x', '__proto__', 'constructor', [], [1e9, -1], {}, true];
+let thrown = [];
+for (const room_ of [r, s]) {
+  if (room_ === r) {
+    send(r, A, {t: 'start'});
+    send(r, A, {t: 'skip'});
+    r.tick();
+  }
+  const p = [...room_.players.values()][0];
+  for (const type of orders)
+    for (const v of junk) {
+      p.n = 0;
+      const m = {
+        t: type,
+        from: v,
+        to: v,
+        r: v,
+        rs: Array.isArray(v) ? v : undefined,
+        p: v,
+        n: v,
+        nat: v,
+        m: v,
+        k: v,
+        b: v,
+        id: v,
+        v,
+        x: v,
+        c: v,
+        d: v,
+        i: v,
+        y: v,
+        give: v,
+        get: v,
+        dst: v,
+        as: v,
+      };
+      try {
+        room_.onMsg(p, p.ws, JSON.stringify(m));
+      } catch (e) {
+        thrown.push(type + ' ' + JSON.stringify(v) + ': ' + e.message);
+      }
+    }
+  for (const raw of ['', '{', '[]', 'null', '1', '"a"', 'x'.repeat(2000)]) {
+    p.n = 0;
+    try {
+      room_.onMsg(p, p.ws, raw);
+    } catch (e) {
+      thrown.push('texto ' + raw.slice(0, 10) + ': ' + e.message);
+    }
+  }
+  try {
+    for (let i = 0; i < 40 && room_.phase === 'play'; i++) room_.game.step(0.5);
+    room_.tick();
+  } catch (e) {
+    thrown.push('depois do lixo: ' + e.message);
+  }
+}
+t('ordens inválidas não geram erro no servidor', !thrown.length, thrown.slice(0, 6));
+const bad_ = r.game.regions.filter((x) => !Number.isFinite(x.armies) || x.armies < 0);
+t('ordens inválidas não corrompem o mapa', !bad_.length && r.game.nations.every((n) => !n || Number.isFinite(n.gold)));
+
+t(
+  'toda ordem do servidor é testada',
+  !orders.filter((o) => !used.has(o)).length,
+  orders.filter((o) => !used.has(o)),
+);
+t(
+  'todo comando de sandbox é testado',
+  !sbKeys.filter((o) => !sbUsed.has(o)).length,
+  sbKeys.filter((o) => !sbUsed.has(o)),
+);
+
+/* ---------- ajuda militar, cerco e o que o servidor envia durante a partida ---------- */
+{
+  const w = await room({});
+  const C = await join(w, 'Caio');
+  send(w, C, {t: 'start'});
+  send(w, C, {t: 'skip'});
+  w.tick();
+  const gm = w.game,
+    eu = gm.nations[C.nat],
+    R_ = gm.regions,
+    ali = gm.nations.find((n) => n && n.alive && !n.neutral && n.id !== eu.id && n.secs.length > 3);
+  gm.gt = 700;
+  gm.ally(eu.id, ali.id);
+  for (const x of ali.secs) x.armies = 100;
+  const soma = () => eu.secs.reduce((q, x) => q + x.armies, 0) + gm.battles.length + (gm.marches?.length || 0),
+    antes = soma() + ali.secs.reduce((q, x) => q - x.armies, 0);
+  send(w, C, {t: 'dip', k: 'aid', to: ali.id});
+  gm.aidSend(ali.id, eu.id);
+  t(
+    'ajuda militar tira tropas do aliado',
+    ali.secs.some((x) => x.armies < 100),
+    antes,
+  );
+
+  const alvo = R_.find((x) => x.nat !== eu.id && !gm.nations[x.nat].neutral),
+    cerco = (n, d) => {
+      alvo.armies = d;
+      alvo.sg = {own: eu.id, t0: -1e4};
+      gm.battles.push({nat: eu.id, n, from: eu.secs[0].id, to: alvo.id, timer: 0});
+      gm.settleSiege(alvo);
+    };
+  gm.battles.length = 0;
+  cerco(5, 500);
+  t('cerco vencido pelo defensor acaba', !alvo.sg && alvo.nat !== eu.id);
+  gm.battles.length = 0;
+  cerco(900, 10);
+  t('cerco vencido pelo atacante conquista', alvo.nat === eu.id);
+
+  const linhas = gm.statsOut();
+  t('placar final traz os 14 maiores, em ordem', linhas.length === 14 && linhas.every((l, k) => Number.isFinite(l.share) && (!k || linhas[k - 1].peak >= l.peak)));
+  const marca = C.inbox.length;
+  for (let k = 0; k < 30; k++) {
+    w.last = Date.now() - 500;
+    w.tick();
+  }
+  t(
+    'servidor envia atualizações durante a partida',
+    C.inbox.slice(marca).some((m) => m.t === 'd'),
+    C.inbox
+      .slice(marca)
+      .map((m) => m.t)
+      .slice(0, 5),
+  );
+  send(w, C, {t: 'vis', v: 0});
+  send(w, C, {t: 'vis', v: 1});
+  t('mapa completo sob demanda', !!last(C, 'snap')?.regs?.length);
+}
+
+/* ---------- rotas HTTP ---------- */
+const rooms = new Map();
+const httpEnv = {
+  LOBBY: {idFromName: () => 1, get: () => ({fetch: async (u) => new Response(JSON.stringify(u.includes('rank') ? [] : {rooms: []}))})},
+  ROOM: {idFromName: (x) => x, get: (x) => ({fetch: (u, o) => (rooms.get(x) || rooms.set(x, new M.Room(ctx(), env)).get(x)).fetch(new Request(u, o))})},
+};
+const http = (p, o) => M.default.fetch(new Request('https://war.test' + p, o), httpEnv);
+t('GET /api/rooms', (await http('/api/rooms')).status === 200);
+t('GET /api/ranking', (await http('/api/ranking')).status === 200);
+const cr = await http('/api/rooms', {method: 'POST', body: '{"name":"x","bots":true}'});
+const cj = await cr.json();
+t('criar sala', /^[a-z0-9]{5}$/.test(cj.id), cj);
+t('corpo não-JSON é recusado', (await http('/api/rooms', {method: 'POST', body: '{'})).status === 400);
+t('lista como corpo é recusada', (await http('/api/rooms', {method: 'POST', body: '[1]'})).status === 400);
+t('corpo grande demais é recusado', (await http('/api/rooms', {method: 'POST', body: 'x'.repeat(5000)})).status === 413);
+t('consultar sala', (await http('/api/check/' + cj.id)).status === 200);
+t('fechar sala vazia', (await http('/api/room/close', {method: 'POST', body: JSON.stringify({id: cj.id})})).status < 500);
+t('websocket sem upgrade', (await http('/ws/' + cj.id)).status >= 400);
+t('rota desconhecida', (await http('/nao-existe')).status === 404);
+
+console.log(`\n${bad ? '✘' : '✔'} ordens: ${ok} ok, ${bad} falhas`);
+process.exit(bad ? 1 : 0);

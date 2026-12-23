@@ -1,0 +1,396 @@
+// separado do client.js
+import {sfx} from './audio.js';
+import {wdx, W} from './world.js';
+import {$} from './dom.js';
+import {
+  ECOS,
+  akey,
+  allied,
+  allyExp,
+  cfg,
+  colOv,
+  cssRGB,
+  ecoOn,
+  embs,
+  focusBox,
+  focusNat,
+  friendlyC,
+  gt,
+  humanNat,
+  isHist,
+  myGold,
+  naps,
+  nations,
+  pacts,
+  phase,
+  refreshColors,
+  regions,
+  rn,
+  send,
+  setFocus,
+  truces,
+  wars,
+} from './client.js';
+
+/* ---------- menu de nação (botão direito) e trocas ---------- */
+const cmenu = document.createElement('div');
+/* ---------- lista de propostas recebidas (lado esquerdo) ---------- */
+const props = new Map(),
+  propBox = document.createElement('div');
+function addProp(key, from, text, ttl, acts) {
+  props.set(key, {key, from, text, exp: performance.now() + ttl * 1000, acts});
+  sfx('notify');
+  renderProps();
+}
+function dropProp(key) {
+  if (props.delete(key)) renderProps();
+}
+function renderProps() {
+  if (phase === 'menu' || !props.size) {
+    propBox.style.display = 'none';
+    propBox.innerHTML = '';
+    return;
+  }
+  propBox.style.display = 'flex';
+  propBox.innerHTML = '<div class="ph">PROPOSTAS (' + props.size + ')</div>';
+  for (const p of props.values()) {
+    const d = document.createElement('div');
+    d.className = 'pi';
+    d.innerHTML =
+      '<div class="pn"><i style="background:' +
+      (nations[p.from] ? nations[p.from].color : '#888') +
+      '"></i>' +
+      p.text +
+      ' <span class="pt" data-k="' +
+      p.key +
+      '"></span></div><div class="pb"></div>';
+    const pb = d.querySelector('.pb');
+    for (const [t, f, keep] of p.acts) {
+      const b = document.createElement('button');
+      b.textContent = t;
+      b.className = t === 'Aceitar' ? '' : 'alt';
+      b.onclick = () => {
+        f();
+        if (!keep) dropProp(p.key);
+      };
+      pb.appendChild(b);
+    }
+    propBox.appendChild(d);
+  }
+  tickProps();
+}
+function tickProps() {
+  const n = performance.now();
+  let ch = false;
+  for (const [k, p] of props)
+    if (p.exp <= n) {
+      props.delete(k);
+      ch = true;
+    }
+  if (ch) {
+    renderProps();
+    return;
+  }
+  propBox.querySelectorAll('.pt').forEach((e) => {
+    const p = props.get(e.dataset.k);
+    if (p) e.textContent = Math.max(0, Math.ceil((p.exp - n) / 1000)) + 's';
+  });
+}
+const tdlg = document.createElement('div');
+function setFocusCont(c) {
+  setFocus(0, c);
+  const L = regions.filter((r) => r.cont === c && !r.tiny);
+  if (!L.length) return;
+  const mx = L.map((r) => r.cx).sort((x, y) => x - y)[L.length >> 1];
+  let bx = null;
+  for (const r of L) {
+    if (Math.abs(wdx(mx, r.cx)) > W * 0.3) continue; // ignora o pedaço que dá a volta no mapa (Tchukotka, Aleutas)
+    const q = r.box;
+    bx = bx ? [Math.min(bx[0], q[0]), Math.min(bx[1], q[1]), Math.max(bx[2], q[2]), Math.max(bx[3], q[3])] : q.slice();
+  }
+  if (bx) focusBox(bx);
+}
+function hideMenu() {
+  cmenu.style.display = 'none';
+}
+const embOn = (nid) => humanNat && ((embs.get(humanNat + '>' + nid) || 0) > gt || (embs.get(nid + '>' + humanNat) || 0) > gt);
+function showNatMenu(nid, x, y) {
+  const n = nations[nid];
+  if (!n || !n.alive) return hideMenu();
+  const mine = nid === humanNat,
+    al = humanNat && allied(nid, humanNat) && !mine,
+    can = humanNat && !mine;
+  const left = al ? Math.max(0, Math.ceil((allyExp.get(akey(nid, humanNat)) || 0) - gt)) : 0;
+  cmenu.innerHTML =
+    `<div class="ct"><span class="dot" style="background:${n.color}"></span>${n.name}${n.pl ? ' · 👤 ' + n.pl : n.bot ? ' · 🤖' : ''}</div>` +
+    `<button data-o="focus">${focusNat === nid ? '✖ Tirar foco' : '🎯 Focar nesta nação'}</button><button data-o="color">🎨 Alterar cor</button>` +
+    (mine
+      ? '<div class="ci">Sua nação</div>'
+      : !humanNat
+        ? '<div class="ci">Entre numa nação para negociar</div>'
+        : `<button data-o="ally" ${al || wars.has(akey(nid, humanNat)) ? 'disabled' : ''}>${al ? (isHist(allyExp.get(akey(nid, humanNat))) ? 'Aliados históricos ★ · acabam em ' : 'Aliados · restam ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')) : '🤝 Propor aliança (30 min)'}</button><button data-o="trade" ${embOn(nid) ? 'disabled' : ''}>⇄ Propor troca…${embOn(nid) ? ' (embargo)' : ''}</button><button data-o="pact" ${embOn(nid) || (pacts.get(akey(nid, humanNat)) || 0) > gt || !friendlyC(nid, humanNat) ? 'disabled' : ''} title="Presente: +10% de ouro para os dois por 6 min, na hora (sem precisar aceitar). Só com aliados ou tratado. Até 3 ao mesmo tempo.">${(pacts.get(akey(nid, humanNat)) || 0) > gt ? '🎁 Presente ativo' : '🎁 Presente (+10% ouro)'}</button>` +
+          (al
+            ? '<button data-o="aid">🛡 Pedir ajuda militar</button>'
+            : (() => {
+                const tl = Math.ceil((truces.get(akey(nid, humanNat)) || 0) - gt);
+                const np = naps.has(akey(nid, humanNat)),
+                  ts = Math.floor(tl / 60) + ':' + String(tl % 60).padStart(2, '0');
+                const war = wars.has(akey(nid, humanNat)),
+                  wait = Math.max(0, Math.ceil(600 - gt));
+                const main =
+                  tl > 0
+                    ? `<button disabled>${(np ? '📜 Não agressão · restam ' : '🕊 Tratado de paz · restam ') + ts}</button>`
+                    : war
+                      ? '<button data-o="truce">🕊 Enviar tratado de paz</button>'
+                      : cfg?.tutorial
+                        ? ''
+                        : `<button data-o="war" ${wait > 0 ? 'disabled' : ''}>⚔ Declarar guerra${wait > 0 ? ' · libera em ' + Math.floor(wait / 60) + ':' + String(wait % 60).padStart(2, '0') : ''}</button>`;
+                return `${main}${tl > 0 || war ? '' : '<button data-o="nap" title="Tratado de não agressão: nenhum dos dois pode atacar o outro por 30 min. Não dá passagem de tropas nem visão (isso é da aliança).">📜 Propor não agressão (30 min)</button>'}`;
+              })()));
+  cmenu.style.display = 'block';
+  const w = cmenu.offsetWidth,
+    h = cmenu.offsetHeight;
+  cmenu.style.left = Math.min(x, innerWidth - w - 8) + 'px';
+  cmenu.style.top = Math.min(y, innerHeight - h - 8) + 'px';
+  cmenu.querySelector('[data-o=ally]')?.addEventListener('click', () => {
+    send({t: 'prop', to: nid});
+    hideMenu();
+  });
+  for (const k of ['war', 'aid', 'truce', 'nap', 'emb', 'pact'])
+    cmenu.querySelector('[data-o=' + k + ']')?.addEventListener('click', () => {
+      send({t: 'dip', k, to: nid});
+      hideMenu();
+    });
+  cmenu.querySelector('[data-o=color]')?.addEventListener('click', () => {
+    hideMenu();
+    openColorPick(nid);
+  });
+  cmenu.querySelector('[data-o=focus]')?.addEventListener('click', () => {
+    setFocus(focusNat === nid ? 0 : nid);
+    hideMenu();
+  });
+  cmenu.querySelector('[data-o=trade]')?.addEventListener('click', () => {
+    hideMenu();
+    openTrade(nid);
+  });
+}
+let tradePick = null; // escolha de setores da troca direto no mapa: {other, give:Set, get:Set, gg, gr}
+function applyColOv() {
+  for (const n of nations) {
+    if (!n) continue;
+    if (n.color0 === undefined) n.color0 = n.color;
+    n.color = colOv[n.name] || n.color0;
+  }
+}
+function openColorPick(nid) {
+  const n = nations[nid];
+  if (!n) return;
+  const toHex = (css) => {
+    const [r, g, b] = cssRGB(css);
+    return '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
+  };
+  const ini = toHex(n.color);
+  let dlg = $('#colordlg');
+  if (!dlg) {
+    dlg = document.createElement('div');
+    dlg.id = 'colordlg';
+    dlg.style.cssText = 'position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55)';
+    document.body.appendChild(dlg);
+  }
+  const ch = (k, v) =>
+    `<label style="display:flex;align-items:center;gap:8px;margin:6px 0"><b style="width:14px">${k}</b><input type="range" min="0" max="255" value="${v}" data-c="${k}" style="flex:1"><input type="number" min="0" max="255" value="${v}" data-n="${k}" class="tx" style="width:64px"></label>`;
+  const v0 = [1, 3, 5].map((i) => parseInt(ini.substr(i, 2), 16));
+  dlg.innerHTML = `<div class="card" style="min-width:280px;max-width:92vw"><h2>Cor de ${n.name}</h2><p style="opacity:.7;margin:0 0 8px">Só você vê essa cor.</p>
+  <div style="display:flex;gap:10px;align-items:center"><input type="color" id="cpk" value="${ini}" style="width:64px;height:48px;padding:0;border:0;background:none"><div id="cpv" style="flex:1;height:48px;border-radius:8px;background:${ini}"></div></div>
+  ${ch('R', v0[0])}${ch('G', v0[1])}${ch('B', v0[2])}
+  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button id="cpr" class="alt">Restaurar</button><button id="cpc" class="alt">Cancelar</button><button id="cpo">OK</button></div></div>`;
+  dlg.style.display = 'flex';
+  const val = () => [...dlg.querySelectorAll('[data-c]')].map((i) => +i.value);
+  const hex = () =>
+    '#' +
+    val()
+      .map((v) => v.toString(16).padStart(2, '0'))
+      .join('');
+  const upd = () => {
+    $('#cpv').style.background = hex();
+    $('#cpk').value = hex();
+  };
+  dlg.querySelectorAll('[data-c]').forEach((i) =>
+    i.addEventListener('input', () => {
+      dlg.querySelector('[data-n=' + i.dataset.c + ']').value = i.value;
+      upd();
+    }),
+  );
+  dlg.querySelectorAll('[data-n]').forEach((i) =>
+    i.addEventListener('input', () => {
+      const v = Math.max(0, Math.min(255, +i.value || 0));
+      dlg.querySelector('[data-c=' + i.dataset.n + ']').value = v;
+      upd();
+    }),
+  );
+  $('#cpk').addEventListener('input', (e) => {
+    const h = e.target.value;
+    ['R', 'G', 'B'].forEach((k, j) => {
+      const v = parseInt(h.substr(1 + j * 2, 2), 16);
+      dlg.querySelector('[data-c=' + k + ']').value = v;
+      dlg.querySelector('[data-n=' + k + ']').value = v;
+    });
+    upd();
+  });
+  const close = () => (dlg.style.display = 'none');
+  $('#cpc').onclick = close;
+  dlg.onclick = (e) => {
+    if (e.target === dlg) close();
+  };
+  $('#cpr').onclick = () => {
+    delete colOv[n.name];
+    try {
+      localStorage.setItem('war_colov', JSON.stringify(colOv));
+    } catch {}
+    refreshColors();
+    close();
+  };
+  $('#cpo').onclick = () => {
+    colOv[n.name] = hex();
+    try {
+      localStorage.setItem('war_colov', JSON.stringify(colOv));
+    } catch {}
+    refreshColors();
+    close();
+  };
+}
+const TRK = [
+  ['food', '🌾 Alimentos', 0],
+  ['iron', '🔩 Ferro', 1],
+  ['coal', '⚫ Carvão', 2],
+  ['wood', '🪵 Madeira', 3],
+  ['oil', '🛢 Petróleo', 12],
+];
+function openTrade(other, incoming, keep) {
+  if (!humanNat) return;
+  const me2 = nations[humanNat],
+    ot = nations[other];
+  if (!ot || !ot.alive) return;
+  const regList = (n, pre, sel, troops) =>
+    n.secs
+      .slice()
+      .sort((a, b) => a.idx - b.idx)
+      .map(
+        (r) =>
+          `<label><input type="checkbox" data-${pre}="${r.id}" ${sel.includes(r.id) ? 'checked' : ''}> ${rn(r)}${r.cap ? ' ★' : ''} · ${r.armies < 0 ? '?' : Math.floor(r.armies)} tropas${r.fort ? ' 🛡' : ''}${r.port ? ' ⚓' : ''}${r.rail ? ' 🚆' : ''}${
+            troops
+              ? ` <input class="tx" type="number" min="0" max="${Math.max(0, Math.floor(r.armies - 1))}" data-tt="${r.id}" value="${troops[r.id] || ''}" placeholder="🪖 dar" title="Tropas que saem deste setor para ${ot.name} (fica pelo menos 1)" style="width:74px;margin-left:4px">`
+              : ''
+          }</label>`,
+      )
+      .join('');
+  const inc = incoming || null; // proposta recebida: lados invertidos (o que ele dá é o que eu recebo)
+  // recursos (só com a Economia avançada): quantidade de cada um que você dá e que recebe
+  const resRow = (pre, vals, own) =>
+    ecoOn()
+      ? `<div class="tres" style="display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;margin:4px 0">${TRK.map(
+          ([k, nm, i]) =>
+            `<label style="font-size:var(--fs2)">${nm}${own && ECOS ? ` <small class="muted">(tem ${ECOS.f[i]})</small>` : ''}<input class="tx" data-x${pre}="${k}" type="number" min="0" value="${(vals && vals[k]) || 0}" ${inc ? 'disabled' : ''} style="width:100%"></label>`,
+        ).join('')}</div>`
+      : '';
+  const tKeep = keep && keep.t ? keep.t : {},
+    incT = inc && inc.give.t && inc.give.t.length ? inc.give.t.reduce((a, e) => a + e[1], 0) : 0;
+  const mineSel = inc ? inc.get.r : keep ? keep.g : [],
+    theirSel = inc ? inc.give.r : keep ? keep.r : [];
+  tdlg.innerHTML = `<div class="card tcard"><h2>${inc ? 'Proposta de ' + ot.name : 'Troca com ' + ot.name}</h2>
+  <div class="tcols"><div><h4>VOCÊ DÁ</h4><label>Ouro (você tem ${Math.floor(myGold)})<input id="tgg" class="tx" type="number" min="0" value="${inc ? inc.get.g : keep ? keep.gg : 0}" ${inc ? 'disabled' : ''}></label>${resRow('g', inc ? inc.get.x : keep && keep.xg, true)}${inc ? '' : '<input class="tx ts" data-ts="g" placeholder="Buscar setor…">'}<div class="tl">${regList(me2, 'g', mineSel, inc ? null : tKeep)}</div>${inc ? '' : '<small class="muted">🪖 Tropas: digite quantas saem de cada setor seu; quem recebe escolhe para quais setores dele elas vão.</small>'}</div>
+  <div><h4>VOCÊ RECEBE</h4><label>Ouro${inc ? '' : ''}<input id="tgr" class="tx" type="number" min="0" value="${inc ? inc.give.g : keep ? keep.gr : 0}" ${inc ? 'disabled' : ''}></label>${resRow('r', inc ? inc.give.x : keep && keep.xr, false)}${inc ? '' : '<input class="tx ts" data-ts="r" placeholder="Buscar setor…">'}<div class="tl">${regList(ot, 'r', theirSel)}</div>${
+    incT
+      ? `<h4 style="margin-top:8px">🪖 ${incT} TROPAS · PARA ONDE VÃO?</h4><small class="muted">Marque setores seus (divididas por igual). Sem marcar, vão para a sua fronteira.</small><div class="tl">${me2.secs
+          .slice()
+          .sort((a, b) => a.idx - b.idx)
+          .map((r) => `<label><input type="checkbox" data-dst="${r.id}"> ${rn(r)}${r.cap ? ' ★' : ''} · ${Math.floor(r.armies)} tropas</label>`)
+          .join('')}</div>`
+      : ''
+  }</div></div>
+  <div class="tbtn" style="display:flex;gap:8px;justify-content:flex-end">${inc ? '' : '<button id="tmap" class="alt" title="Fechar esta janela e clicar nos setores direto no mapa">📍 Escolher no mapa</button>'}${inc ? '<button id="tok">Aceitar</button><button id="tno" class="alt">Recusar</button>' : '<button id="tok">Enviar proposta</button><button id="tno" class="alt">Cancelar</button>'}</div></div>`;
+  tdlg.style.display = 'flex';
+  if (inc) {
+    tdlg.querySelectorAll('input[type=checkbox]:not([data-dst])').forEach((i) => (i.disabled = true));
+    $('#tok').onclick = () => {
+      send({t: 'tra', id: inc.id, dst: [...tdlg.querySelectorAll('[data-dst]:checked')].map((i) => +i.dataset.dst)});
+      dropProp('tr' + inc.id);
+      tdlg.style.display = 'none';
+    };
+    $('#tno').onclick = () => {
+      send({t: 'trn', id: inc.id});
+      dropProp('tr' + inc.id);
+      tdlg.style.display = 'none';
+    };
+    return;
+  }
+  tdlg.querySelectorAll('.ts').forEach((i) => {
+    i.oninput = () => {
+      const q = i.value.trim().toLowerCase();
+      i.nextElementSibling.querySelectorAll('label').forEach((l) => (l.style.display = !q || l.textContent.toLowerCase().includes(q) ? '' : 'none'));
+    };
+  });
+  const resOf = (pre) => {
+    const x = {};
+    tdlg.querySelectorAll('[data-x' + pre + ']').forEach((i) => {
+      const v = Math.max(0, Math.floor(+i.value || 0));
+      if (v) x[i.dataset['x' + pre]] = v;
+    });
+    return x;
+  };
+  const troopsOf = () => {
+    const t = [];
+    tdlg.querySelectorAll('[data-tt]').forEach((i) => {
+      const v = Math.max(0, Math.floor(+i.value || 0));
+      if (v) t.push([+i.dataset.tt, v]);
+    });
+    return t;
+  };
+  $('#tmap').onclick = () => {
+    const pick = (k) => [...tdlg.querySelectorAll('[data-' + k + ']:checked')].map((i) => +i.dataset[k]);
+    tradePick = {
+      other,
+      give: new Set(pick('g')),
+      get: new Set(pick('r')),
+      gg: Math.max(0, Math.floor(+$('#tgg').value || 0)),
+      gr: Math.max(0, Math.floor(+$('#tgr').value || 0)),
+      xg: resOf('g'),
+      xr: resOf('r'),
+      t: Object.fromEntries(troopsOf()),
+    };
+    tdlg.style.display = 'none';
+    tradeBar();
+  };
+  $('#tok').onclick = () => {
+    const pick = (k) => [...tdlg.querySelectorAll('[data-' + k + ']:checked')].map((i) => +i.dataset[k]);
+    const give = {g: Math.max(0, Math.floor(+$('#tgg').value || 0)), r: pick('g'), x: resOf('g'), t: troopsOf()},
+      get = {g: Math.max(0, Math.floor(+$('#tgr').value || 0)), r: pick('r'), x: resOf('r')};
+    send({t: 'trade', to: other, give, get});
+    tdlg.style.display = 'none';
+  };
+  $('#tno').onclick = () => {
+    tdlg.style.display = 'none';
+  };
+}
+const tpbar = document.createElement('div');
+function tradeBar() {
+  if (!tradePick) {
+    tpbar.style.display = 'none';
+    return;
+  }
+  const o = nations[tradePick.other];
+  tpbar.style.display = 'flex';
+  tpbar.innerHTML = `<span>📍 Clique nos setores no mapa: <b style="color:#ff8a8a">seus (você dá: ${tradePick.give.size})</b> e <b style="color:#7dffa0">de ${o ? o.name : 'outro país'} (você recebe: ${tradePick.get.size})</b></span><button id="tpok">Voltar à troca</button><button id="tpno" class="alt">Cancelar</button>`;
+  $('#tpok').onclick = () => {
+    const t = tradePick;
+    tradePick = null;
+    tradeBar();
+    openTrade(t.other, null, {g: [...t.give], r: [...t.get], gg: t.gg, gr: t.gr, xg: t.xg, xr: t.xr, t: t.t});
+  };
+  $('#tpno').onclick = () => {
+    tradePick = null;
+    tradeBar();
+  };
+}
+
+export {addProp, applyColOv, cmenu, dropProp, hideMenu, openTrade, propBox, props, renderProps, setFocusCont, showNatMenu, tdlg, tickProps, tpbar, tradeBar, tradePick};

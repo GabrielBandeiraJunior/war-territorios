@@ -352,18 +352,43 @@ export const ecoMethods = {
     return true;
   },
   // integrar um setor ocupado: precisa de estabilidade (agitação baixa), de algum tempo de controle e custa ouro + ferro
-  ecoIntegrate(nat, r) {
-    const n = this.nations[nat],
-      say = (x) => n.human && this.emit([nat], {t: 'lg', x});
+  // motivo que impede integrar o setor ('' = pode)
+  ecoIntegWhy(n, r) {
+    if ((r.rev || 0) > ECO.integ.maxRev) return 'o setor está agitado demais (estabilize antes: guarnição, fortaleza ou pacificação)';
+    if (r.occ > ECO.integ.occT * ECO.integ.minAge) return 'o setor foi conquistado há pouco tempo, aguarde mais um pouco';
+    if (n.gold < ECO.integ.cost || n.iron < ECO.integ.iron) return 'custa ' + ECO.integ.cost + ' de ouro e ' + ECO.integ.iron + ' de ferro';
+    return '';
+  },
+  ecoIntegrate(nat, r, quiet = false) {
+    const n = this.nations[nat];
     if (!r || r.nat !== nat || !(r.occ > 0)) return false;
-    if ((r.rev || 0) > ECO.integ.maxRev) return (say('🏛 Integração negada: o setor está agitado demais (estabilize antes: guarnição, fortaleza ou pacificação)'), false);
-    if (r.occ > ECO.integ.occT * ECO.integ.minAge) return (say('🏛 Integração negada: o setor foi conquistado há pouco tempo, aguarde mais um pouco'), false);
-    if (n.gold < ECO.integ.cost || n.iron < ECO.integ.iron) return (say('🏛 Integração custa ' + ECO.integ.cost + ' de ouro e ' + ECO.integ.iron + ' de ferro'), false);
+    const why = this.ecoIntegWhy(n, r);
+    if (why) {
+      if (!quiet && n.human) this.emit([nat], {t: 'lg', x: '🏛 Integração negada: ' + why});
+      return false;
+    }
     n.gold -= ECO.integ.cost;
     n.iron -= ECO.integ.iron;
     r.occ = 0; // integra de uma vez (antes só cortava a 25% e era preciso pagar de novo)
     r.rev = Math.max(0, (r.rev || 0) - 0.1);
     return true;
+  },
+  // vários setores de uma vez: integra os que puder (mesmo custo por setor) e resume o resto num aviso só
+  ecoIntegrateMany(nat, regs) {
+    const n = this.nations[nat],
+      todo = regs.filter((r) => r.occ > 0),
+      why = {};
+    let done = 0;
+    for (const r of todo) {
+      const w = this.ecoIntegWhy(n, r);
+      if (w) why[w] = (why[w] || 0) + 1;
+      else if (this.ecoIntegrate(nat, r, true)) done++;
+    }
+    const recusados = Object.entries(why)
+      .map(([w, k]) => k + '× ' + w)
+      .join('; ');
+    if (n.human) this.emit([nat], {t: 'lg', x: '🏛 ' + done + ' de ' + todo.length + ' setores integrados' + (recusados ? ' (ficaram de fora: ' + recusados + ')' : '')});
+    return done;
   },
   // avisos agregados (no máximo um por tipo a cada 45 s por nação humana)
   ecoAlerts(dt) {

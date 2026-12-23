@@ -16,6 +16,7 @@ const norm = (s) =>
     .replace(/\s+/g, ' ')
     .trim();
 const COUNTRY_NAMES = new Set(NAMES.map(norm));
+const TIMES = [30, 60, 120];
 const clean = (s, n) =>
   String(s || '')
     .replace(/[\u0000-\u001f<>&"'`]/g, '')
@@ -202,6 +203,7 @@ export class Room extends DurableObject {
         sc: SCN[c.sc] ? String(c.sc) : '',
         style: 'pixels',
         fog: bo ? false : !!c.fog,
+        tl: !c.sandbox && !c.tutorial && TIMES.includes(+c.tl) ? +c.tl : 0, // limite de tempo em minutos (0 = sem limite)
         ext: !!c.ext,
         cont: !bo && !!c.cont,
         hb: !!SCN[c.sc] && c.hb !== false, // alianças históricas do cenário (ligadas por padrão)
@@ -393,6 +395,7 @@ export class Room extends DurableObject {
       fog = this.fogOn(),
       v = fog && p.nat ? g.visFor(p.nat) : null;
     let L = null;
+    p.seen = v; // névoa: setores cuja população este cliente conhece
     if (fog) {
       p.last = new Int32Array(g.regions.length * 7).fill(-9);
       L = p.last;
@@ -413,8 +416,8 @@ export class Room extends DurableObject {
       g: p.nat ? Math.floor(g.nations[p.nat].gold) : 0,
       inc: p.nat ? +g.income(g.nations[p.nat]).toFixed(2) : 0,
       tr: g.pactList(),
-      pp: g.regions.map((r) => Math.round(r.pop * 100)),
-      pg: g.regions.map((r) => Math.round((r.pg || 0) * 10000)), // taxa de crescimento da população (por minuto, x10000)
+      pp: g.regions.map((r) => (v && !v[r.id] ? 0 : Math.round(r.pop * 100))),
+      pg: g.regions.map((r) => (v && !v[r.id] ? 0 : Math.round((r.pg || 0) * 10000))), // taxa de crescimento da população (por minuto, x10000)
       rp: p.nat ? Math.floor(g.nations[p.nat].rp || 0) : 0,
       tk: p.nat ? g.nations[p.nat].tech : null,
       ev: g.evs.e,
@@ -734,7 +737,10 @@ export class Room extends DurableObject {
         if (this.phase === 'play' && n && !g.over && g.settings.eco) g.ecoCancel(p.nat, R[m.r | 0], m.i | 0);
         break;
       case 'ecoi':
-        if (this.phase === 'play' && n && !g.over && g.settings.eco) g.ecoIntegrate(p.nat, R[m.r | 0]);
+        if (this.phase === 'play' && n && !g.over && g.settings.eco) {
+          if (Array.isArray(m.rs)) g.ecoIntegrateMany(p.nat, g.manyRegs(p.nat, m.rs.slice(0, 400)));
+          else g.ecoIntegrate(p.nat, R[m.r | 0]);
+        }
         break;
       case 'pacify':
         if (this.phase === 'play' && n && !g.over) g.pacify(p.nat, m.r | 0);
@@ -925,6 +931,7 @@ export class Room extends DurableObject {
         win: w.win,
         lead: w.lead,
         pct: +w.pct.toFixed(3),
+        tempo: !!w.tempo,
         names: w.win.map((i) => g.nations[i].name),
         shares: w.win.map((i) => +g.nations[i].share.toFixed(4)),
         stats: g.statsOut(),
@@ -1003,11 +1010,13 @@ export class Room extends DurableObject {
       cache = new Map();
     g.mk = [];
     g.ar = [];
-    const pp = [...g.popD].map((id) => {
+    const popRow = (r) => [r.id, Math.round(r.pop * 100), Math.round((r.pg || 0) * 10000)];
+    const changed = new Set(g.popD);
+    const pp = [...changed].map((id) => {
       const r = g.regions[id];
       r.popS = r.pop;
       r.pgS = r.pg || 0;
-      return [id, Math.round(r.pop * 100), Math.round((r.pg || 0) * 10000)];
+      return popRow(r);
     });
     g.popD.clear();
     for (const p of this.players.values()) {
@@ -1017,18 +1026,30 @@ export class Room extends DurableObject {
         continue;
       } // aba oculta/tela apagada: sem deltas (só um sinal de vida); ao voltar, o cliente pede um snapshot novo
       let regs = shared,
-        mkp = mk;
+        mkp = mk,
+        ppp = pp;
       if (fog) {
         const v = p.nat ? cache.get(p.nat) || (cache.set(p.nat, g.visFor(p.nat)), cache.get(p.nat)) : null;
         if (!p.last) p.last = new Int32Array(g.regions.length * 7).fill(-9);
         regs = g.deltaRegs(v, p.last);
-        if (v) mkp = mk.filter((e) => v[e[1]] || v[e[2]]);
+        if (v) {
+          mkp = mk.filter((e) => v[e[1]] || v[e[2]]);
+          // população: só do que se vê; o que acaba de aparecer vai inteiro e o que some é zerado
+          const seen = p.seen || new Uint8Array(g.regions.length).fill(1);
+          ppp = [];
+          for (const r of g.regions) {
+            if (v[r.id]) {
+              if (changed.has(r.id) || !seen[r.id]) ppp.push(popRow(r));
+            } else if (seen[r.id]) ppp.push([r.id, 0, 0]);
+          }
+        }
+        p.seen = v;
       }
       const base = {t: 'd', gt: +g.gt.toFixed(1)};
       if (regs.length) base.r = p.c2 ? regs.c : regs;
       if (mkp.length) base.mk = mkp;
       if (ar.length) base.ar = ar;
-      if (pp.length) base.pp = pp;
+      if (ppp.length) base.pp = ppp;
       if (this.pc % 30 === 0) base.techs = g.nations.map((n) => (n && n.tech ? [n.tech.m, n.tech.r, n.tech.a] : 0));
       const m = p.nat
         ? {...base, g: Math.floor(g.nations[p.nat].gold), inc: +g.income(g.nations[p.nat]).toFixed(2), rp: Math.floor(g.nations[p.nat].rp || 0), tk: g.nations[p.nat].tech}
@@ -1039,9 +1060,31 @@ export class Room extends DurableObject {
 }
 
 /* ---------------- Worker ---------------- */
+// erros do navegador dos jogadores: vão só para o log do servidor (Cloudflare > Workers > Logs, ou servidor.log no .exe)
+let errT = 0,
+  errN = 0;
+async function clientErr(req) {
+  const now = Date.now();
+  if (now - errT > 60000) {
+    errT = now;
+    errN = 0;
+  }
+  if (++errN <= 30 && +(req.headers.get('content-length') || 0) <= 2000) {
+    try {
+      const e = JSON.parse((await req.text()).slice(0, 2000));
+      const f = (x, n) =>
+        String(x || '')
+          .replace(/[\u0000-\u001f]+/g, ' ')
+          .slice(0, n);
+      console.log('[erro-cliente]', f(e.v, 12), f(e.d, 8), f(e.b, 20), '|', f(e.m, 400));
+    } catch {}
+  }
+  return new Response(null, {status: 204});
+}
 export default {
   async fetch(req, env) {
     const u = new URL(req.url);
+    if (u.pathname === '/api/err' && req.method === 'POST') return clientErr(req);
     if (u.pathname === '/api/ranking') return env.LOBBY.get(env.LOBBY.idFromName('main')).fetch('https://lobby/rank');
     if (u.pathname === '/api/rooms' && req.method === 'GET') return env.LOBBY.get(env.LOBBY.idFromName('main')).fetch('https://lobby/list');
     if (u.pathname === '/api/rooms' && req.method === 'POST') {

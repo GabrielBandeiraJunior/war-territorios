@@ -2759,9 +2759,21 @@ export class Game {
         if (n.share > s.peak) s.peak = n.share;
       }
   }
+  // limite de tempo (opcional da sala): vence quem tiver a maior parte do mundo (aliados somados); empate: a maior parte própria
+  timeWin() {
+    let best = null;
+    for (const n of this.nations) {
+      if (!n || !n.alive || n.neutral) continue;
+      let pct = n.share;
+      for (const a of n.allies) pct += this.nations[a].share;
+      if (!best || pct > best.pct + 1e-9 || (pct > best.pct - 1e-9 && n.share > best.own)) best = {win: [n.id, ...n.allies], lead: n.id, pct, own: n.share, tempo: true};
+    }
+    return best;
+  }
   checkWin() {
     if (this.gt < 10 || this.settings.sandbox) return null;
     const goal = this.settings.goal / 100; // sandbox: ninguém vence
+    if (this.settings.tl && this.gt >= this.settings.tl * 60) return this.timeWin();
     for (let id = 1; id <= this.NN; id++) {
       const n = this.nations[id];
       if (!n.alive || n.neutral) continue;

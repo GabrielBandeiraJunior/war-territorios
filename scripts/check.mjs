@@ -1,7 +1,7 @@
 // Verificação automática em UM comando, com saída mínima (só o resumo e o que falhou).
-//   npm run check        rápido (~1 min): formato, sintaxe, semmar, lógica, marinha, test:quick, ciclo de vida
-//   npm run check:ui     + navegador sem janela: layout, marinha e petróleo (~4 min)
-//   npm run check:full   + npm test completo e cenários só-bots (~12 min)
+//   npm run check        rápido (~2 min): formato, sintaxe, semmar, lógica, guerra, marinha, ordens, regras, ciclo de vida
+//   npm run check:ui     + navegador sem janela: layout, marinha, petróleo e todos os botões (~6 min)
+//   npm run check:full   + npm test, cenários, erros de jogador, fuzz, modos, partida longa e multiplayer (~30 min)
 import {spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 const lvl = process.argv[2] || 'fast';
@@ -41,10 +41,27 @@ const S = [
   ['marinha e petróleo', () => run('node', ['scripts/navy.mjs'])],
   ['movimento de tropas', () => run('node', ['scripts/move.mjs'])],
   ['testes rápidos', () => run('node', ['scripts/test.mjs', '--quick'])],
+  ['ordens do servidor e rotas', () => run('node', ['scripts/orders.mjs'])],
+  ['regras do jogo', () => run('node', ['scripts/rules.mjs'])],
+  ['névoa, limite de tempo e erros', () => run('node', ['scripts/itens.mjs'])],
   ['ciclo de vida do servidor', () => run('node', ['scripts/lifecycle.mjs'])],
 ];
-if (lvl === 'ui' || lvl === 'full') S.push(['navegador (layout, marinha, petróleo)', () => run('node', ['scripts/e2e.mjs'])]);
-if (lvl === 'full') S.push(['testes completos', () => run('node', ['scripts/test.mjs'])], ['cenários só-bots', () => run('node', ['scripts/scen.mjs'])]);
+if (lvl === 'ui' || lvl === 'full')
+  S.push(
+    ['navegador (layout, marinha, petróleo)', () => run('node', ['scripts/e2e.mjs'])],
+    ['todos os botões (PC e celular)', () => run('node', ['scripts/botoes.mjs'])],
+    ['recursos novos na tela', () => run('node', ['scripts/itens-ui.mjs'])],
+  );
+if (lvl === 'full')
+  S.push(
+    ['testes completos', () => run('node', ['scripts/test.mjs'])],
+    ['cenários só-bots', () => run('node', ['scripts/scen.mjs'])],
+    ['ações de jogadores (erros comuns)', () => run('node', ['scripts/ux.mjs'])],
+    ['ordens aleatórias e hostis', () => run('node', ['scripts/fuzz.mjs', '3', '12'])],
+    ['modos de sala', () => run('node', ['scripts/modes.mjs'])],
+    ['partida longa com guerra', () => run('node', ['scripts/longa.mjs'])],
+    ['multiplayer pela rede', () => run('node', ['scripts/rede.mjs'])],
+  );
 let bad = 0;
 const t0 = Date.now();
 for (const [nome, fn] of S) {

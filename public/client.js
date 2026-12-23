@@ -53,9 +53,162 @@ import {initLayout, layoutEdit, layoutResetAll} from './layout.js';
 import {copyText, renderPlayers, renderRes, showNews, toggleDip, togglePlayers, initPanelsui} from './panelsui.js';
 import {MV, SBT, bbTipRefresh, mvReset, sbRender, sbSend, toggleHud, updMv, initBuildbar} from './buildbar.js';
 import {initBuildfab} from './buildfab.js';
+import {initConforto, vibra} from './conforto.js';
+import {soldado} from './soldado.js';
 import {chAdd, chEsc, chOpen, chRender, chat, gearShow, qr, toggleHelp, initChatui} from './chatui.js';
 import {DIPC, cycleView, dipGroups, drawBuildIcons, flagAnchors, popMax, popTxt, popgrScale, rateFill, stripSprite, troopSample, viewFill} from './viewfill.js';
 import {drawAlerts, drawWorld2, spec, specTick, specUpd} from './worldfx.js';
+import {RF, VOTE, createRoom, csVoteCast, csVoteShow, pauseBtnUpd, refreshRooms, renderRooms, saveDrop, saveMark, toolsNaBarra, vmSync} from './salas.js';
+import {
+  addProp,
+  applyColOv,
+  cmenu,
+  dropProp,
+  hideMenu,
+  openTrade,
+  propBox,
+  props,
+  renderProps,
+  setFocusCont,
+  showNatMenu,
+  tdlg,
+  tickProps,
+  tpbar,
+  tradeBar,
+  tradePick,
+} from './diplomacia.js';
+import {
+  artMq,
+  bMenuGet,
+  bPopPlace,
+  buildFrom,
+  goldPop,
+  keepClicks,
+  ntfPlace,
+  phoneMq,
+  scBox,
+  sheetMq,
+  shipBtn,
+  shipClick,
+  terTxt,
+  updHud,
+  updRank,
+  updRoomBar,
+} from './painelsetor.js';
+import {
+  integList,
+  integAll,
+  MINE_NM,
+  MINE_RES,
+  SHIPIMG,
+  TOUCH,
+  _cc,
+  build,
+  cdRem,
+  cdTxt,
+  cssRGB,
+  drawShip,
+  drawWaters,
+  ecoModalOpen,
+  ecoOn,
+  eraText,
+  godOn,
+  lateUpd,
+  loadSprites,
+  mineOkC,
+  perf,
+  reconAll,
+  recruit,
+  scApplyUI,
+  send,
+  sendTroops,
+  showOverlay,
+  showStats,
+  techBan,
+  toggleEcoModal,
+  updKeys,
+  verCheck,
+} from './rede.js';
+import {
+  NTF,
+  akey,
+  allied,
+  allyExp,
+  buildSiege,
+  embs,
+  finishSiege,
+  friendlyC,
+  income,
+  isHist,
+  linkOk,
+  log,
+  naps,
+  ntfHold,
+  ntfRender,
+  pacts,
+  peaceC,
+  picking,
+  reach,
+  recG,
+  revertSiege,
+  rn,
+  setOwner,
+  stepSieges,
+  takenNats,
+  tkR,
+  toast,
+  truces,
+  wars,
+} from './estado.js';
+import {
+  _flagU,
+  alertC,
+  alertScan,
+  fightAt,
+  flagImg,
+  flagURL,
+  loadHF,
+  markFight,
+  natCard,
+  podium,
+  rec,
+  recFlip,
+  recReset,
+  renameNat,
+  replayInit,
+  rpl,
+  rplFrame,
+  rplSeek,
+  scars,
+  showNatCard,
+  stepFx2,
+  themedCursor,
+  underAtk,
+} from './extras.js';
+import {
+  buildNat,
+  clampCam,
+  copyIdx,
+  copyIdy,
+  ctx,
+  dirtyNat,
+  focusCore,
+  mapC,
+  markNat,
+  mctx,
+  measureCached,
+  minK,
+  numSprite,
+  provLines,
+  relC,
+  relUpdate,
+  selAll,
+  terPat,
+  terPatterns,
+  txtSpr,
+  visible,
+} from './camera.js';
+import {GL_F1, GL_F2, GL_VS, glHlAdd, glPackRect, glTexMk, grayCss, hiDirty, hiPaint, hiWant, regPaths} from './mapagpu.js';
 let _star = null;
 const _cfl = new Map();
 function capFlag(id) {
@@ -1103,19 +1256,6 @@ let hiC = null,
   hiSig = '',
   hiNat = null,
   hiReg = null;
-const hiDirty = new Set();
-let hL = new Uint8Array(0),
-  hR = new Int16Array(0),
-  hD = new Int16Array(0),
-  hUT = new Int32Array(0),
-  hWX = new Float32Array(0);
-const hVT = new Int32Array(6),
-  hWY = new Float32Array(6),
-  kR = new Int16Array(40),
-  kD = new Int16Array(40),
-  kRW = new Float32Array(40),
-  kDW = new Float32Array(40);
-const hiWant = () => gfx === 'ultra' && glOK !== true && style === 'pixels' && !!fReg && phase !== 'menu' && cam.k / S >= 1.6;
 /* ---------- Ultra: mapa desenhado na GPU (WebGL2) ----------
    O servidor de pixels finos (fReg/fDisp) vira textura; a cada quadro, para cada pixel da tela, a GPU faz o mesmo voto ponderado do reamostrador
    (costa, setor, nação) e pinta cores, fronteiras, listras, foco, névoa e os realces (hover/seleção) a partir do MESMO campo de pixels.
@@ -1136,64 +1276,6 @@ let glOK = null,
   glHl = new Map(),
   glHlCur = new Map(),
   hlRec = false;
-const GL_VS = '#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0.,1.);}';
-const GL_F1 = `#version 300 es
-precision highp float;precision highp int;precision highp usampler2D;
-uniform usampler2D uF;uniform vec2 uRes,uCam;uniform float uK,uS,uDpr;uniform ivec2 uFS;out uvec4 o;
-int wrapI(int a,int m){return a-m*int(floor(float(a)/float(m)));}
-ivec4 ft(int u,int v){return ivec4(texelFetch(uF,ivec2(wrapI(u,uFS.x),wrapI(v,uFS.y)),0));}
-void main(){
-  float xc=gl_FragCoord.x/uDpr,yc=(uRes.y-gl_FragCoord.y)/uDpr,inv=uS/uK,fx=(xc-uCam.x)*inv-.5,fy=(yc-uCam.y)*inv-.5;
-  int u0=int(floor(fx)),v0=int(floor(fy));
-  int rid[36];int did[36];float wt[36];int n=0;float tot=0.,land=0.;
-  for(int ty=0;ty<6;ty++){int vv=v0-2+ty;float wy=max(0.,1.-abs(float(vv)-fy)/1.5);if(wy==0.)continue;
-    for(int tx=0;tx<6;tx++){int uu=u0-2+tx;float w=wy*max(0.,1.-abs(float(uu)-fx)/1.5);if(w==0.)continue;tot+=w;
-      ivec4 p=ft(uu,vv);int rg=p.r+p.g*256;if(rg==0)continue;land+=w;rid[n]=rg;did[n]=p.b;wt[n]=w;n++;}}
-  // costa: interpolação bilinear do raster (preserva ilhas, canais e detalhes finos); o voto largo só suaviza as divisas entre setores
-  {float wx=fx-float(u0),wy1=fy-float(v0);
-    float bil=(ft(u0,v0).r+ft(u0,v0).g>0?(1.-wx)*(1.-wy1):0.)+(ft(u0+1,v0).r+ft(u0+1,v0).g>0?wx*(1.-wy1):0.)+(ft(u0,v0+1).r+ft(u0,v0+1).g>0?(1.-wx)*wy1:0.)+(ft(u0+1,v0+1).r+ft(u0+1,v0+1).g>0?wx*wy1:0.);
-    if(bil<.5||n==0){o=uvec4(0u);return;}}
-  int br=0,bd=0;float bwr=-1.,bwd=-1.;
-  for(int i=0;i<n;i++){float sr=0.;for(int j=0;j<n;j++){if(rid[j]==rid[i])sr+=wt[j];}
-    if(sr>bwr){bwr=sr;br=rid[i];}}
-  for(int i=0;i<n;i++)if(rid[i]==br){float sd=0.;for(int j=0;j<n;j++)if(rid[j]==br&&did[j]==did[i])sd+=wt[j];if(sd>bwd){bwd=sd;bd=did[i];}} // a nação sai do MESMO setor vencedor: sem fatias soltas entre setores
-  o=uvec4(uint(br&255),uint(br>>8),uint(bd),1u);
-}`;
-const GL_F2 = `#version 300 es
-precision highp float;precision highp int;precision highp usampler2D;
-uniform usampler2D uC;uniform sampler2D uPal,uTA,uTF,uTS;uniform vec3 uTer[8];uniform vec2 uRes;uniform float uDpr;uniform int uFocus,uProv,uTW;uniform bool uTerM;out vec4 o;
-ivec4 cf(ivec2 p){p=clamp(p,ivec2(0),ivec2(uRes)-1);return ivec4(texelFetch(uC,p,0));}
-vec4 tab(sampler2D t,int r){return texelFetch(t,ivec2(r%uTW,r/uTW),0);}
-vec3 gray(vec3 c){float y=(c.r*.3+c.g*.59+c.b*.11)*.62+.2039;return vec3(y*.98,y,y*1.02);}
-vec3 fogLit(vec3 c){float m=(c.r+c.g+c.b)/3.;return clamp((vec3(m)+(c-vec3(m))*1.18)*.9,0.,1.);}
-void main(){
-  ivec2 fc=ivec2(gl_FragCoord.xy);ivec4 c=cf(fc);if(c.a==0){o=vec4(0.);return;}
-  int r=c.r+c.g*256-1,d=c.b;vec4 ta=tab(uTA,r);
-  vec3 base=texelFetch(uPal,ivec2(d,0),0).rgb;
-  int tb=int(ta.b*255.+.5);
-  bool grayed=(uFocus>0&&d>0&&d!=uFocus)||(d>0&&tb>=128);
-  if(uTerM&&d>0){base=uTer[tb&127];}
-  if(grayed)base=gray(base);
-  if(!grayed&&ta.g>.5)base=fogLit(base);
-  int off=max(1,int(uDpr+.5));
-  ivec2 dirs[4]=ivec2[4](ivec2(-1,0),ivec2(1,0),ivec2(0,-1),ivec2(0,1));
-  bool coast=false,nat=false,prov=false,fe=false;
-  for(int q=0;q<4;q++){ivec4 n=cf(fc+dirs[q]*off);if(n.a==0){coast=true;break;}
-    int dq=n.b,rq=n.r+n.g*256-1;
-    if(dq!=d){nat=true;if(uFocus>0&&(d==uFocus||dq==uFocus))fe=true;}else if(uProv>0&&rq!=r&&r>rq)prov=true;}
-  vec3 col=base;
-  int xi=int(floor(gl_FragCoord.x/uDpr)),yi=int(floor((uRes.y-gl_FragCoord.y)/uDpr));
-  if(coast)col=vec3(5.,13.,24.)/255.;else if(fe)col=vec3(1.,.843,.212);
-  else if(nat)col=uFocus>0?vec3(.678,.651,.604):vec3(.957,.969,.984);
-  else if(prov)col=base*(uProv==1?.8:.6);
-  else if(ta.r>.5&&((xi+yi)&7)<4)col=base*.68;
-  vec4 hf=tab(uTF,r);if(hf.a>0.)col=mix(col,hf.rgb,hf.a);
-  float w=ta.a*255./40.;
-  if(w>0.){vec4 hs=tab(uTS,r);float dd=max(1.,w*.8*uDpr);bool edge=false;
-    for(int k=0;k<8;k++){float a=float(k)*.785398;ivec4 n=cf(fc+ivec2(round(vec2(cos(a),sin(a))*dd)));if(n.a==0||n.r+n.g*256-1!=r){edge=true;break;}}
-    if(edge)col=mix(col,hs.rgb,hs.a);}
-  o=vec4(col,1.);
-}`;
 function glInit() {
   if (glOK !== null) return glOK;
   glOK = false;
@@ -1244,35 +1326,6 @@ function glInit() {
   }
   return glOK;
 }
-function glTexMk(name, w, h, ifmt, fmt, type, filter) {
-  const g = glG,
-    t = g.createTexture();
-  g.bindTexture(g.TEXTURE_2D, t);
-  g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.NEAREST);
-  g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.NEAREST);
-  g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE);
-  g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE);
-  g.texImage2D(g.TEXTURE_2D, 0, ifmt, w, h, 0, fmt, type, null);
-  if (glTex[name]) g.deleteTexture(glTex[name].t);
-  glTex[name] = {t, w, h};
-  return t;
-}
-function glPackRect(u0, v0, u1, v1) {
-  const w = u1 - u0 + 1,
-    h = v1 - v0 + 1,
-    b = new Uint8Array(w * h * 4);
-  let o = 0;
-  for (let v = v0; v <= v1; v++)
-    for (let u = u0; u <= u1; u++) {
-      const p = v * FW + u,
-        r = fLand[p] && fReg[p] >= 0 ? fReg[p] + 1 : 0;
-      b[o++] = r & 255;
-      b[o++] = r >> 8;
-      b[o++] = fDisp[p];
-      b[o++] = 0;
-    }
-  return b;
-}
 function glUpload() {
   // textura do raster fino (regiao+1 em RG, nação em B)
   const g = glG;
@@ -1298,45 +1351,6 @@ function glCell(u0, v0, u1, v1) {
   g.pixelStorei(g.UNPACK_ALIGNMENT, 1);
   g.texSubImage2D(g.TEXTURE_2D, 0, u0, v0, u1 - u0 + 1, v1 - v0 + 1, g.RGBA_INTEGER, g.UNSIGNED_BYTE, glPackRect(u0, v0, u1, v1));
   glVer++;
-}
-const cssCache = new Map();
-function cssRGBA(s) {
-  let o = cssCache.get(s);
-  if (o) return o;
-  let m;
-  if ((m = /^#([0-9a-f]{3})$/i.exec(s))) o = [...m[1]].map((x) => parseInt(x + x, 16) / 255).concat(1);
-  else if ((m = /^#([0-9a-f]{6})$/i.exec(s))) o = [0, 2, 4].map((i) => parseInt(m[1].substr(i, 2), 16) / 255).concat(1);
-  else if ((m = /^rgba?\(([^)]+)\)$/.exec(s))) {
-    const p = m[1].split(',').map(Number);
-    o = [p[0] / 255, p[1] / 255, p[2] / 255, p.length > 3 ? p[3] : 1];
-  } else o = [1, 1, 1, 1];
-  cssCache.set(s, o);
-  return o;
-}
-function grayCss(s) {
-  const c = cssRGBA(s),
-    y = (c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11) * 0.62 + 0.2;
-  return `rgba(${(y * 250) | 0},${(y * 255) | 0},${(y * 255) | 0},${c[3]})`;
-}
-function glHlAdd(r, fa, stroke, w) {
-  let e = glHl.get(r.id);
-  if (!e) {
-    e = {f: null, s: null, w: 0};
-    glHl.set(r.id, e);
-  }
-  if (fa) {
-    const n = cssRGBA(fa);
-    if (!e.f) e.f = n.slice();
-    else {
-      const a = n[3] + e.f[3] * (1 - n[3]);
-      if (a > 0) for (let i = 0; i < 3; i++) e.f[i] = (n[i] * n[3] + e.f[i] * e.f[3] * (1 - n[3])) / a;
-      e.f[3] = a;
-    }
-  }
-  if (stroke) {
-    e.s = cssRGBA(stroke);
-    e.w = w;
-  }
 }
 function glRender() {
   const g = glG,
@@ -1445,168 +1459,6 @@ function glRender() {
   );
   g.drawArrays(g.TRIANGLES, 0, 3);
 }
-function hiPaint(x0, y0, x1, y1) {
-  x0 = Math.max(0, x0);
-  y0 = Math.max(0, y0);
-  x1 = Math.min(cw - 1, x1);
-  y1 = Math.min(ch - 1, y1);
-  if (x1 < x0 || y1 < y0) return;
-  const bw = x1 - x0 + 3,
-    bh = y1 - y0 + 3,
-    n = bw * bh;
-  if (hL.length < n) {
-    hL = new Uint8Array(n);
-    hR = new Int16Array(n);
-    hD = new Int16Array(n);
-  }
-  const inv = S / cam.k,
-    ox = cam.x,
-    oy = cam.y,
-    TR = 3; // núcleo triangular de raio 3 pixels finos (6x6 amostras): alisa degraus de vários pixels
-  if (hUT.length < bw * 6) {
-    hUT = new Int32Array(bw * 6);
-    hWX = new Float32Array(bw * 6);
-  }
-  for (let i = 0; i < bw; i++) {
-    const fx = (x0 - 1 + i + 0.5 - ox) * inv - 0.5,
-      u0 = Math.floor(fx);
-    for (let t = 0; t < 6; t++) {
-      const uu = u0 - 2 + t;
-      hUT[i * 6 + t] = ((uu % FW) + FW) % FW;
-      hWX[i * 6 + t] = Math.max(0, 1 - Math.abs(uu - fx) / TR);
-    }
-  }
-  for (let j = 0; j < bh; j++) {
-    const fy = (y0 - 1 + j + 0.5 - oy) * inv - 0.5,
-      v0 = Math.floor(fy);
-    for (let t = 0; t < 6; t++) {
-      const vv = v0 - 2 + t;
-      hVT[t] = (((vv % FH) + FH) % FH) * FW;
-      hWY[t] = Math.max(0, 1 - Math.abs(vv - fy) / TR);
-    }
-    const wy1 = fy - v0,
-      wyb0 = 1 - wy1;
-    for (let i = 0; i < bw; i++) {
-      const id = j * bw + i,
-        ib = i * 6;
-      let land = 0,
-        tot = 0,
-        nr = 0,
-        nd = 0;
-      for (let ty = 0; ty < 6; ty++) {
-        const wy = hWY[ty],
-          row = hVT[ty];
-        if (wy === 0) continue;
-        for (let tx = 0; tx < 6; tx++) {
-          const w = wy * hWX[ib + tx];
-          if (w === 0) continue;
-          tot += w;
-          const p = row + hUT[ib + tx];
-          if (!fLand[p]) continue;
-          land += w;
-          const r = fReg[p],
-            d = fDisp[p];
-          let q = 0;
-          while (q < nr && kR[q] !== r) q++;
-          if (q === nr) {
-            kR[q] = r;
-            kRW[q] = 0;
-            nr++;
-          }
-          kRW[q] += w;
-          q = 0;
-          while (q < nd && kD[q] !== d) q++;
-          if (q === nd) {
-            kD[q] = d;
-            kDW[q] = 0;
-            nd++;
-          }
-          kDW[q] += w;
-        }
-      }
-      let isl = false;
-      if (land / tot < 0.5) {
-        // ilhotas menores que o núcleo: mantém se a interpolação simples (4 amostras) diz que é terra
-        if (land / tot >= 0.02) {
-          const fx = (x0 - 1 + i + 0.5 - ox) * inv - 0.5,
-            u0 = Math.floor(fx),
-            wx = fx - u0,
-            ua = ((u0 % FW) + FW) % FW,
-            ub = ua + 1 === FW ? 0 : ua + 1,
-            r0 = hVT[2],
-            r1 = hVT[3];
-          const bil = (fLand[r0 + ua] ? (1 - wx) * wyb0 : 0) + (fLand[r0 + ub] ? wx * wyb0 : 0) + (fLand[r1 + ua] ? (1 - wx) * wy1 : 0) + (fLand[r1 + ub] ? wx * wy1 : 0);
-          isl = bil >= 0.5;
-        }
-        if (!isl) {
-          hL[id] = 0;
-          hR[id] = -1;
-          hD[id] = 0;
-          continue;
-        }
-      }
-      let br = -1,
-        bwr = -1,
-        bd = 0,
-        bwd = -1;
-      for (let q = 0; q < nr; q++)
-        if (kRW[q] > bwr) {
-          bwr = kRW[q];
-          br = kR[q];
-        }
-      for (let q = 0; q < nd; q++)
-        if (kDW[q] > bwd) {
-          bwd = kDW[q];
-          bd = kD[q];
-        }
-      hL[id] = 1;
-      hR[id] = br;
-      hD[id] = bd;
-    }
-  }
-  for (let y = y0; y <= y1; y++)
-    for (let x = x0; x <= x1; x++) {
-      const id = (y - y0 + 1) * bw + (x - x0 + 1),
-        o = y * cw + x;
-      if (!hL[id]) {
-        hi32[o] = 0;
-        continue;
-      }
-      const d = hD[id],
-        r = hR[id];
-      let base = d ? natRGB[d] : C_LAND;
-      if (mapTheme === 'terreno' && d && r >= 0) {
-        const t = TERC[regions[r].ter];
-        base = (0xff000000 | (t[2] << 16) | (t[1] << 8) | t[0]) >>> 0;
-      }
-      if ((focusNat && d && d !== focusNat) || (focusCont >= 0 && d && r >= 0 && regions[r].cont !== focusCont)) base = grayc(base);
-      else if (fogOn && d && r >= 0 && regions[r].fg) base = fogLit(base);
-      let col = base,
-        nat = false,
-        prov = false,
-        coast = false,
-        fE = false;
-      for (let q = 0; q < 4; q++) {
-        const nb = id + (q === 0 ? -1 : q === 1 ? 1 : q === 2 ? -bw : bw);
-        if (!hL[nb]) {
-          coast = true;
-          break;
-        }
-        const dq = hD[nb];
-        if (dq !== d) {
-          nat = true;
-          if (focusNat && (d === focusNat || dq === focusNat)) fE = true;
-        } else if (pixProv && hR[nb] !== r && r > hR[nb]) prov = true;
-      }
-      if (coast) col = C_COAST;
-      else if (fE) col = C_FOC;
-      else if (nat) col = focusNat ? C_FOCB : C_WHITE;
-      else if (prov) col = darken(base, pixProv === 1 ? 0.8 : 0.6);
-      else if (r >= 0 && regions[r].stripe && ((x + y) & 7) < 4) col = darken(base, 0.68);
-      hi32[o] = col;
-    }
-  putRect(hiC.getContext('2d'), hi32, cw, x0, y0, x1 - x0 + 1, y1 - y0 + 1);
-}
 function hiStep(now) {
   if (!hiWant()) {
     hiOk = false;
@@ -1675,142 +1527,6 @@ function hiStep(now) {
     }
   }
 }
-
-function regPaths(r) {
-  const f = new Path2D(),
-    l = new Path2D(),
-    q = 1 / S,
-    u0 = Math.max(0, (r.box[0] - 1) * S),
-    u1 = Math.min(FW - 1, (r.box[2] + 2) * S),
-    v0 = Math.max(0, (r.box[1] - 1) * S),
-    v1 = Math.min(FH - 1, (r.box[3] + 2) * S),
-    id = r.id;
-  const inR = (u, v) => u >= 0 && v >= 0 && u < FW && v < FH && fReg[v * FW + u] === id;
-  for (let v = v0; v <= v1; v++) {
-    let u = u0;
-    while (u <= u1) {
-      if (fReg[v * FW + u] === id) {
-        let e = u;
-        while (e + 1 <= u1 && fReg[v * FW + e + 1] === id) e++;
-        f.rect(u * q, v * q, (e - u + 1) * q, q);
-        u = e + 1;
-      } else u++;
-    }
-  }
-  for (let v = v0; v <= v1; v++)
-    for (let u = u0; u <= u1; u++) {
-      if (fReg[v * FW + u] !== id) continue;
-      const x = u * q,
-        y = v * q;
-      if (!inR(u - 1, v)) {
-        l.moveTo(x, y);
-        l.lineTo(x, y + q);
-      }
-      if (!inR(u + 1, v)) {
-        l.moveTo(x + q, y);
-        l.lineTo(x + q, y + q);
-      }
-      if (!inR(u, v - 1)) {
-        l.moveTo(x, y);
-        l.lineTo(x + q, y);
-      }
-      if (!inR(u, v + 1)) {
-        l.moveTo(x, y + q);
-        l.lineTo(x + q, y + q);
-      }
-    }
-  r.fill = f;
-  r.line = l;
-}
-/* ---------- caminhos dinâmicos por nação ---------- */
-const dirtyNat = new Set();
-function markNat(n) {
-  dirtyNat.add(n);
-}
-function buildNat(nid) {
-  const n = nations[nid];
-  if (!n.secs.length && !n.path) {
-    n.path = null;
-    n.pix = null;
-    return;
-  }
-  const box = natBox[nid];
-  if (style === 'lines') n.path = labelPath(box, (i) => disp[i] === nid);
-  let sx = 0,
-    sy = 0,
-    c = 0;
-  for (const g of n.secs) {
-    sx += g.cx * g.cells.length;
-    sy += g.cy * g.cells.length;
-    c += g.cells.length;
-  }
-  if (c) {
-    n.cx = sx / c;
-    n.cy = sy / c;
-    let bd = 1e9,
-      bg = null;
-    for (const g of n.secs) {
-      const d = Math.hypot(wdx(n.cx, g.cx), g.cy - n.cy);
-      if (d < bd) {
-        bd = d;
-        bg = g;
-      }
-    }
-    n.px = bg.cx;
-    n.py = bg.cy;
-  } // (px,py) = ponto de um setor real perto do centro (o centro de nações espalhadas cai no oceano)
-  if (c && n.secs.length > 1) {
-    // o nome e o centro ficam no MAIOR bloco contíguo: enclaves e ilhas distantes não puxam o rótulo para longe do território principal
-    const seen = new Set();
-    let bq = null,
-      bcx = 0,
-      bcy = 0,
-      bs = -1;
-    for (const g of n.secs) {
-      if (seen.has(g.id)) continue;
-      const q = [g];
-      seen.add(g.id);
-      let X = 0,
-        Y = 0,
-        C = 0;
-      for (let k = 0; k < q.length; k++) {
-        const r = q[k],
-          w = r.cells.length;
-        X += r.cx * w;
-        Y += r.cy * w;
-        C += w;
-        for (const i of r.adj) {
-          const t = regions[i];
-          if (t.nat === nid && !seen.has(t.id)) {
-            seen.add(t.id);
-            q.push(t);
-          }
-        }
-      }
-      if (C > bs) {
-        bs = C;
-        bq = q;
-        bcx = X / C;
-        bcy = Y / C;
-      }
-    }
-    if (bq) {
-      n.cx = bcx;
-      n.cy = bcy;
-      let bd2 = 1e9,
-        bg2 = bq[0];
-      for (const g of bq) {
-        const d = Math.hypot(wdx(bcx, g.cx), g.cy - bcy);
-        if (d < bd2) {
-          bd2 = d;
-          bg2 = g;
-        }
-      }
-      n.px = bg2.cx;
-      n.py = bg2.cy;
-    }
-  }
-}
 function flip(c, nid) {
   const old = disp[c];
   if (old === nid) return;
@@ -1831,11 +1547,6 @@ function flip(c, nid) {
   if (y > b[3]) b[3] = y;
   mapDirty = true;
 }
-
-/* ---------- câmera / canvas ---------- */
-const ctx = cv.getContext('2d'),
-  mapC = document.createElement('canvas'),
-  mctx = mapC.getContext('2d');
 let dpr = 1,
   cw = 0,
   ch = 0,
@@ -1864,7 +1575,6 @@ function resize() {
   mapDirty = true;
   if (!snap) fitWorld();
 }
-const minK = () => fitK * GFX[gfx].minZ;
 function fitWorld() {
   const sb = scBox();
   if (sb) {
@@ -1890,78 +1600,6 @@ function focusBox(b) {
   cam.x = cw / 2 - (b[0] + bw / 2) * k - (cw > 700 ? 100 : 0);
   cam.y = ch / 2 - (b[1] + bh / 2) * k;
   camT = performance.now();
-}
-function focusCore(nid) {
-  const n = nations[nid];
-  if (!n || !n.secs.length) return;
-  let c = n.secs.find((r) => r.cap) || n.secs.reduce((a, b) => (b.cells.length > a.cells.length ? b : a));
-  const D = W * 0.07;
-  let b = null;
-  for (const r of n.secs) {
-    if (Math.abs(r.cx - c.cx) > D || Math.abs(r.cy - c.cy) > D) continue;
-    const q = r.box || [r.cx, r.cy, r.cx, r.cy];
-    if (!b) b = q.slice();
-    else {
-      b[0] = Math.min(b[0], q[0]);
-      b[1] = Math.min(b[1], q[1]);
-      b[2] = Math.max(b[2], q[2]);
-      b[3] = Math.max(b[3], q[3]);
-    }
-  }
-  focusBox(b || natBox[nid]);
-} // foca o núcleo da nação (capital e vizinhas), não as colônias do outro lado do mundo
-function clampCam() {
-  cam.k = Math.max(minK(), Math.min(45, cam.k));
-  {
-    const P = W * cam.k;
-    cam.x = -(((-cam.x % P) + P) % P);
-  } // mundo contínuo: a câmera dá a volta horizontalmente
-  {
-    const Q = H * cam.k;
-    cam.y = -(((-cam.y % Q) + Q) % Q);
-  }
-} // e verticalmente: depois da Antártica vem o norte da Rússia/Canadá (mapa redondo)
-
-/* ---------- renderização do mapa ---------- */
-function copyIdx() {
-  const P = W * cam.k,
-    o = [];
-  for (let i = -1; i <= 2; i++) {
-    const x = cam.x + i * P;
-    if (x < cw && x + P > 0) o.push(i);
-  }
-  return o;
-} // cópias do mundo visíveis na tela (mapa contínuo)
-function copyIdy() {
-  const Q = H * cam.k,
-    o = [];
-  for (let i = -1; i <= 2; i++) {
-    const y = cam.y + i * Q;
-    if (y < ch && y + Q > 0) o.push(i);
-  }
-  return o;
-}
-function visible(g) {
-  const k = cam.k;
-  return g.box[2] * k + cam.x > -20 && g.box[0] * k + cam.x < cw + 20 && g.box[3] * k + cam.y > -20 && g.box[1] * k + cam.y < ch + 20;
-}
-// fronteiras de província (estilo HOI4): sempre visíveis, mais finas/discretas com o mapa afastado
-function provLines(g, px) {
-  if (phase === 'menu') return;
-  const far = cam.k < 2.4;
-  if (provPath) {
-    g.save();
-    g.clip(landPath, 'evenodd');
-    g.strokeStyle = far ? 'rgba(0,0,0,.3)' : 'rgba(0,0,0,.38)';
-    g.lineWidth = px * (far ? 0.8 : 1.1);
-    g.lineJoin = 'miter';
-    g.stroke(provPath);
-    g.restore();
-    return;
-  }
-  g.strokeStyle = far ? 'rgba(0,0,0,.22)' : 'rgba(0,0,0,.3)';
-  g.lineWidth = px * (far ? 0.7 : 1);
-  for (const r of regions) if (visible(r)) g.stroke(r.line);
 }
 function renderMap() {
   const tb = performance.now(); // orçamento de tempo por quadro: nações grandes continuam sujas e são refeitas no quadro seguinte
@@ -2057,10 +1695,6 @@ function renderMap() {
   lastRender = performance.now();
 }
 let multi = new Set(); // seleção múltipla (Ctrl+arrastar / Shift+clique): ids dos setores seus
-const selAll = () => {
-  if (multi.size > 1) return [...multi].map((i) => regions[i]).filter((r) => r && r.nat === humanNat);
-  return selReg && selReg.nat === humanNat ? [selReg] : [];
-};
 const multiSet = (r, on) => {
   if (!r || r.nat !== humanNat) return;
   if (on) {
@@ -2238,7 +1872,6 @@ function draw(now) {
   frame(now);
   requestAnimationFrame(draw);
 }
-const relC = {t: -1e9, al: [], en: [], dm: []};
 function stripeUpdate(now) {
   if (now - (stripeUpdate.t || 0) < 350 || !fImg) return;
   stripeUpdate.t = now;
@@ -2252,92 +1885,10 @@ function stripeUpdate(now) {
     }
   }
 }
-function relUpdate(now) {
-  if (now - relC.t < 500) return;
-  relC.t = now;
-  relC.al = [];
-  relC.en = [];
-  relC.dm = [];
-  if (!humanNat) return;
-  const seen = new Set();
-  for (const r of regions) {
-    if (r.dam && visible(r)) relC.dm.push(r);
-    if (r.nat === humanNat || !visible(r)) continue;
-    if (allied(r.nat, humanNat)) {
-      relC.al.push(r);
-      continue;
-    }
-    if (!peaceC(r.nat, humanNat) && r.adj.some((i) => regions[i].nat === humanNat)) relC.en.push(r);
-  }
-}
 let terOn = false;
 try {
   terOn = localStorage.getItem('war_ter') === '1';
 } catch {}
-const terPat = [null, null, null, null, null];
-function terPatterns() {
-  if (terPat[1]) return;
-  const mk = (draw) => {
-    const c = document.createElement('canvas');
-    c.width = c.height = 18;
-    const g = c.getContext('2d');
-    draw(g);
-    return ctx.createPattern(c, 'repeat');
-  };
-  terPat[1] = mk((g) => {
-    g.fillStyle = 'rgba(10,60,20,.55)';
-    for (const [x, y] of [
-      [4, 4],
-      [13, 3],
-      [8, 10],
-      [2, 14],
-      [15, 15],
-    ]) {
-      g.beginPath();
-      g.arc(x, y, 2.3, 0, 7);
-      g.fill();
-    }
-  });
-  terPat[2] = mk((g) => {
-    g.strokeStyle = 'rgba(40,25,15,.7)';
-    g.lineWidth = 1.6;
-    for (const [x, y] of [
-      [5, 7],
-      [14, 15],
-      [13, 5],
-    ]) {
-      g.beginPath();
-      g.moveTo(x - 4, y + 3);
-      g.lineTo(x, y - 3);
-      g.lineTo(x + 4, y + 3);
-      g.stroke();
-    }
-  });
-  terPat[3] = mk((g) => {
-    g.fillStyle = 'rgba(130,85,10,.55)';
-    for (const [x, y] of [
-      [3, 3],
-      [9, 6],
-      [15, 3],
-      [6, 12],
-      [13, 13],
-      [2, 16],
-      [17, 9],
-    ]) {
-      g.fillRect(x, y, 1.6, 1.6);
-    }
-  });
-  terPat[4] = mk((g) => {
-    g.strokeStyle = 'rgba(255,255,255,.55)';
-    g.lineWidth = 1.2;
-    g.beginPath();
-    g.moveTo(0, 9);
-    g.lineTo(18, 9);
-    g.moveTo(9, 0);
-    g.lineTo(9, 18);
-    g.stroke();
-  });
-}
 function setTerOn(v) {
   terOn = !!v;
   try {
@@ -2346,84 +1897,6 @@ function setTerOn(v) {
   document.querySelectorAll('#terlay button').forEach((b) => b.classList.toggle('on', (b.dataset.tl === '1') === terOn));
   mapDirty = true;
 }
-const _ns = new Map(),
-  _mw = new Map();
-function numSprite(txt, sz, col) {
-  const key = txt + '|' + Math.round(sz * 2) + '|' + col + '|' + dpr;
-  let e = _ns.get(key);
-  if (e) return e;
-  if (_ns.size > 900) _ns.clear();
-  const f = `700 ${sz}px system-ui`,
-    m = document.createElement('canvas').getContext('2d');
-  m.font = f;
-  const w = Math.ceil(m.measureText(txt).width) + 4,
-    h = Math.ceil(sz * 1.5),
-    c = document.createElement('canvas');
-  c.width = Math.ceil(w * dpr);
-  c.height = Math.ceil(h * dpr);
-  const g = c.getContext('2d');
-  g.scale(dpr, dpr);
-  g.font = f;
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillStyle = col;
-  g.fillText(txt, w / 2, h / 2 + 0.5);
-  e = {c, w, h};
-  _ns.set(key, e);
-  return e;
-}
-// texto pré-renderizado (contorno + preenchimento) num canvas pequeno: desenhar uma imagem custa bem menos que strokeText+fillText a cada quadro
-const _ts = new Map();
-function txtSpr(txt, font, fill, stroke, lw, ls) {
-  const key = font + '|' + fill + '|' + (stroke || '') + '|' + lw + '|' + (ls || '') + '|' + txt + '|' + dpr;
-  let e = _ts.get(key);
-  if (e) return e;
-  if (_ts.size > 700) _ts.clear();
-  const mm = font.match(/([\d.]+)px/),
-    sz = mm ? +mm[1] : 12,
-    c0 = document.createElement('canvas').getContext('2d');
-  c0.font = font;
-  if (ls && c0.letterSpacing !== undefined) c0.letterSpacing = ls;
-  const pad = Math.ceil(lw / 2) + 3,
-    w = Math.ceil(c0.measureText(txt).width) + pad * 2,
-    h = Math.ceil(sz * 1.4) + pad * 2,
-    c = document.createElement('canvas');
-  c.width = Math.ceil(w * dpr);
-  c.height = Math.ceil(h * dpr);
-  const g = c.getContext('2d');
-  g.scale(dpr, dpr);
-  g.font = font;
-  if (ls && g.letterSpacing !== undefined) g.letterSpacing = ls;
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.lineJoin = 'round';
-  if (stroke) {
-    g.lineWidth = lw;
-    g.strokeStyle = stroke;
-    g.strokeText(txt, w / 2, h / 2);
-  }
-  g.fillStyle = fill;
-  g.fillText(txt, w / 2, h / 2);
-  e = {c, w, h};
-  _ts.set(key, e);
-  return e;
-}
-function measureCached(font, txt) {
-  const k = font + '|' + txt;
-  let v = _mw.get(k);
-  if (v === undefined) {
-    if (_mw.size > 2000) _mw.clear();
-    v = ctx.measureText(txt).width;
-    _mw.set(k, v);
-  }
-  return v;
-}
-/* ===== extras (futuro): bandeiras, frentes, rotas, explosões, alertas, cartão de nação, espectador, replay ===== */
-const fightAt = new Map(),
-  scars = [],
-  _flagC = new Map(),
-  _flagU = new Map();
-const markFight = (id) => fightAt.set(id, performance.now());
 // relevo sombreado do tema "Terrenos": altura derivada do terreno (montanha alta, floresta/tundra levemente elevadas), luz vindo do noroeste
 function buildTerShade() {
   if (mapTheme !== 'terreno' || !fLand || !GOV.relief) {
@@ -2466,120 +1939,6 @@ function buildTerShade() {
     }
   }
 }
-// bandeiras procedurais (uma por nação, sempre as mesmas): listras, cruz, círculo, diagonal, triângulo…
-function flagCanvas(id) {
-  let c = _flagC.get(id);
-  if (c) return c;
-  const n = nations[id],
-    w = 60,
-    h = 40;
-  c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const g = c.getContext('2d');
-  let s = (id * 2654435761 + 12345) >>> 0;
-  const R = () => {
-    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
-  const m = n && /hsl\((\d+)/.exec(n.color0 || n.color),
-    hue = m ? +m[1] : R() * 360,
-    A = n ? n.color : '#888',
-    B = `hsl(${(hue + 150) % 360},62%,42%)`,
-    Cc = `hsl(${(hue + 35) % 360},75%,60%)`,
-    L = '#f6f2e4',
-    D = '#1d211b',
-    P = [A, B, Cc, L, D];
-  const pick = () => P[(R() * P.length) | 0];
-  let f1 = pick(),
-    f2 = pick(),
-    f3 = pick();
-  while (f2 === f1) f2 = pick();
-  while (f3 === f2) f3 = pick();
-  const pat = Math.floor(R() * 9);
-  g.fillStyle = f1;
-  g.fillRect(0, 0, w, h);
-  if (pat === 0) {
-    g.fillStyle = f2;
-    g.fillRect(0, h / 3, w, h / 3);
-    g.fillStyle = f3;
-    g.fillRect(0, (2 * h) / 3, w, h / 3);
-  } else if (pat === 1) {
-    g.fillStyle = f2;
-    g.fillRect(w / 3, 0, w / 3, h);
-    g.fillStyle = f3;
-    g.fillRect((2 * w) / 3, 0, w / 3, h);
-  } else if (pat === 2) {
-    g.fillStyle = f2;
-    g.fillRect(0, h * 0.4, w, h * 0.2);
-    g.fillRect(w * 0.28, 0, w * 0.16, h);
-  } else if (pat === 3) {
-    g.fillStyle = f2;
-    g.beginPath();
-    g.moveTo(w, 0);
-    g.lineTo(w, h);
-    g.lineTo(0, h);
-    g.closePath();
-    g.fill();
-  } else if (pat === 4) {
-    g.fillStyle = f2;
-    g.beginPath();
-    g.arc(w / 2, h / 2, h * 0.3, 0, 7);
-    g.fill();
-  } else if (pat === 5) {
-    g.strokeStyle = f2;
-    g.lineWidth = 7;
-    g.beginPath();
-    g.moveTo(0, 0);
-    g.lineTo(w, h);
-    g.moveTo(w, 0);
-    g.lineTo(0, h);
-    g.stroke();
-  } else if (pat === 6) {
-    g.fillStyle = f2;
-    g.beginPath();
-    g.moveTo(0, 0);
-    g.lineTo(w * 0.45, h / 2);
-    g.lineTo(0, h);
-    g.closePath();
-    g.fill();
-    g.fillStyle = f3;
-    g.fillRect(w * 0.7, 0, w * 0.15, h);
-  } else if (pat === 7) {
-    g.fillStyle = f2;
-    g.fillRect(0, 0, w, h / 2);
-    g.fillStyle = f3;
-    g.beginPath();
-    g.arc(w * 0.5, h / 2, h * 0.16, 0, 7);
-    g.fill();
-  } else {
-    g.fillStyle = f2;
-    g.fillRect(0, 0, w / 2, h);
-    g.fillStyle = f3;
-    g.beginPath();
-    g.moveTo(w * 0.75, h * 0.2);
-    g.lineTo(w * 0.82, h * 0.45);
-    g.lineTo(w * 0.68, h * 0.45);
-    g.closePath();
-    g.fill();
-  }
-  g.strokeStyle = 'rgba(0,0,0,.45)';
-  g.lineWidth = 2;
-  g.strokeRect(1, 1, w - 2, h - 2);
-  _flagC.set(id, c);
-  return c;
-}
-let HF = null; // bandeiras da época de cada cenário (hflags.js: {cenário: {nome da nação: webp}})
-import('./hflags.js')
-  .then((m) => {
-    HF = m.HFLAGS;
-    _flagU.clear();
-    try {
-      updRank();
-      updHud();
-    } catch {}
-  })
-  .catch(() => {});
 let FL = null; // bandeiras reais (arquivo à parte, carregado depois do jogo para não atrasar a abertura)
 import('./flags.js')
   .then((m) => {
@@ -2591,261 +1950,18 @@ import('./flags.js')
     } catch {}
   })
   .catch(() => {});
-function renameNat(id, name) {
-  const n = nations[id];
-  if (!n) return;
-  n.name = name;
-  n.fl = -1;
-  _flagU.delete(id);
-  _flagC.delete(id);
-  _cfl.delete(id);
-} // país novo (independência): nome gerado e bandeira desenhada
-const flagURL = (id) => {
-  let u = _flagU.get(id);
-  if (!u) {
-    const n = nations[id],
-      hb = HF && n && n.fl !== -1 && curSc && HF[curSc] && HF[curSc][n.name],
-      iso = FL && n && FL.FLAG_ISO[(n.fl || id) - 1],
-      b = hb || (iso && FL.FLAGS[iso]);
-    u = b ? 'data:image/webp;base64,' + b : flagCanvas(id).toDataURL();
-    if (b || !FL || (n && n.fl === -1)) _flagU.set(id, u);
-  }
-  return u;
-};
-const flagImg = (id) =>
-  !GOV.flags
-    ? `<i class="dot" style="display:inline-block;width:11px;height:11px;border-radius:50%;flex:none;background:${nations[id] ? nations[id].color : '#888'}"></i>`
-    : `<img class="fl" src="${flagURL(id)}" alt="" style="border-color:${nations[id] ? nations[id].color : '#888'}">`;
-// registro de trocas de dono (para o replay no fim da partida)
-const rec = {d0: null, c: [], n: [], t: []};
-function recFlip(c, nid) {
-  if (!rec.d0) rec.d0 = disp.slice();
-  if (rec.c.length < 1500000) {
-    rec.c.push(c);
-    rec.n.push(nid);
-    rec.t.push(Math.min(65535, gt | 0));
-  }
-}
-function recReset() {
-  rec.d0 = null;
-  rec.c = [];
-  rec.n = [];
-  rec.t = [];
-}
-// cartão de nação ao passar o mouse
-const natCard = document.createElement('div');
 natCard.id = 'natcard';
 natCard.className = 'panel';
 document.body.appendChild(natCard);
 let ncN = 0,
   ncT = 0;
-function showNatCard(nid, x, y) {
-  const n = nations[nid];
-  if (!n || !n.secs.length || phase !== 'play') {
-    natCard.style.display = 'none';
-    return;
-  }
-  const rel =
-    !humanNat || nid === humanNat
-      ? ''
-      : allied(nid, humanNat)
-        ? '🤝 aliado'
-        : friendlyC(nid, humanNat)
-          ? '🕊 em paz (tratado)'
-          : wars.has(akey(nid, humanNat))
-            ? '⚔ em guerra'
-            : 'sem guerra';
-  let tr = 0,
-    vis = 0;
-  for (const r of n.secs)
-    if (r.armies >= 0) {
-      tr += Math.floor(r.armies);
-      vis++;
-    }
-  const al = [...n.allies]
-    .map((a) => nations[a])
-    .filter((a) => a && a.secs.length)
-    .slice(0, 3)
-    .map((a) => a.name)
-    .join(', ');
-  const nt = !!n.neutral; // terra sem dono: sem bandeira, sem tropas, sem relação
-  if (nt) vis = 0;
-  const hr = hoverReg >= 0 ? regions[hoverReg] : null,
-    secLine =
-      hr && hr.nat === nid && !nt
-        ? `<div class="ncl" style="border-bottom:1px solid #4a4e46;padding-bottom:4px;margin-bottom:4px"><span>${rn(hr)}${hr.cap ? ' ★' : ''}</span><b>${hr.armies < 0 ? '?' : Math.floor(hr.armies)} tropas</b></div>`
-        : '';
-  natCard.innerHTML =
-    secLine +
-    `<div class="nch">${nt ? '' : flagImg(nid)}<div><b>${n.name}</b>${nt ? '<br><small>ninguém governa: é só ocupar</small>' : n.pl ? `<br><small>👤 ${chEsc(n.pl)}</small>` : n.bot ? '<br><small>🤖 bot</small>' : ''}</div></div><div class="ncl"><span>Mundo</span><b>${((n.cells / totalLand) * 100).toFixed(1)}%</b></div><div class="ncl"><span>Setores</span><b>${n.secs.length}</b></div>${vis ? `<div class="ncl"><span>Tropas${vis < n.secs.length ? ' (visíveis)' : ''}</span><b>${tr}</b></div>` : ''}${al && !nt ? `<div class="ncl"><span>Aliados</span><b>${chEsc(al)}</b></div>` : ''}${rel && !nt ? `<div class="ncl"><b>${rel}</b></div>` : ''}`;
-  $('#tip').style.display = 'none';
-  natCard.style.display = 'block';
-  const w = natCard.offsetWidth,
-    h = natCard.offsetHeight;
-  natCard.style.left = Math.max(6, Math.min(innerWidth - w - 6, x + 18)) + 'px';
-  natCard.style.top = Math.max(6, Math.min(innerHeight - h - 6, y + 18)) + 'px';
-}
 function hideNatCard() {
   clearTimeout(ncT);
   ncN = 0;
   natCard.style.display = 'none';
 }
-// cursor temático
-const CUR_ATK =
-  "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><circle cx='16' cy='16' r='9' fill='none' stroke='%23ff4b3a' stroke-width='2.5'/><path d='M16 2v9M16 21v9M2 16h9M21 16h9' stroke='%23ff4b3a' stroke-width='2.5'/></svg>\") 16 16,crosshair";
-const CUR_REI = `url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><circle cx='16' cy='16' r='11' fill='none' stroke='%2366e59a' stroke-width='2.5'/><path d='M9 16h12M17 11l5 5-5 5' fill='none' stroke='%2366e59a' stroke-width='2.5'/></svg>") 16 16,alias`;
-function themedCursor(r) {
-  let c = '';
-  if (GOV.cursor && phase === 'play' && humanNat) {
-    if (ord) c = r && r !== ord.src ? (r.nat === humanNat ? CUR_REI : CUR_ATK) : CUR_ATK;
-    else if (selReg && selReg.nat === humanNat && r && r !== selReg && linkOk(selReg, r))
-      c = r.nat === humanNat || allied(r.nat, humanNat) ? CUR_REI : peaceC(r.nat, humanNat) ? 'not-allowed' : CUR_ATK;
-  }
-  if (themedCursor.c !== c) {
-    themedCursor.c = c;
-    cv.style.cursor = c;
-  }
-}
-// alertas nas bordas: setas para setores seus sob ataque fora da tela
-let alertC = {t: 0, l: []},
-  underAtk = 0;
-function alertScan(now) {
-  if (now - alertC.t < 400) return;
-  alertC.t = now;
-  const l = [];
-  if (humanNat) {
-    for (const r of nations[humanNat].secs) {
-      const s = r.siege;
-      if (s && !s.conq && r.att > 0) l.push(r);
-    }
-    for (const m of marches) {
-      const b = regions[m.to];
-      if (b && b.nat === humanNat && m.nat !== humanNat && !allied(m.nat, humanNat) && !l.includes(b)) l.push(b);
-    }
-  }
-  alertC.l = l;
-  underAtk = l.length;
-}
-
-// replay (timelapse) das trocas de território no fim da partida
-let rpl = {raf: 0, i: 0, p: 0, play: false, cur: null, tEnd: 1};
-function replayInit() {
-  const box = $('#replaybox');
-  if (!rec.d0 || rec.c.length < 20) {
-    box.style.display = 'none';
-    return;
-  }
-  box.style.display = '';
-  const cvs = $('#rplcv');
-  cvs.width = W;
-  cvs.height = H;
-  rpl.cur = rec.d0.slice();
-  rpl.i = 0;
-  rpl.p = 0;
-  rpl.tEnd = Math.max(1, rec.t[rec.t.length - 1] || 1);
-  rpl.play = false;
-  $('#rplgo').textContent = '▶';
-  rplDraw(true);
-}
-function rplDraw(full) {
-  const cvs = $('#rplcv'),
-    g = cvs.getContext('2d');
-  if (full || !rpl.img) {
-    rpl.img = g.createImageData(W, H);
-    rpl.px = new Uint32Array(rpl.img.data.buffer);
-    rpl.cols = nations.map((n) => {
-      if (!n) return 0;
-      const [r, gg, b] = cssRGB(n.color);
-      return (0xff000000 | (b << 16) | (gg << 8) | r) >>> 0;
-    });
-    for (let i = 0; i < W * H; i++) rpl.px[i] = LAND[i] ? rpl.cols[rpl.cur[i]] || 0xff3a3a3a : 0xff1a1208;
-    g.putImageData(rpl.img, 0, 0);
-  }
-}
-function rplStep(tgt) {
-  const {c, n, t} = rec;
-  let ch = false;
-  while (rpl.i < c.length && t[rpl.i] <= tgt) {
-    const k = c[rpl.i];
-    rpl.cur[k] = n[rpl.i];
-    rpl.px[k] = rpl.cols[n[rpl.i]] || 0xff3a3a3a;
-    rpl.i++;
-    ch = true;
-  }
-  if (ch) $('#rplcv').getContext('2d').putImageData(rpl.img, 0, 0);
-}
-function rplFrame() {
-  if (!rpl.play) return;
-  rpl.p += rpl.tEnd / (22 * 60);
-  rplStep(rpl.p);
-  $('#rplbar').value = Math.min(1000, Math.round((rpl.p / rpl.tEnd) * 1000));
-  $('#rpltm').textContent = Math.floor(rpl.p / 60) + ':' + String(Math.floor(rpl.p % 60)).padStart(2, '0');
-  if (rpl.p >= rpl.tEnd) {
-    rpl.play = false;
-    $('#rplgo').textContent = '↻';
-  } else rpl.raf = requestAnimationFrame(rplFrame);
-}
-function rplSeek(f) {
-  const tg = f * rpl.tEnd;
-  if (tg < rpl.p) {
-    rpl.cur = rec.d0.slice();
-    rpl.i = 0;
-    rplDraw(true);
-  }
-  rpl.p = tg;
-  rplStep(tg);
-  $('#rpltm').textContent = Math.floor(tg / 60) + ':' + String(Math.floor(tg % 60)).padStart(2, '0');
-}
 // pódio animado na tela final
 let endWin = [];
-function podium() {
-  const list = nations
-      .filter((n) => n && n.secs.length)
-      .sort((a, b) => b.cells - a.cells)
-      .slice(0, 3),
-    el = $('#podium');
-  if (list.length < 2) {
-    el.innerHTML = '';
-    return;
-  }
-  const hs = [110, 80, 58],
-    order = [1, 0, 2].filter((i) => list[i]);
-  el.innerHTML = order
-    .map((i) => {
-      const n = list[i];
-      return `<div class="pd p${i + 1}"><div class="pdn">${flagImg(n.id)}<b>${n.name}</b>${n.pl ? `<small>👤 ${chEsc(n.pl)}</small>` : ''}<span>${((n.cells / totalLand) * 100).toFixed(1)}%</span>${endWin.includes(n.id) ? '<small title="Aliança vencedora: as porcentagens se somam">🤝 aliança vencedora</small>' : ''}</div><div class="pdb" style="--h:${hs[i]}px;background:${n.color}"><i>${['🥇', '🥈', '🥉'][i]}</i></div></div>`;
-    })
-    .join('');
-}
-function stepFx2(dt) {
-  const now = performance.now();
-  if (now - (stepFx2.t || 0) > 500) {
-    stepFx2.t = now;
-    for (const r of regions) {
-      const s = r.siege;
-      if (s && !s.conq && s.idx > 0 && r.att > 0) fightAt.set(r.id, now);
-    }
-  }
-  if (GOV.scars)
-    for (const s of scars) {
-      const age = (now - s.t0) / 1000,
-        sx = s.x * cam.k + cam.x,
-        sy = s.y * cam.k + cam.y;
-      if (age > 30 || sx < -40 || sx > cw + 40 || sy < -40 || sy > ch + 40) continue;
-      if (Math.random() < dt * (s.big ? 4 : 2)) smoke(s.x, s.y, 1);
-      if (age < 12 && Math.random() < dt * 1.2) spark(s.x, s.y, '#ff8a2a', 1, 0.9, 0.8);
-    }
-  if (GOV.siegefx)
-    for (const [id, t] of fightAt)
-      if (now - t < 2000 && Math.random() < dt * 2) {
-        const r = regions[id];
-        if (visible(r) && (!focusNat || r.nat === focusNat)) {
-          const c = r.cells[(Math.random() * r.cells.length) | 0];
-          ring((c % W) + 0.5, ((c / W) | 0) + 0.5, '#fff3b0', 1.6);
-          if (Math.random() < 0.5) fxSpr((c % W) + 0.5, ((c / W) | 0) + 0.5, Math.random() < 0.5 ? 2 : 3, 1.8, 0.7, 0, -0.15, Math.random() < 0.5 ? 2 : 1);
-        }
-      }
-}
 /* ---------- tipos de mapa (visões): normal, terrenos, construções, tropas ---------- */
 let viewMode = 'normal',
   prevTheme = null;
@@ -3264,16 +2380,20 @@ function drawWorld(now) {
         if (!sp && !para && curSc && curSc !== 'nap' && TRPI.complete && TRPI.naturalWidth) {
           const ti = {nap: 0, ww1: 1, ww2: 2}[curSc];
           if (ti !== undefined) {
-            const ts = Math.max(26, Math.min(60, rr * 3.4)),
+            const inf = ti === 2, // 1938: infantaria desenhada em detalhe, menor e discreta
+              ts = inf ? Math.max(20, Math.min(34, rr * 2.3)) : Math.max(26, Math.min(60, rr * 3.4)),
               fl = Math.cos(ang) < -0.2;
             ctx.save();
-            ctx.imageSmoothingEnabled = false;
-            ctx.translate(x, y - rr - ts * 0.38);
+            ctx.imageSmoothingEnabled = inf;
+            ctx.translate(x, y - rr - ts * (inf ? 0.46 : 0.38));
             if (fl) ctx.scale(-1, 1);
-            ctx.drawImage(TRPI, ti * 16, 0, 16, 16, -ts / 2, -ts / 2, ts, ts);
+            if (inf) {
+              ctx.globalAlpha *= 0.92;
+              ctx.drawImage(soldado(), -ts / 2, -ts / 2, ts, ts);
+            } else ctx.drawImage(TRPI, ti * 16, 0, 16, 16, -ts / 2, -ts / 2, ts, ts);
             ctx.restore();
           }
-        } // soldado de época (mosquete / fuzil) ou tanque em 1938
+        } // soldado de época acima da tropa em marcha
         if (rr >= 6) {
           ctx.fillStyle = '#fff';
           ctx.font = `700 ${rr}px system-ui`;
@@ -3976,8 +3096,6 @@ function applyGfx(level, manual) {
     mapDirty = true;
   }
 }
-/* ---------- estado de jogo (cliente) ---------- */
-const NAT_ME = () => nations[humanNat];
 let paused = false,
   logs = [],
   marches = [],
@@ -3995,61 +3113,7 @@ let paused = false,
   godNat = 0, // país em foco no modo sandbox "todos os países"
   realNat = 0, // nação do próprio jogador (humanNat muda quando o anfitrião controla outro país no sandbox)
   botSet = new Set();
-const picking = () => phase === 'room' || phase === 'select';
-const takenNats = () => players.filter((p) => p.nat && p.id !== me.id).map((p) => p.nat);
-const allied = (a, b) => a === b || nations[a].allies.has(b);
-function log(t) {
-  logs.push(t);
-  if (logs.length > 6) logs.shift();
-  const el = $('#log');
-  if (el) el.innerHTML = logs.map((l) => `<div>${l}</div>`).join('');
-}
-const NTF = [];
-const NTF_KEYS = new Set(['perdeu', 'capturou', 'ataque', 'missil', 'revolta', 'extincao', 'continente', 'diplo']);
 let ntfU = 0;
-let ntfHold = 0; // avisos novos que chegaram enquanto o jogador rolava/apontava a lista (a lista não se mexe até ele soltar)
-function ntfRender(force) {
-  const l = $('#ntfl');
-  if (!l) return;
-  const open = $('#ntfp').classList.contains('on');
-  if (!force && open && (l.scrollTop > 2 || $('#ntfp').matches(':hover'))) {
-    ntfHold++;
-    $('#ntfhold').textContent = '↑ ' + ntfHold + ' novo(s) — clique para ver';
-    $('#ntfhold').style.display = 'block';
-    return;
-  }
-  ntfHold = 0;
-  $('#ntfhold').style.display = 'none';
-  l.innerHTML = NTF.length
-    ? NTF.map((n) =>
-        n.r !== undefined
-          ? `<div class="ntfgo" data-r="${n.r}" title="Clique para ver o setor no mapa"><small>${n.t}</small>${n.m} <span class="ntfpin">📍</span></div>`
-          : `<div><small>${n.t}</small>${n.m}</div>`,
-      ).join('')
-    : '<div class="muted">Sem avisos.</div>';
-  const b = $('#ntf');
-  $('#ntfn').textContent = ntfU ? ntfU : '';
-  b.classList.toggle('new', ntfU > 0);
-}
-// setor citado numa mensagem de texto (log do servidor): procura o nome de um setor no texto; o mais longo vence
-let _nmIdx = null;
-function regOfText(x) {
-  if (!_nmIdx || _nmIdx.n !== regions.length) {
-    _nmIdx = {n: regions.length, L: regions.filter((r) => r.name && r.name.length >= 4).map((r) => [r.name, r.id, r.nat])};
-    _nmIdx.L.sort((a, b) => b[0].length - a[0].length);
-  }
-  const txt = String(x).replace(/<[^>]*>/g, '');
-  let best = -1;
-  for (const [nm, id, nat] of _nmIdx.L) {
-    if (!txt.includes(nm)) continue;
-    if (best < 0) best = id;
-    if (nat === humanNat) {
-      best = id;
-      break;
-    }
-  }
-  return best < 0 ? undefined : best;
-}
 function ntfAdd(m, key, rid) {
   const t = Math.floor(gt / 60) + ':' + String(Math.floor(gt) % 60).padStart(2, '0');
   if (key && NTF[0] && NTF[0].key === key && NTF[0].r === rid) {
@@ -4061,134 +3125,6 @@ function ntfAdd(m, key, rid) {
     if (!$('#ntfp').classList.contains('on')) ntfU++;
   }
   ntfRender();
-}
-// Avisos do mesmo tipo (key: ataque, míssil, revolta...) viram um só, com contador; e no máximo TOAST_MAX avisos simples ficam na tela
-// (antes uma chuva de mísseis ou capturas empilhava até cobrir o mapa). Os que têm botões (pedem resposta) não entram no limite.
-const TOAST_MAX = 3;
-function toast(msg, btns, key, rid) {
-  // o sino 🔔 guarda só os avisos de eventos do SEU país (os que aparecem no topo: setor capturado, ataque, míssil, revolta...); clicáveis quando citam um setor
-  const ev = !btns && NTF_KEYS.has(key) && !(key === 'continente' && !/Você/.test(msg));
-  if (ev) ntfAdd(msg, key, rid);
-  if (ev && document.body.classList.contains('tmv')) return; // celular: avisos simples vão para a caixinha 🔔 (os que pedem resposta continuam na tela)
-  const box = $('#toasts'),
-    old = key && key !== 'diplo' && box.querySelector(`.toast[data-k="${key}"]`),
-    d = document.createElement('div'),
-    n = old ? +old.dataset.n + 1 : 1;
-  if (old) old.remove();
-  d.className = 'toast';
-  if (key) d.dataset.k = key;
-  if (btns) d.dataset.ask = 1;
-  d.dataset.n = n;
-  d.innerHTML = `<span>${msg}${n > 1 ? ` <b>×${n}</b>` : ''}</span>`;
-  for (const [t, f] of btns || []) {
-    const b = document.createElement('button');
-    b.textContent = t;
-    b.onclick = () => {
-      f();
-      d.remove();
-    };
-    d.appendChild(b);
-  }
-  box.appendChild(d);
-  const simple = box.querySelectorAll('.toast:not([data-ask])');
-  for (let i = 0; i < simple.length - TOAST_MAX; i++) simple[i].remove(); // saem os mais antigos
-  setTimeout(() => d.remove(), btns ? 30000 : 4500);
-}
-const paraOk = (a, b) => !!(a.air && !BAN.has('para') && b.nat !== a.nat && !a.adj.includes(b.id) && Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy) <= AIR.R); // paraquedistas: do aeroporto a setor INTERIOR inimigo ao alcance
-// setores do mesmo país: ponte aérea (base aérea ao alcance) ou marcha setor por setor pelo território (sem ferrovia nem aeroporto)
-let _ownC = null;
-const ownChain = (a, b) => {
-  if (!_ownC || _ownC.id !== a.id || performance.now() - _ownC.t > 700) {
-    const seen = new Set([a.id]),
-      q = [a];
-    for (let i = 0; i < q.length; i++)
-      for (const n of q[i].adj) {
-        const r = regions[n];
-        if (r.nat === a.nat && !seen.has(n) && !(r.rebel && !(r.rarm > 0))) {
-          seen.add(n);
-          q.push(r);
-        }
-      }
-    _ownC = {id: a.id, t: performance.now(), s: seen};
-  }
-  return _ownC.s.has(b.id);
-};
-const ownOk = (a, b) => a.nat === b.nat && a !== b && ((a.air && !BAN.has('para')) || ownChain(a, b));
-const linkOk = (a, b) =>
-    _linkOk(regions, a, b) || paraOk(a, b) || ownOk(a, b) || ((!allied(a.nat, b.nat) || a.nat === b.nat) && alliedRoute(regions, a, b, (x, y) => x === y || allied(x, y))),
-  reach = (a) => {
-    const l = _reach(regions, a);
-    if (a.air) for (const b of regions) if (paraOk(a, b)) l.push(b.id);
-    return l;
-  };
-function setOwner(r, nid) {
-  const old = nations[r.nat];
-  old.secs.splice(old.secs.indexOf(r), 1);
-  old.cells -= r.wc;
-  r.nat = nid;
-  const n = nations[nid];
-  n.secs.push(r);
-  n.cells += r.wc;
-  n.alive = true;
-  if (!old.secs.length) old.alive = false;
-  const b = natBox[nid];
-  for (const c of [
-    [r.box[0], r.box[1]],
-    [r.box[2], r.box[3]],
-  ]) {
-    b[0] = Math.min(b[0], c[0]);
-    b[1] = Math.min(b[1], c[1]);
-    b[2] = Math.max(b[2], c[0]);
-    b[3] = Math.max(b[3], c[1]);
-  }
-  markNat(old.id);
-  markNat(nid);
-}
-/* frente de conquista (só visual) */
-const TD = new Int16Array(W * H);
-function buildSiege(r, own) {
-  const q = [];
-  for (const c of r.cells) TD[c] = -1;
-  for (const c of r.cells) {
-    const x = c % W;
-    const nb = [x > 0 ? c - 1 : -1, x < W - 1 ? c + 1 : -1, c >= W ? c - W : -1, c < W * H - W ? c + W : -1];
-    for (const n of nb)
-      if (n >= 0 && reg[n] !== r.id && disp[n] === own) {
-        TD[c] = 0;
-        q.push(c);
-        break;
-      }
-  }
-  if (!q.length) {
-    TD[r.cells[0]] = 0;
-    q.push(r.cells[0]);
-  }
-  for (let k = 0; k < q.length; k++) {
-    const c = q[k],
-      x = c % W;
-    for (const n of [x > 0 ? c - 1 : -1, x < W - 1 ? c + 1 : -1, c >= W ? c - W : -1, c < W * H - W ? c + W : -1])
-      if (n >= 0 && reg[n] === r.id && TD[n] < 0) {
-        TD[n] = TD[c] + 1;
-        q.push(n);
-      }
-  }
-  const order = r.cells
-    .map((c) => [(TD[c] < 0 ? 999 : TD[c]) + Math.random() * 2.4, c])
-    .sort((a, b) => a[0] - b[0])
-    .map((o) => o[1]);
-  return {own, order, idx: 0, target: 0, conq: false};
-}
-function revertSiege(r) {
-  const s = r.siege;
-  if (!s) return;
-  for (let i = 0; i < s.idx; i++) flip(s.order[i], r.nat);
-  r.siege = null;
-}
-function finishSiege(r) {
-  const s = r.siege;
-  if (!s) return;
-  for (let i = s.idx; i < s.order.length; i++) flip(s.order[i], s.own);
-  r.siege = null;
 }
 // garantia de repintura: ao terminar a conquista de um setor, refaz todas as células dele (se algum pixel ficou com a cor do antigo dono, volta para a do novo)
 function repaintReg(r) {
@@ -4202,37 +3138,6 @@ function repaintReg(r) {
   markNat(r.nat);
   mapDirty = true;
   lastRender = 0;
-}
-let sweepI = 0;
-// rede de segurança: setor sem cerco ativo nunca fica com pixels da cor do dono antigo (varre alguns setores por quadro)
-function sweepColors() {
-  for (let k = 0; k < 6; k++) {
-    const r = regions[sweepI++ % regions.length];
-    if (!r || r.siege) continue;
-    for (const c of r.cells)
-      if (disp[c] !== r.nat) {
-        repaintReg(r);
-        break;
-      }
-  }
-}
-function stepSieges(dt) {
-  sweepColors();
-  for (const r of regions) {
-    const s = r.siege;
-    if (!s) continue;
-    const rate = s.conq ? Math.max(90, Math.abs(s.target - s.idx) * 8) * dt : Math.max(10, Math.abs(s.target - s.idx) * 3) * dt;
-    let mv = Math.max(1, Math.round(rate));
-    if (s.idx < s.target) {
-      while (mv-- > 0 && s.idx < s.target) flip(s.order[s.idx++], s.own);
-    } else if (s.idx > s.target) {
-      while (mv-- > 0 && s.idx > s.target) flip(s.order[--s.idx], r.nat);
-    }
-    if (s.conq && s.idx >= s.order.length) {
-      r.siege = null;
-      repaintReg(r);
-    } else if (!s.conq && s.idx === 0 && s.target === 0) r.siege = null;
-  }
 }
 function applyReg(e, instant) {
   if (e.length === 2) {
@@ -4341,42 +3246,12 @@ function applyReg(e, instant) {
     }
   } else if (r.siege && !r.siege.conq) r.siege.target = 0;
 }
-const income = (n) => {
-  let s = 0;
-  for (const r of n.secs) {
-    if (r.rebel) continue;
-    const f = Math.max(0.6, Math.min(1.8, Math.sqrt(r.cells.length / SZ)));
-    s += (0.28 * f + (r.port ? 0.9 : 0)) * TER[r.ter].eco;
-  }
-  return s;
-};
 let myGold = 0,
   myInc = 0,
   lastProp = 0,
   myRp = 0,
   myTk = {m: 0, r: 0, a: 0},
   techs = [];
-const pacts = new Map();
-const tkR = (nat, k) => {
-  const t = nat === humanNat ? myTk : techs[nat] ? {m: techs[nat][0], r: techs[nat][1], a: techs[nat][2]} : {m: 0, r: 0, a: 0};
-  return TECH[k].R[t[k] | 0];
-};
-const fabK = () => (humanNat ? Math.min(3, nations[humanNat].secs.filter((s) => s.fab).length) : 0),
-  recG = () => RECRUIT.gold * (1 - 0.15 * fabK()) * EVUI.recMul();
-const truces = new Map(),
-  wars = new Set(), // pares "a,b" em guerra
-  naps = new Set(), // chaves de truces que são tratados de não agressão (30 min)
-  embs = new Map(),
-  rn = (r) => r.name || 'setor ' + r.idx,
-  friendlyC = (a, b) => allied(a, b) || (truces.get(akey(a, b)) || 0) > gt,
-  peaceC = (a, b) => friendlyC(a, b) || (!cfg?.tutorial && !nations[a]?.neutral && !nations[b]?.neutral && !wars.has(akey(a, b)));
-const isHist = (e) => e === HIST_END; // aliança histórica do cenário: acaba sozinha aos 10 min (world.js)
-const allyExp = new Map(); // par "a,b" -> tempo de jogo em que a aliança expira
-const akey = (a, b) => (a < b ? a + ',' + b : b + ',' + a);
-
-/* ---------- rede ---------- */
-// sandbox "todos os países": o anfitrião dá ordens por qualquer país; humanNat é o país em foco (muda ao tocar num setor de outro país)
-const godOn = () => !!(cfg && cfg.sandbox && isHost && cfg.sb && cfg.sb.god && phase === 'play');
 function godFocus(n) {
   if (!n || n === humanNat) return;
   humanNat = godNat = n;
@@ -4386,11 +3261,6 @@ function godFocus(n) {
   mapDirty = true;
   updSector();
 }
-const send = (o) => {
-  if (godOn() && humanNat && o.t !== 'sb' && o.t !== 'chat') o.as = humanNat;
-  if (ws && ws.readyState === 1) ws.send(JSON.stringify(o));
-  if (TUT) tutSeen(o);
-};
 let sendMode = 'pct',
   sendQty = 0,
   sendSel = -1;
@@ -4407,40 +3277,7 @@ function setSendMode(m) {
   sendSel = -1;
   updSendN();
 }
-const sendTroops = (a, b, p) => {
-  if (sendMode === 'qty') {
-    const mx = Math.floor(a.armies - 1);
-    if (mx < 1) {
-      toast('Poucas tropas em ' + rn(a) + ' para enviar');
-      return;
-    }
-    const n = Math.max(1, Math.min(sendQty || Math.floor(mx / 2) || 1, mx));
-    sfx('send');
-    return send({t: 'send', from: a.id, to: b.id, n});
-  }
-  if (Math.floor((a.armies - 1) * p) < 1) {
-    toast('Poucas tropas em ' + rn(a) + ' para enviar ' + Math.round(p * 100) + '% — escolha uma porcentagem maior');
-    return;
-  }
-  sfx('send');
-  return send({t: 'send', from: a.id, to: b.id, p});
-};
-// seleção múltipla: uma mensagem por lote de setores (o servidor aceita só 40 mensagens/s e 1500 caracteres por mensagem)
-const sendMany = (t, ids, extra) => {
-  for (let i = 0; i < ids.length; i += 150) send({t, rs: ids.slice(i, i + 150), ...extra});
-};
-// rios e lagos: desenhados uma vez numa imagem (6 px por célula) e só reaproveitados a cada quadro (desenhar os polígonos todo quadro custava caro em PC fraco)
-let _wp = null,
-  _wpWl = 0;
-function drawWaters() {
-  if (!_wp || _wpWl !== curWl) {
-    _wp = makeWaterLayer(W, H, 6, curWl === 4);
-    _wpWl = curWl;
-  }
-  ctx.drawImage(_wp, 0, 0, W, H);
-}
 let ECOS = null;
-const ecoModalOpen = () => !!document.getElementById('ecomodal');
 function refreshEcoModal() {
   const m = document.getElementById('ecomodal');
   if (!m || !ECOS) return;
@@ -4468,97 +3305,6 @@ function refreshEcoModal() {
       }),
   );
 }
-function toggleEcoModal() {
-  let m = document.getElementById('ecomodal');
-  if (m) return m.remove();
-  m = document.createElement('div');
-  m.id = 'ecomodal';
-  m.className = 'panel';
-  m.setAttribute('role', 'dialog');
-  m.setAttribute('aria-label', 'Economia do país');
-  m.style.cssText =
-    'position:fixed;left:50%;top:80px;transform:translateX(-50%);width:min(620px,94vw);max-height:70vh;z-index:30;display:flex;flex-direction:column;padding:12px 14px';
-  m.innerHTML = '<button class="alt" style="position:absolute;right:8px;top:8px" aria-label="Fechar">✕</button><div class="ecob" style="overflow:auto"></div>';
-  const close = () => {
-    m.remove();
-    document.removeEventListener('keydown', esc);
-    const b = $('#ecobtn');
-    if (b) b.focus();
-  };
-  const esc = (e) => e.key === 'Escape' && close();
-  m.querySelector('button').onclick = close;
-  document.addEventListener('keydown', esc);
-  document.body.appendChild(m);
-  m.querySelector('button').focus();
-  refreshEcoModal();
-}
-const ecoOn = () => !!(cfg && cfg.eco);
-const build = (r, type) => {
-  const L = selAll();
-  if (L.length > 1) {
-    // só os setores que podem receber a construção (sem revolta, sem ela já feita, porto só no litoral); os outros são ignorados
-    const ok = L.filter((x) => !x.rebel && !x[type] && !(type === 'port' && !x.coastal) && !(MINE_RES[type] && ecoOn() && !mineOkC(x, type)));
-    if (ok.length)
-      sendMany(
-        'build',
-        ok.map((x) => x.id),
-        {b: type},
-      );
-    toast(ok.length ? 'Construindo em ' + ok.length + ' de ' + L.length + ' setores selecionados' : 'Nenhum dos setores selecionados pode receber isso');
-  } else if (MINE_RES[type] && ecoOn() && !mineOkC(r, type)) {
-    toast(
-      type === 'ser'
-        ? 'Serraria só em setor de floresta (veja o modo de mapa Terreno).'
-        : 'Sem depósito de ' +
-            {iron: 'ferro', coal: 'carvão', oil: 'petróleo'}[MINE_RES[type]] +
-            ' em ' +
-            rn(r) +
-            '. Veja o modo de mapa Recursos (cinza = ferro, marrom = carvão, azul = ambos, laranja = petróleo).',
-    );
-  } else send({t: 'build', r: r.id, b: type});
-};
-const hasDeposit = (r) => {
-  const d = depOf(r);
-  return d.iron + d.coal + d.oil > 0;
-};
-// cada extração só onde há o recurso (serraria: floresta)
-const MINE_RES = {mfe: 'iron', mca: 'coal', poc: 'oil', ser: 'wood'},
-  MINE_NM = {mfe: 'Mina de ferro', mca: 'Mina de carvão', poc: 'Poço de petróleo', ser: 'Serraria'},
-  mineOkC = (r, t) => (t === 'ser' ? r.ter === 1 : depOf(r)[MINE_RES[t]] > 0);
-// reconstrói os setores danificados da seleção (ou só o indicado, sem seleção múltipla)
-const reconAll = (r) => {
-  const S = selAll();
-  if (S.length > 1) {
-    // manda a seleção inteira: o servidor reconstrói só os danificados e ignora os demais
-    const dm = S.filter((x) => x.dam > 0.03).length;
-    sendMany(
-      'recon',
-      S.map((x) => x.id),
-    );
-    toast(dm ? 'Reconstruindo ' + dm + ' de ' + S.length + ' setores selecionados' : 'Nenhum setor selecionado precisa de reconstrução');
-  } else send({t: 'recon', r: r.id});
-};
-const recruit = (r) => {
-  const L = selAll();
-  if (L.length > 1) {
-    const ok = L.filter((y) => !y.rebel);
-    sendMany(
-      'recruit',
-      ok.map((x) => x.id),
-      {n: recSel},
-    );
-    toast('Recrutando em ' + ok.length + ' setores selecionados');
-  } else send({t: 'recruit', r: r.id, n: recSel});
-  sfx('notify');
-};
-function showOverlay(id) {
-  document.body.classList.toggle('inmenu', id === 'menu');
-  if (id === 'menu') {
-    setTimeout(staleReload, 0);
-    if (window.__updRefresh) window.__updRefresh(); // volta ao menu: reconfere se há versão nova (o botão de atualizar não pode sumir)
-  }
-  for (const o of ['menuov', 'roomsov', 'rankov', 'loading', 'end', 'lost']) $('#' + o).style.display = o === id || (id === 'menu' && o === 'menuov') ? 'flex' : 'none';
-}
 let curWl = 0,
   curSc = '',
   BAN = new Set();
@@ -4580,28 +3326,6 @@ navyInit({
   land: () => LAND,
 });
 setInterval(navyPanel, 400);
-// recarga de silos (míssil) e aeroportos (bombardeiro/espião): tempo que falta até poder lançar de novo
-function cdRem(kind, r) {
-  if (kind === 'oc') return integWait(r, gt);
-  if (kind === 'sm' || kind === 'sa') return Math.max(0, (r[kind === 'sm' ? 'cd' : 'acd'] || 0) - gt); // o próprio setor
-  const L = humanNat ? nations[humanNat].secs.filter((s) => (kind === 'm' ? s.silo : s.air)) : [],
-    R = kind === 'm' ? MISS.R : AIR.R,
-    k = kind === 'm' ? 'cd' : 'acd';
-  let best = Infinity;
-  for (const s of L) if (Math.hypot(wdx(s.cx, r.cx), s.cy - r.cy) <= R) best = Math.min(best, Math.max(0, (s[k] || 0) - gt));
-  return best;
-}
-function cdTxt(kind, r) {
-  if (kind === 'oc') return integTxt(r, gt);
-  const t = cdRem(kind, r);
-  if (t === Infinity) return '';
-  if (kind === 'sm' || kind === 'sa')
-    return t > 0
-      ? `⏳ ${kind === 'sm' ? 'Silo' : 'Aeroporto'} recarregando: <b>${Math.ceil(t)} s</b> para o próximo ${kind === 'sm' ? 'míssil' : 'avião'}`
-      : `✔ ${kind === 'sm' ? 'Silo' : 'Aeroporto'} pronto para lançar`;
-  const w = kind === 'm' ? 'míssil' : 'avião';
-  return t > 0 ? `⏳ Próximo ${w} em <b>${Math.ceil(t)} s</b> (recarga)` : `✔ ${kind === 'm' ? 'Míssil' : 'Aeroporto'} pronto — alvo dentro do alcance`;
-}
 setInterval(() => {
   const el = document.querySelectorAll('.cdline');
   if (!el.length || !inspectReg) return;
@@ -4617,88 +3341,11 @@ setInterval(() => {
   });
   if (again) updSector(); // ficou pronto: reabilita o botão
 }, 400);
-const SHIPIMG = {};
 for (const k of ['sail', 'modern', 'steamer', 'freighter']) SHIPIMG[k] = new Image();
-// imagens do jogo (WebP) só são baixadas ao entrar numa partida: o menu abre mais leve
-let _sprL = false;
-function loadSprites() {
-  if (_sprL) return;
-  _sprL = true;
-  TRPI.src = 'troops.png';
-  FXI.src = 'fx.webp';
-  navyLoad();
-  for (const k in SHIPIMG) SHIPIMG[k].src = 'ship-' + k + '.webp';
-} // navios (Kenney, CC0): veleiro (1799), vapor (1914), cargueiro de guerra (1938), moderno no resto
-function drawShip(x, y, px, ang) {
-  const im = SHIPIMG[{nap: 'sail', ww1: 'steamer', ww2: 'freighter'}[curSc] || 'modern'];
-  if (!im || !im.complete || !im.naturalWidth) {
-    drawIcon(ctx, 'ship', x, y, px, ang);
-    return;
-  }
-  const o = shipSprite(im),
-    k = (px * 1.25) / o.w;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(ang);
-  ctx.drawImage(o.c, -(o.w / 2 + o.pad) * k, -(o.h / 2 + o.pad) * k, (o.w + 2 * o.pad) * k, (o.h + 2 * o.pad) * k);
-  ctx.restore();
-}
-// navio já com a sombra desenhada, uma vez só (o desfoque de sombra a cada quadro pesava com várias marchas)
-const _shipSh = new Map();
-function shipSprite(im) {
-  let o = _shipSh.get(im);
-  if (o) return o;
-  const w = 128,
-    h = Math.max(1, Math.round((w * im.naturalHeight) / im.naturalWidth)),
-    pad = 14,
-    c = document.createElement('canvas');
-  c.width = w + pad * 2;
-  c.height = h + pad * 2;
-  const g = c.getContext('2d');
-  g.shadowColor = 'rgba(0,0,0,.55)';
-  g.shadowBlur = 12;
-  g.drawImage(im, pad, pad, w, h);
-  o = {c, w, h, pad};
-  _shipSh.set(im, o);
-  return o;
-}
-const techBan = (k) => BAN.has('tech') || BAN.has('tech:' + k);
-// nomes e dicas de construção de acordo com a época (sem mísseis em 1799, sem 'aeroporto' em 1914 etc.)
-const ERA_BLD = {
-  nap: {fab: ['Manufatura', 'Manufatura 130: -15% no custo de recrutar (até 3). Alvo prioritário do inimigo!']},
-  ww1: {
-    air: ['Campo de aviação', 'Campo de aviação 110. Lança bombardeiros e aviões de reconhecimento (alcance 55)'],
-    fab: ['Fábrica', 'Fábrica estatal 130: -15% no custo de recrutar e -12% nos aviões (até 3 fábricas). Alvo prioritário de bombas!'],
-  },
-  ww2: {
-    air: ['Aeródromo', 'Aeródromo 110. Lança bombardeiros e aviões de reconhecimento; permite paraquedistas (alcance 55)'],
-    fab: ['Fábrica', 'Fábrica estatal 130: -15% no custo de recrutar e -12% nos aviões (até 3 fábricas). Alvo prioritário de bombas!'],
-  },
-};
-function eraText(root) {
-  const E = ERA_BLD[curSc] || {};
-  for (const [k, [n, t]] of Object.entries(E)) {
-    const b = root.querySelector('[data-b="' + k + '"]');
-    if (!b) continue;
-    const sp = b.querySelector('.n');
-    if (sp) sp.textContent = ' ' + n;
-    b.title = t.replace(/(\d+)/, '$1');
-  }
-  const h = [...root.querySelectorAll('div')].find((d) => d.textContent.startsWith('Trilho:') && !d.children.length);
-  if (h) {
-    const x = [];
-    if (!BAN.has('rail')) x.push('Trilho: +50% tropas e envio instantâneo entre setores ligados.');
-    x.push('Fortaleza: defesa +1 e mais tropas.', 'Porto: ouro e alcance marítimo.');
-    h.textContent = x.join(' ');
-  }
-}
-function scApplyUI() {
-  const b = document.getElementById('bres');
-  if (b) b.style.display = BAN.has('tech') ? 'none' : '';
-}
 async function loadWorld(seed, cs, wl, sc) {
   curWl = wl;
   curSc = sc || '';
+  if (curSc) loadHF();
   worldReady = false;
   $('#loadtxt').textContent = 'GERANDO MUNDO…';
   showOverlay('loading');
@@ -4746,21 +3393,6 @@ async function loadWorld(seed, cs, wl, sc) {
   worldReady = true;
 }
 let curSeed = null;
-// versão nova no servidor: sem aviso nem botão (quem joga pelo site só precisa recarregar); recarrega sozinho ao voltar ao menu, uma vez por versão
-function verCheck(v) {
-  if (v && v !== BUILD && parseInt(v, 36) > parseInt(BUILD, 36)) window.__stale = v;
-} // só recarrega se o servidor da sala for MAIS NOVO (sala antiga, de versão anterior, continua jogando normalmente)
-function staleReload() {
-  const v = window.__stale;
-  if (!v) return;
-  try {
-    if (sessionStorage.getItem('war_rl') === v) return;
-    sessionStorage.setItem('war_rl', v);
-  } catch {
-    return;
-  }
-  location.reload();
-}
 async function onInit(m) {
   verCheck(m.ver);
   cfg = m.cfg;
@@ -5187,14 +3819,16 @@ function handle(m) {
       if (humanNat) sfx(mine ? 'win' : 'lose');
       $('#endmsg').textContent = humanNat ? (mine ? 'VITÓRIA' : 'DERROTA') : 'FIM DE JOGO';
       endWin = m.win.length > 1 ? m.win : [];
+      const fimTempo = m.tempo ? '⏱ Tempo esgotado. ' : '';
       if (m.win.length > 1) {
         // vitória em aliança: mostra quem são os aliados e a soma das porcentagens
         const sh = m.shares || m.win.map((i) => nations[i].cells / totalLand);
         $('#endsub').innerHTML =
-          `<b>🤝 Vitória em aliança:</b> as porcentagens dos aliados se somam para a meta de ${cfg.goal}%.<br>` +
+          fimTempo +
+          `<b>🤝 Vitória em aliança:</b> as porcentagens dos aliados se somam${m.tempo ? '' : ` para a meta de ${cfg.goal}%`}.<br>` +
           m.win.map((i, k) => `${chEsc(m.names[k])} <b>${(sh[k] * 100).toFixed(1)}%</b>`).join(' + ') +
           ` = <b>${(m.pct * 100).toFixed(1)}%</b> do mundo`;
-      } else $('#endsub').textContent = `${m.names[0]} dominou ${(m.pct * 100).toFixed(0)}% do mundo.`;
+      } else $('#endsub').textContent = `${fimTempo}${m.names[0]} dominou ${(m.pct * 100).toFixed(0)}% do mundo.`;
       showStats(m.stats || []);
       podium();
       replayInit();
@@ -5207,144 +3841,15 @@ function handle(m) {
 }
 let hist = [],
   histT = -99;
-const _cc = document.createElement('canvas');
 _cc.width = _cc.height = 1;
-const _cx = _cc.getContext('2d', {willReadFrequently: true});
-function cssRGB(css) {
-  _cx.clearRect(0, 0, 1, 1);
-  _cx.fillStyle = css;
-  _cx.fillRect(0, 0, 1, 1);
-  const d = _cx.getImageData(0, 0, 1, 1).data;
-  return [d[0], d[1], d[2]];
-}
 function sampleHist() {
   if (!totalLand || gt - histT < 10) return;
   histT = gt;
   hist.push([gt, nations.map((n) => (n ? +(n.cells / totalLand).toFixed(4) : 0))]);
   if (hist.length > 1500) hist.splice(1, 1);
 }
-function drawEndViz(root) {
-  const mc = root.querySelector('.endmap'),
-    lc = root.querySelector('.endchart');
-  if (mc) {
-    mc.width = W;
-    mc.height = H;
-    const g = mc.getContext('2d'),
-      img = g.createImageData(W, H),
-      px = new Uint32Array(img.data.buffer),
-      cols = nations.map((n) => {
-        if (!n) return 0;
-        const [r, gg, b] = cssRGB(n.color);
-        return (0xff000000 | (b << 16) | (gg << 8) | r) >>> 0;
-      });
-    for (let i = 0; i < W * H; i++) {
-      const rg = reg[i],
-        rr = rg >= 0 ? regions[rg] : null;
-      px[i] = LAND[i] ? cols[rr ? rr.nat : disp[i]] || 0xff3a3a3a : 0xff1a1208;
-    }
-    g.putImageData(img, 0, 0);
-  } // mapa final pelo dono real do setor (o dono 'exibido' pode estar defasado no fim)
-  if (lc && hist.length > 1) {
-    const w = (lc.width = 640),
-      h = (lc.height = 200),
-      g = lc.getContext('2d'),
-      last = hist[hist.length - 1][1],
-      ids = [];
-    const top = nations
-      .filter((n) => n)
-      .sort((a, b) => (last[b.id] || 0) - (last[a.id] || 0))
-      .slice(0, 5)
-      .map((n) => n.id);
-    if (humanNat && !top.includes(humanNat)) top.push(humanNat);
-    let mx = 0.05;
-    for (const [, v] of hist) for (const id of top) mx = Math.max(mx, v[id] || 0);
-    mx = Math.ceil(mx * 20) / 20;
-    const t0 = hist[0][0],
-      t1 = hist[hist.length - 1][0] || 1,
-      X = (t) => 34 + ((t - t0) / Math.max(1, t1 - t0)) * (w - 44),
-      Y = (v) => h - 22 - (v / mx) * (h - 34);
-    g.fillStyle = 'rgba(255,255,255,.04)';
-    g.fillRect(0, 0, w, h);
-    g.strokeStyle = 'rgba(255,255,255,.12)';
-    g.fillStyle = '#a9aca4';
-    g.font = '11px system-ui';
-    g.lineWidth = 1;
-    for (let i = 0; i <= 4; i++) {
-      const v = (mx * i) / 4,
-        y = Y(v);
-      g.beginPath();
-      g.moveTo(34, y);
-      g.lineTo(w - 8, y);
-      g.stroke();
-      g.fillText((v * 100).toFixed(0) + '%', 2, y + 4);
-    }
-    const tm = Math.max(1, Math.round((t1 - t0) / 60));
-    g.fillText('0', 34, h - 6);
-    g.fillText(tm + ' min', w - 48, h - 6);
-    for (const id of top) {
-      const n = nations[id];
-      g.beginPath();
-      hist.forEach(([t, v], i) => {
-        const x = X(t),
-          y = Y(v[id] || 0);
-        i ? g.lineTo(x, y) : g.moveTo(x, y);
-      });
-      g.strokeStyle = n.color;
-      g.lineWidth = id === humanNat ? 3.2 : 2;
-      g.stroke();
-    }
-  }
-}
-function showStats(st, target) {
-  const el = $('#' + (target || 'endstats'));
-  if (!st.length) {
-    el.innerHTML = '';
-    return;
-  }
-  const best = (k) => st.slice().sort((a, b) => b[k] - a[k])[0];
-  const aw = [
-    ['🏆 Maior pico de território', best('peak'), (r) => (r.peak * 100).toFixed(1) + '%'],
-    ['⚔ Mais conquistas', best('conq'), (r) => r.conq + ' setores'],
-    ['💀 Mais baixas causadas', best('kills'), (r) => r.kills + ' tropas'],
-    ['💰 Mais ouro acumulado', best('gold'), (r) => r.gold],
-  ];
-  const nm = (r) => r.name + (r.pl ? ' (👤 ' + (players.find((p) => p.nat === r.id)?.name || 'jogador') + ')' : '');
-  el.innerHTML = `<div class="endviz"><div><small>Mapa final</small><canvas class="endmap"></canvas></div><div><small>Território ao longo da partida</small><canvas class="endchart"></canvas><div class="lgd">${
-    hist.length > 1
-      ? [
-          ...new Set(
-            [
-              ...nations
-                .filter((n) => n)
-                .sort((a, b) => b.cells - a.cells)
-                .slice(0, 5)
-                .map((n) => n.id),
-              humanNat,
-            ].filter(Boolean),
-          ),
-        ]
-          .map((id) => `<span><i style="background:${nations[id].color}"></i>${nations[id].name}</span>`)
-          .join('')
-      : ''
-  }</div></div></div><div class="awards">${aw.map(([t, r, f]) => `<div><small>${t}</small><b>${r.name}</b><span>${f(r)}</span></div>`).join('')}</div>
-  <table class="stt"><tr><th>Nação</th><th>Final</th><th>Pico</th><th>Conquistas</th><th>Perdas</th><th>Baixas causadas</th><th>Ouro</th></tr>${st.map((r) => `<tr class="${r.id === humanNat ? 'me' : ''}"><td>${nm(r)}</td><td>${(r.share * 100).toFixed(1)}%</td><td>${(r.peak * 100).toFixed(1)}%</td><td>${r.conq}</td><td>${r.lost}</td><td>${r.kills}</td><td>${r.gold}</td></tr>`).join('')}</table>`;
-  drawEndViz(el);
-}
 let newbies = new Map(),
   lateOk = false;
-// faixa do topo: convite para quem chegou depois do início e, para quem entrou, o tempo de proteção que falta
-function lateUpd() {
-  const el = $('#latebar'),
-    left = phase === 'play' && realNat ? Math.ceil((newbies.get(realNat) || 0) - gt) : 0,
-    join = phase === 'play' && lateOk;
-  el.style.display = join || left > 0 ? 'flex' : 'none';
-  if (!join && left <= 0) return;
-  $('#latetxt').textContent = join
-    ? 'Partida em andamento: clique num país de bot para assumir, ou'
-    : `🛡 Proteção de recém-chegado: ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} (sem guerra, ninguém te ataca)`;
-  $('#latebtn').style.display = join ? '' : 'none';
-  $('#latebtn').onclick = () => send({t: 'pick', nat: 0});
-}
 function startPlayUI() {
   loadSprites();
   phase = 'play';
@@ -5370,18 +3875,12 @@ function startPlayUI() {
     humanNat ? `Você comanda ${nations[humanNat].name}. Bom jogo!` : lateOk ? 'A partida já começou: clique num país de bot para entrar nela.' : 'Você é espectador desta partida.',
   );
 }
-const TOUCH = matchMedia('(pointer:coarse)').matches; // celular/tablet: sem dicas de teclado/mouse
 $('#arthint').textContent = TOUCH ? 'Toque num setor seu e use Mover' : 'Arraste de um setor seu até o destino';
 if (TOUCH) $('#secbody').textContent = 'Toque num setor para ver detalhes. Para enviar tropas, toque num setor seu e use o botão Mover.';
-function updKeys() {
-  const e = document.getElementById('keyhint');
-  if (e) e.style.display = !TOUCH && GOV.keys && phase === 'play' && innerWidth >= 1150 ? 'flex' : 'none';
-} // legenda de atalhos: só no PC, só em jogo
 addEventListener('resize', updKeys);
 document.addEventListener('click', (e) => {
   if (e.target && e.target.id === 'keyx') setGO('keys', false);
 });
-const perf = {t0: 0, n: 0, done: false};
 function frame(now) {
   if (props.size && now - propT > 400) {
     propT = now;
@@ -5415,12 +3914,14 @@ function frame(now) {
             mapDirty = true;
           }
           perf.t0 = performance.now() + 2500;
-          toast(`Seu PC estava a ${fps.toFixed(0)} fps: ativei o <b>modo leve</b> (menos resolução). Para voltar ao normal, escolha outra qualidade em ⚙.`);
+          toast(
+            `Seu ${TOUCH ? 'celular' : 'PC'} estava a ${fps.toFixed(0)} fps: ativei o <b>modo leve</b> (menos resolução). Para voltar ao normal, escolha outra qualidade em ⚙.`,
+          );
         } else if (fps < (gfxAuto ? 20 : 22) && gfx !== 'baixo') {
           if (gfxAuto) {
             applyGfx(nx, false);
             perf.t0 = performance.now() + 2500;
-            toast(`Seu PC estava a ${fps.toFixed(0)} fps: ajustei os gráficos para ${nm}. Mude em ⚙ se quiser.`);
+            toast(`Seu ${TOUCH ? 'celular' : 'PC'} estava a ${fps.toFixed(0)} fps: ajustei os gráficos para ${nm}. Mude em ⚙ se quiser.`);
           } // automático: já baixa sozinho e reavalia
           else {
             perf.done = true;
@@ -5457,167 +3958,6 @@ function frame(now) {
     updHud();
   }
 }
-/* ---------- interface ---------- */
-function scBox() {
-  // caixa (células) dos setores do cenário, para enquadrar a câmera
-  if (!curSc || !regions.length) return null;
-  let x0 = 1e9,
-    y0 = 1e9,
-    x1 = -1,
-    y1 = -1;
-  for (const r of regions) {
-    x0 = Math.min(x0, r.box[0]);
-    y0 = Math.min(y0, r.box[1]);
-    x1 = Math.max(x1, r.box[2]);
-    y1 = Math.max(y1, r.box[3]);
-  }
-  return [x0, y0, x1, y1];
-}
-function updRoomBar() {
-  if (phase !== 'room' && phase !== 'select') {
-    $('#selbar').style.display = 'none';
-    return;
-  }
-  $('#selbar').style.display = 'flex';
-  const n = humanNat ? nations[humanNat] : null;
-  $('#selkick').textContent = `${cfg.name || 'Sala'} · ${players.length} jogador${players.length === 1 ? '' : 'es'}`;
-  {
-    let h = '';
-    if (cfg.botsOnly) h = '';
-    else if (n) {
-      const sum = (k) => n.secs.reduce((a, r) => a + k(r), 0),
-        p = sum((r) => r.pop);
-      h = `<div class="seltop">${flagImg(humanNat)}<div><small>Sua nação</small><b>${n.name}</b></div></div><div class="seltiles"><div><small>Setores</small><b>${n.secs.length}</b></div><div><small>Tropas</small><b>${sum((r) => Math.floor(r.armies))}</b></div><div><small>População</small><b>${p >= 1 ? p.toFixed(p < 10 ? 1 : 0) + ' mi' : Math.round(p * 1000) + ' mil'}</b></div></div>`;
-    } else h = '<div class="seltop"><div><small>Sua nação</small><b>Nenhuma ainda</b></div></div>';
-    if ($('#selnat')._h !== h) {
-      $('#selnat')._h = h;
-      $('#selnat').innerHTML = h;
-    }
-  }
-  $('#selmsg').textContent = phase === 'select' ? `Escolha sua nação · ${Math.max(0, Math.ceil(selT))}s` : cfg.botsOnly ? 'Modo só bots' : 'Escolha sua nação';
-  const list = players
-    .map((p) => `<span style="color:${p.nat ? '#ffd84a' : '#a9aca4'}">${p.name}${p.nat ? ' → ' + nations[p.nat].name : ''}${p.host ? ' ★' : ''}</span>`)
-    .join(' · ');
-  $('#selsub').innerHTML =
-    (cfg.botsOnly
-      ? '<b style="color:#ffd84a">Modo só bots:</b> os bots jogam sozinhos até um dominar 100% do mundo. Você assiste. '
-      : n
-        ? ''
-        : 'Clique num país no mapa ou busque pelo nome. ') + `<div style="margin-top:4px">${list}</div>`;
-  $('#selgo').style.display = isHost && phase === 'room' ? '' : 'none';
-  {
-    const bo = !!cfg.botsOnly;
-    $('#selpickbox').style.display = bo ? 'none' : '';
-    if (!bo) {
-      const q = ($('#selq').value || '').toLowerCase();
-      const lh =
-        nations
-          .filter((n) => n && n.alive && !n.neutral && n.secs.length >= 2 && !n.pl && n.name.toLowerCase().includes(q))
-          .sort((a, b) => a.name.localeCompare(b.name))
-          .map((n) => `<div data-pk="${n.id}"><span class="dot" style="background:${n.color}"></span> ${n.name} <small>${n.secs.length} setores</small></div>`)
-          .join('') || '<div style="cursor:default">Nenhum país livre</div>';
-      if ($('#sellist')._h !== lh) {
-        $('#sellist')._h = lh;
-        $('#sellist').innerHTML = lh;
-      }
-      $('#sellist')
-        .querySelectorAll('[data-pk]')
-        .forEach(
-          (d) =>
-            (d.onclick = () => {
-              send({t: 'pick', nat: +d.dataset.pk});
-              const n = nations[+d.dataset.pk];
-              if (n && n.secs.length) focusCore(n.id);
-              d.blur();
-              $('#sellist').blur();
-              $('#selq').blur();
-            }),
-        );
-    }
-  }
-  $('#selskip').style.display = isHost && phase === 'select' ? '' : 'none';
-  $('#selhint').textContent =
-    phase === 'room'
-      ? isHost
-        ? cfg.botsOnly
-          ? 'Você é o anfitrião: inicie quando quiser (todos assistem).'
-          : 'Você é o anfitrião: inicie quando todos entrarem.'
-        : 'Aguardando o anfitrião iniciar.'
-      : 'Quem não escolher recebe uma nação aleatória; o resto fica com bots.';
-  $('#link').textContent = (getHostBase() || location.origin) + '/?r=' + cfg.id;
-}
-function goldPop(n) {
-  const g = $('#hgold');
-  if (!g) return;
-  const b = g.getBoundingClientRect(),
-    d = document.createElement('div');
-  d.className = 'goldpop';
-  d.textContent = '+' + n + ' 💰';
-  d.style.left = b.left - 4 + 'px';
-  d.style.top = b.top - 6 + 'px';
-  document.body.appendChild(d);
-  setTimeout(() => d.remove(), 1800);
-  g.classList.add('flash');
-  setTimeout(() => g.classList.remove('flash'), 700);
-}
-function updHud() {
-  const n = humanNat ? nations[humanNat] : null;
-  if (n) {
-    $('#hnat').innerHTML = `${flagImg(humanNat)}<b>${n.name}</b>`;
-    $('#hgold').textContent = Math.floor(myGold);
-    if (ecoOn() && ECOS) {
-      let he = $('#heco');
-      if (!he) {
-        he = document.createElement('span');
-        he.id = 'heco';
-        he.className = 'st';
-        he.style.cssText = 'display:inline-flex;gap:10px;align-items:center';
-        $('#htime').closest('.st').after(he);
-        const eb = document.createElement('button');
-        eb.id = 'ecobtn';
-        eb.className = 'alt';
-        eb.title = 'Economia do país: recursos, reservas, filas de construção e recrutamento';
-        eb.textContent = '🏛 Economia';
-        eb.onclick = () => toggleEcoModal();
-        he.after(eb);
-      }
-      const html = hudEco(ECOS);
-      if (he._h !== html) {
-        he._h = html;
-        he.innerHTML = html;
-      }
-      if (ecoModalOpen()) refreshEcoModal();
-    }
-    $('#hinc').textContent = `(+${income(n).toFixed(1)}/s)`;
-    $('#htroops').textContent = n.secs.reduce((s, r) => s + Math.floor(r.armies), 0);
-    let s = n.cells / totalLand;
-    for (const a of n.allies) s += nations[a].cells / totalLand;
-    $('#hshare').textContent = ((n.cells / totalLand) * 100).toFixed(1) + '%' + (n.allies.size ? ` + aliados = ${(s * 100).toFixed(1)}%` : '');
-    $('#hworld').title = n.allies.size ? 'Você e seus aliados somam as porcentagens para a meta de vitória' : '';
-    $('#hmeta i').style.width = Math.min(100, (s * 10000) / cfg.goal) + '%';
-  } else {
-    $('#hnat').innerHTML = '<b>Espectador</b>';
-    $('#hgold').textContent = '–';
-    $('#hinc').textContent = '';
-    $('#htroops').textContent = '–';
-    $('#hshare').textContent = '–';
-    $('#hmeta i').style.width = '0';
-  }
-  $('#hgoal').textContent = 'meta ' + cfg.goal + '%';
-  $('#specbtn').style.display = 'none'; // sem "voltar a jogar": não se entra numa partida já iniciada
-  const t = Math.floor(gt);
-  $('#htime').textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
-  updSector();
-  updRank();
-}
-const terTxt = (r) => {
-  const t = TER[r.ter],
-    p = [];
-  if (t.def > 1) p.push('defesa +' + Math.round((t.def - 1) * 100) + '%');
-  if (t.mv < 1) p.push('velocidade das tropas −' + Math.round((1 - t.mv) * 100) + '%');
-  if (t.eco < 1) p.push('ouro −' + Math.round((1 - t.eco) * 100) + '%');
-  return t.ic + ' ' + t.n + (p.length ? ' · ' + p.join(' · ') : ' · sem efeitos');
-};
 // ----- celular: Mover -> toque no destino -> escolhe % -> Confirmar -----
 $('#ntf').onclick = () => {
   const p = $('#ntfp');
@@ -5625,22 +3965,6 @@ $('#ntf').onclick = () => {
   if (p.classList.contains('on')) ntfU = 0;
   ntfRender(true);
 };
-// o sino fica logo acima da barra de baixo (a altura dela muda com o tamanho da tela e as opções), sem cobrir nada
-function ntfPlace() {
-  if (!document.body.classList.contains('playing')) return;
-  let top = innerHeight;
-  for (const id of ['bbar', 'sendp', 'mvbar']) {
-    const e = document.getElementById(id);
-    if (e && e.offsetWidth) top = Math.min(top, e.getBoundingClientRect().top);
-  }
-  const b = Math.round(innerHeight - top + 8),
-    n = $('#ntf');
-  if (n.dataset.b !== String(b)) {
-    n.dataset.b = b;
-    n.style.bottom = b + 'px';
-    $('#ntfp').style.bottom = b + 42 + 'px';
-  }
-}
 setInterval(ntfPlace, 500);
 addEventListener('resize', ntfPlace);
 function focusReg(r) {
@@ -5683,9 +4007,6 @@ $('#secinfo').addEventListener('click', (e) => {
     updSector();
   }
 });
-const phoneMq = matchMedia('(max-height:520px) and (pointer:coarse)'),
-  sheetMq = matchMedia('(max-width:760px) and (min-height:521px)'),
-  artMq = matchMedia('(min-width:1100px) and (min-height:600px), (pointer:coarse) and (orientation:landscape)');
 function artLayout() {
   const B = document.body,
     play = B.classList.contains('playing');
@@ -5752,38 +4073,39 @@ addEventListener('keydown', (e) => {
     updMv();
   }
 });
+$('#mvint').onclick = integAll;
+$('#mvsel').onclick = () => {
+  MV.sel = true;
+  if (selReg && selReg.nat === humanNat) multi.add(selReg.id);
+  updSector();
+  updMv();
+};
 $('#mvx').onclick = $('#mvx2').onclick = () => {
+  if (MV.sel) {
+    multi.clear();
+    updSector();
+  }
   mvReset();
   updMv();
 };
 $('#mvok').onclick = () => {
-  if (MV.from && MV.to) sendTroops(MV.from, MV.to, pct);
+  if (MV.from && MV.to) {
+    const L = selAll().length > 1 ? selAll() : [MV.from];
+    let n = 0;
+    for (const x of L)
+      if (x !== MV.to && (L.length === 1 || linkOk(x, MV.to))) {
+        sendTroops(x, MV.to, pct);
+        n++;
+      }
+    if (!n) toast('Nenhum dos setores selecionados alcança esse destino');
+  }
   const f = MV.from;
+  if (MV.sel) multi.clear();
   mvReset();
   selReg = f;
   updSector();
   updMv();
 };
-// o painel é recriado quando ouro/tropas mudam: se isso acontece entre apertar e soltar o botão, o clique se perdia (precisava clicar 2x). Aqui o soltar aciona o botão equivalente do painel novo.
-function keepClicks(box) {
-  let pd = null;
-  const key = (b) =>
-    [...b.attributes]
-      .filter((a) => a.name.startsWith('data-'))
-      .map((a) => a.name + '=' + a.value)
-      .join(',');
-  box.addEventListener('pointerdown', (e) => {
-    const b = e.target.closest && e.target.closest('button');
-    pd = b ? {b, k: key(b)} : null;
-  });
-  box.addEventListener('pointerup', (e) => {
-    const p = pd;
-    pd = null;
-    if (!p || p.b.isConnected) return;
-    const nb = document.elementFromPoint(e.clientX, e.clientY)?.closest('button');
-    if (nb && box.contains(nb) && !nb.disabled && key(nb) === p.k) nb.click();
-  });
-}
 keepClicks($('#bbuild'));
 keepClicks($('#secbody'));
 let secCol = false; // cartão "Terreno & Mão de Obra" recolhido
@@ -5813,7 +4135,7 @@ function updSector() {
       : ''
   }<span class="dot" style="background:${n.color}"></span>${n.name} · ${rn(r)}${n.pl ? ` · 👤 ${n.pl}` : n.bot ? ' · 🤖' : ''}${(newbies.get(r.nat) || 0) > gt ? ' · 🛡' : ''}</div>
   ${lateOk && phase === 'play' && !n.pl && !n.neutral ? `<button data-take="${r.nat}">Entrar na partida com ${n.name}</button>` : ''}
-  <div class="sectiles"><div><small>Tropas</small><b>${r.fg ? '?' : Math.floor(r.armies)}</b></div><div><small>População</small><b>${r.pop >= 1 ? r.pop.toFixed(r.pop < 10 ? 1 : 0) + ' mi' : r.pop >= 0.01 ? Math.round(r.pop * 1000) + ' mil' : '~0'}</b></div></div>
+  <div class="sectiles"><div><small>Tropas</small><b>${r.fg ? '?' : Math.floor(r.armies)}</b></div><div><small>População</small><b>${r.fg ? '?' : r.pop >= 1 ? r.pop.toFixed(r.pop < 10 ? 1 : 0) + ' mi' : r.pop >= 0.01 ? Math.round(r.pop * 1000) + ' mil' : '~0'}</b></div></div>
   ${r.cap ? `<div style="color:#ffd84a">★ Capital${r.capName ? ' · ' + r.capName : ''} <small class="muted">(+ouro, +tropas; perdê-la custa 25% das tropas e metade do ouro)</small></div>` : ''}
   </div><div class="scard sc2${secCol ? ' col' : ''}"><div class="sch"><span>Terreno &amp; Mão de Obra</span><button class="alt sct" aria-label="Recolher ou expandir" title="Recolher ou expandir">${secCol ? '▸' : '▾'}</button></div><div class="scb"><div><span class="poptxt">👥 ~${r.pop >= 1 ? r.pop.toFixed(r.pop < 10 ? 1 : 0) : r.pop >= 0.01 ? Math.round(r.pop * 1000) + ' mil' : 'quase desabitado'}${r.pop >= 1 ? ' mi' : ''} · </span>mobilização ${r.pf < 0.3 ? 'muito lenta' : r.pf < 0.7 ? 'lenta' : r.pf < 1.3 ? 'normal' : 'rápida'}${r.pg && !r.fg ? ` · população ${r.pg > 0 ? '+' : '−'}${Math.abs(r.pg * 100).toFixed(1)}%/min` : ''}${r.coastal ? ' · litoral' : ''}${r.fg ? ' · 🌫 fora de visão' : ''}</div>
   ${
@@ -5832,7 +4154,7 @@ function updSector() {
   ${r.cerco ? `<div style="font-size:var(--fs2);color:#ffb03a">⛓ <b>Cercado</b>: sem litoral, sem aeroporto e rodeado por inimigos — rende metade e as tropas se esgotam aos poucos.</div>` : ''}
   ${r.rebel ? (r.rarm > 0 ? `<div style="font-size:var(--fs2);color:#ff6a5a">🔥 <b>Em revolta</b>: ${r.rarm} rebeldes lutam contra as suas ${Math.floor(r.armies)} tropas. Você pode retirá-las ou mandar reforços; sem sufocar a revolta a tempo, o setor vira país independente.</div>` : '<div style="font-size:var(--fs2);color:#ff6a5a">🔥 <b>Em revolta</b>: os rebeldes dominam o setor. Ataque com tropas vizinhas para retomar; se durar demais vira país independente.</div>') : r.revw ? `<div style="font-size:var(--fs2);color:#ffc24a">⚠ Agitação ${r.reva ? 'alta' : 'crescente'}: o povo resiste ao domínio estrangeiro. Guarnição, fortaleza e ouro (pacificar) seguram a revolta${mine ? ` · <button class="alt" data-pac style="padding:2px 8px;font-size:var(--fs1)" ${myGold < Math.ceil(50 * Math.max(0.6, Math.min(1.8, Math.sqrt(r.cells.length / SZ)))) ? 'disabled' : ''} title="Gasta ouro para acalmar o setor por 90 s">☮ Pacificar</button>` : ''}</div>` : ''}
   ${mine && !spectOnly && r.silo ? `<div class="muted cdline" data-cd="sm" style="font-size:var(--fs2)">${cdTxt('sm', r)}</div>` : ''}${mine && !spectOnly && r.air ? `<div class="muted cdline" data-cd="sa" style="font-size:var(--fs2)">${cdTxt('sa', r)}</div>` : ''}
-  ${r.occ ? '<div style="font-size:var(--fs2);color:#ffb86b">🏴 Setor ocupado: rende pouco até a ocupação acabar</div>' : ''}${sectorEco(r, mine, ecoOn(), gt, true)}${r.dam ? `<div style="font-size:var(--fs2);color:#ff8a7a">💥 Setor ${r.dam > 1 ? 'muito ' : ''}danificado: produção reduzida${mine ? ` · <button class="alt" data-recon style="padding:2px 8px;font-size:var(--fs1)" ${myGold < Math.ceil(60 * (r.dam > 1 ? 0.7 : 0.3) * Math.max(0.6, Math.min(1.8, Math.sqrt(r.cells.length / SZ)))) ? 'disabled' : ''}>🛠 Reconstruir</button>` : ''}</div>` : ''}`;
+  ${r.occ ? '<div style="font-size:var(--fs2);color:#ffb86b">🏴 Setor ocupado: rende pouco até a ocupação acabar</div>' : ''}${sectorEco(r, mine, ecoOn(), gt, true, selAll().length > 1)}${r.dam ? `<div style="font-size:var(--fs2);color:#ff8a7a">💥 Setor ${r.dam > 1 ? 'muito ' : ''}danificado: produção reduzida${mine ? ` · <button class="alt" data-recon style="padding:2px 8px;font-size:var(--fs1)" ${myGold < Math.ceil(60 * (r.dam > 1 ? 0.7 : 0.3) * Math.max(0.6, Math.min(1.8, Math.sqrt(r.cells.length / SZ)))) ? 'disabled' : ''}>🛠 Reconstruir</button>` : ''}</div>` : ''}`;
   if (!mine && humanNat && !spectOnly) {
     const bs = nations[humanNat].secs.filter((s) => s.air);
     if (bs.length) {
@@ -5854,6 +4176,23 @@ function updSector() {
     }
   }
   h += '</div></div>' + queueCards(r, mine, ecoOn());
+  {
+    // seleção múltipla: um botão integra todos os setores ocupados que já podem
+    const {oc, ok} = integList(),
+      many = selAll().length > 1 && oc.length > 0,
+      txt = `🏛 Integrar ${ok.length} de ${oc.length}`,
+      mb = $('#mvint');
+    if (many)
+      h = h.replace(
+        '<div class="scard sc2',
+        `<div class="row"><button class="alt" data-integall ${ok.length ? '' : 'disabled'} title="60 de ouro e 5 de ferro por setor. Ficam de fora os agitados e os conquistados há pouco.">${txt} setores ocupados</button></div><div class="scard sc2`,
+      );
+    if (mb) {
+      mb.style.display = many ? '' : 'none';
+      mb.textContent = txt;
+      mb.disabled = !ok.length;
+    }
+  }
   // seleção múltipla: o painel vale para os setores que PODEM (os em revolta são ignorados); botão some só se nenhum puder
   const mSel = selAll(),
     rb = mine ? r : mSel.length > 1 ? mSel[mSel.length - 1] : r, // sem setor seu inspecionado (ex.: acabou de mandar tropas contra um inimigo) mas com seleção múltipla: o painel vale para a seleção
@@ -5961,18 +4300,19 @@ function updSector() {
     el._del = 1;
     const act = (b) => {
       if (!b || b.disabled || !inspectReg) return;
-      if (b.hasAttribute('data-integ')) send({t: 'ecoi', r: inspectReg.id});
+      if (b.hasAttribute('data-integall')) integAll();
+      else if (b.hasAttribute('data-integ')) send({t: 'ecoi', r: inspectReg.id});
       else send({t: 'ecoc', r: inspectReg.id, i: +b.dataset.qc});
     };
     el.addEventListener('pointerdown', (e) => {
-      const b = e.button === 0 && e.target.closest && e.target.closest('[data-integ],[data-qc]');
+      const b = e.button === 0 && e.target.closest && e.target.closest('[data-integ],[data-integall],[data-qc]');
       if (!b) return;
       e.preventDefault();
       el._pdT = performance.now();
       act(b);
     });
     el.addEventListener('click', (e) => {
-      const b = e.target.closest && e.target.closest('[data-integ],[data-qc]');
+      const b = e.target.closest && e.target.closest('[data-integ],[data-integall],[data-qc]');
       if (b && !(el._pdT && performance.now() - el._pdT < 800)) act(b); // teclado / toque sem pointerdown
     });
   }
@@ -6094,84 +4434,8 @@ function updSector() {
   }
   bbTipRefresh();
 }
-const allyWarn = new Set();
-function shipClick(rb) {
-  const c = navyCfg();
-  if (ecoOn() && ECOS && ECOS.f) {
-    // recursos que faltam (economia avançada): avisa na hora, em vez de não fazer nada
-    const have = {iron: ECOS.f[1], coal: ECOS.f[2], wood: ECOS.f[3], oil: ECOS.f[12] ?? 0},
-      nm = {iron: 'ferro', coal: 'carvão', wood: 'madeira', oil: 'petróleo'},
-      lack = Object.entries(c.eco || {}).filter(([k, v]) => have[k] < v);
-    if (lack.length)
-      return toast(
-        '⚓ ' +
-          c.name +
-          ' exige ' +
-          Object.entries(c.eco)
-            .map(([k, v]) => `${v} de ${nm[k]} (você tem ${have[k]})`)
-            .join(', ') +
-          '. Faltam: ' +
-          lack.map(([k, v]) => `${v - have[k]} de ${nm[k]}`).join(', ') +
-          '. Petróleo vem de poços de petróleo em setores laranja (modo de mapa Recursos).',
-      );
-  }
-  send({t: 'shipb', r: rb.id});
-}
 // menu Construir do celular (buildfab.js): as mesmas categorias e regras dos botões do computador, já com o motivo quando não dá para construir
 let bMenu = null;
-const EXTRA_COST = {farm: 60, mfe: 90, mca: 90, poc: 100, ser: 70},
-  CAT_SHORT = {inf: 'Infra', def: 'Defesa', atk: 'Ataque', rec: 'Recursos'};
-function bMenuGet() {
-  if (!bMenu || bMenu.rb.nat !== humanNat || bMenu.rb.rebel) return null;
-  const {rb, cats} = bMenu,
-    L = selAll(),
-    many = L.length > 1,
-    gg = Math.floor(myGold),
-    f = ECOS && ECOS.f,
-    have = f ? {iron: f[1], coal: f[2], wood: f[3], oil: f[12] ?? 0} : {iron: 0, coal: 0, wood: 0, oil: 0},
-    nm = {iron: 'ferro', coal: 'carvão', wood: 'madeira', oil: 'petróleo'};
-  const out = cats.map(([id, icon, name, html]) => {
-    const box = document.createElement('div');
-    box.innerHTML = html.join('');
-    eraText(box);
-    const items = [...box.querySelectorAll('[data-b],[data-ship]')]
-      .filter((b) => !BAN.has(b.dataset.b))
-      .map((b) => {
-        const k = b.dataset.b || 'ship',
-          ship = k === 'ship',
-          cost = ship ? navyCfg().cost : COST[k] || EXTRA_COST[k],
-          res = Object.entries((ecoOn() && (ship ? navyCfg().eco : BUILD_RES[k])) || {}),
-          lack = res.filter(([m, v]) => have[m] < v).map(([m, v]) => `${v - have[m]} de ${nm[m]}`),
-          ouro = gg < cost ? cost - gg : 0,
-          S = many ? L : [rb];
-        if (ouro) lack.unshift(ouro + ' de ouro');
-        let why = '',
-          short = '';
-        if (k === 'port' && S.every((x) => !x.coastal)) [why, short] = ['só em setor no litoral', 'sem mar'];
-        else if (MINE_RES[k] && ecoOn() && S.every((x) => !mineOkC(x, k)))
-          [why, short] = k === 'ser' ? ['só em setor de floresta', 'sem floresta'] : ['sem depósito neste setor', 'sem depósito'];
-        else if (lack.length) [why, short] = ['faltam ' + lack.join(', '), ouro ? 'faltam ' + ouro : 'falta material'];
-        const ic = b.querySelector('.bi,img,svg');
-        return {
-          k,
-          name: ship ? navyCfg().name : (b.querySelector('.n') || b).textContent.trim(),
-          icon: ic ? ic.outerHTML : `<span class="em">${b.firstChild && b.firstChild.nodeType === 3 ? b.firstChild.textContent.trim() : ''}</span>`,
-          cost,
-          price: [cost + ' de ouro', ...res.map(([m, v]) => v + ' de ' + nm[m])].join(', '),
-          done: !!b.querySelector('.bdone'),
-          why,
-          short,
-        };
-      });
-    return {id, icon, name, short: CAT_SHORT[id], items};
-  });
-  return {id: rb.id, name: many ? L.length + ' setores' : rn(rb), cats: out.filter((c) => c.items.length)};
-}
-function buildFrom(k) {
-  if (!bMenu) return;
-  if (k === 'ship') shipClick(bMenu.rb);
-  else build(bMenu.rb, k);
-}
 // lista flutuante de construções (acima do botão da categoria, fora do card)
 let bPopHtml = '';
 function bPopClose() {
@@ -6181,14 +4445,6 @@ function bPopClose() {
   p._h = null;
   const bb = $('#bbuild');
   bb._h = null;
-}
-function bPopPlace() {
-  const p = $('#bpop'),
-    b = $('#bbuild [data-cat].on');
-  if (!b || !p.classList.contains('on')) return;
-  const r = b.getBoundingClientRect();
-  p.style.left = Math.max(8, Math.min(innerWidth - p.offsetWidth - 8, r.left)) + 'px';
-  p.style.bottom = innerHeight - r.top + 6 + 'px';
 }
 addEventListener('pointerdown', (e) => {
   if (bCat && !e.target.closest('#bpop,#bbuild [data-cat]')) {
@@ -6202,18 +4458,6 @@ addEventListener('keydown', (e) => {
     updSector();
   }
 });
-// navio de guerra da era (marinha, branch futuro): construído em setor com porto; depois o jogador escolhe o setor que ele guarda (painel Frota)
-function shipBtn(rb, g) {
-  if (BAN.has('navy') || !rb.port || !rb.coastal) return '';
-  const c = navyCfg(),
-    ex = ecoOn()
-      ? ' + ' +
-        Object.entries(c.eco)
-          .map(([a, b]) => b + ' ' + {iron: 'ferro', coal: 'carvão', wood: 'madeira', oil: 'petróleo'}[a])
-          .join(' + ')
-      : '';
-  return `<div class="row"><button data-ship ${g < c.cost ? 'disabled' : ''} title="${c.name} (${c.ship}) ${c.cost} de ouro${ex}. Guarda um setor litorâneo à sua escolha: afunda navios inimigos e tropas que cruzam o mar dentro do alcance (${c.R}); não ataca terra firme.">⚓<span class="n"> ${c.name}</span> ${c.cost}<span class="bmats" data-mk="ship"></span></button></div>`;
-}
 // recompensa por continente: estado vindo do servidor ({own, title, next} por continente) e quadro no painel lateral
 let ctState = null;
 function ctApply(k, e, quiet) {
@@ -6226,35 +4470,6 @@ function ctApply(k, e, quiet) {
     if (mine) toast('🌍 Você domina <b>' + CONTS[k] + '</b>!', null, 'continente');
     else if (was) toast('🌍 Você perdeu o domínio de <b>' + CONTS[k] + '</b>', null, 'continente');
     else if (e.own.length) toast('🌍 <b>' + e.own.map((n) => nations[n].name).join(' + ') + '</b> domina ' + CONTS[k], null, 'continente');
-  }
-}
-function updConts() {
-  const box = $('#conts');
-  if (!cfg || !cfg.cont || !ctState) {
-    box.style.display = 'none';
-    return;
-  }
-  box.style.display = '';
-  const html = CONTS.map((nm, k) => {
-    const req = regions.filter((r) => r.cont === k && !r.tiny),
-      e = ctState[k],
-      my = humanNat ? req.filter((r) => r.nat === humanNat).length : 0,
-      who = e.own.length ? e.own.map((n) => flagImg(n)).join('') : '',
-      left = e.own.length ? Math.max(0, Math.ceil(e.next - (performance.now() - e.at) / 1000)) : 0,
-      st = e.own.length
-        ? e.own.includes(humanNat)
-          ? 'bônus em ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')
-          : ''
-        : humanNat
-          ? Math.round((my / Math.max(1, req.length)) * 100) + '%'
-          : '';
-    return `<div class="rk ct ${focusCont === k ? 'me' : ''}" data-c="${k}">${who}<span>${nm}</span><small>${st}</small><b title="Prêmio de domínio">${req.length * 30}</b></div>`;
-  }).join('');
-  const b = $('#contbody');
-  if (b._h !== html) {
-    b._h = html;
-    b.innerHTML = html;
-    b.querySelectorAll('.rk').forEach((d) => (d.onclick = () => (focusCont === +d.dataset.c ? setFocus(0) : setFocusCont(+d.dataset.c))));
   }
 }
 // países extintos: os que já tiveram território nesta partida e não têm mais (o último a cair vem primeiro). Revolta pode trazer um de volta.
@@ -6298,170 +4513,14 @@ $('#gonehd').onclick = () => {
   goneOpen = !goneOpen;
   updGone();
 };
-function updRank() {
-  sampleHist();
-  updConts();
-  updGone();
-  renderPlayers();
-  specUpd();
-  {
-    const me = humanNat ? nations[humanNat] : null,
-      al = me ? nations.filter((n) => n && n.id !== humanNat && allied(n.id, humanNat) && n.secs.length).sort((x, y) => y.cells - x.cells) : [];
-    $('#allies').style.display = al.length ? '' : 'none';
-    const alH = al
-      .map((n) => {
-        const left = Math.max(0, Math.ceil((allyExp.get(akey(n.id, humanNat)) || 0) - gt));
-        const hist = isHist(allyExp.get(akey(n.id, humanNat))),
-          pc = Math.min(100, (left / 600) * 100),
-          low = left < 60;
-        if (low && !allyWarn.has(n.id)) {
-          allyWarn.add(n.id);
-          toast(`⏳ Aliança ${hist ? 'histórica ' : ''}com <b>${n.name}</b> termina em menos de 1 minuto`);
-        }
-        if (!low) allyWarn.delete(n.id);
-        return `<div class="rk al ${low ? 'low' : ''}" data-n="${n.id}"><i style="background:${n.color}"></i><span>${n.name}${n.pl ? ` 👤${n.pl}` : ''} 🤝</span><b>${((n.cells / totalLand) * 100).toFixed(1)}%</b><small>${hist ? '★ ' : ''}${Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')}</small><u style="width:${pc}%"></u></div>`;
-      })
-      .join('');
-    const alB = $('#allybody');
-    if (alB._h !== alH) {
-      alB._h = alH;
-      alB.innerHTML = alH;
-      alB.querySelectorAll('.rk').forEach(
-        (d) =>
-          (d.onclick = () => {
-            const n = nations[+d.dataset.n];
-            if (n.secs.length) focusCore(n.id);
-          }),
-      );
-    }
-  }
-  const list = nations.filter((n) => n && n.secs.length && !n.neutral).sort((a, b) => b.cells - a.cells);
-  const top = list.slice(0, 9);
-  const me2 = humanNat ? nations[humanNat] : null;
-  if (me2 && me2.secs.length && !top.includes(me2)) top.push(me2);
-  const rkH = top
-      .map((n) => {
-        const al = humanNat && allied(n.id, humanNat) && n.id !== humanNat;
-        const left = al ? Math.max(0, Math.ceil((allyExp.get(akey(n.id, humanNat)) || 0) - gt)) : 0,
-          hh = al && isHist(allyExp.get(akey(n.id, humanNat))),
-          mm = String(Math.floor(left / 60)),
-          ss = String(left % 60).padStart(2, '0');
-        const btn =
-          humanNat && n.id !== humanNat
-            ? al
-              ? `<button class="alt" disabled title="Aliança não pode ser rompida">${(hh ? '★ ' : '') + mm + ':' + ss}</button>`
-              : `<button class="alt" data-a="${n.id}" title="Propor aliança a ${n.name}: aliados não se atacam e podem pedir ajuda militar. Dura 30 minutos e não pode ser rompida. Bots podem recusar; jogadores recebem a proposta e decidem.">Aliar</button>`
-            : '';
-        return `<div class="rk ${n.id === humanNat ? 'me' : ''}" data-n="${n.id}">${flagImg(n.id)}<span>${n.name}${n.pl ? ` 👤${n.pl}` : ''}${al ? ' 🤝' : humanNat && n.id !== humanNat && friendlyC(n.id, humanNat) ? ' 🕊' : humanNat && wars.has(akey(n.id, humanNat)) ? ' ⚔' : ''}</span><b>${((n.cells / totalLand) * 100).toFixed(1)}%</b>${btn}</div>`;
-      })
-      .join(''),
-    rkB = $('#rankbody');
-  if (rkB._h !== rkH) {
-    rkB._h = rkH;
-    rkB.innerHTML = rkH; // sem recriar a cada 0,25 s (o toque no botão Aliar se perdia)
-    rkB.querySelectorAll('.rk').forEach(
-      (d) =>
-        (d.onclick = (e) => {
-          if (e.target.dataset.a) return;
-          const n = nations[+d.dataset.n];
-          if (n.secs.length) focusCore(n.id);
-        }),
-    );
-    rkB.querySelectorAll('[data-a]').forEach(
-      (b) =>
-        (b.onclick = () => {
-          const id = +b.dataset.a;
-          if (!allied(id, humanNat)) send({t: 'prop', to: id});
-        }),
-    );
-  }
-}
-/* ---------- menu de nação (botão direito) e trocas ---------- */
-const cmenu = document.createElement('div');
 cmenu.id = 'ctxmenu';
 document.body.appendChild(cmenu);
-/* ---------- lista de propostas recebidas (lado esquerdo) ---------- */
-const props = new Map(),
-  propBox = document.createElement('div');
 propBox.id = 'props';
 document.body.appendChild(propBox);
 let propT = 0;
-function addProp(key, from, text, ttl, acts) {
-  props.set(key, {key, from, text, exp: performance.now() + ttl * 1000, acts});
-  sfx('notify');
-  renderProps();
-}
-function dropProp(key) {
-  if (props.delete(key)) renderProps();
-}
-function renderProps() {
-  if (phase === 'menu' || !props.size) {
-    propBox.style.display = 'none';
-    propBox.innerHTML = '';
-    return;
-  }
-  propBox.style.display = 'flex';
-  propBox.innerHTML = '<div class="ph">PROPOSTAS (' + props.size + ')</div>';
-  for (const p of props.values()) {
-    const d = document.createElement('div');
-    d.className = 'pi';
-    d.innerHTML =
-      '<div class="pn"><i style="background:' +
-      (nations[p.from] ? nations[p.from].color : '#888') +
-      '"></i>' +
-      p.text +
-      ' <span class="pt" data-k="' +
-      p.key +
-      '"></span></div><div class="pb"></div>';
-    const pb = d.querySelector('.pb');
-    for (const [t, f, keep] of p.acts) {
-      const b = document.createElement('button');
-      b.textContent = t;
-      b.className = t === 'Aceitar' ? '' : 'alt';
-      b.onclick = () => {
-        f();
-        if (!keep) dropProp(p.key);
-      };
-      pb.appendChild(b);
-    }
-    propBox.appendChild(d);
-  }
-  tickProps();
-}
-function tickProps() {
-  const n = performance.now();
-  let ch = false;
-  for (const [k, p] of props)
-    if (p.exp <= n) {
-      props.delete(k);
-      ch = true;
-    }
-  if (ch) {
-    renderProps();
-    return;
-  }
-  propBox.querySelectorAll('.pt').forEach((e) => {
-    const p = props.get(e.dataset.k);
-    if (p) e.textContent = Math.max(0, Math.ceil((p.exp - n) / 1000)) + 's';
-  });
-}
-const tdlg = document.createElement('div');
 tdlg.id = 'tradeov';
 tdlg.className = 'overlay';
 document.body.appendChild(tdlg);
-function setFocusCont(c) {
-  setFocus(0, c);
-  const L = regions.filter((r) => r.cont === c && !r.tiny);
-  if (!L.length) return;
-  const mx = L.map((r) => r.cx).sort((x, y) => x - y)[L.length >> 1];
-  let bx = null;
-  for (const r of L) {
-    if (Math.abs(wdx(mx, r.cx)) > W * 0.3) continue; // ignora o pedaço que dá a volta no mapa (Tchukotka, Aleutas)
-    const q = r.box;
-    bx = bx ? [Math.min(bx[0], q[0]), Math.min(bx[1], q[1]), Math.max(bx[2], q[2]), Math.max(bx[3], q[3])] : q.slice();
-  }
-  if (bx) focusBox(bx);
-}
 function setFocus(id, cont = -1) {
   focusNat = id | 0;
   focusCont = focusNat ? -1 : cont;
@@ -6481,83 +4540,11 @@ function setFocus(id, cont = -1) {
     b.style.display = 'block';
   } else b.style.display = 'none';
 }
-function hideMenu() {
-  cmenu.style.display = 'none';
-}
-const embOn = (nid) => humanNat && ((embs.get(humanNat + '>' + nid) || 0) > gt || (embs.get(nid + '>' + humanNat) || 0) > gt);
-function showNatMenu(nid, x, y) {
-  const n = nations[nid];
-  if (!n || !n.alive) return hideMenu();
-  const mine = nid === humanNat,
-    al = humanNat && allied(nid, humanNat) && !mine,
-    can = humanNat && !mine;
-  const left = al ? Math.max(0, Math.ceil((allyExp.get(akey(nid, humanNat)) || 0) - gt)) : 0;
-  cmenu.innerHTML =
-    `<div class="ct"><span class="dot" style="background:${n.color}"></span>${n.name}${n.pl ? ' · 👤 ' + n.pl : n.bot ? ' · 🤖' : ''}</div>` +
-    `<button data-o="focus">${focusNat === nid ? '✖ Tirar foco' : '🎯 Focar nesta nação'}</button><button data-o="color">🎨 Alterar cor</button>` +
-    (mine
-      ? '<div class="ci">Sua nação</div>'
-      : !humanNat
-        ? '<div class="ci">Entre numa nação para negociar</div>'
-        : `<button data-o="ally" ${al || wars.has(akey(nid, humanNat)) ? 'disabled' : ''}>${al ? (isHist(allyExp.get(akey(nid, humanNat))) ? 'Aliados históricos ★ · acabam em ' : 'Aliados · restam ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')) : '🤝 Propor aliança (30 min)'}</button><button data-o="trade" ${embOn(nid) ? 'disabled' : ''}>⇄ Propor troca…${embOn(nid) ? ' (embargo)' : ''}</button><button data-o="pact" ${embOn(nid) || (pacts.get(akey(nid, humanNat)) || 0) > gt || !friendlyC(nid, humanNat) ? 'disabled' : ''} title="Presente: +10% de ouro para os dois por 6 min, na hora (sem precisar aceitar). Só com aliados ou tratado. Até 3 ao mesmo tempo.">${(pacts.get(akey(nid, humanNat)) || 0) > gt ? '🎁 Presente ativo' : '🎁 Presente (+10% ouro)'}</button>` +
-          (al
-            ? '<button data-o="aid">🛡 Pedir ajuda militar</button>'
-            : (() => {
-                const tl = Math.ceil((truces.get(akey(nid, humanNat)) || 0) - gt);
-                const np = naps.has(akey(nid, humanNat)),
-                  ts = Math.floor(tl / 60) + ':' + String(tl % 60).padStart(2, '0');
-                const war = wars.has(akey(nid, humanNat)),
-                  wait = Math.max(0, Math.ceil(600 - gt));
-                const main =
-                  tl > 0
-                    ? `<button disabled>${(np ? '📜 Não agressão · restam ' : '🕊 Tratado de paz · restam ') + ts}</button>`
-                    : war
-                      ? '<button data-o="truce">🕊 Enviar tratado de paz</button>'
-                      : cfg?.tutorial
-                        ? ''
-                        : `<button data-o="war" ${wait > 0 ? 'disabled' : ''}>⚔ Declarar guerra${wait > 0 ? ' · libera em ' + Math.floor(wait / 60) + ':' + String(wait % 60).padStart(2, '0') : ''}</button>`;
-                return `${main}${tl > 0 || war ? '' : '<button data-o="nap" title="Tratado de não agressão: nenhum dos dois pode atacar o outro por 30 min. Não dá passagem de tropas nem visão (isso é da aliança).">📜 Propor não agressão (30 min)</button>'}`;
-              })()));
-  cmenu.style.display = 'block';
-  const w = cmenu.offsetWidth,
-    h = cmenu.offsetHeight;
-  cmenu.style.left = Math.min(x, innerWidth - w - 8) + 'px';
-  cmenu.style.top = Math.min(y, innerHeight - h - 8) + 'px';
-  cmenu.querySelector('[data-o=ally]')?.addEventListener('click', () => {
-    send({t: 'prop', to: nid});
-    hideMenu();
-  });
-  for (const k of ['war', 'aid', 'truce', 'nap', 'emb', 'pact'])
-    cmenu.querySelector('[data-o=' + k + ']')?.addEventListener('click', () => {
-      send({t: 'dip', k, to: nid});
-      hideMenu();
-    });
-  cmenu.querySelector('[data-o=color]')?.addEventListener('click', () => {
-    hideMenu();
-    openColorPick(nid);
-  });
-  cmenu.querySelector('[data-o=focus]')?.addEventListener('click', () => {
-    setFocus(focusNat === nid ? 0 : nid);
-    hideMenu();
-  });
-  cmenu.querySelector('[data-o=trade]')?.addEventListener('click', () => {
-    hideMenu();
-    openTrade(nid);
-  });
-}
-let tradePick = null; // escolha de setores da troca direto no mapa: {other, give:Set, get:Set, gg, gr}
 /* ---------- cor própria das nações (só neste navegador, ninguém mais vê) ---------- */
 let colOv = {};
 try {
   colOv = JSON.parse(localStorage.getItem('war_colov') || '{}') || {};
 } catch {}
-function applyColOv() {
-  for (const n of nations) {
-    if (!n) continue;
-    if (n.color0 === undefined) n.color0 = n.color;
-    n.color = colOv[n.name] || n.color0;
-  }
-}
 function refreshColors() {
   applyColOv();
   natRGB = nations.map((n) => (n ? packColor(n.color) : 0));
@@ -6571,356 +4558,13 @@ function refreshColors() {
     updRank();
   } catch {}
 }
-function openColorPick(nid) {
-  const n = nations[nid];
-  if (!n) return;
-  const toHex = (css) => {
-    const [r, g, b] = cssRGB(css);
-    return '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
-  };
-  const ini = toHex(n.color);
-  let dlg = $('#colordlg');
-  if (!dlg) {
-    dlg = document.createElement('div');
-    dlg.id = 'colordlg';
-    dlg.style.cssText = 'position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55)';
-    document.body.appendChild(dlg);
-  }
-  const ch = (k, v) =>
-    `<label style="display:flex;align-items:center;gap:8px;margin:6px 0"><b style="width:14px">${k}</b><input type="range" min="0" max="255" value="${v}" data-c="${k}" style="flex:1"><input type="number" min="0" max="255" value="${v}" data-n="${k}" class="tx" style="width:64px"></label>`;
-  const v0 = [1, 3, 5].map((i) => parseInt(ini.substr(i, 2), 16));
-  dlg.innerHTML = `<div class="card" style="min-width:280px;max-width:92vw"><h2>Cor de ${n.name}</h2><p style="opacity:.7;margin:0 0 8px">Só você vê essa cor.</p>
-  <div style="display:flex;gap:10px;align-items:center"><input type="color" id="cpk" value="${ini}" style="width:64px;height:48px;padding:0;border:0;background:none"><div id="cpv" style="flex:1;height:48px;border-radius:8px;background:${ini}"></div></div>
-  ${ch('R', v0[0])}${ch('G', v0[1])}${ch('B', v0[2])}
-  <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button id="cpr" class="alt">Restaurar</button><button id="cpc" class="alt">Cancelar</button><button id="cpo">OK</button></div></div>`;
-  dlg.style.display = 'flex';
-  const val = () => [...dlg.querySelectorAll('[data-c]')].map((i) => +i.value);
-  const hex = () =>
-    '#' +
-    val()
-      .map((v) => v.toString(16).padStart(2, '0'))
-      .join('');
-  const upd = () => {
-    $('#cpv').style.background = hex();
-    $('#cpk').value = hex();
-  };
-  dlg.querySelectorAll('[data-c]').forEach((i) =>
-    i.addEventListener('input', () => {
-      dlg.querySelector('[data-n=' + i.dataset.c + ']').value = i.value;
-      upd();
-    }),
-  );
-  dlg.querySelectorAll('[data-n]').forEach((i) =>
-    i.addEventListener('input', () => {
-      const v = Math.max(0, Math.min(255, +i.value || 0));
-      dlg.querySelector('[data-c=' + i.dataset.n + ']').value = v;
-      upd();
-    }),
-  );
-  $('#cpk').addEventListener('input', (e) => {
-    const h = e.target.value;
-    ['R', 'G', 'B'].forEach((k, j) => {
-      const v = parseInt(h.substr(1 + j * 2, 2), 16);
-      dlg.querySelector('[data-c=' + k + ']').value = v;
-      dlg.querySelector('[data-n=' + k + ']').value = v;
-    });
-    upd();
-  });
-  const close = () => (dlg.style.display = 'none');
-  $('#cpc').onclick = close;
-  dlg.onclick = (e) => {
-    if (e.target === dlg) close();
-  };
-  $('#cpr').onclick = () => {
-    delete colOv[n.name];
-    try {
-      localStorage.setItem('war_colov', JSON.stringify(colOv));
-    } catch {}
-    refreshColors();
-    close();
-  };
-  $('#cpo').onclick = () => {
-    colOv[n.name] = hex();
-    try {
-      localStorage.setItem('war_colov', JSON.stringify(colOv));
-    } catch {}
-    refreshColors();
-    close();
-  };
-}
-const TRK = [
-  ['food', '🌾 Alimentos', 0],
-  ['iron', '🔩 Ferro', 1],
-  ['coal', '⚫ Carvão', 2],
-  ['wood', '🪵 Madeira', 3],
-  ['oil', '🛢 Petróleo', 12],
-];
-function openTrade(other, incoming, keep) {
-  if (!humanNat) return;
-  const me2 = nations[humanNat],
-    ot = nations[other];
-  if (!ot || !ot.alive) return;
-  const regList = (n, pre, sel, troops) =>
-    n.secs
-      .slice()
-      .sort((a, b) => a.idx - b.idx)
-      .map(
-        (r) =>
-          `<label><input type="checkbox" data-${pre}="${r.id}" ${sel.includes(r.id) ? 'checked' : ''}> ${rn(r)}${r.cap ? ' ★' : ''} · ${r.armies < 0 ? '?' : Math.floor(r.armies)} tropas${r.fort ? ' 🛡' : ''}${r.port ? ' ⚓' : ''}${r.rail ? ' 🚆' : ''}${
-            troops
-              ? ` <input class="tx" type="number" min="0" max="${Math.max(0, Math.floor(r.armies - 1))}" data-tt="${r.id}" value="${troops[r.id] || ''}" placeholder="🪖 dar" title="Tropas que saem deste setor para ${ot.name} (fica pelo menos 1)" style="width:74px;margin-left:4px">`
-              : ''
-          }</label>`,
-      )
-      .join('');
-  const inc = incoming || null; // proposta recebida: lados invertidos (o que ele dá é o que eu recebo)
-  // recursos (só com a Economia avançada): quantidade de cada um que você dá e que recebe
-  const resRow = (pre, vals, own) =>
-    ecoOn()
-      ? `<div class="tres" style="display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;margin:4px 0">${TRK.map(
-          ([k, nm, i]) =>
-            `<label style="font-size:var(--fs2)">${nm}${own && ECOS ? ` <small class="muted">(tem ${ECOS.f[i]})</small>` : ''}<input class="tx" data-x${pre}="${k}" type="number" min="0" value="${(vals && vals[k]) || 0}" ${inc ? 'disabled' : ''} style="width:100%"></label>`,
-        ).join('')}</div>`
-      : '';
-  const tKeep = keep && keep.t ? keep.t : {},
-    incT = inc && inc.give.t && inc.give.t.length ? inc.give.t.reduce((a, e) => a + e[1], 0) : 0;
-  const mineSel = inc ? inc.get.r : keep ? keep.g : [],
-    theirSel = inc ? inc.give.r : keep ? keep.r : [];
-  tdlg.innerHTML = `<div class="card tcard"><h2>${inc ? 'Proposta de ' + ot.name : 'Troca com ' + ot.name}</h2>
-  <div class="tcols"><div><h4>VOCÊ DÁ</h4><label>Ouro (você tem ${Math.floor(myGold)})<input id="tgg" class="tx" type="number" min="0" value="${inc ? inc.get.g : keep ? keep.gg : 0}" ${inc ? 'disabled' : ''}></label>${resRow('g', inc ? inc.get.x : keep && keep.xg, true)}${inc ? '' : '<input class="tx ts" data-ts="g" placeholder="Buscar setor…">'}<div class="tl">${regList(me2, 'g', mineSel, inc ? null : tKeep)}</div>${inc ? '' : '<small class="muted">🪖 Tropas: digite quantas saem de cada setor seu; quem recebe escolhe para quais setores dele elas vão.</small>'}</div>
-  <div><h4>VOCÊ RECEBE</h4><label>Ouro${inc ? '' : ''}<input id="tgr" class="tx" type="number" min="0" value="${inc ? inc.give.g : keep ? keep.gr : 0}" ${inc ? 'disabled' : ''}></label>${resRow('r', inc ? inc.give.x : keep && keep.xr, false)}${inc ? '' : '<input class="tx ts" data-ts="r" placeholder="Buscar setor…">'}<div class="tl">${regList(ot, 'r', theirSel)}</div>${
-    incT
-      ? `<h4 style="margin-top:8px">🪖 ${incT} TROPAS · PARA ONDE VÃO?</h4><small class="muted">Marque setores seus (divididas por igual). Sem marcar, vão para a sua fronteira.</small><div class="tl">${me2.secs
-          .slice()
-          .sort((a, b) => a.idx - b.idx)
-          .map((r) => `<label><input type="checkbox" data-dst="${r.id}"> ${rn(r)}${r.cap ? ' ★' : ''} · ${Math.floor(r.armies)} tropas</label>`)
-          .join('')}</div>`
-      : ''
-  }</div></div>
-  <div class="tbtn" style="display:flex;gap:8px;justify-content:flex-end">${inc ? '' : '<button id="tmap" class="alt" title="Fechar esta janela e clicar nos setores direto no mapa">📍 Escolher no mapa</button>'}${inc ? '<button id="tok">Aceitar</button><button id="tno" class="alt">Recusar</button>' : '<button id="tok">Enviar proposta</button><button id="tno" class="alt">Cancelar</button>'}</div></div>`;
-  tdlg.style.display = 'flex';
-  if (inc) {
-    tdlg.querySelectorAll('input[type=checkbox]:not([data-dst])').forEach((i) => (i.disabled = true));
-    $('#tok').onclick = () => {
-      send({t: 'tra', id: inc.id, dst: [...tdlg.querySelectorAll('[data-dst]:checked')].map((i) => +i.dataset.dst)});
-      dropProp('tr' + inc.id);
-      tdlg.style.display = 'none';
-    };
-    $('#tno').onclick = () => {
-      send({t: 'trn', id: inc.id});
-      dropProp('tr' + inc.id);
-      tdlg.style.display = 'none';
-    };
-    return;
-  }
-  tdlg.querySelectorAll('.ts').forEach((i) => {
-    i.oninput = () => {
-      const q = i.value.trim().toLowerCase();
-      i.nextElementSibling.querySelectorAll('label').forEach((l) => (l.style.display = !q || l.textContent.toLowerCase().includes(q) ? '' : 'none'));
-    };
-  });
-  const resOf = (pre) => {
-    const x = {};
-    tdlg.querySelectorAll('[data-x' + pre + ']').forEach((i) => {
-      const v = Math.max(0, Math.floor(+i.value || 0));
-      if (v) x[i.dataset['x' + pre]] = v;
-    });
-    return x;
-  };
-  const troopsOf = () => {
-    const t = [];
-    tdlg.querySelectorAll('[data-tt]').forEach((i) => {
-      const v = Math.max(0, Math.floor(+i.value || 0));
-      if (v) t.push([+i.dataset.tt, v]);
-    });
-    return t;
-  };
-  $('#tmap').onclick = () => {
-    const pick = (k) => [...tdlg.querySelectorAll('[data-' + k + ']:checked')].map((i) => +i.dataset[k]);
-    tradePick = {
-      other,
-      give: new Set(pick('g')),
-      get: new Set(pick('r')),
-      gg: Math.max(0, Math.floor(+$('#tgg').value || 0)),
-      gr: Math.max(0, Math.floor(+$('#tgr').value || 0)),
-      xg: resOf('g'),
-      xr: resOf('r'),
-      t: Object.fromEntries(troopsOf()),
-    };
-    tdlg.style.display = 'none';
-    tradeBar();
-  };
-  $('#tok').onclick = () => {
-    const pick = (k) => [...tdlg.querySelectorAll('[data-' + k + ']:checked')].map((i) => +i.dataset[k]);
-    const give = {g: Math.max(0, Math.floor(+$('#tgg').value || 0)), r: pick('g'), x: resOf('g'), t: troopsOf()},
-      get = {g: Math.max(0, Math.floor(+$('#tgr').value || 0)), r: pick('r'), x: resOf('r')};
-    send({t: 'trade', to: other, give, get});
-    tdlg.style.display = 'none';
-  };
-  $('#tno').onclick = () => {
-    tdlg.style.display = 'none';
-  };
-}
 tdlg.addEventListener('pointerdown', (e) => {
   if (e.target === tdlg) tdlg.style.display = 'none';
 });
-const tpbar = document.createElement('div');
 tpbar.id = 'tpbar';
 document.body.appendChild(tpbar);
-function tradeBar() {
-  if (!tradePick) {
-    tpbar.style.display = 'none';
-    return;
-  }
-  const o = nations[tradePick.other];
-  tpbar.style.display = 'flex';
-  tpbar.innerHTML = `<span>📍 Clique nos setores no mapa: <b style="color:#ff8a8a">seus (você dá: ${tradePick.give.size})</b> e <b style="color:#7dffa0">de ${o ? o.name : 'outro país'} (você recebe: ${tradePick.get.size})</b></span><button id="tpok">Voltar à troca</button><button id="tpno" class="alt">Cancelar</button>`;
-  $('#tpok').onclick = () => {
-    const t = tradePick;
-    tradePick = null;
-    tradeBar();
-    openTrade(t.other, null, {g: [...t.give], r: [...t.get], gg: t.gg, gr: t.gr, xg: t.xg, xr: t.xr, t: t.t});
-  };
-  $('#tpno').onclick = () => {
-    tradePick = null;
-    tradeBar();
-  };
-}
 /* ---------- menu / salas ---------- */
 let roomTimer = null;
-const mm = (v) =>
-  String(v || '')
-    .split('.')
-    .slice(0, 2)
-    .join('.');
-function verTag(r) {
-  if (!r.ver) return '';
-  const diff = VER && mm(r.ver) !== mm(VER);
-  return ` · <span title="${diff ? (r.url ? 'Servidor de outro PC em versão diferente da sua: o jogo carrega a versão dele.' : 'Sala criada numa versão diferente da sua: pode haver diferenças.') : 'Versão da sala'}" style="${diff ? 'color:#ffd84a' : ''}">${diff ? '⚠ ' : ''}v${chEsc(r.ver)}</span>`;
-}
-const DIFFN = {easy: 'Fácil', med: 'Médio', hard: 'Difícil'};
-let ROOMS = [];
-const RF = {q: '', min: null, max: null, diff: '', bots: '', fog: ''}; // filtros da lista de salas (só no navegador)
-function roomMatch(r) {
-  const bots = !!(r.bots || r.botsOnly);
-  if (RF.q) {
-    const t = (r.name + ' ' + r.id + ' ' + (r.host || (r.url ? 'rede local' : 'servidor online'))).toLowerCase();
-    if (!t.includes(RF.q)) return false;
-  }
-  if (RF.min != null && r.players < RF.min) return false;
-  if (RF.max != null && r.players > RF.max) return false;
-  if (RF.diff && !(bots && (r.diff || 'med') === RF.diff)) return false;
-  if (RF.bots && (RF.bots === '1') !== bots) return false;
-  if (RF.fog && (RF.fog === '1') !== !!r.fog) return false;
-  return true;
-}
-async function refreshRooms() {
-  try {
-    ROOMS = await (await fetch('/api/rooms')).json();
-    renderRooms();
-  } catch {}
-}
-function renderRooms() {
-  try {
-    const all = ROOMS,
-      l = all.filter(roomMatch);
-    const here = all.filter((r) => !r.url).length,
-      lan = all.length - here;
-    $('#roomsnote').textContent = (lan ? `· ${here} neste servidor, ${lan} na sua rede` : '') + (l.length !== all.length ? ` · mostrando ${l.length} de ${all.length}` : '');
-    const canClose = !!(getSRV() && getSRV().local) && /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
-    const row = (r) => {
-      const ph = r.phase === 'play' ? 'em jogo' : r.phase === 'over' ? 'terminou' : 'aguardando',
-        bots = r.botsOnly ? 'só bots' : r.bots ? 'sim' : 'não',
-        df = r.bots || r.botsOnly ? DIFFN[r.diff] || 'Médio' : '—';
-      const host = r.url ? chEsc(r.host || 'rede local') : r.host ? chEsc(r.host) + ' (este PC)' : 'Servidor online';
-      return `<div class="room"><div class="tt"><b>${chEsc(r.name)}</b><small>${chEsc(r.id)} · ${ph} · meta ${r.goal | 0}%${r.sc && SCN[r.sc] ? ' · 📜 ' + chEsc(SCN[r.sc].short) : ''}${verTag(r)}</small></div><div data-l="Jogadores">${r.players}/${r.max}</div><div data-l="Dificuldade">${df}</div><div data-l="Bots">${bots}</div><div data-l="Névoa">${r.fog ? 'ligada' : 'desligada'}</div><div data-l="Dispositivo" class="${r.url ? 'lan' : ''}" title="${host}">${r.url ? '🖥 ' : '☁ '}${host}</div><div class="rb">${(canClose || r.players === 0) && !r.url ? `<button class="alt" data-x="${chEsc(r.id)}" title="${r.players === 0 ? 'Encerrar de vez esta sala vazia' : 'Fechar esta sala (desconecta todos)'}">${r.players === 0 ? 'Encerrar' : 'Fechar'}</button>` : ''}<button data-j="${chEsc(r.id)}"${r.url ? ` data-u="${chEsc(r.url)}"` : ''}>Entrar</button><button class="alt" data-s="${chEsc(r.id)}"${r.url ? ` data-u="${chEsc(r.url)}"` : ''} title="Assistir sem jogar">Espectar</button></div></div>`;
-    };
-    $('#rooms').innerHTML = l.length
-      ? '<div class="rhead"><div>Sala</div><div>Jogadores</div><div>Bots: nível</div><div>Bots</div><div>Névoa</div><div>Dispositivo</div><div></div></div>' + l.map(row).join('')
-      : `<div class="muted" style="font-size:13px">${all.length ? 'Nenhuma sala com esses filtros.' : 'Nenhuma sala aberta. Crie a primeira!'}</div>`;
-    // partidas em que este aparelho jogou e que não estão na lista (ex.: o servidor reiniciou): botão para voltar direto pelo código
-    const mine = savesGet().filter((x) => Date.now() - x.at < 7 * 864e5 && !all.some((r) => r.id === x.id));
-    if (mine.length)
-      $('#rooms').insertAdjacentHTML(
-        'beforeend',
-        '<div class="muted" style="font-size:var(--fs2);margin:10px 0 4px">Suas partidas neste aparelho que não estão na lista (o servidor pode ter reiniciado):</div>' +
-          mine
-            .map(
-              (x) =>
-                '<div class="room"><div class="tt"><b>' +
-                chEsc(x.name || 'Sala') +
-                '</b><small>' +
-                chEsc(x.id) +
-                ' · ' +
-                chEsc(x.nat || '') +
-                ' · meta ' +
-                (x.goal | 0) +
-                '%</small></div><div></div><div></div><div></div><div></div><div></div><div><button class="alt" data-sx="' +
-                chEsc(x.id) +
-                '" title="Esquecer esta partida neste aparelho">Remover</button> <button data-sv="' +
-                chEsc(x.id) +
-                '">Voltar</button></div></div>',
-            )
-            .join(''),
-      );
-    const go = (id, u, spec) => {
-      if (u && /^http:\/\/\d{1,3}(\.\d{1,3}){3}:\d{2,5}$/.test(u)) {
-        let nm = '';
-        try {
-          nm = ($('#pname').value || '').trim().slice(0, 16);
-        } catch {}
-        location.href = u + '/?r=' + encodeURIComponent(id) + '&go=1' + (spec ? '&spec=1' : '') + (nm ? '&nm=' + encodeURIComponent(nm) : '');
-      } else join(id, spec);
-    };
-    $('#rooms')
-      .querySelectorAll('[data-x]')
-      .forEach(
-        (b) =>
-          (b.onclick = async () => {
-            if (!confirm('Encerrar esta sala de vez? Quem estiver nela será desconectado e a partida se perde.')) return;
-            let ok = false;
-            try {
-              ok = (await fetch('/api/room/close?id=' + encodeURIComponent(b.dataset.x), {method: 'POST', headers: {'x-war': '1'}})).ok;
-            } catch {}
-            if (!ok) toast('Não foi possível fechar esta sala (talvez ela rode em uma versão antiga do servidor: reinicie o WAR-Servidor).');
-            saveDrop(b.dataset.x);
-            refreshRooms();
-          }),
-      );
-    $('#rooms')
-      .querySelectorAll('[data-sx]')
-      .forEach(
-        (b) =>
-          (b.onclick = () => {
-            saveDrop(b.dataset.sx);
-            refreshRooms();
-          }),
-      );
-    $('#rooms')
-      .querySelectorAll('[data-sv]')
-      .forEach(
-        (b) =>
-          (b.onclick = async () => {
-            const id = b.dataset.sv;
-            try {
-              const nm = ($('#pname').value || 'Jogador').trim().slice(0, 16);
-              if ((await fetch('/api/check/' + id + '?name=' + encodeURIComponent(nm), {signal: AbortSignal.timeout(6000)})).status === 404) {
-                saveDrop(id);
-                toast('Essa sala não existe mais.');
-                return void renderRooms();
-              }
-            } catch {}
-            join(id, false);
-          }),
-      );
-    $('#rooms')
-      .querySelectorAll('[data-j]')
-      .forEach((b) => (b.onclick = () => go(b.dataset.j, b.dataset.u, false)));
-    $('#rooms')
-      .querySelectorAll('[data-s]')
-      .forEach((b) => (b.onclick = () => go(b.dataset.s, b.dataset.u, true)));
-  } catch {}
-}
 let rcN = 0,
   rcBar = null;
 function showReconn(n) {
@@ -7064,38 +4708,8 @@ $('#secbody').addEventListener('click', (e) => {
 new ResizeObserver(() => document.body.style.setProperty('--bh', $('#botstack').offsetHeight + 'px')).observe($('#botstack'));
 // altura só da barra de baixo: o painel de nações termina acima dela (ela quebra em duas linhas em telas estreitas)
 new ResizeObserver(() => $('#bbar').offsetHeight && document.body.style.setProperty('--bbh', $('#bbar').offsetHeight + 'px')).observe($('#bbar'));
-// chat, tela cheia, zoom e engrenagem: no layout Padrão entram no espaço livre da barra de cima, antes de pausar/sair
-function toolsNaBarra(on) {
-  const tl = $('#tools'),
-    hud = $('#hud'),
-    dentro = tl.parentElement === hud,
-    fim = [...hud.children].filter((e) => e !== tl).pop();
-  let cabe = false,
-    folga = 0;
-  if (on && hud.clientWidth) {
-    const vm = $('#vmodes').getBoundingClientRect(),
-      cs = getComputedStyle(hud),
-      gap = parseFloat(cs.columnGap) || 0,
-      itens = [...hud.children].filter((e) => e !== tl && e.offsetWidth),
-      usado = itens.reduce((s, e) => s + e.offsetWidth + gap, parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight));
-    // o botão de modos de mapa flutua sobre a barra: a engrenagem para antes dele
-    folga = vm.width ? Math.max(0, Math.round(fim.getBoundingClientRect().left - vm.left)) : 0;
-    cabe = usado + folga + (tl.offsetWidth || 180) <= hud.clientWidth;
-  }
-  if (cabe) {
-    if (!dentro) hud.insertBefore(tl, fim);
-    tl.style.marginRight = folga + 'px';
-  } else if (dentro) {
-    tl.style.marginRight = '';
-    document.body.insertBefore(tl, $('#vmodes'));
-  }
-}
 
 let vmFullW = 0;
-function vmSync() {
-  const on = document.querySelector('#vmodes button[data-vm].on');
-  $('#vmtog').textContent = (on ? on.textContent.trim() : 'Modos') + ' ▾';
-}
 $('#bvm').onclick = cycleView;
 setInterval(() => {
   if (viewMode === 'build' && phase === 'play') updLegend();
@@ -7133,8 +4747,6 @@ function setPaused(v) {
     b.title = paused ? 'Continuar a partida (só quem criou a sala)' : 'Pausar (votação: 51% dos jogadores)';
   }
 }
-/* ===== votação de pausa (visual estilo CS2): precisa de 51% dos jogadores a favor ===== */
-const VOTE = {el: null, mine: 0, hide: 0};
 {
   const st = document.createElement('style');
   st.textContent = `#csvote{position:fixed;left:0;top:34%;z-index:99999;width:min(250px,74vw);aspect-ratio:487/328;display:flex;flex-direction:column;box-sizing:border-box;color:#eceef0;font:400 13px Stratum2,Oxanium,'Segoe UI',Arial,sans-serif;background:radial-gradient(rgba(255,255,255,.05) 1px,transparent 1.4px) 0 0/4px 4px,linear-gradient(172deg,#53565a 0%,#44474c 22%,#2b2e33 62%,#2c2f34 80%,#34373c 100%);border-radius:2px;overflow:hidden;box-shadow:0 0 0 1px rgba(20,22,25,.7);transform:translateX(-105%);transition:transform .3s ease-out;user-select:none;-webkit-user-select:none}
@@ -7154,42 +4766,6 @@ const VOTE = {el: null, mine: 0, hide: 0};
 #csvote .f b{font-weight:500}#csvote .f .g{color:#6cc04a}#csvote .f .r{color:#ef5a52}`;
   document.head.appendChild(st);
 }
-function csVoteShow(m) {
-  let e = VOTE.el;
-  if (!e) {
-    e = VOTE.el = document.createElement('div');
-    e.id = 'csvote';
-    e.innerHTML = `<div class="h"><svg viewBox="0 0 24 24"><circle cx="8" cy="7" r="3.6"/><path d="M1.5 20c0-4.2 2.9-7 6.5-7s6.5 2.8 6.5 7z"/><path d="M14 4.5l7-3v8.5l-7-2.5zM16 11.2l1.5.5-.8 3.2-1.6-.5z"/></svg><span class="by"></span></div><div class="m"><div class="q">Pausar a partida?</div><div class="v"><div class="b y" data-k="1"><i>✔</i><em class="n1">0</em></div><div class="b n" data-k="0"><i>✖</i><em class="n2">0</em></div></div></div><div class="f"></div>`;
-    e.querySelectorAll('.b').forEach((b) => (b.onclick = () => csVoteCast(+b.dataset.k)));
-    document.body.appendChild(e);
-    VOTE.mine = -1;
-    sfx('vote');
-    requestAnimationFrame(() => requestAnimationFrame(() => e.classList.add('in')));
-  }
-  clearTimeout(VOTE.hide);
-  e.querySelector('.by').textContent = 'Votação de: ' + m.by;
-  e.querySelector('.n1').textContent = m.yes;
-  e.querySelector('.n2').textContent = m.no;
-  if (m.voted) {
-    const id = me && me.id;
-    VOTE.mine = m.voted.y.includes(id) ? 1 : m.voted.n.includes(id) ? 0 : -1;
-  }
-  const f = e.querySelector('.f');
-  if (m.done) {
-    VOTE.hide = setTimeout(() => {
-      e.classList.remove('in');
-      setTimeout(() => e.remove(), 400);
-      if (VOTE.el === e) VOTE.el = null;
-    }, 2500);
-    f.innerHTML = m.pass ? '<b class="g">Votação aprovada</b>' : '<b class="r">Votação reprovada</b>';
-    if (m.pass) sfx('votepass');
-  } else if (VOTE.mine >= 0) f.innerHTML = 'Você votou: <b class="' + (VOTE.mine ? 'g' : 'r') + '">' + (VOTE.mine ? 'SIM' : 'NÃO') + '</b>';
-  else f.innerHTML = humanNat ? '<b class="g">Y</b> SIM · <b class="r">N</b> NÃO' : 'Só jogadores votam';
-}
-function csVoteCast(k) {
-  if (!VOTE.el || !humanNat || spectOnly) return;
-  send({t: 'pvote', v: k});
-}
 addEventListener('keydown', (e) => {
   if (!VOTE.el || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName)) return;
   const k = keyOf(e.key.toLowerCase());
@@ -7197,33 +4773,7 @@ addEventListener('keydown', (e) => {
   e.preventDefault();
   csVoteCast(k === 'y' ? 1 : 0);
 });
-function pauseBtnUpd() {
-  const b = $('#pausebtn');
-  if (b) b.style.display = (isHost || (humanNat && !spectOnly)) && phase === 'play' && !cfg.botsOnly ? '' : 'none';
-}
 $('#pausebtn').onclick = () => send({t: 'pause', v: !paused});
-const SAVEK = 'war_saved';
-function savesGet() {
-  try {
-    return JSON.parse(localStorage.getItem(SAVEK) || '[]').filter((x) => x && x.id);
-  } catch {
-    return [];
-  }
-}
-function savesPut(l) {
-  try {
-    localStorage.setItem(SAVEK, JSON.stringify(l.slice(0, 8)));
-  } catch {}
-}
-function saveMark() {
-  if (!cfg || !cfg.id || phase !== 'play') return;
-  const l = savesGet().filter((x) => x.id !== cfg.id);
-  l.unshift({id: cfg.id, name: cfg.name, at: Date.now(), nat: humanNat ? nations[humanNat].name : 'espectador', goal: cfg.goal});
-  savesPut(l);
-}
-function saveDrop(id) {
-  savesPut(savesGet().filter((x) => x.id !== id));
-}
 setInterval(() => {
   if (phase === 'play') saveMark();
 }, 30000);
@@ -7268,39 +4818,6 @@ async function join(id, spec) {
   rcN = 0;
   openSock(id, spec, true);
   history.replaceState(null, '', '/?r=' + id);
-}
-async function createRoom(pre) {
-  const body = pre
-    ? {style: 'pixels', ...pre}
-    : {
-        sc: $('#scSel').value,
-        name: $('#roomName').value,
-        style: 'pixels',
-        bots: document.querySelector('#botSeg .on').dataset.b === '1',
-        goal: +$('#goal').value,
-        fog: document.querySelector('#fogSeg .on').dataset.f === '1',
-        ext: document.querySelector('#extSeg .on').dataset.f === '1',
-        cont: document.querySelector('#contSeg .on').dataset.f === '1',
-        ev: document.querySelector('#evSeg .on').dataset.f === '1',
-        eco: document.querySelector('#ecoSeg .on').dataset.f === '1',
-        hb: document.querySelector('#hbSeg .on').dataset.f === '1',
-        botsOnly: document.querySelector('#modeSeg .on').dataset.m === '1',
-        sandbox: document.querySelector('#modeSeg .on').dataset.m === '2',
-        diff: document.querySelector('#diffSeg .on').dataset.d,
-      };
-  $('#create').disabled = true;
-  try {
-    const rs = await fetch('/api/rooms', {method: 'POST', body: JSON.stringify(body)});
-    const r = await rs.json();
-    if (!rs.ok || !r.id) {
-      toMenu(r.err || 'Falha ao criar sala.');
-      return;
-    }
-    join(r.id);
-  } catch {
-    toMenu('Falha ao criar sala.');
-  }
-  $('#create').disabled = false;
 }
 function toMenu(msg) {
   EVUI.reset();
@@ -7740,6 +5257,15 @@ cv.addEventListener('pointerup', (e) => {
     else sbSend({k: 'arm', r: r.id, n: +$('#sbn').value || 1});
     return;
   } // sandbox: ferramenta de mapa
+  if (MV.sel && !MV.on) {
+    if (r.nat !== humanNat) return toast('Marque só setores seus; depois toque em ➜ Mover');
+    multiSet(r, !(multi.size ? multi.has(r.id) : selReg === r));
+    if (!multi.size && selReg === r && !selAll().length) selReg = null;
+    inspectReg = selReg;
+    updSector();
+    updMv();
+    return;
+  } // toque: modo de seleção múltipla
   if (MV.on) {
     if (r === MV.from) return;
     MV.to = r;
@@ -7843,7 +5369,17 @@ addEventListener('resize', () => {
 });
 // quem navega com Tab usa Enter/Espaço para apertar o botão em foco; os atalhos do jogo só valem para quem usa o mouse
 let kbNav = false;
+window.__ver = VER; // vai junto no registro de erros
 initKeys();
+initConforto({
+  playing: () => phase === 'play' || phase === 'over',
+  pan: (dx, dy) => {
+    cam.x += dx;
+    cam.y += dy;
+    clampCam();
+    camT = performance.now();
+  },
+});
 addEventListener('keydown', (e) => e.key === 'Tab' && (kbNav = true), true);
 addEventListener('pointerdown', () => (kbNav = false), true);
 addEventListener('keydown', (e) => {
@@ -8038,6 +5574,7 @@ function halDesc() {
         '<div style="margin-top:3px">Os membros começam aliados e a meta de vitória sobe para o bloco maior não vencer de cara.</div>'
       : '';
 }
+document.querySelectorAll('#tlSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#tlSeg button').forEach((x) => x.classList.toggle('on', x === b))));
 document.querySelectorAll('#diffSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#diffSeg button').forEach((x) => x.classList.toggle('on', x === b))));
 document.querySelectorAll('#modeSeg button').forEach(
   (b) =>
@@ -8121,6 +5658,7 @@ const advSum = () => {
   const on = (s) => $(s + ' .on');
   $('#madvsum').textContent = [
     on('#fogSeg').dataset.f === '1' ? 'Névoa ligada' : 'Sem névoa',
+    ...(on('#tlSeg').dataset.t !== '0' ? ['Limite de ' + on('#tlSeg').textContent] : []),
     ...(on('#extSeg').dataset.f === '1' ? ['Recompensa de extinção'] : []),
     ...(on('#contSeg').dataset.f === '1' ? ['Recompensa por continente'] : []),
     on('#evSeg').dataset.f === '1' ? 'Com eventos' : 'Sem eventos',
@@ -8564,6 +6102,96 @@ window.__dbg = {
 
 // ligações usadas pelos módulos extraídos (importação circular)
 export {
+  glOK,
+  fReg,
+  glG,
+  glTex,
+  fDisp,
+  glHl,
+  hi32,
+  natRGB,
+  C_LAND,
+  TERC,
+  grayc,
+  fogOn,
+  fogLit,
+  pixProv,
+  C_COAST,
+  C_FOC,
+  C_FOCB,
+  C_WHITE,
+  darken,
+  putRect,
+  hiC,
+  style,
+  fitK,
+  GFX,
+  gfx,
+  provPath,
+  landPath,
+  multi,
+  dpr,
+  _cfl,
+  FL,
+  hoverReg,
+  ord,
+  endWin,
+  smoke,
+  spark,
+  ring,
+  fxSpr,
+  logs,
+  ntfU,
+  ntfAdd,
+  markNat,
+  flip,
+  repaintReg,
+  SZ,
+  techs,
+  RECRUIT,
+  EVUI,
+  ws,
+  tutSeen,
+  sendMode,
+  sendQty,
+  curWl,
+  recSel,
+  MISS,
+  AIR,
+  TRPI,
+  FXI,
+  LAND,
+  disp,
+  newbies,
+  lateOk,
+  curSc,
+  selT,
+  toggleEcoModal,
+  ecoModalOpen,
+  refreshEcoModal,
+  income,
+  updSector,
+  bMenu,
+  eraText,
+  COST,
+  MINE_RES,
+  mineOkC,
+  build,
+  ctState,
+  focusCont,
+  sampleHist,
+  updGone,
+  setFocus,
+  allied,
+  isHist,
+  friendlyC,
+  colOv,
+  cssRGB,
+  refreshColors,
+  ecoOn,
+  myGold,
+  toMenu,
+  selAll,
   BAN,
   bMenuGet,
   buildFrom,

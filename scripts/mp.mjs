@@ -10,7 +10,10 @@ const t = (n, c, x = '') => {
 };
 const w = (ms) => new Promise((r) => setTimeout(r, ms));
 const room = await (
-  await fetch(base + '/api/rooms', {method: 'POST', body: JSON.stringify({name: 'QA', style: 'pixels', bots: true, goal: 60, fog: false, botsOnly: false, diff: 'med'})})
+  await fetch(base + '/api/rooms', {
+    method: 'POST',
+    body: JSON.stringify({name: 'QA', style: 'pixels', eco: false, bots: true, goal: 60, fog: false, botsOnly: false, diff: 'med'}),
+  })
 ).json();
 t('sala criada', !!room.id);
 function cli(name, q = '') {

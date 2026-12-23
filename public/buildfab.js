@@ -1,4 +1,5 @@
 // Botão Construir do celular: segurar e arrastar até a categoria, depois até a construção, e soltar. Também funciona só com toques.
+import {vibra} from './conforto.js';
 import {bMenuGet, buildFrom, phase, spectOnly} from './client.js';
 
 const R1 = 107, // distância das categorias
@@ -29,11 +30,6 @@ const say = (html, ms = 0, cls = '') => {
   pill.className = 'on ' + cls;
   clearTimeout(pillT);
   if (ms) pillT = setTimeout(() => (pill.className = ''), ms);
-};
-const vibra = (ms) => {
-  try {
-    navigator.vibrate && navigator.vibrate(ms); // o iPhone não tem: por isso o destaque é sempre visual também
-  } catch {}
 };
 // ângulos: 0 = para a esquerda, 90 = para cima
 const pos = (e, ang, r) => {
