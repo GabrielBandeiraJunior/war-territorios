@@ -1974,23 +1974,34 @@ export class Game {
     }
     return {g, r, x, t};
   }
-  // divide por igual as tropas paradas do país entre os setores; setores em revolta ou em combate ficam como estão
-  redistribute(nat) {
+  // redistribui tropas paradas; setores em revolta ou em combate ficam como estão. Sem listas: o país todo.
+  // Com listas: tira das origens e divide entre os destinos. Origem que não é destino fica com 1 tropa;
+  // origem que também é destino entra com tudo na conta; destino que não é origem soma a sua parte ao que já tem.
+  redistribute(nat, from, to) {
     const n = this.nations[nat];
     if (!n || !n.alive) return null;
-    const S = n.secs.filter((r) => !r.rebel && !r.sg && !this.battles.some((b) => b.to === r.id));
-    if (S.length < 2) return null;
-    const total = S.reduce((s, r) => s + r.armies, 0),
-      q = Math.floor(total / S.length),
-      sobra = total - q * S.length;
-    if (q < 1) for (const r of S) r.armies = total / S.length;
-    else {
-      // a sobra vai de 1 em 1 para os primeiros (a fração que resta, para o primeiro)
-      const um = Math.floor(sobra);
-      S.forEach((r, i) => (r.armies = q + (i < um ? 1 : 0)));
-      S[0].armies += sobra - um;
+    const livre = (r) => r && r.nat === nat && !r.rebel && !r.sg && !this.battles.some((b) => b.to === r.id),
+      pick = (ids) => (ids ? [...new Set(ids)].map((i) => this.regions[i]) : n.secs),
+      pedidos = new Set([...pick(from), ...pick(to)]),
+      F = pick(from).filter(livre),
+      T = pick(to).filter(livre),
+      dest = new Set(T),
+      orig = new Set(F);
+    if (!F.length || !T.length || (T.length === 1 && F.length === 1 && orig.has(T[0]))) return null;
+    let pool = 0;
+    for (const r of F) {
+      const leva = dest.has(r) ? r.armies : Math.max(0, Math.floor(r.armies - 1));
+      pool += leva;
+      r.armies -= leva;
     }
-    return {n: S.length, q: Math.floor(total / S.length), fora: n.secs.length - S.length};
+    const q = Math.floor(pool / T.length),
+      um = Math.floor(pool - q * T.length);
+    if (q < 1) for (const r of T) r.armies += pool / T.length;
+    else {
+      T.forEach((r, i) => (r.armies += q + (i < um ? 1 : 0)));
+      T[0].armies += pool - q * T.length - um;
+    }
+    return {n: T.length, q: Math.floor(pool / T.length), total: Math.floor(pool), fora: [...pedidos].filter((r) => r && r.nat === nat && !livre(r)).length};
   }
   tradeError(o) {
     const N = this.nations,

@@ -736,11 +736,29 @@ export class Room extends DurableObject {
         break;
       case 'redist':
         if (this.phase === 'play' && n && !g.over) {
-          const d = g.redistribute(p.nat);
+          // seleções grandes chegam em lotes (more) antes da ordem final (sel)
+          const ids = (v) => (Array.isArray(v) ? v.slice(0, 400).map((x) => x | 0) : []);
+          if (m.more) {
+            p.rd = p.rd || {fm: [], to: []};
+            p.rd.fm = p.rd.fm.concat(ids(m.fm)).slice(0, 2000);
+            p.rd.to = p.rd.to.concat(ids(m.to)).slice(0, 2000);
+            break;
+          }
+          const L = m.sel ? p.rd || {fm: [], to: []} : null;
+          p.rd = null;
+          const d = g.redistribute(p.nat, L?.fm, L?.to);
           if (d)
             this.send(p, {
               t: 'lg',
-              x: '⚖ Tropas redistribuídas: cerca de ' + d.q + ' em cada um de ' + d.n + ' setores' + (d.fora ? ' (' + d.fora + ' em combate ou revolta ficaram de fora)' : ''),
+              x:
+                '⚖ Redistribuídas ' +
+                d.total +
+                ' tropas: cerca de ' +
+                d.q +
+                ' para cada um de ' +
+                d.n +
+                ' setores' +
+                (d.fora ? ' (' + d.fora + ' em combate ou revolta ficaram de fora)' : ''),
             });
         }
         break;
