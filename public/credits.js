@@ -1,39 +1,51 @@
-// Créditos de arte de terceiros (aba Créditos da engrenagem). Mantenha igual a assets-src/cc-by/CREDITOS.md.
+// Créditos do que o jogo usa hoje (aba Créditos da engrenagem). Mantenha igual a CREDITOS.md.
 export const CREDITS = {
-  by: [
-    ["Chadmandoo's Infantryman", 'pixelcitybros', 'CC-BY 4.0', 'https://opengameart.org/content/chadmandoos-infantryman'],
-    ['cavalry sprite for freeSiege', 'Scribe', 'CC-BY 3.0', 'https://opengameart.org/content/cavalry-sprite-for-freesiege'],
-    ['Basic Cannon - HD', 'Spring Spring', 'CC-BY 4.0', 'https://opengameart.org/content/basic-cannon-hd'],
-    ['Pixel Art Units (from Elite Command)', 'Chris Vincent (Elite Command)', 'CC-BY 4.0', 'https://opengameart.org/content/pixel-art-units-from-elite-command'],
-    ['Pixel Art Classic Units (from Elite Command)', 'Chris Vincent (Elite Command)', 'CC-BY 4.0', 'https://opengameart.org/content/pixel-art-classic-units-from-elite-command'],
-    ['2D Tanks Top Down', 'Alucard', 'CC-BY 3.0', 'https://opengameart.org/content/2d-tanks-top-down'],
-    ['2d T34', 'SH4RKTH3H1PPYZ', 'CC-BY 4.0', 'https://opengameart.org/content/2d-t34'],
-    ['Animated tank', 'Game Developer Studio', 'CC-BY 3.0', 'https://opengameart.org/content/animated-tank'],
-    ['Fighter planes ww2 theme', 'Nick', 'CC-BY 3.0', 'https://opengameart.org/content/fighter-planes-ww2-theme'],
-    ['WW2 soldier', 'David Harrington', 'CC-BY 3.0', 'https://opengameart.org/content/ww2-soldier'],
-    ['Aircraft carriers for SHMUP games', 'kurohina', 'CC-BY 4.0', 'https://opengameart.org/content/aircraft-carriers-for-shmup-games'],
-    ['Guns WWII', 'knik1985', 'CC-BY 3.0', 'https://opengameart.org/content/guns-wwii'],
-    ['Aircrafts', 'chabull', 'CC-BY 3.0', 'https://opengameart.org/content/aircrafts'],
-    ['Pixel art military helicopter', 'MaximovInk', 'CC-BY 3.0', 'https://opengameart.org/content/pixel-art-military-helicopter'],
-    ['heli animated', 'ruberboy', 'CC-BY 3.0', 'https://opengameart.org/content/heli-animated'],
-    ['Vector Fighter Plane', 'wovado', 'CC-BY 4.0', 'https://opengameart.org/content/vector-fighter-plane'],
-    ['2D War Game Buildings', 'Bala_Akhlak', 'CC-BY 4.0', 'https://opengameart.org/content/2d-war-game-buildings'],
-    ['Turn-Based Strategy Ground Units Set [SAND]', 'mauriku', 'CC-BY 3.0', 'https://opengameart.org/content/turn-based-strategy-ground-units-set-sand'],
-    ['140 Military Icons Set (fixed)', 'AngryMeteor.com', 'CC-BY 3.0', 'https://opengameart.org/content/140-military-icons-set-fixed'],
-    ['Ground Vehicles for target-Blank ver.', 'kurohina', 'CC-BY 4.0', 'https://opengameart.org/content/ground-vehicles-for-target-blank-ver'],
-    ['Pixel Guns', 'LakeKeta', 'CC-BY 3.0', 'https://opengameart.org/content/pixel-guns'],
-    ['Fierce Soldier sprites', 'Vircon32 (Carra)', 'CC-BY 4.0', 'https://opengameart.org/content/fierce-soldier-sprites'],
-    ['2D Soldier Guy Character', 'Segel', 'CC-BY 3.0', 'https://opengameart.org/content/2d-soldier-guy-character'],
+  groups: [
+    [
+      'Imagens e sons (domínio público, CC0)',
+      [
+        ['Watercraft Kit', 'Kenney', 'CC0', 'https://www.kenney.nl'],
+        ['Smoke Particles', 'Kenney', 'CC0', 'https://www.kenney.nl'],
+        ['Tiny Battle', 'Kenney', 'CC0', 'https://www.kenney.nl'],
+        ['Sea Warfare Set', 'Lowder2', 'CC0', 'https://opengameart.org/content/sea-warfare-set-ships-and-more'],
+        ['Cannon fire', 'Thimras', 'CC0', 'https://opengameart.org/content/cannon-fire'],
+        ['Cannon hit', 'Thimras', 'CC0', 'https://opengameart.org/content/cannon-hit'],
+      ],
+    ],
+    [
+      'Fotos das fichas de navio (domínio público)',
+      [
+        ['Victory by Constable', 'John Constable', 'Domínio público', 'https://commons.wikimedia.org/wiki/File:Victory_by_Constable.JPG'],
+        ['HMS Dreadnought 1906', 'Adam Cuerden', 'Domínio público', 'https://commons.wikimedia.org/wiki/File:HMS_Dreadnought_1906_H61017.jpg'],
+        [
+          'USS Pensacola (CA-24), 1935',
+          'Autor desconhecido',
+          'Domínio público',
+          'https://commons.wikimedia.org/wiki/File:USS_Pensacola_(CA-24)_underway_at_sea_in_September_1935_(NH_97838).jpg',
+        ],
+        [
+          'USS Arleigh Burke (DDG-51), 1991',
+          'U.S. Navy',
+          'Domínio público',
+          'https://commons.wikimedia.org/wiki/File:USS_Arleigh_Burke_(DDG-51)_underway_during_sea_trials_in_1991.jpg',
+        ],
+      ],
+    ],
+    [
+      'Bandeiras e fonte',
+      [
+        ['flag-icons', 'Panayiotis Lipiridis', 'MIT', 'https://github.com/lipis/flag-icons'],
+        ['Bandeiras históricas', 'Wikimedia Commons', 'Domínio público ou licença livre', 'https://commons.wikimedia.org'],
+        ['Oxanium', 'The Oxanium Project Authors', 'OFL 1.1', 'https://fonts.google.com/specimen/Oxanium'],
+      ],
+    ],
+    [
+      'Dados do mapa',
+      [
+        ['Natural Earth', 'naturalearthdata.com', 'Domínio público', 'https://www.naturalearthdata.com'],
+        ['Terrain Tiles (terrarium)', 'Mapzen', 'Dados abertos, com atribuição', 'https://github.com/tilezen/joerd/blob/master/docs/attribution.md'],
+      ],
+    ],
   ],
-  cc0: [
-    ['Pirate Pack', 'Kenney', 'https://opengameart.org/content/pirate-pack-190'],
-    ['Tanks Pack', 'Kenney', 'https://opengameart.org/content/tank-pack-80'],
-    ['Pirates! Ships', 'OpenGameArt (CC0)', 'https://opengameart.org/content/pirate-ships-3-types-with-multiple-angle-renders'],
-    ['Free Pirates Game Assets', 'Unlucky Studio', 'https://opengameart.org/content/free-pirates-game-assets-by-unlucky-studio'],
-    ['Top Down Planes Sprites Pack', 'Unlucky Studio', 'https://opengameart.org/content/top-down-planes-sprites-pack'],
-    ['Sea Warfare Set', 'OpenGameArt (CC0)', 'https://opengameart.org/content/sea-warfare-set-ships-and-more'],
-    ['Dark War Pack', 'Gameart Giveaway', 'https://opengameart.org/content/dark-war-pack'],
-    ['Turbojet, Aerial Vehicles', 'RC Art', 'https://opengameart.org/content/vtol-military-vigilante-turbojet-fighter-plane'],
-  ],
-  lic: {'CC-BY 3.0': 'https://creativecommons.org/licenses/by/3.0/', 'CC-BY 4.0': 'https://creativecommons.org/licenses/by/4.0/'},
+  lic: {CC0: 'https://creativecommons.org/publicdomain/zero/1.0/', MIT: 'https://github.com/lipis/flag-icons/blob/main/LICENSE', 'OFL 1.1': 'https://openfontlicense.org'},
 };
