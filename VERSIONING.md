@@ -24,6 +24,8 @@ npm run ship -- "mensagem curta" --release --minor    # MINOR: 1.3.2 -> 1.4.0
 npm run ship -- "mensagem curta" --release --major    # MAJOR: 1.3.2 -> 2.0.0
 ```
 
+Se o GitHub tiver commits que a sua cópia não tem, o `ship` para antes de publicar qualquer coisa e mostra quais são: junte com `git pull` e rode de novo.
+
 O número é calculado automaticamente a partir da **maior** versão já publicada no GitHub (`local/release.mjs`). Para forçar uma versão exata (raro): `cd local; npm run release -- 2.0.0 "notas"`.
 
 Sem `--release` o site é publicado mas **nenhuma versão do .exe** é criada e o número não muda.
