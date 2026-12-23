@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.47.0","d":"2026-12-23","t":"Botão Construir no celular: segure, arraste até a construção e solte (ou só toque)"},
 {"v":"1.46.0","d":"2026-12-22","t":"Atalhos que podem ser trocados ou desligados, letras maiores, telas do celular corrigidas e cores da Pesquisa"},
 {"v":"1.45.1","d":"2026-12-22","t":"Bots continuam guerreando em partidas longas"},
 {"v":"1.45.0","d":"2026-12-22","t":"Entrar na partida ja iniciada, com 10 min de protecao"},
