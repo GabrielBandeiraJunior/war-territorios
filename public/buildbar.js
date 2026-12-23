@@ -246,6 +246,8 @@ function updMv() {
   document.body.classList.toggle('tmv', !!t && TOUCH);
   document.body.classList.toggle('pcmv', !!t && !TOUCH);
   document.body.classList.toggle('tmvc', !!(t && MV.on && MV.to));
+  document.body.classList.toggle('mvsel', !!t && MV.sel && !MV.on);
+  $('#bdraw').classList.toggle('on', document.body.classList.contains('mvsel') || document.body.classList.contains('drawing'));
   const bar = $('#mvbar');
   if (!bar) return;
   const own = t && selReg && selReg.nat === humanNat;
@@ -265,7 +267,7 @@ function updMv() {
     $('#mvtxt').textContent = MV.on
       ? (TOUCH ? 'Toque' : 'Clique') + ' no setor de destino (' + de + ' →) — arraste e dê zoom no mapa à vontade'
       : MV.sel
-        ? 'Toque nos seus setores para marcar (' + n + ')'
+        ? '(' + n + ') Toque nos setores ou contorne-os · 2 dedos movem o mapa'
         : rn(selReg);
   }
 }

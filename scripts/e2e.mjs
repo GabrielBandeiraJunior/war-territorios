@@ -532,6 +532,168 @@ async function lote() {
     await ctx.close();
   }
 }
+// desenhar no mapa para selecionar: risco por cima, contorno em volta, tecla, Esc, Shift; no celular, um dedo desenha e dois movem
+async function desenho() {
+  const um = async (nome, vp, toque) => {
+    const G = 'desenho ' + nome,
+      ctx = await br.newContext({viewport: vp, ...(toque ? {hasTouch: true, isMobile: true} : {})});
+    try {
+      await ctx.addInitScript(() => addEventListener('DOMContentLoaded', () => document.body.classList.add('rotok')));
+      const {pg, errs} = await boot(ctx, {eco: true, nat: 'oil'}),
+        cdp = await ctx.newCDPSession(pg),
+        tq = (type, ps) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: ps.map(([x, y], id) => ({x, y, id}))}),
+        sel = () => pg.evaluate(() => [...window.__dbg.multi]),
+        cam = () => pg.evaluate(() => [window.__dbg.cam.x, window.__dbg.cam.y].map(Math.round).join()),
+        risca = async (pts) => {
+          if (toque) {
+            await tq('touchStart', [pts[0]]);
+            for (const p of pts.slice(1)) await tq('touchMove', [p]);
+            await tq('touchEnd', []);
+          } else {
+            await pg.mouse.move(...pts[0]);
+            await pg.mouse.down();
+            for (const p of pts.slice(1)) await pg.mouse.move(...p, {steps: 3});
+            await pg.mouse.up();
+          }
+          await sleep(250);
+        },
+        modo = () => pg.evaluate(() => ['mvsel', 'drawing'].some((c) => document.body.classList.contains(c))),
+        // a barra do modo empurra os botões (refeito a cada 200 ms): só toca quando o botão parou de se mover
+        toca = async (ligado) => {
+          let ant = '',
+            igual = 0;
+          for (let i = 0; i < 40 && igual < 3; i++) {
+            const r = await pg.evaluate(() => JSON.stringify(document.querySelector('#bdraw').getBoundingClientRect()));
+            igual = r === ant ? igual + 1 : 0;
+            ant = r;
+            await sleep(150);
+          }
+          if (toque) await pg.tap('#bdraw');
+          else await pg.keyboard.press('e');
+          for (let i = 0; i < 30 && (await modo()) !== ligado; i++) await sleep(100);
+          return (await modo()) === ligado;
+        },
+        liga = async () => t(G, 'modo de desenho ligado', await toca(true));
+      // centro do país bem no meio da tela, com vários setores à vista
+      const cx = vp.width / 2,
+        cy = toque ? vp.height * 0.42 : vp.height / 2,
+        raio = toque ? 95 : 150;
+      const id = await pg.evaluate(() => {
+        const d = window.__dbg,
+          m = d.regions.filter((r) => r.nat === d.humanNat);
+        return m.map((r) => [r.id, m.filter((q) => Math.hypot(q.cx - r.cx, q.cy - r.cy) < 14).length]).sort((a, b) => b[1] - a[1])[0][0];
+      });
+      await pg.evaluate(
+        ([id, cx, cy, k]) => {
+          const d = window.__dbg,
+            r = d.regions[id];
+          d.cam.k = k;
+          d.cam.x = cx - r.cx * k;
+          d.cam.y = cy - r.cy * k;
+        },
+        [id, cx, cy, toque ? 8 : 12],
+      );
+      await sleep(700);
+      t(G, 'botão de desenhar aparece na partida', await pg.isVisible('#bdraw'));
+      if (!toque) await pg.mouse.click(5, 5);
+      await liga();
+      await sleep(200);
+      const c0 = await cam();
+      // risco reto por cima: não contorna centro nenhum, então não marca nada
+      await risca([
+        [cx - raio, cy + 1],
+        [cx, cy + 1],
+        [cx + raio, cy + 1],
+      ]);
+      t(
+        G,
+        'risco reto não marca setor',
+        (await sel()).length <= 1 && (await pg.evaluate(() => [...document.querySelectorAll('#toasts .toast')].some((x) => /Contorne o centro/.test(x.textContent)))),
+      );
+      t(G, 'desenhar não move o mapa', (await cam()) === c0);
+      if (toque) {
+        t(G, 'botão de novo cancela e limpa', (await toca(false)) && !(await sel()).length);
+      }
+      // linha livre torta e sem fechar (falta um pedaço): vale quem tem o centro dentro, e só
+      const volta = [...Array(22)].map((_, i) => [
+        cx + raio * (1 + 0.18 * Math.sin(i * 1.7)) * Math.cos((i * Math.PI) / 12),
+        cy + raio * (1 + 0.18 * Math.sin(i * 1.7)) * Math.sin((i * Math.PI) / 12),
+      ]);
+      await liga();
+      await sleep(150);
+      if (!toque) {
+        await pg.mouse.move(...volta[0]);
+        await pg.mouse.down();
+        for (const p of volta.slice(1)) await pg.mouse.move(...p, {steps: 2});
+        t(G, 'área do desenho aparece preenchida', await pg.evaluate(() => document.querySelector('#traco .area').getBBox().width > 200));
+        await pg.screenshot({path: `${OUT}desenho_${nome}_traco.png`});
+        await pg.mouse.up();
+        await sleep(250);
+      } else {
+        await tq('touchStart', [volta[0]]);
+        for (const p of volta.slice(1)) await tq('touchMove', [p]);
+        await pg.screenshot({path: `${OUT}desenho_${nome}_traco.png`});
+        await tq('touchEnd', []);
+        await sleep(250);
+      }
+      const b = await sel(),
+        certo = await pg.evaluate((v) => {
+          // confere com o próprio navegador (isPointInFill), sem usar a conta do jogo
+          const d = window.__dbg,
+            svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'),
+            p = document.createElementNS(svg.namespaceURI, 'path');
+          p.setAttribute('d', 'M' + v.map((a) => a.join(' ')).join('L') + 'Z');
+          svg.append(p);
+          document.body.append(svg);
+          const r = d.regions.filter((r) => r.nat === d.humanNat && p.isPointInFill(new DOMPoint(r.cx * d.cam.k + d.cam.x, r.cy * d.cam.k + d.cam.y))).map((r) => r.id);
+          svg.remove();
+          return r;
+        }, volta);
+      t(G, 'marca exatamente os setores com o centro dentro', b.length > 2 && [...b].sort().join() === certo.sort().join(), b.length + ' x ' + certo.length);
+      t(G, 'a linha some ao soltar', await pg.evaluate(() => getComputedStyle(document.querySelector('#traco')).display === 'none'));
+      await pg.screenshot({path: `${OUT}desenho_${nome}_fim.png`});
+      if (!toque) {
+        t(G, 'vale para um traço: depois o mapa volta ao normal', !(await pg.evaluate(() => document.body.classList.contains('drawing'))));
+        await pg.keyboard.press('e');
+        await pg.keyboard.press('Escape');
+        t(G, 'Esc sai do desenho sem limpar a seleção', (await sel()).length === b.length && !(await pg.evaluate(() => document.body.classList.contains('drawing'))));
+        // a seleção vale para as ações: recrutar manda todos os setores numa ordem só
+        const ordem = await pg.evaluate(() => {
+          const o = [],
+            s = WebSocket.prototype.send;
+          WebSocket.prototype.send = function (m) {
+            o.push(m);
+            return s.call(this, m);
+          };
+          document.querySelector('#bbuild [data-rc]').click();
+          WebSocket.prototype.send = s;
+          return o.map((x) => JSON.parse(x)).find((x) => x.t === 'recruit');
+        });
+        t(G, 'recrutar vale para os setores desenhados', !!ordem && Array.isArray(ordem.rs) && ordem.rs.length > 1, JSON.stringify(ordem || 0).slice(0, 80));
+      } else {
+        // dois dedos movem o mapa sem mexer na seleção
+        const c1 = await cam();
+        await tq('touchStart', [[cx - 40, cy]]);
+        await tq('touchStart', [
+          [cx - 40, cy],
+          [cx + 40, cy],
+        ]);
+        for (let i = 1; i < 6; i++)
+          await tq('touchMove', [
+            [cx - 40, cy + i * 8],
+            [cx + 40, cy + i * 8],
+          ]);
+        await tq('touchEnd', []);
+        await sleep(200);
+        t(G, 'dois dedos movem o mapa e a seleção continua', (await cam()) !== c1 && (await sel()).length === b.length, (await sel()).length);
+      }
+      t(G, 'sem erro de script', !errs.length, errs[0] || '');
+    } finally {
+      await ctx.close();
+    }
+  };
+  await Promise.all([um('pc', {width: 1400, height: 850}, false), um('celular', {width: 390, height: 844}, true), um('deitado', {width: 844, height: 390}, true)]);
+}
 async function janelas() {
   const G = 'janelas',
     ctx = await br.newContext({viewport: {width: 1440, height: 860}});
@@ -1356,6 +1518,7 @@ try {
   if (!only || only === 'celular') await celular();
   if (!only || only === 'construir') await construir();
   if (!only || only === 'lote') await lote();
+  if (!only || only === 'desenho') await desenho();
   if (!only || only === 'janelas') await janelas();
   if (!only || only === 'claro') await claro();
   if (!only || only === 'teclas') await teclas();
