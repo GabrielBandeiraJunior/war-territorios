@@ -638,7 +638,8 @@ sec('CONQUISTA, SAQUE, CAPITAL');
   B.gold = 1000;
   g.conquer({nat: a.nat, n: 700, from: a.id, to: b.id, timer: 0}, b);
   t('conquistou', b.nat === a.nat);
-  t('conquista destrói trilho/silo/aa/radar/aeroporto/fábrica/universidade', !b.rail && !b.silo && !b.aa && !b.radar && !b.air && !b.fab && !b.uni);
+  t('conquista mantém o trilho', b.rail);
+  t('conquista destrói silo/aa/radar/aeroporto/fábrica/universidade', !b.silo && !b.aa && !b.radar && !b.air && !b.fab && !b.uni);
   t('conquista mantém fortaleza e porto (decisão do jogo)', b.fort && b.port);
   t('setor conquistado fica ocupado (4 min)', near(b.occ, OCC.t, 0.1) || b.occ > OCC.t - 30, b.occ);
   t('saque: ouro do conquistador sobe', A.gold > g0, [g0, A.gold]);
@@ -1108,7 +1109,7 @@ sec('DIPLOMACIA, ALIANÇA, TRÉGUA, EMBARGO, PRESENTE');
     A = g.nations[a.nat],
     B = g.nations[b.nat];
   g.ally(A.id, B.id);
-  t('aliança dura 10 min', near(g.allyExp.get(g.allyKey(A.id, B.id)) - g.gt, 600, 0.01));
+  t('aliança dura 30 min', near(g.allyExp.get(g.allyKey(A.id, B.id)) - g.gt, 1800, 0.01));
   t(
     'aliados não se atacam',
     (() => {
@@ -1124,12 +1125,12 @@ sec('DIPLOMACIA, ALIANÇA, TRÉGUA, EMBARGO, PRESENTE');
       return !g.launchMissile(A.id, b.id);
     })(),
   );
-  g.gt += 599;
+  g.gt += 1799;
   g.step(0.5);
   t('aliança ainda vale perto do fim', A.allies.has(B.id));
   g.gt += 2;
   g.step(0.5);
-  t('aliança expira após 10 min', !A.allies.has(B.id) && !B.allies.has(A.id));
+  t('aliança expira após 30 min', !A.allies.has(B.id) && !B.allies.has(A.id));
 }
 {
   const g = mk(),
@@ -1140,12 +1141,12 @@ sec('DIPLOMACIA, ALIANÇA, TRÉGUA, EMBARGO, PRESENTE');
   g.sendTroops(a, b, 0.5);
   t('há batalha em curso', g.battles.length > 0);
   g.truce(A.id, B.id);
-  t('cessar-fogo encerra as batalhas entre os dois', !g.battles.some((x) => x.nat === A.id && g.regions[x.to].nat === B.id));
-  t('cessar-fogo impede novos ataques', !g.sendTroops(a, b, 0.5));
-  t('cessar-fogo dura 2 min', near(g.truces.get(g.allyKey(A.id, B.id)) - g.gt, 120, 0.01));
-  g.gt += 121;
+  t('tratado de paz encerra as batalhas entre os dois', !g.battles.some((x) => x.nat === A.id && g.regions[x.to].nat === B.id));
+  t('tratado de paz impede novos ataques', !g.sendTroops(a, b, 0.5));
+  t('tratado de paz dura 10 min', near(g.truces.get(g.allyKey(A.id, B.id)) - g.gt, 600, 0.01));
+  g.gt += 601;
   g.step(0.5);
-  t('cessar-fogo termina e dá para atacar', g.sendTroops(a, b, 0.5) || g.battles.length > 0);
+  t('tratado de paz termina e dá para atacar', g.sendTroops(a, b, 0.5) || g.battles.length > 0);
 }
 {
   const g = mk(),

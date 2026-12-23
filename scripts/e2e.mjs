@@ -1,4 +1,4 @@
-// Testes de navegador SEM janela (Edge/Chrome headless), tudo automático: node scripts/e2e.mjs [layout|navio|petroleo]
+// Testes de navegador SEM janela (Edge/Chrome headless), tudo automático: node scripts/e2e.mjs [layout|teclas|barra|celular|construir|navio|petroleo]
 // Imprime só as falhas e um resumo. Prints de falha em scripts/ui-out/.
 import fs from 'node:fs';
 import {startServer, launchBrowser} from './srv.mjs';
@@ -39,6 +39,14 @@ async function boot(ctx, o = {}) {
     });
     if (best) await pg.evaluate((n) => window.__dbg.send({t: 'pick', nat: n}), best);
     await sleep(400);
+  }
+  if (o.longo) {
+    await pg.evaluate(() => {
+      const d = window.__dbg,
+        n = d.nations.filter((x) => x && x.id && x.secs.length).sort((a, b) => b.name.length - a.name.length)[0];
+      d.send({t: 'pick', nat: n.id});
+    });
+    await sleep(500);
   }
   await pg.evaluate(() => window.__dbg.send({t: 'start'}));
   if (o.sandbox) await pg.waitForFunction(() => window.__dbg.phase === 'play', null, {timeout: 30000});
@@ -159,9 +167,22 @@ async function layout() {
               const A = box(i);
               return A && (A[2] > innerWidth + 2 || A[0] < -2 || A[3] > innerHeight + 2);
             });
-            return {ov, off, scroll: document.documentElement.scrollWidth > innerWidth + 1};
+            // nenhum texto visível da interface abaixo de 12px
+            const mini = new Set(),
+              tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+            while (tw.nextNode()) {
+              const e = tw.currentNode.parentElement;
+              if (!tw.currentNode.nodeValue.trim() || /^(SCRIPT|STYLE)$/.test(e.tagName) || !e.offsetWidth) continue;
+              const px = parseFloat(getComputedStyle(e).fontSize);
+              // 0 = botão que virou só ícone (o nome continua para o leitor de tela)
+              if (px > 0 && px < 12) mini.add((e.closest('[id]') || e).id + ':' + tw.currentNode.nodeValue.trim().slice(0, 15));
+            }
+            const custo = [...document.querySelectorAll('#bbuild div')].some((e) => /Custo por tropa/.test(e.textContent) && e.offsetWidth);
+            return {mini: [...mini], custo, ov, off, scroll: document.documentElement.scrollWidth > innerWidth + 1};
           }, PAIRS);
           t('layout', `${tag} sem sobreposição`, !r.ov.length, r.ov.join(','));
+          t('layout', `${tag} letras de 12px ou mais`, !r.mini.length, r.mini.slice(0, 5).join(','));
+          if (eco && !m) t('layout', `${tag} mostra o custo por tropa`, r.custo);
           t('layout', `${tag} cabe na tela`, !r.off.length && !r.scroll, r.off.join(','));
           t('layout', `${tag} sem erros JS`, !errs.length, errs[0]);
           if (r.ov.length || r.off.length) await pg.screenshot({path: `${OUT}FALHA-${tag.replace(/[ =×]/g, '_')}.png`});
@@ -170,6 +191,279 @@ async function layout() {
         }
         await ctx.close();
       }
+}
+
+/* ---------- barras: Modos não cobre nada, construir fica numa linha, Sair sempre na tela (país de nome comprido) ---------- */
+async function barra() {
+  const um = async (w, h) => {
+    const G = `barra ${w}x${h}`,
+      ctx = await br.newContext({viewport: {width: w, height: h}});
+    try {
+      const {pg, errs} = await boot(ctx, {eco: true, longo: true});
+      await pg.evaluate(() => {
+        const d = window.__dbg,
+          q = d.nations[d.humanNat].secs[0];
+        Object.assign(d.cam, {k: 6, x: innerWidth / 2 - q.cx * 6, y: innerHeight / 2 - q.cy * 6});
+      });
+      await sleep(400);
+      await pg.mouse.click(w / 2, h / 2);
+      await pg.waitForFunction(() => document.querySelector('#rcsel')?.offsetWidth > 0, null, {timeout: 8000});
+      await sleep(500);
+      const r = await pg.evaluate(() => {
+        const g = (e) => e.getBoundingClientRect(),
+          q = (s) => document.querySelector(s),
+          cruza = (a, b) => {
+            if (!q(a)?.offsetWidth || !q(b)?.offsetWidth) return false;
+            const x = g(q(a)),
+              y = g(q(b));
+            return Math.min(x.right, y.right) - Math.max(x.left, y.left) > 1 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 1;
+          },
+          meios = [...document.querySelectorAll('#bbar button,#bbar select')].filter((e) => e.offsetWidth).map((e) => (g(e).top + g(e).bottom) / 2);
+        return {
+          art: document.body.classList.contains('art'),
+          cobre: ['#ecobtn', '#heco', '#pausebtn', '#menu'].filter((s) => cruza('#vmodes', s)),
+          caixa: !q('#vmodes').offsetWidth || g(q('#vmodes')).height <= g(q('#vmtog')).height + 2,
+          linha: Math.max(...meios) - Math.min(...meios),
+          sair: g(q('#menu')).right <= g(q('#hud')).right + 1,
+          envio: [...document.querySelectorAll('#pcts button')].every((e) => g(e).right <= g(q('#sendp')).right + 1),
+          mini: cruza('#secinfo', '#mini'),
+        };
+      });
+      t(G, 'Modos não cobre outros botões', !r.cobre.length, r.cobre.join(','));
+      t(G, 'Modos sem caixa vazia', r.caixa);
+      if (r.art) t(G, 'barra de construir numa linha', r.linha < 4, String(r.linha));
+      t(G, 'Sair dentro da barra de cima', r.sair);
+      t(G, 'botões de % dentro do painel', r.envio);
+      t(G, 'cartão do setor não cobre o minimapa', !r.mini);
+      t(G, 'sem erros JS', !errs.length, errs[0]);
+      if (r.cobre.length || !r.caixa || !r.sair || r.mini) await pg.screenshot({path: `${OUT}FALHA-barra_${w}x${h}.png`});
+    } catch (e) {
+      t(G, 'fluxo', false, e.message.slice(0, 100));
+    }
+    await ctx.close();
+  };
+  await Promise.all([um(1000, 700), um(1100, 640), um(1280, 720), um(1440, 860)]);
+}
+
+/* ---------- celular: janelas fecham, alvos de 44px, nada por cima de Sair/propostas ---------- */
+async function celular() {
+  const um = async (w, h) => {
+    const G = `celular ${w}x${h}`,
+      deitado = w > h,
+      ctx = await br.newContext({viewport: {width: w, height: h}, hasTouch: true, isMobile: true});
+    try {
+      await ctx.addInitScript(() => addEventListener('DOMContentLoaded', () => document.body.classList.add('rotok')));
+      const {pg, errs} = await boot(ctx, {eco: true});
+      for (const [ov, abre, fecha] of [
+        ['resov', '#bres', '#resclose'],
+        ['dipov', '#bdip', '#dipclose'],
+        ['plov', '#bplay', '#plclose'],
+      ]) {
+        await pg.evaluate((s) => document.querySelector(s).click(), abre);
+        await sleep(400);
+        const cabe = await pg.evaluate(
+          ([o, f]) =>
+            [document.querySelector('#' + o + ' h2'), document.querySelector(f)].every(
+              (e) => e.getBoundingClientRect().top >= 0 && e.getBoundingClientRect().bottom <= innerHeight,
+            ),
+          [ov, fecha],
+        );
+        t(G, `${ov}: título e Fechar visíveis`, cabe);
+        await pg.tap(fecha, {timeout: 3000}).catch(() => {});
+        t(G, `${ov}: Fechar funciona no toque`, await pg.evaluate((o) => getComputedStyle(document.getElementById(o)).display === 'none', ov));
+      }
+      await pg.evaluate(() => {
+        const d = window.__dbg,
+          o = d.nations.find((n) => n && n.id && n.id !== d.humanNat && n.secs.length);
+        d.handle({t: 'prop', from: o.id});
+      });
+      await sleep(600);
+      const r = await pg.evaluate(() => {
+        const b = (i) => document.getElementById(i).getBoundingClientRect(),
+          cruza = (x, y) => Math.min(x.right, y.right) - Math.max(x.left, y.left) > 1 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 1,
+          tl = ['bchat', 'bzout', 'bzin', 'bgear', 'sidebtn'].map(b);
+        return {
+          alvo: tl.every((x) => x.width >= 43.5 && x.height >= 43.5),
+          livre: !tl.some((x) => cruza(x, b('menu')) || cruza(x, b('props'))),
+          sair: b('menu').right <= innerWidth && b('menu').width > 0,
+          hud: !cruza(b('hnat'), b('htime')) && !cruza(b('heco'), b('htime')),
+          dica: /Mover/.test(document.getElementById('arthint').textContent),
+        };
+      });
+      t(G, 'ferramentas com 44px', r.alvo);
+      t(G, 'ferramentas não cobrem Sair nem propostas', r.livre);
+      t(G, 'Sair dentro da tela', r.sair);
+      t(G, 'bandeira e recursos não cobrem o tempo', r.hud);
+      t(G, 'dica fala do botão Mover', r.dica);
+      if (!deitado) {
+        await pg.tap('#bgear');
+        t(G, 'abas das configurações com nome', await pg.evaluate(() => [...document.querySelectorAll('#gtabs .gtb span')].every((e) => e.offsetWidth > 0)));
+      }
+      t(G, 'sem erros JS', !errs.length, errs[0]);
+    } catch (e) {
+      t(G, 'fluxo', false, e.message.slice(0, 100));
+    }
+    await ctx.close();
+  };
+  await Promise.all([um(844, 390), um(667, 375), um(390, 844), um(360, 640)]);
+}
+
+/* ---------- celular: botão Construir (segurar, arrastar até a categoria e a construção, soltar) ---------- */
+async function construir() {
+  const um = async (w, h) => {
+    const G = `construir ${w}x${h}`,
+      ctx = await br.newContext({viewport: {width: w, height: h}, hasTouch: true, isMobile: true});
+    try {
+      await ctx.addInitScript(() => addEventListener('DOMContentLoaded', () => document.body.classList.add('rotok')));
+      const {pg, errs} = await boot(ctx, {eco: true, sandbox: true}),
+        cdp = await ctx.newCDPSession(pg),
+        toque = (type, p) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: p ? [{x: p[0], y: p[1]}] : []}),
+        meio = (s) =>
+          pg.evaluate((s) => {
+            const b = document.querySelector(s).getBoundingClientRect();
+            return [b.left + b.width / 2, b.top + b.height / 2];
+          }, s),
+        anda = async (a, b) => {
+          for (let i = 1; i <= 8; i++) await toque('touchMove', [a[0] + ((b[0] - a[0]) * i) / 8, a[1] + ((b[1] - a[1]) * i) / 8]);
+        },
+        aberto = () => pg.evaluate(() => document.querySelector('#bflayer').classList.contains('on')),
+        aviso = () => pg.evaluate(() => document.querySelector('#bfpill').textContent);
+      // no sandbox o servidor não manda o ouro e os recursos do país controlado: informa ao navegador (a obra é feita pelo servidor de verdade)
+      await pg.evaluate(() => {
+        const d = window.__dbg;
+        d.handle({t: 'd', gt: 10, g: 9000000, inc: 0});
+        d.handle({t: 'eco', f: Array(24).fill(500), r: [], wx: []});
+      });
+      // conta as ordens de construção que saem para o servidor
+      await pg.evaluate(() => {
+        window.__ord = [];
+        const s = WebSocket.prototype.send;
+        WebSocket.prototype.send = function (d) {
+          if (typeof d === 'string' && d.includes('"build"')) window.__ord.push(JSON.parse(d));
+          return s.call(this, d);
+        };
+      });
+      let fab = await meio('#bfab');
+      await toque('touchStart', fab);
+      await toque('touchEnd');
+      t(G, 'sem setor escolhido, avisa', !(await aberto()) && /setor seu/.test(await aviso()), await aviso());
+      // escolhe um setor nosso, sem trilho nem fortaleza
+      const id = await pg.evaluate(() => {
+        const d = window.__dbg,
+          r = d.regions.find((r) => r.nat === d.humanNat && !r.fort && !r.rail && !r.rebel);
+        Object.assign(d.cam, {k: 8, x: innerWidth / 2 - r.cx * 8, y: innerHeight * 0.35 - r.cy * 8});
+        return r.id;
+      });
+      for (let k = 0; k < 4; k++) {
+        await sleep(500);
+        const pt = await pg.evaluate((id) => {
+          const {regions, cam: c} = window.__dbg,
+            r = regions[id];
+          return [r.cx * c.k + c.x, r.cy * c.k + c.y];
+        }, id);
+        await pg.touchscreen.tap(pt[0], pt[1]);
+        await sleep(700);
+        if (await pg.evaluate(() => !document.querySelector('#bfab').classList.contains('off'))) break;
+      }
+      await sleep(400);
+      fab = await meio('#bfab');
+      const livre = await pg.evaluate(() => {
+        const q = (s) => document.querySelector(s),
+          a = q('#bfab').getBoundingClientRect(),
+          cruza = (e) => {
+            if (!e || !e.offsetWidth) return false;
+            const b = e.getBoundingClientRect();
+            return Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+          };
+        return {
+          cobre: ['#ntf', '#bbar', '#mvbar', '#secinfo', '#mini', '#hud', '#bzin', '#bgear', '#bchat', '#sidebtn'].filter((s) => cruza(q(s))),
+          borda: Math.min(a.left, innerWidth - a.right, innerHeight - a.bottom),
+        };
+      });
+      t(G, 'botão não cobre nada', !livre.cobre.length, livre.cobre.join(','));
+      t(G, 'botão longe das bordas', livre.borda >= 20, String(livre.borda));
+      // todas as categorias e construções dentro da tela, sem se cobrir
+      await toque('touchStart', fab);
+      const nc = await pg.evaluate(() => document.querySelectorAll('.bfc').length);
+      t(G, 'quatro categorias', nc === 4, String(nc));
+      let de = fab;
+      for (let i = 1; i <= nc; i++) {
+        const c = await meio(`.bfc:nth-of-type(${i})`);
+        await anda(de, c);
+        de = c;
+        const r = await pg.evaluate(() => {
+          const L = [...document.querySelectorAll('#bflayer button')].map((e) => [e.textContent, e.getBoundingClientRect()]),
+            ruim = L.filter(([, b]) => b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight).map((x) => x[0]);
+          for (let i = 0; i < L.length; i++)
+            for (let j = 0; j < i; j++) {
+              const a = L[i][1],
+                b = L[j][1];
+              const redondos = a.width === a.height && b.width === b.height;
+              if (
+                redondos
+                  ? Math.hypot(a.left - b.left, a.top - b.top) < a.width
+                  : Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1
+              )
+                ruim.push(L[i][0] + '×' + L[j][0]);
+            }
+          const p = document.querySelector('#bfpill').getBoundingClientRect();
+          for (const [n, b] of L) if (Math.min(p.right, b.right) > Math.max(p.left, b.left) && Math.min(p.bottom, b.bottom) > Math.max(p.top, b.top)) ruim.push('faixa×' + n);
+          const corta = [...document.querySelectorAll('#bflayer .bfi')]
+            .filter((e) => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1)
+            .map((e) => e.textContent);
+          return {n: document.querySelectorAll('.bfi').length, ruim, corta};
+        });
+        t(G, `categoria ${i}: construções visíveis e separadas`, r.n > 0 && !r.ruim.length, r.n + ' ' + r.ruim.join(','));
+        t(G, `categoria ${i}: texto cabe no botão`, !r.corta.length, r.corta.join(','));
+        await pg.screenshot({path: `${OUT}construir_${w}_${i}.png`});
+      }
+      // volta ao botão e solta: cancela
+      await anda(de, fab);
+      await toque('touchEnd');
+      t(G, 'soltar no botão cancela', !(await aberto()) && !(await pg.evaluate(() => window.__ord.length)));
+      // solta em cima da categoria (sem construção): cancela
+      await toque('touchStart', fab);
+      await anda(fab, await meio('.bfc:nth-of-type(2)'));
+      await toque('touchEnd');
+      t(G, 'soltar na categoria cancela', !(await aberto()) && !(await pg.evaluate(() => window.__ord.length)));
+      // toque interrompido pelo sistema: cancela
+      await toque('touchStart', fab);
+      let c = await meio('.bfc:nth-of-type(2)');
+      await anda(fab, c);
+      await anda(c, await meio('.bfi[data-k="fort"]'));
+      await toque('touchCancel');
+      t(G, 'toque interrompido não constrói', !(await aberto()) && !(await pg.evaluate(() => window.__ord.length)));
+      // o gesto completo
+      await toque('touchStart', fab);
+      c = await meio('.bfc:nth-of-type(2)');
+      await anda(fab, c);
+      const f = await meio('.bfi[data-k="fort"]');
+      await anda(c, f);
+      await pg.screenshot({path: `${OUT}construir_${w}_alvo.png`});
+      await toque('touchEnd');
+      let o = await pg.evaluate(() => window.__ord);
+      t(G, 'arrastar e soltar constrói a fortaleza no setor', o.length === 1 && o[0].b === 'fort' && !(await aberto()), JSON.stringify(o));
+      t(G, 'mostra que a ordem foi enviada', /Fortaleza.*ordem enviada/.test(await aviso()), await aviso());
+      // só com toques
+      await toque('touchStart', fab);
+      await toque('touchEnd');
+      t(G, 'toque simples deixa o menu aberto', await aberto());
+      await pg.tap('.bfc:nth-of-type(1)', {timeout: 3000});
+      await pg.tap('.bfi[data-k="rail"]', {timeout: 3000});
+      o = await pg.evaluate(() => window.__ord);
+      t(G, 'por toques também constrói', o.length === 2 && o[1].b === 'rail' && !(await aberto()), JSON.stringify(o));
+      const feito = await pg
+        .waitForFunction((r) => window.__dbg.regions[r].fort, o[0] ? o[0].r : id, {timeout: 40000})
+        .then(() => true)
+        .catch(() => false);
+      t(G, 'fortaleza fica pronta no jogo', feito);
+      t(G, 'sem erros JS', !errs.length, errs[0]);
+    } catch (e) {
+      t(G, 'fluxo', false, e.message.slice(0, 160));
+    }
+    await ctx.close();
+  };
+  await Promise.all([um(844, 390), um(667, 375), um(390, 844), um(360, 640)]);
 }
 
 /* ---------- 2) marinha: por cenário, sandbox controlando um país ---------- */
@@ -674,10 +968,108 @@ async function tardio() {
   await ctxB.close();
 }
 
+/* ---------- menu sem chat/zoom, cores da Pesquisa iguais à legenda, atalhos trocáveis ---------- */
+async function teclas() {
+  const G = 'teclas',
+    ctx = await br.newContext({viewport: {width: 1440, height: 860}});
+  try {
+    const m = await ctx.newPage();
+    await m.goto(srv.url);
+    await m.waitForSelector('#create', {timeout: 15000});
+    await sleep(500);
+    const ve = (pg, ids) => pg.evaluate((l) => l.map((i) => document.getElementById(i).offsetWidth > 0), ids);
+    t(G, 'menu inicial sem chat nem zoom', !(await ve(m, ['bchat', 'bzout', 'bzin'])).includes(true));
+    t(G, 'menu inicial mantém a engrenagem', (await ve(m, ['bgear']))[0]);
+    await m.close();
+
+    const {pg, errs} = await boot(ctx, {eco: true});
+    t(G, 'na partida, chat e zoom aparecem', !(await ve(pg, ['bchat', 'bzout', 'bzin'])).includes(false));
+    await pg.keyboard.press('q');
+    await sleep(300);
+    const aberta = () => pg.evaluate(() => getComputedStyle(document.getElementById('resov')).display !== 'none');
+    t(G, 'Q abre a Pesquisa', await aberta());
+    const cor = await pg.evaluate(() => {
+      const B = document.body,
+        antes = B.className,
+        ruim = [],
+        n = document.querySelector('#resbody .rn'),
+        cl = n.className,
+        bc = (e) => getComputedStyle(e).borderTopColor;
+      n.style.transition = 'none'; // sem isso a cor lida é a do meio da animação
+      for (const tema of ['', 'light', 'tt-atlas', 'ui-mil', 'ui-car']) {
+        B.className = antes + ' ' + tema;
+        const cores = [
+          ['done', '.lg.d'],
+          ['next', '.lg.n'],
+          ['next ok', '.lg.n'],
+          ['lock', '.lg.l'],
+        ].map(([c, l]) => {
+          n.className = 'rn ' + c;
+          const a = bc(n);
+          if (a !== bc(document.querySelector('#resbody ' + l))) ruim.push((tema || 'padrão') + ':' + c);
+          return a;
+        });
+        if (new Set(cores).size !== 3) ruim.push((tema || 'padrão') + ':cores repetidas');
+      }
+      n.style.transition = '';
+      n.className = cl;
+      B.className = antes;
+      return ruim;
+    });
+    t(G, 'cores da Pesquisa iguais à legenda nos 5 temas', !cor.length, cor.join(','));
+    await pg.keyboard.press('Escape');
+
+    // trocar: Pesquisa passa para K e Q deixa de funcionar
+    const abre = async () => {
+      if (!(await ve(pg, ['gearbox']))[0]) await pg.click('#bgear');
+      await pg.click('#gtabs [data-t="play"]');
+    };
+    const usa = async (k) => {
+      await pg.keyboard.press('Escape');
+      await pg.keyboard.press(k);
+      await sleep(250);
+      const r = await aberta();
+      await pg.keyboard.press('Escape');
+      return r;
+    };
+    await abre();
+    await pg.click('#keylist [data-key="q"]');
+    await pg.keyboard.press('k');
+    t(G, 'tecla nova vale', await usa('k'));
+    t(G, 'tecla antiga não vale mais', !(await usa('q')));
+    t(G, 'dica do botão mostra a tecla nova', await pg.evaluate(() => /Atalho: K\./.test(document.getElementById('bres').title || document.getElementById('bres').dataset.tip)));
+    // conflito: Acordos recebe K, então Pesquisa fica com G
+    await abre();
+    await pg.click('#keylist [data-key="g"]');
+    await pg.keyboard.press('k');
+    t(G, 'tecla repetida troca entre as duas ações', await usa('g'));
+    // desligar tudo; Esc continua
+    await abre();
+    await pg.click('#keysw [data-k="0"]');
+    t(G, 'desligados: nenhuma letra age', !(await usa('g')) && !(await usa('q')));
+    const pc = () => pg.evaluate(() => document.querySelector('#pcts .on')?.dataset.p);
+    const p0 = await pc();
+    await pg.keyboard.press('9');
+    t(G, 'desligados: números não mudam a %', p0 === (await pc()));
+    const two = await boot(ctx, {eco: true});
+    await two.pg.keyboard.press('g');
+    await sleep(250);
+    t(G, 'a escolha fica salva', await two.pg.evaluate(() => getComputedStyle(document.getElementById('resov')).display === 'none' && JSON.parse(localStorage.war_keys).off));
+    t(G, 'sem erros JS', !errs.length && !two.errs.length, errs[0] || two.errs[0]);
+  } catch (e) {
+    t(G, 'fluxo', false, e.message.slice(0, 200));
+  }
+  await ctx.close();
+}
+
 const SCS = ['nap', 'ww1', 'ww2', ''];
 try {
   if (!only || only === 'layout') await layout();
   if (!only || only === 'layout' || only === 'cards') await cards();
+  if (!only || only === 'barra') await barra();
+  if (!only || only === 'celular') await celular();
+  if (!only || only === 'construir') await construir();
+  if (!only || only === 'teclas') await teclas();
   if (!only || only === 'avisos') await avisos();
   if (!only || only === 'livre') await livre();
   if (!only || only === 'tardio') await tardio();

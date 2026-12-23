@@ -203,7 +203,7 @@ export function eventsUI(dep) {
     if (!cur || !started()) return '';
     const i = evInfo(cur.k);
     if (cur.ids && !cur.ids.includes(r.id)) return '';
-    return `<div style="font-size:12px;color:${i.col}">${i.ic} <b>${i.n}</b>: ${i.fx}</div>`;
+    return `<div style="font-size:var(--fs2);color:${i.col}">${i.ic} <b>${i.n}</b>: ${i.fx}</div>`;
   }
   const recMul = () => (cur && cur.k === 'arms' && started() ? EVT.arms : 1);
   setInterval(update, 200);

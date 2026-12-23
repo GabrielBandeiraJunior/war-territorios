@@ -224,7 +224,7 @@ export function initHost({$, toast, copyText, getCfg, getPhase, VER}) {
       for (const a of [...rad, ...oth]) {
         const b = document.createElement('button');
         b.className = 'alt';
-        b.style.cssText = 'padding:2px 8px;font-size:11px';
+        b.style.cssText = 'padding:2px 8px;font-size:var(--fs1)';
         b.textContent = 'Copiar link (' + (a.kind === 'radmin' ? 'Radmin' : a.name) + ')';
         b.title = 'http://' + a.ip + ':' + j.port;
         b.onclick = () => copyText('http://' + a.ip + ':' + j.port + '/?r=' + getCfg().id);
@@ -240,7 +240,7 @@ export function initHost({$, toast, copyText, getCfg, getPhase, VER}) {
       a.ip +
       ':' +
       j.port +
-      '" style="padding:2px 8px;font-size:11px">Copiar link</button></div>';
+      '" style="padding:2px 8px;font-size:var(--fs1)">Copiar link</button></div>';
     const host = $('#hostinfo');
     host.innerHTML =
       '<details><summary style="cursor:pointer;font-weight:700"><b>🖥 Servidor hospedado neste PC</b> <span style="font-weight:400;opacity:.7">· endereços para convidar amigos (clique)</span></summary><div style="margin-top:6px"></div>' +
@@ -249,7 +249,7 @@ export function initHost({$, toast, copyText, getCfg, getPhase, VER}) {
         : '<div style="color:#ffd84a">Radmin VPN não detectado. Abra o Radmin, entre na rede e reinicie o servidor.</div>') +
       (oth.length ? '<div style="margin-top:6px"><small>Mesma rede local / outras redes:</small></div>' + oth.map(row).join('') : '') +
       '</details>';
-    const btn = (id, label) => `<button class="alt" id="${id}" style="padding:3px 10px;font-size:11px">${label}</button> `;
+    const btn = (id, label) => `<button class="alt" id="${id}" style="padding:3px 10px;font-size:var(--fs1)">${label}</button> `;
     host.insertAdjacentHTML(
       'beforeend',
       '<div>' +

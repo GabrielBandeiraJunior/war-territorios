@@ -181,5 +181,46 @@ for (const k of ['truce', 'ally']) {
   h.gt += 601;
   t('proteção acaba em 10 min', h.declareWar(A, B));
 }
+// partidas longas: bots não ficam presos em guerras paradas nem em guerras com países que já acabaram
+{
+  const h = new Game(5, {bots: true, goal: 60, wl: 4, diff: 'easy', warRule: true}, {emit() {}, elim() {}});
+  h.start();
+  h.gt = 5000;
+  const viz = (n) => new Set(n.secs.flatMap((r) => r.adj.map((i) => h.regions[i].nat)).filter((i) => i !== n.id && !h.nations[i].neutral)),
+    bot = h.nations.find((n) => n && n.alive && !n.neutral && n.secs.length > 5 && viz(n).size > 2),
+    longe = h.nations.find((n) => n && n.alive && !n.neutral && n.id !== bot.id && !viz(bot).has(n.id));
+  longe.human = 1; // jogador que nunca responde à proposta de paz
+  for (const r of bot.secs) r.armies = 300;
+  h.declareWar(longe.id, bot.id);
+  h.gt += 400;
+  for (let i = 0; i < 400 && h.foes(bot.id).length < 2; i++) h.aiWar(bot);
+  t('guerra parada com jogador ausente não impede outra', h.foes(bot.id).length >= 2);
+
+  const k = new Game(5, h.settings, {emit() {}, elim() {}});
+  k.start();
+  k.gt = 5000;
+  const forte = k.nations[bot.id];
+  for (const r of k.regions) r.armies = 100;
+  for (const r of forte.secs) r.armies = 25;
+  const alvos = [...viz(bot)].map((i) => k.nations[i].secs.length * 100),
+    meu = forte.secs.length * 25,
+    menor = Math.min(...alvos) / meu;
+  forte.warT = k.gt;
+  if (menor > 1.3 && menor < 3) {
+    for (let i = 0; i < 200; i++) k.aiWar(forte);
+    t('sem alvo fraco: espera no começo', !k.foes(forte.id).length);
+    k.gt += 1500;
+    for (let i = 0; i < 400 && !k.foes(forte.id).length; i++) k.aiWar(forte);
+    t('sem alvo fraco há muito tempo: fica mais ousado', k.foes(forte.id).length > 0);
+  }
+
+  const d = JSON.parse(JSON.stringify(h.dump())),
+    morto = h.nations.find((n) => n && n.alive && !n.neutral && !h.foes(n.id).length && n.id !== bot.id).id;
+  d.wars.push(h.allyKey(bot.id, morto));
+  d.nat[morto][0] = 0;
+  const g2 = new Game(5, h.settings, {emit() {}, elim() {}});
+  g2.load(d);
+  t('salvo antigo: guerra com país eliminado é descartada', !g2.foes(bot.id).includes(morto) && g2.foes(bot.id).length === h.foes(bot.id).length);
+}
 console.log(bad ? bad + ' falha(s)' : 'guerra ok');
 process.exit(bad ? 1 : 0);

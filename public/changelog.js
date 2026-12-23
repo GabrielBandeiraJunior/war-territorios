@@ -1,6 +1,9 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
 {"v":"1.48.0","d":"2026-12-23","t":"Aceleracao grafica (GPU) ligada por padrao no .exe, com opcao na engrenagem"},
+{"v":"1.47.0","d":"2026-12-23","t":"Botão Construir no celular: segure, arraste até a construção e solte (ou só toque)"},
+{"v":"1.46.0","d":"2026-12-22","t":"Atalhos que podem ser trocados ou desligados, letras maiores, telas do celular corrigidas e cores da Pesquisa"},
+{"v":"1.45.1","d":"2026-12-22","t":"Bots continuam guerreando em partidas longas"},
 {"v":"1.45.0","d":"2026-12-22","t":"Entrar na partida ja iniciada, com 10 min de protecao"},
 {"v":"1.44.0","d":"2026-12-22","t":"Engrenagem no lugar do menu, chat, zoom e tela cheia na barra, layout personalizavel sem cards sobrepostos e aliancas e nao agressao sem limite"},
 {"v":"1.43.3","d":"2026-12-22","t":"Batalhas terminam em no maximo 10 segundos, com qualquer quantidade de tropas"},
