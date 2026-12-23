@@ -1,5 +1,5 @@
 import {Game, COST, TECH, OCC, PACT, PARA} from '../src/game.js';
-import {seaPath, seaAccess, seaPos, wdx, W, H} from '../public/world.js';
+import {isStrait, seaPath, seaAccess, seaPos, wdx, W, H} from '../public/world.js';
 let bad = 0;
 const t = (n, c, x = '') => {
   if (!c) {
@@ -231,6 +231,7 @@ const pair = (g) => {
     }
     ok++;
     for (let i = 2; i < sp.p.length; i += 2) {
+      if (isStrait(sp.p[i - 2], sp.p[i - 1], sp.p[i], sp.p[i + 1])) continue; // só o salto exato de um estreito fino pode passar por célula de terra
       const n = Math.ceil(Math.hypot(sp.p[i] - sp.p[i - 2], sp.p[i + 1] - sp.p[i - 1]) * 4);
       for (let s = 0; s <= n; s++)
         if (!water(sp.p[i - 2] + ((sp.p[i] - sp.p[i - 2]) * s) / n, sp.p[i - 1] + ((sp.p[i + 1] - sp.p[i - 1]) * s) / n)) {

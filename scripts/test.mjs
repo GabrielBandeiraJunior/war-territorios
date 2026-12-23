@@ -81,6 +81,27 @@ const dist = (a, b) => Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy);
   const fy = R[195]; // Fionia
   fy.port = true;
   t('estreito: tropas saem de Fionia para a Suécia', linkOk(R, fy, R[161]) && !!seaPath(R, fy, R[161]));
+  // tropas passam pelos estreitos finos (antes só navios de guerra): Báltico, Mar Negro, Golfo Pérsico e Mar Vermelho até a Islândia
+  const nome = (n) => R.find((r) => r.name === n);
+  for (const n of ['Kaliningrad', 'Odessa', 'Al Jahrah', 'Tabuk']) {
+    const o = nome(n);
+    o.port = true;
+    t('estreito: tropas vão de ' + n + ' até a Islândia', linkOk(R, o, nome('Austurland')) && !!seaPath(R, o, nome('Austurland')));
+  }
+  // margem de lago em país sem mar: cruza o próprio lago e mais nada
+  const R4 = genWorld(5, 4).regions,
+    no4 = (n) => R4.find((r) => r.name === n),
+    kt = no4('Katavi'),
+    bu = no4('Bururi');
+  no4('Odessa').port = true;
+  t('lago: sem porto não atravessa', bu.coastal && bu.lake && !linkOk(R4, kt, bu));
+  kt.port = bu.port = true;
+  t('lago: Katavi ataca Bururi pelo Tanganica, e vice-versa', linkOk(R4, kt, bu) && linkOk(R4, bu, kt) && !!seaPath(R4, kt, bu));
+  t('lago: não leva ao mar', !linkOk(R4, bu, no4('Austurland')) && !linkOk(R4, no4('Odessa'), bu));
+  t(
+    'lago: nenhum setor de lago encosta em litoral de mar aberto',
+    R4.filter((r) => r.lake).every((r) => !linkOk(R4, no4('Odessa'), r)),
+  );
   t('sem a divisão (layout 2) o setor é um só', !genWorld(5, 2).regions.some((r) => r.name === 'Trácia'));
 }
 // construções, recrutar

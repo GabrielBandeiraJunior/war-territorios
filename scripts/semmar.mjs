@@ -13,7 +13,7 @@ for (const n of [...SEM_MAR, ...CASPIO]) if (!NAMES.includes(n)) fail('nome que 
 for (const n of CASPIO) if (SEM_MAR.includes(n)) fail(n + ' está em SEM_MAR e em CASPIO');
 
 const {regions: R} = genWorld(3, 3, '');
-const coastal = (name) => R.filter((r) => r.mod === NAMES.indexOf(name) + 1).some((r) => r.coastal);
+const coastal = (name) => R.filter((r) => r.mod === NAMES.indexOf(name) + 1).some((r) => r.coastal && !r.lake); // margem de lago (só cruza o próprio lago) não é mar
 for (const n of SEM_MAR) if (NAMES.includes(n) && coastal(n)) fail(n + ' está em SEM_MAR mas ainda tem setor litorâneo');
 // país sem nenhuma célula de costa nos dados e que não está na lista: pode ser esquecimento
 const forgotten = NAMES.filter((nm) => {

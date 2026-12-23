@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.54.0","d":"2026-12-23","t":"Tropas atravessam os estreitos do Báltico, Mar Negro, Golfo Pérsico e Mar Vermelho, e lagos em países sem mar; ataque sem caminho mostra o motivo na tela"},
 {"v":"1.53.0","d":"2026-12-23","t":"Botao de redistribuir tropas por igual entre os setores (segurar 1 segundo)"},
 {"v":"1.52.0","d":"2026-12-23","t":"Recrutar mostra o total e o preco reais, guerra segurando 1 segundo, quantidade nas construcoes, reconstruir so danificados e Mover no card Enviar"},
 {"v":"1.51.1","d":"2026-12-23","t":"Construir em vários setores avisa em quantos a obra começou e por que os outros ficaram de fora"},

@@ -129,7 +129,7 @@ export const navyMethods = {
     const r = Number.isInteger(rid) ? this.regions[rid] : null,
       n = this.nations[nat],
       cfg = this.navyCfg();
-    if (!r || !n || !n.alive || n.neutral || r.nat !== nat || !r.port || !r.coastal || r.rebel || this.ban.has('navy')) return false;
+    if (!r || !n || !n.alive || n.neutral || r.nat !== nat || !r.port || !r.coastal || r.lake || r.rebel || this.ban.has('navy')) return false;
     const say = (x) => n.human && this.emit([nat], {t: 'lg', x});
     const gold = this.wcost(n, cfg.cost);
     if (n.gold < gold) return (say('⚓ ' + cfg.name + ' custa ' + gold + ' de ouro'), false);
@@ -402,7 +402,7 @@ export const navyMethods = {
       return best;
     };
     if (mine.length < 2 && n.gold >= this.wcost(n, cfg.cost) * 3 && (!this.settings.eco || Object.keys(cfg.eco).every((k) => (n[k] || 0) >= cfg.eco[k] * 2))) {
-      const ports = n.secs.filter((r) => r.port && r.coastal && !r.rebel);
+      const ports = n.secs.filter((r) => r.port && r.coastal && !r.lake && !r.rebel);
       const p = ports.sort((a, b) => b.armies - a.armies)[0];
       if (p && this.buildShip(n.id, p.id)) {
         const s = this.ships[this.ships.length - 1],

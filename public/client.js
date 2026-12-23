@@ -3734,7 +3734,7 @@ function handle(m) {
         }
       }
       if (/^⚓ (Sem rota|Posto inválido)/.test(m.x) || (m.x.startsWith('⚓') && /exige|custa/.test(m.x))) toast(m.x);
-      if (m.b) toast(m.x); // resultado da construção: em quantos setores começou e por que os outros ficaram de fora
+      if (m.b) toast(m.x, null, m.b === 1 ? undefined : m.b); // resultado da construção, ou por que a ordem de ataque não tem caminho
       if (m.d) toast(m.x, null, 'diplo'); // resposta/andamento de proposta (aliança, tratado de paz, ajuda, troca): aparece no topo e no sino
       log(m.x);
       if (m.x.startsWith('🪂') && m.x.includes('Antiaéreo')) sfx('flak');
@@ -4176,7 +4176,7 @@ function updSector() {
   ${lateOk && phase === 'play' && !n.pl && !n.neutral ? `<button data-take="${r.nat}">Entrar na partida com ${n.name}</button>` : ''}
   <div class="sectiles"><div><small>Tropas</small><b>${r.fg ? '?' : Math.floor(r.armies)}</b></div><div><small>População</small><b>${r.fg ? '?' : r.pop >= 1 ? r.pop.toFixed(r.pop < 10 ? 1 : 0) + ' mi' : r.pop >= 0.01 ? Math.round(r.pop * 1000) + ' mil' : '~0'}</b></div></div>
   ${r.cap ? `<div style="color:#ffd84a">★ Capital${r.capName ? ' · ' + r.capName : ''} <small class="muted">(+ouro, +tropas; perdê-la custa 25% das tropas e metade do ouro)</small></div>` : ''}
-  </div><div class="scard sc2${secCol ? ' col' : ''}"><div class="sch"><span>Terreno &amp; Mão de Obra</span><button class="alt sct" aria-label="Recolher ou expandir" title="Recolher ou expandir">${secCol ? '▸' : '▾'}</button></div><div class="scb"><div><span class="poptxt">👥 ~${r.pop >= 1 ? r.pop.toFixed(r.pop < 10 ? 1 : 0) : r.pop >= 0.01 ? Math.round(r.pop * 1000) + ' mil' : 'quase desabitado'}${r.pop >= 1 ? ' mi' : ''} · </span>mobilização ${r.pf < 0.3 ? 'muito lenta' : r.pf < 0.7 ? 'lenta' : r.pf < 1.3 ? 'normal' : 'rápida'}${r.pg && !r.fg ? ` · população ${r.pg > 0 ? '+' : '−'}${Math.abs(r.pg * 100).toFixed(1)}%/min` : ''}${r.coastal ? ' · litoral' : ''}${r.fg ? ' · 🌫 fora de visão' : ''}</div>
+  </div><div class="scard sc2${secCol ? ' col' : ''}"><div class="sch"><span>Terreno &amp; Mão de Obra</span><button class="alt sct" aria-label="Recolher ou expandir" title="Recolher ou expandir">${secCol ? '▸' : '▾'}</button></div><div class="scb"><div><span class="poptxt">👥 ~${r.pop >= 1 ? r.pop.toFixed(r.pop < 10 ? 1 : 0) : r.pop >= 0.01 ? Math.round(r.pop * 1000) + ' mil' : 'quase desabitado'}${r.pop >= 1 ? ' mi' : ''} · </span>mobilização ${r.pf < 0.3 ? 'muito lenta' : r.pf < 0.7 ? 'lenta' : r.pf < 1.3 ? 'normal' : 'rápida'}${r.pg && !r.fg ? ` · população ${r.pg > 0 ? '+' : '−'}${Math.abs(r.pg * 100).toFixed(1)}%/min` : ''}${r.lake ? ' · margem de lago' : r.coastal ? ' · litoral' : ''}${r.fg ? ' · 🌫 fora de visão' : ''}</div>
   ${
     mine && !r.rebel && r.revp > 0
       ? (() => {
@@ -6027,7 +6027,7 @@ const TUTS = [
   ],
   [
     'Setor com <b>porto</b>? Construa um <b>navio de guerra</b> ⚓ e escolha o <b>posto</b> dele no mar ou num setor litorâneo. Passe o mouse no navio: a área marcada é exatamente onde ele atira. Ele afunda navios e tropas que <b>cruzam o mar</b>, nunca setores em terra, e gasta petróleo ao navegar.',
-    () => TUT.did.ship || !(humanNat && nations[humanNat].secs.some((r) => r.port && r.coastal)),
+    () => TUT.did.ship || !(humanNat && nations[humanNat].secs.some((r) => r.port && r.coastal && !r.lake)),
   ],
   [
     '<b>Armas de longo alcance</b>: o <b>silo</b> lança <b>mísseis</b> e a <b>base aérea</b> faz <b>bombardeio</b>, <b>espionagem</b> e <b>paraquedistas</b> (setor inimigo ao alcance, ao alcance). Selecione o alvo e lance; o painel mostra o ⏳ tempo até o próximo. O <b>antiaéreo</b> derruba parte do que chega e o <b>radar</b> revela setores inimigos.',

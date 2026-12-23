@@ -345,7 +345,7 @@ function bPopPlace() {
 }
 // navio de guerra da era (marinha, branch futuro): construído em setor com porto; depois o jogador escolhe o setor que ele guarda (painel Frota)
 function shipBtn(rb, g) {
-  if (BAN.has('navy') || !rb.port || !rb.coastal) return '';
+  if (BAN.has('navy') || !rb.port || !rb.coastal || rb.lake) return '';
   const c = navyCfg(),
     ex = ecoOn()
       ? ' + ' +

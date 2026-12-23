@@ -516,6 +516,17 @@ async function lote() {
     t(G, 'repetir a obra avisa que já está na fila', !m || !m[1] || /já está na fila|já construído/.test(y), y);
     console.log('   aviso: ' + x + '\n   repetindo: ' + y);
     await pg.screenshot({path: OUT + 'lote.png'});
+    // ataque sem caminho: o motivo aparece na tela, e recusas repetidas viram um aviso só com contador
+    await pg.evaluate(() => {
+      document.querySelectorAll('#toasts .toast').forEach((x) => x.remove());
+      const d = window.__dbg,
+        a = d.regions.find((r) => r.nat === d.humanNat && !r.port && !r.air && !r.rebel && r.armies > 3),
+        b = d.regions.find((r) => r.nat > 0 && r.nat !== d.humanNat && r.coastal && Math.abs(r.cx - a.cx) > 150);
+      for (let i = 0; i < 2; i++) d.send({t: 'send', from: a.id, to: b.id, p: 0.5});
+    });
+    await sleep(1500);
+    const rota = await pg.evaluate(() => [...document.querySelectorAll('#toasts .toast')].map((x) => x.textContent).filter((x) => /porto/.test(x)));
+    t(G, 'ataque sem caminho mostra o motivo na tela, uma vez só', rota.length === 1 && /×2/.test(rota[0]), JSON.stringify(rota));
     t(G, 'sem erro de script', !errs.length, errs[0] || '');
   } finally {
     await ctx.close();

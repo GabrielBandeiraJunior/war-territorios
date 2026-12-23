@@ -1056,6 +1056,7 @@ export class Game {
           if (this.nations[a.nat].human)
             this.emit([a.nat], {
               t: 'lg',
+              b: 'rota',
               x: '🚫 sem caminho por território seu até ' + rn(b) + ': setores inimigos no meio só se atravessam de avião (construa um aeroporto em ' + rn(a) + ')',
             });
           return false;
@@ -1114,6 +1115,7 @@ export class Game {
     if (warn && this.nations[a.nat].human)
       this.emit([a.nat], {
         t: 'lg',
+        b: 'rota', // aparece também como aviso no topo (um só, com contador, se vários setores forem recusados)
         x:
           '🚫 ' +
           (a.air && b.nat !== a.nat
@@ -2729,7 +2731,7 @@ export class Game {
     for (const r of R) {
       const c =
         r.adj.length > 0 &&
-        !r.coastal && // com ligação com o mar não há cerco
+        !(r.coastal && !r.lake) && // com ligação com o mar não há cerco (margem de lago não conta)
         !r.air && // com aeroporto o setor é abastecido pelo ar
         !r.rebel &&
         r.adj.every((j) => {

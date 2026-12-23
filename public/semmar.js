@@ -1,4 +1,4 @@
-// Países sem acesso ao mar (nomes iguais aos de NAMES em data.js). Esses países não têm porto nem rota marítima.
+// Países sem acesso ao mar (nomes iguais aos de NAMES em data.js). Esses países não têm porto nem rota marítima, a não ser em lagos: um setor na margem de um lago cruza só aquele lago.
 // A grade do mapa tem células de 0,5° (~50 km): uma célula de lago ou de microestado "encosta" no litoral sem o país ter mar.
 // Para acrescentar um país: ponha o nome aqui e rode `node scripts/semmar.mjs` (confere os nomes e avisa dos esquecidos).
 export const SEM_MAR = [

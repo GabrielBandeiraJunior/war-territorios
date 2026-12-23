@@ -756,6 +756,7 @@ export function genWorld(seed, wl = 3, sc = '') {
   for (const g of regions) {
     g.adj = [...adj[g.id]].sort((a, b) => a - b);
     g.coastal = g.coast.length > 0 && !LANDLOCKED.has(NAMES[g.mod - 1]);
+    if (g.coast.length && !g.coastal && lakeShore(reg, g)) g.coastal = g.lake = true; // margem de lago: porto e travessia só dentro do próprio lago (sem navio de guerra)
     let sx = 0,
       sy = 0;
     for (const c of g.cells) {
@@ -1339,7 +1340,7 @@ const landLabels = (reg) => {
   }
   return lc;
 };
-// estreitos mais finos que a grade que o mapa não liga sozinho: pares de células de água que o navio pode cruzar
+// estreitos mais finos que a grade que o mapa não liga sozinho: pares de células de água que navios e tropas podem cruzar
 const FORCE_DIAG = new Map();
 for (const [x0, y0, x1, y1] of [
   [471, 115, 472, 114], // Ormuz (Golfo Pérsico - Golfo de Omã)
@@ -1356,6 +1357,11 @@ for (const [x0, y0, x1, y1] of [
   FORCE_DIAG.set(p, [...(FORCE_DIAG.get(p) || []), q]);
   FORCE_DIAG.set(q, [...(FORCE_DIAG.get(q) || []), p]);
 }
+// o trecho entre dois pontos da rota é a passagem de um estreito fino? (a grade tem terra no meio, mas ali há água de verdade)
+export const isStrait = (x0, y0, x1, y1) => {
+  const c = (x, y) => Math.floor(y) * W + (((Math.floor(x) % W) + W) % W);
+  return (FORCE_DIAG.get(c(x0, y0)) || []).includes(c(x1, y1));
+};
 // Grande Belt: a água ao norte de Fionia ficava presa numa célula só, e nada saía de lá nem chegava por mar
 const BELT = new Map([
   [56 * W + 381, [55 * W + 382]],
@@ -1380,8 +1386,8 @@ const nbDiag = (i, reg, lc, ship) => {
       else if (lv && lh && lc[v] !== lc[hx]) out.push(d);
     }
   }
-  const fd = (ship && FORCE_DIAG.get(i)) || BELT.get(i); // estreitos finos: só navios de guerra passam, menos o Grande Belt (vale também para tropas)
-  if (fd) for (const d of fd) if (reg[d] < 0 && !out.includes(d)) out.push(d);
+  const fd = [...(FORCE_DIAG.get(i) || []), ...(BELT.get(i) || [])]; // estreitos finos: navios de guerra e tropas passam (Báltico, Mar Negro, Golfo Pérsico, Mar Vermelho)
+  for (const d of fd) if (reg[d] < 0 && !out.includes(d)) out.push(d);
   // Arquipelago artico canadense: os canais entre as ilhas sao mais finos que a grade; navios pulam 1 celula de terra
   if (ship && y < 60 && x > 90 && x < 260 && reg[i] < 0) {
     for (const [dx, dy] of [
@@ -1461,6 +1467,32 @@ const compsOf = (wg, a) => {
     WS.set(a, s);
   }
   return s;
+};
+// setor de país sem mar que encosta só em água fechada (lago), nunca no oceano nem em mar ligado a ele; o lago precisa levar a um setor que não seja vizinho por terra
+let LK = null;
+const lakeShore = (reg, g) => {
+  if (!LK || LK.reg !== reg) {
+    const comp = waterFlood({reg, lc: landLabels(reg)}, true),
+      n = new Map();
+    for (const c of comp) if (c >= 0) n.set(c, (n.get(c) || 0) + 1);
+    const tc = new Map(); // corpo de água -> setores na margem
+    for (let i = 0; i < reg.length; i++)
+      if (reg[i] >= 0)
+        for (const j of nb4(i))
+          if (j >= 0 && reg[j] < 0) {
+            if (!tc.has(comp[j])) tc.set(comp[j], new Set());
+            tc.get(comp[j]).add(reg[i]);
+          }
+    LK = {reg, comp, tc, sea: [...n].sort((a, b) => b[1] - a[1])[0][0]};
+  }
+  let ok = false;
+  for (const i of g.cells)
+    for (const j of nb4(i))
+      if (j >= 0 && reg[j] < 0) {
+        if (LK.comp[j] === LK.sea) return false;
+        if (!ok) for (const r of LK.tc.get(LK.comp[j])) if (r !== g.id && !g.adj.includes(r)) ok = true;
+      }
+  return ok;
 };
 const straitTo = (a, b) => a.strait && a.strait.find((s) => s.to === b.id);
 export const seaAccess = (regions, a, b) => {
@@ -1600,7 +1632,7 @@ export function seaPath(regions, a, b) {
       }
       for (const j of nbDiag(i, reg, lc)) {
         if (S.cl[j] === v) continue;
-        const ng = gi + 1.4142;
+        const ng = gi + Math.max(1.4142, Math.hypot(wdx(i % W, j % W), ((j / W) | 0) - ((i / W) | 0))); // estreito: conta a distância de verdade
         if (S.st[j] !== v || ng < S.g[j]) {
           S.st[j] = v;
           S.g[j] = ng;
