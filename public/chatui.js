@@ -230,12 +230,10 @@ export function initChatui() {
     const row = (t, au, lic, u) =>
       `<div class="gs" style="display:block"><a style="color:#8ec5ff" href="${esc(u)}" target="_blank" rel="noopener noreferrer"><b>${esc(t)}</b></a><br><small>${esc(au)}${lic ? ' · ' + (CREDITS.lic[lic] ? `<a style="color:#8ec5ff" href="${CREDITS.lic[lic]}" target="_blank" rel="noopener noreferrer">${esc(lic)}</a>` : esc(lic)) : ''}</small></div>`;
     $('#credlist').innerHTML =
-      '<div class="gl">Arte de terceiros (CC-BY: atribuição)</div>' +
-      CREDITS.by.map(([t, au, lic, u]) => row(t, au, lic, u)).join('') +
-      '<div class="gl" style="margin-top:10px">Domínio público (CC0)</div>' +
-      CREDITS.cc0.map(([t, au, u]) => row(t, au, 'CC0', u)).join('') +
-      '<div class="gs"><small>Obrigado aos artistas. Fonte: OpenGameArt.org.</small></div>';
+      CREDITS.groups.map(([g, items]) => `<div class="gl" style="margin-top:10px">${esc(g)}</div>` + items.map(([t, au, lic, u]) => row(t, au, lic, u)).join('')).join('') +
+      '<div class="gs"><small>Obrigado aos artistas.</small></div>';
   }
+  showVersions = initVersoes(() => VER);
   gearTab('map');
 
   // os botões que abrem outra tela (ou mudam o mapa todo) fecham as configurações
