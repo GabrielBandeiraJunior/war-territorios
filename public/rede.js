@@ -3,7 +3,7 @@ import {sfx} from './audio.js';
 import {makeWaterLayer} from './waterlayer.js';
 import {W, H, wdx} from './world.js';
 import {$} from './dom.js';
-import {depOf} from './climate.js';
+import {depOf, BUILD_RES} from './climate.js';
 import {integWait, integTxt} from './ecoui.js';
 import {navyLoad} from './navyui.js';
 import {drawIcon} from './icons.js';
@@ -11,6 +11,8 @@ import {BUILD} from './build.js';
 import {
   AIR,
   BAN,
+  COST,
+  ECOS,
   FXI,
   GOV,
   LAND,
@@ -26,6 +28,7 @@ import {
   hist,
   humanNat,
   isHost,
+  myGold,
   lateOk,
   nations,
   newbies,
@@ -105,18 +108,42 @@ function toggleEcoModal() {
   refreshEcoModal();
 }
 const ecoOn = () => !!(cfg && cfg.eco);
+const EXTRA_COST = {farm: 60, mfe: 90, mca: 90, poc: 100, ser: 70},
+  RES_NM = {iron: 'ferro', coal: 'carvão', wood: 'madeira', oil: 'petróleo'};
+// de uma lista de setores: ok = os que podem receber a construção, can = quantos os recursos pagam agora, lim = o que está faltando para os demais
+const buildFit = (L, type) => {
+  const eco = ecoOn(),
+    ok = L.filter((x) => {
+      const q = (eco && x.eq ? x.eq : []).filter((i) => i[0] === 'b');
+      return !x.rebel && !x[type] && !(type === 'port' && !x.coastal) && !(MINE_RES[type] && eco && !mineOkC(x, type)) && q.length < 6 && !q.some((i) => i[1] === type);
+    }),
+    f = ECOS && ECOS.f,
+    have = f ? {iron: f[1], coal: f[2], wood: f[3], oil: f[12] ?? 0} : {iron: 0, coal: 0, wood: 0, oil: 0},
+    need = [['ouro', COST[type] || EXTRA_COST[type] || 0, Math.floor(myGold)], ...Object.entries((eco && BUILD_RES[type]) || {}).map(([m, v]) => [RES_NM[m], v, have[m]])]
+      .filter((x) => x[1] > 0)
+      .map(([nm, v, h]) => [nm, Math.max(0, Math.floor(h / v))]),
+    can = Math.min(ok.length, ...need.map((x) => x[1]));
+  return {ok, can, lim: need.filter((x) => x[1] === can && can < ok.length).map((x) => x[0])};
+};
 const build = (r, type) => {
   const L = selAll();
   if (L.length > 1) {
-    // só os setores que podem receber a construção (sem revolta, sem ela já feita, porto só no litoral); os outros são ignorados
-    const ok = L.filter((x) => !x.rebel && !x[type] && !(type === 'port' && !x.coastal) && !(MINE_RES[type] && ecoOn() && !mineOkC(x, type)));
+    // só os setores que podem receber a construção; os outros são ignorados
+    const {ok, can, lim} = buildFit(L, type);
     if (ok.length)
       sendMany(
         'build',
         ok.map((x) => x.id),
         {b: type},
       );
-    toast(ok.length ? 'Construindo em ' + ok.length + ' de ' + L.length + ' setores selecionados' : 'Nenhum dos setores selecionados pode receber isso');
+    const falta = lim.length ? ' (falta ' + lim.join(' e ') + ')' : '';
+    toast(
+      !ok.length
+        ? 'Nenhum dos setores selecionados pode receber isso'
+        : can
+          ? 'Construindo em ' + can + ' de ' + L.length + ' setores selecionados' + falta
+          : 'Recursos insuficientes para construir' + falta,
+    );
   } else if (MINE_RES[type] && ecoOn() && !mineOkC(r, type)) {
     toast(
       type === 'ser'
@@ -137,18 +164,17 @@ const hasDeposit = (r) => {
 const MINE_RES = {mfe: 'iron', mca: 'coal', poc: 'oil', ser: 'wood'},
   MINE_NM = {mfe: 'Mina de ferro', mca: 'Mina de carvão', poc: 'Poço de petróleo', ser: 'Serraria'},
   mineOkC = (r, t) => (t === 'ser' ? r.ter === 1 : depOf(r)[MINE_RES[t]] > 0);
-// reconstrói os setores danificados da seleção (ou só o indicado, sem seleção múltipla)
+// reconstrói só os setores danificados da seleção (ou o indicado, sem seleção múltipla); os inteiros são ignorados. Se o ouro não dá para todos, o servidor avisa
 const reconAll = (r) => {
-  const S = selAll();
-  if (S.length > 1) {
-    // manda a seleção inteira: o servidor reconstrói só os danificados e ignora os demais
-    const dm = S.filter((x) => x.dam > 0.03).length;
-    sendMany(
-      'recon',
-      S.map((x) => x.id),
-    );
-    toast(dm ? 'Reconstruindo ' + dm + ' de ' + S.length + ' setores selecionados' : 'Nenhum setor selecionado precisa de reconstrução');
-  } else send({t: 'recon', r: r.id});
+  const S = selAll(),
+    many = S.length > 1,
+    dm = (many ? S : [r]).filter((x) => x && x.dam);
+  if (!dm.length) return toast('Nenhum setor selecionado precisa de reconstrução');
+  sendMany(
+    'recon',
+    dm.map((x) => x.id),
+  );
+  if (many) toast('Reconstruindo os danificados: ' + dm.length + ' de ' + S.length + ' setores selecionados');
 };
 // setores ocupados da seleção e, deles, os que já podem ser integrados
 const integList = () => {
@@ -444,6 +470,7 @@ export {
   TOUCH,
   _cc,
   build,
+  buildFit,
   cdRem,
   cdTxt,
   cssRGB,

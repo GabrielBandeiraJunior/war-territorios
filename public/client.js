@@ -3,7 +3,7 @@ import {$, cv} from './dom.js';
 import {initA11y} from './a11y.js';
 import {initModal} from './modal.js';
 import {makeWaterLayer} from './waterlayer.js';
-import {sectorEco, queueCards, hudEco, ecoModal, WX_ICON, recQuote, recTip, recLine, integTxt, integWait} from './ecoui.js';
+import {sectorEco, queueCards, hudEco, ecoModal, WX_ICON, recQuote, recPlan, recTip, recLine, integTxt, integWait} from './ecoui.js';
 import {BUILD, VER} from './build.js';
 import {SINFO, getSRV, getHostBase, initHost} from './host.js';
 import {showNews as showNewsImpl} from './news.js';
@@ -105,6 +105,7 @@ import {
   TOUCH,
   _cc,
   build,
+  buildFit,
   cdRem,
   cdTxt,
   cssRGB,
@@ -359,11 +360,19 @@ try {
 } catch {}
 // custo real de recrutar neste setor (economia avançada: reserva, civis, ocupação e comida escassa)
 const recQ = (r, w) => (ecoOn() && ECOS && r.eres !== undefined ? recQuote(r, w, recG(), ECOS.sc) : null),
-  recCost = (r) => {
-    const q = recQ(r, recN(r));
-    return q ? Math.ceil(q.cost) : Math.ceil(recN(r) * recG());
+  // o que o botão Recrutar vai entregar: total de tropas (reservistas + civis) e preço, somando os setores selecionados
+  recGet = (r) => {
+    const S = selAll(),
+      L = (S.length > 1 ? S : [r]).filter((x) => !x.rebel),
+      want = (x) => recSel || recN0(x),
+      gold = Math.floor(myGold);
+    if (ecoOn() && ECOS && L.every((x) => x.eres !== undefined)) return recPlan(L, want, recG(), ECOS.sc, gold, ECOS.f ? ECOS.f[0] : 0);
+    const w = L.reduce((a, x) => a + want(x), 0),
+      av = Math.floor(gold / recG()),
+      f = w > av ? av / w : 1,
+      n = L.length > 1 ? L.reduce((a, x) => a + Math.floor(want(x) * f), 0) : Math.min(w, av);
+    return {w, n, fr: n, fc: 0, cost: n * recG(), why: n < w ? 'falta ouro' : ''};
   };
-const recN = (r) => (recSel ? Math.max(1, Math.min(recSel, Math.floor(Math.floor(myGold) / recG()))) : recN0(r));
 let NN = 0,
   regions = [],
   nations = [],
@@ -4109,6 +4118,27 @@ $('#mvok').onclick = () => {
 };
 keepClicks($('#bbuild'));
 keepClicks($('#secbody'));
+// custo aproximado para reconstruir (o servidor sabe o dano exato; aqui só há dois níveis)
+const reconEst = (L) => L.reduce((a, x) => a + Math.ceil(60 * (x.dam > 1 ? 0.7 : 0.3) * Math.max(0.6, Math.min(1.8, Math.sqrt(x.cells.length / SZ)))), 0);
+// atalho: marca todos os setores seus com dano
+const damAll = () => (humanNat ? regions.filter((x) => x.nat === humanNat && x.dam) : []);
+function selDamaged() {
+  const L = damAll();
+  if (!L.length) return;
+  multi = new Set(L.map((x) => x.id));
+  selReg = inspectReg = L[L.length - 1];
+  updSector();
+  updMv();
+}
+const seldmBtn = () => {
+  const L = damAll(),
+    S = selAll();
+  return !L.length || spectOnly || (S.length === L.length && S.every((x) => x.dam))
+    ? ''
+    : `<button class="alt" data-seldm title="Marca todos os seus setores danificados de uma vez">⛶ Selecionar danificados (${L.length})</button>`;
+};
+document.addEventListener('click', (e) => e.target.closest?.('[data-seldm]') && selDamaged());
+$('#mvrec').onclick = () => reconAll(selReg);
 let secCol = false; // cartão "Terreno & Mão de Obra" recolhido
 function updSector() {
   if (document.activeElement && document.activeElement.id === 'rcsel') return; // não recria a barra com a lista aberta
@@ -4120,7 +4150,7 @@ function updSector() {
     el._h = null;
     $('#bbuild')._h = null;
     el.innerHTML = '<div class="muted">Nenhum setor selecionado. Clique num setor para ver os detalhes.</div>';
-    $('#bbuild').innerHTML = '<span class="hint">Selecione um setor seu para construir ou recrutar</span>';
+    $('#bbuild').innerHTML = '<span class="hint">Selecione um setor seu para construir ou recrutar</span>' + seldmBtn();
     return;
   }
   let bh = '';
@@ -4194,6 +4224,15 @@ function updSector() {
       mb.disabled = !ok.length;
     }
   }
+  {
+    // celular (sem a barra de construção): reconstruir os danificados da seleção
+    const S = selAll(),
+      dm = S.filter((x) => x.dam),
+      b = $('#mvrec');
+    b.style.display = S.length > 1 && dm.length && !spectOnly ? '' : 'none';
+    b.textContent = `🛠 Reconstruir ${dm.length} de ${S.length}`;
+  }
+  if (seldmBtn()) h = h.replace('<div class="scard sc2', `<div class="row">${seldmBtn()}</div><div class="scard sc2`);
   // seleção múltipla: o painel vale para os setores que PODEM (os em revolta são ignorados); botão some só se nenhum puder
   const mSel = selAll(),
     rb = mine ? r : mSel.length > 1 ? mSel[mSel.length - 1] : r, // sem setor seu inspecionado (ex.: acabou de mandar tropas contra um inimigo) mas com seleção múltipla: o painel vale para a seleção
@@ -4204,12 +4243,17 @@ function updSector() {
   const noPort = mOn ? mE.every((x) => x.port || !x.coastal) : rb.port || !rb.coastal;
   if (mineB && (mOn ? !mE.length : rb.rebel)) bh = '<span class="hint">🔥 Setor em revolta: não é possível recrutar nem construir</span>';
   else if (mineB) {
-    const g = Math.floor(myGold);
+    const g = Math.floor(myGold),
+      RP = recGet(rb),
+      RQ0 = recQ(rb, 0),
+      RQ = RQ0 && {...RQ0, w: RP.w, fr: RP.fr, fc: RP.fc, cost: RP.cost};
     bh =
-      `<span class="st" class="muted" style="font-size:var(--fs2)">${li('pin', 14)} ${rn(rb)}</span><div class="row"><select id="rcsel" title="Quantas tropas recrutar por clique"><option value="0">Auto</option>${RECRUIT.opts.map((o) => `<option value="${o}" ${o === recSel ? 'selected' : ''}>+${o}</option>`).join('')}</select><button data-rc ${g < recG() ? 'disabled' : ''} title="Recrutar: compra tropas para este setor (${recQ(rb, recN(rb)) ? recTip(recQ(rb, recN(rb))) : RECRUIT.gold + ' de ouro cada, sem limite por setor'}). Auto = depende da população do setor; ou escolha +10 a +2000 (limitado pelo seu ouro).">${li('swords', 15)}<span class="n"> Recrutar</span> +${recN(rb)} · ${EVUI.recMul() < 1 ? `<b style="color:#6ee787" title="Corrida armamentista">${recCost(rb)} ▼30%</b>` : recCost(rb)} ${li('coin', 14)}</button></div>${recQ(rb, recN(rb)) ? recLine(recQ(rb, recN(rb))) : ''}${(() => {
-        const dm = mOn ? mSel.filter((x) => x.dam > 0.03) : [];
+      `<span class="st" class="muted" style="font-size:var(--fs2)">${li('pin', 14)} ${rn(rb)}</span><div class="row"><select id="rcsel" title="Quantas tropas recrutar por clique"><option value="0">Auto</option>${RECRUIT.opts.map((o) => `<option value="${o}" ${o === recSel ? 'selected' : ''}>+${o}</option>`).join('')}</select><button data-rc ${RP.n ? '' : 'disabled'} title="Recrutar ${RP.n} tropas por ${Math.ceil(RP.cost)} de ouro${RP.n < RP.w ? ` (pedido: ${RP.w}; ${RP.why})` : ''}. ${RQ ? recTip(RQ) : RECRUIT.gold + ' de ouro cada, sem limite por setor'}. Auto = depende da população do setor; ou escolha +10 a +2000 (limitado por reservistas, civis, ouro e comida).">${li('swords', 15)}<span class="n"> Recrutar</span> +${RP.n} · ${EVUI.recMul() < 1 ? `<b style="color:#6ee787" title="Corrida armamentista">${Math.ceil(RP.cost)} ▼30%</b>` : Math.ceil(RP.cost)} ${li('coin', 14)}</button></div>${RQ ? recLine(RQ) : ''}${(() => {
+        const dm = (mOn ? mSel : [rb]).filter((x) => x.dam),
+          qt = mOn ? ` ${dm.length} danificado${dm.length > 1 ? 's' : ''}` : '',
+          de = mOn && dm.length < mSel.length ? `(de ${mSel.length} selecionados) · ` : '';
         return dm.length
-          ? `<div class="row"><button class="alt" data-recall title="Reconstrói de uma vez todos os setores danificados da seleção (cada um custa ouro)">🛠 Reconstruir ${dm.length} danificados</button></div>`
+          ? `<div class="row"><button class="alt" data-recall style="white-space:nowrap" title="Reconstrói só os setores danificados; os inteiros são ignorados e não custam nada. O custo é aproximado.">🛠 Reconstruir${qt}<br>${de}~${reconEst(dm)} ${li('coin', 14)}</button></div>`
           : '';
       })()}` +
       (() => {
@@ -4401,7 +4445,19 @@ function updSector() {
     }
   }
   if (mineB) {
-    const gg = Math.floor(myGold);
+    const gg = Math.floor(myGold),
+      fitTxt = (k) => {
+        // seleção múltipla: quantos setores os recursos pagam, dos que podem receber
+        if (!mOn || !k || k === 'ship') return '';
+        const F = buildFit(mSel, k);
+        return F.ok.length
+          ? [
+              `Constrói <b>${F.can} de ${mSel.length}</b> selecionados`,
+              [F.ok.length < mSel.length ? 'só ' + F.ok.length + ' podem receber' : '', F.lim.length ? 'falta ' + F.lim.join(' e ') : ''].filter(Boolean).join('; '),
+              F.can,
+            ]
+          : ['Nenhum setor pode receber', '', 0];
+      };
     // custo de cada material, quanto você tem e quanto falta (só mexe no texto quando muda, sem refazer os botões)
     document.querySelectorAll('#bpop .bmats').forEach((sp) => {
       const k = sp.dataset.mk,
@@ -4411,14 +4467,17 @@ function updSector() {
         have = ECOS && ECOS.f ? {iron: ECOS.f[1], coal: ECOS.f[2], wood: ECOS.f[3], oil: ECOS.f[12] ?? 0} : {iron: 0, coal: 0, wood: 0, oil: 0},
         nm = {gold: 'ouro', iron: 'ferro', coal: 'carvão', wood: 'madeira', oil: 'petróleo'},
         it = [['gold', gold, gg], ...Object.entries(res).map(([m, v]) => [m, v, have[m]])];
-      const html = it.map(([m, v, h]) => `<span class="bm${h < v ? ' bad' : ''}">${nm[m]} ${h}/${v}${h < v ? ` <b>falta ${v - h}</b>` : ''}</span>`).join('');
+      const ft = fitTxt(k),
+        html =
+          (ft ? `<span class="bqt${ft[2] ? '' : ' no'}">${ft[0]}</span>` : '') +
+          it.map(([m, v, h]) => `<span class="bm${h < v ? ' bad' : ''}">${nm[m]} ${h}/${v}${h < v ? ` <b>falta ${v - h}</b>` : ''}</span>`).join('');
       if (sp._h !== html) {
         sp._h = html;
         sp.innerHTML = html;
       }
     });
     document.querySelectorAll('#bbuild [data-b],#bbuild [data-rc],#bpop [data-b]').forEach((b) => {
-      const c = b.dataset.b ? COST[b.dataset.b] || {farm: 60, mfe: 90, mca: 90, poc: 100, ser: 70}[b.dataset.b] || 0 : recCost(rb),
+      const c = b.dataset.b ? COST[b.dataset.b] || {farm: 60, mfe: 90, mca: 90, poc: 100, ser: 70}[b.dataset.b] || 0 : Math.ceil(recQ(rb, 0)?.u || recG()),
         poor = b.disabled && gg < c;
       b.classList.toggle('poor', poor);
       const noDep = ecoOn() && MINE_RES[b.dataset.b] && !mineOkC(rb, b.dataset.b);
@@ -4431,6 +4490,8 @@ function updSector() {
         b.title = b.dataset.t0 || '';
       }
       if (noDep) b.title = b.dataset.b === 'ser' ? 'Serraria só em setor de floresta' : 'Sem depósito deste recurso no setor (veja o modo de mapa Recursos)';
+      const ft = b.querySelector('.bdone') ? '' : fitTxt(b.dataset.b);
+      if (ft) b.title += ` — ${ft[0].replace(/<\/?b>/g, '')}${ft[1] ? ' (' + ft[1] + ')' : ''}`;
     });
   }
   bbTipRefresh();
@@ -6030,6 +6091,9 @@ $('#layedit').onclick = () => {
 $('#layrst').onclick = layoutResetAll;
 initPanelsui(); // entrada direta vinda da lista de salas de outro PC da rede
 window.__dbg = {
+  showNatMenu,
+  allied,
+  setGt: (v) => (gt = v), // só para os testes de tela
   navyDbg,
   get pix() {
     return {fReg, fDisp, fLand, fNat, LAND, disp, reg, FW, FH, S, W, H, pixFix};
@@ -6179,6 +6243,7 @@ export {
   MINE_RES,
   mineOkC,
   build,
+  buildFit,
   ctState,
   focusCont,
   sampleHist,

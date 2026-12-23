@@ -84,7 +84,14 @@ try {
       await sleep(300);
       const env = pg.sent.filter((x) => x.includes('"ecoi"'));
       t('integrar: uma ordem com os dois setores', env.length === 1 && JSON.parse(env[0]).rs.length === 2, env);
-      await pg.evaluate(() => clearInterval(window.__occ));
+      await pg.evaluate(() => {
+        clearInterval(window.__occ);
+        window.__dam = setInterval(() => [...window.__dbg.multi].forEach((i, n) => (window.__dbg.regions[i].dam = n ? 0 : 1)), 20);
+      });
+      await sleep(1200);
+      t('celular: reconstruir na seleção misturada', (await shown(pg, '#mvrec')) && /1 de 2/.test(await pg.evaluate(() => document.querySelector('#mvrec').textContent)));
+      await pg.screenshot({path: 'scripts/ui-out/reconstruir-cel.png'}).catch(() => {});
+      await pg.evaluate(() => clearInterval(window.__dam));
     }
     await pg.evaluate(() => document.querySelector('#mvx').click());
     t('toque: ✕ limpa a marcação', (await pg.evaluate(() => window.__dbg.multi.size)) === 0);
@@ -107,6 +114,132 @@ try {
     const x1 = await pg.evaluate(() => window.__dbg.cam.x);
     await pg.mouse.move(600, 384);
     t('borda: ligada, o mapa anda', Math.abs(x1 - x0) > 50, [x0, x1]);
+    // vários setores: quantidade nos botões, reconstruir só os danificados e guerra com confirmação
+    // o centro de um setor pequeno ou recortado pode cair fora dele: tenta os próximos
+    for (let n = 0; n < 6 && !(await shown(pg, '#mvgo')); n++) {
+      const p = await pg.evaluate((n) => {
+        const d = window.__dbg,
+          M = d.regions.filter((x) => x.nat === d.humanNat),
+          r = M[n % M.length];
+        d.cam.k = 14;
+        d.cam.x = innerWidth / 2 - r.cx * d.cam.k;
+        d.cam.y = innerHeight * 0.45 - r.cy * d.cam.k;
+        return {x: innerWidth / 2, y: innerHeight * 0.45};
+      }, n);
+      await sleep(400);
+      await pg.mouse.click(p.x, p.y);
+      await sleep(400);
+    }
+    const mv = await pg.evaluate(() => {
+      const g = document.querySelector('#mvgo').getBoundingClientRect(),
+        n = document.querySelector('#sendn').getBoundingClientRect(),
+        c = document.querySelector('#sendp').getBoundingClientRect();
+      return {
+        w: g.width,
+        dentro: g.left >= c.left && g.right <= c.right && g.top >= c.top && g.bottom <= c.bottom,
+        antes: g.right <= n.left,
+        barra: getComputedStyle(document.querySelector('#mvbar')).display,
+      };
+    });
+    t('PC: Mover dentro do card Enviar, à esquerda do texto', mv.w > 0 && mv.dentro && mv.antes && mv.barra === 'none', mv);
+    await pg.screenshot({path: 'scripts/ui-out/mover-enviar.png'}).catch(() => {});
+    await pg.evaluate(() => document.querySelector('#mvgo').click());
+    t('PC: Mover pede o destino e pode cancelar', (await shown(pg, '#mvbar')) && !(await shown(pg, '#mvgo')) && (await shown(pg, '#mvx')));
+    await pg.evaluate(() => document.querySelector('#mvx').click());
+    t('PC: cancelar traz o Mover de volta', (await shown(pg, '#mvgo')) && !(await shown(pg, '#mvbar')));
+    await pg.waitForSelector('#rcsel', {timeout: 5000});
+    // recrutar: pede 2000, mostra o que dá de verdade
+    await pg.evaluate(() => {
+      const s = document.querySelector('#rcsel');
+      s.value = '2000';
+      s.onchange();
+    });
+    await sleep(500);
+    const rq = await pg.evaluate(() => {
+      const b = document.querySelector('#bbuild [data-rc]'),
+        s = document.querySelector('#rcsel').getBoundingClientRect(),
+        q = b.getBoundingClientRect();
+      return {txt: b.textContent, tip: b.dataset.t0, w: s.width, h: s.height, bh: q.height};
+    });
+    t('recrutar: não promete 2000 sem ter', !rq.txt.includes('+2000') && /pedido: 2000/.test(rq.tip), rq);
+    t('recrutar: caixa de quantidade larga e na altura do botão', rq.w >= 118 && Math.abs(rq.h - rq.bh) <= 1, rq);
+    await pg.screenshot({path: 'scripts/ui-out/recrutar.png'}).catch(() => {});
+    const dano = (n, sel) =>
+      pg.evaluate(
+        ([n, sel]) => {
+          const d = window.__dbg,
+            M = d.regions.filter((x) => x.nat === d.humanNat);
+          clearInterval(window.__dam);
+          d.multi.clear();
+          if (sel > 1) M.slice(0, sel).forEach((x) => d.multi.add(x.id));
+          const f = () => M.forEach((x, i) => (x.dam = i < n ? 1 : 0));
+          f();
+          window.__dam = setInterval(f, 20);
+        },
+        [n, sel],
+      );
+    const txt = (s) => pg.evaluate((s) => document.querySelector(s)?.textContent || '', s);
+    await dano(1, 1);
+    await sleep(1200);
+    t('reconstruir: aparece com um só setor danificado', /Reconstruir/.test(await txt('#bbuild [data-recall]')), await txt('#bbuild'));
+    await dano(1, 3);
+    await sleep(1200);
+    t('reconstruir: seleção misturada mostra só os danificados', /1 danificado\(de 3 selecionados\)/.test(await txt('#bbuild [data-recall]')), await txt('#bbuild'));
+    const caixa = await pg.evaluate(() => {
+      const a = document.querySelector('#bbuild').getBoundingClientRect();
+      return [a.left, a.right, innerWidth, document.querySelector('#bbuild').scrollWidth - document.querySelector('#bbuild').clientWidth];
+    });
+    t('reconstruir: a barra de construção cabe na tela', caixa[3] <= 2 && caixa[1] <= caixa[2], caixa);
+    pg.sent.length = 0;
+    await pg.evaluate(() => document.querySelector('#bbuild [data-recall]').click());
+    await sleep(200);
+    const rec = pg.sent.filter((x) => x.includes('"recon"'));
+    t('reconstruir: a ordem leva só o danificado', rec.length === 1 && JSON.parse(rec[0]).rs.length === 1, rec);
+    await pg.evaluate(() => document.querySelector('#bbuild [data-cat="inf"]').click());
+    await sleep(700);
+    t('construir: mostra quantos dá para fazer', /Constrói \d+ de 3 selecionados/.test(await txt('#bpop .bmats[data-mk="rail"]')), await txt('#bpop'));
+    t(
+      'enviar: botões de % dentro do card com vários setores',
+      await pg.evaluate(() =>
+        [...document.querySelectorAll('#pcts button')].every((e) => e.getBoundingClientRect().right <= document.querySelector('#sendp').getBoundingClientRect().right + 1),
+      ),
+    );
+    const alt = await pg.evaluate(() => ['#rcsel', '#bbuild [data-rc]'].map((s) => document.querySelector(s).getBoundingClientRect().height));
+    t('recrutar: mesma altura com vários setores', Math.abs(alt[0] - alt[1]) <= 1, alt);
+    await pg.screenshot({path: 'scripts/ui-out/quantidade.png'}).catch(() => {});
+    await dano(2, 1);
+    await sleep(1200);
+    await pg.evaluate(() => document.querySelector('#secbody [data-seldm]').click());
+    t('selecionar danificados marca só eles', (await pg.evaluate(() => window.__dbg.multi.size)) === 2);
+    await pg.evaluate(() => clearInterval(window.__dam));
+    const abre = () =>
+      pg.evaluate(() => {
+        const d = window.__dbg;
+        d.setGt(700);
+        d.showNatMenu(d.regions.find((x) => x.nat && x.nat !== d.humanNat && !d.allied(x.nat, d.humanNat)).nat, 500, 200);
+        return [...document.querySelectorAll('#ctxmenu button')].map((b) => b.dataset.o);
+      });
+    const ordem = await abre();
+    t('guerra: último botão do menu', ordem.includes('nap') && ordem[ordem.length - 1] === 'war', ordem);
+    await pg.screenshot({path: 'scripts/ui-out/menu-guerra.png'}).catch(() => {});
+    pg.sent.length = 0;
+    const war = () => pg.sent.filter((x) => x.includes('"war"')).length,
+      b = await pg.evaluate(() => {
+        const q = document.querySelector('#ctxmenu [data-o=war]').getBoundingClientRect();
+        return {x: q.left + q.width / 2, y: q.top + q.height / 2};
+      });
+    await pg.mouse.dblclick(b.x, b.y);
+    await sleep(1200);
+    t('guerra: cliques rápidos não declaram', war() === 0 && (await shown(pg, '#ctxmenu')));
+    await pg.mouse.down();
+    await sleep(600);
+    await pg.mouse.up();
+    await sleep(700);
+    t('guerra: soltar antes de 1 s cancela', war() === 0);
+    await pg.mouse.down();
+    await sleep(1250);
+    await pg.mouse.up();
+    t('guerra: segurar 1 s declara uma vez', war() === 1 && !(await shown(pg, '#ctxmenu')), pg.sent.slice(-4));
     t('PC: nenhum erro na página', !errs.length, errs.slice(0, 4));
     await ctx.close();
   }

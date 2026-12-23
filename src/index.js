@@ -747,8 +747,12 @@ export class Room extends DurableObject {
         break;
       case 'recon':
         if (this.phase === 'play' && n && !g.over) {
-          if (Array.isArray(m.rs)) g.reconMany(p.nat, m.rs.slice(0, 400));
-          else {
+          if (Array.isArray(m.rs)) {
+            const ids = m.rs.slice(0, 400),
+              dm = g.manyRegs(p.nat, ids).filter((r) => r.dam >= 0.03).length,
+              done = g.reconMany(p.nat, ids);
+            if (done < dm) this.send(p, {t: 'lg', x: '🛠 Reconstruídos ' + done + ' de ' + dm + ' setores danificados: faltou ouro para ' + (dm - done)});
+          } else {
             const r = R[m.r | 0];
             if (r && r.nat === p.nat) g.reconstruct(r);
           }

@@ -113,6 +113,7 @@ function setFocusCont(c) {
 function hideMenu() {
   cmenu.style.display = 'none';
 }
+const WAR_HOLD = 1000; // ms segurando o botão para declarar guerra
 const embOn = (nid) => humanNat && ((embs.get(humanNat + '>' + nid) || 0) > gt || (embs.get(nid + '>' + humanNat) || 0) > gt);
 function showNatMenu(nid, x, y) {
   const n = nations[nid];
@@ -144,8 +145,9 @@ function showNatMenu(nid, x, y) {
                       ? '<button data-o="truce">🕊 Enviar tratado de paz</button>'
                       : cfg?.tutorial
                         ? ''
-                        : `<button data-o="war" ${wait > 0 ? 'disabled' : ''}>⚔ Declarar guerra${wait > 0 ? ' · libera em ' + Math.floor(wait / 60) + ':' + String(wait % 60).padStart(2, '0') : ''}</button>`;
-                return `${main}${tl > 0 || war ? '' : '<button data-o="nap" title="Tratado de não agressão: nenhum dos dois pode atacar o outro por 30 min. Não dá passagem de tropas nem visão (isso é da aliança).">📜 Propor não agressão (30 min)</button>'}`;
+                        : `<div class="cwsep"></div><button data-o="war" title="Segure por 1 segundo para declarar guerra" ${wait > 0 ? 'disabled' : ''}>⚔ Declarar guerra${wait > 0 ? '' : ' <small>(segure 1 s)</small>'}${wait > 0 ? ' · libera em ' + Math.floor(wait / 60) + ':' + String(wait % 60).padStart(2, '0') : ''}</button>`;
+                // a guerra fica por último, separada das opções pacíficas, e só vale segurando o botão
+                return `${tl > 0 || war ? '' : '<button data-o="nap" title="Tratado de não agressão: nenhum dos dois pode atacar o outro por 30 min. Não dá passagem de tropas nem visão (isso é da aliança).">📜 Propor não agressão (30 min)</button>'}${main}`;
               })()));
   cmenu.style.display = 'block';
   const w = cmenu.offsetWidth,
@@ -156,11 +158,40 @@ function showNatMenu(nid, x, y) {
     send({t: 'prop', to: nid});
     hideMenu();
   });
-  for (const k of ['war', 'aid', 'truce', 'nap', 'emb', 'pact'])
+  for (const k of ['aid', 'truce', 'nap', 'emb', 'pact'])
     cmenu.querySelector('[data-o=' + k + ']')?.addEventListener('click', () => {
       send({t: 'dip', k, to: nid});
       hideMenu();
     });
+  const wb = cmenu.querySelector('[data-o=war]');
+  if (wb) {
+    // guerra só vale segurando o botão por 1 s (mouse, dedo ou Enter/Espaço); soltar antes cancela
+    let tm = 0;
+    const solta = () => {
+        clearTimeout(tm);
+        tm = 0;
+        wb.classList.remove('hold');
+      },
+      segura = () => {
+        if (tm || wb.disabled) return;
+        wb.classList.add('hold');
+        tm = setTimeout(() => {
+          const vale = wb.isConnected && cmenu.style.display !== 'none';
+          solta();
+          if (!vale) return;
+          send({t: 'dip', k: 'war', to: nid});
+          hideMenu();
+        }, WAR_HOLD);
+      };
+    wb.addEventListener('pointerdown', (e) => e.button === 0 && segura());
+    for (const ev of ['pointerup', 'pointerleave', 'pointercancel', 'blur', 'keyup']) wb.addEventListener(ev, solta);
+    wb.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      segura();
+    });
+    wb.addEventListener('contextmenu', (e) => e.preventDefault()); // toque longo no celular
+  }
   cmenu.querySelector('[data-o=color]')?.addEventListener('click', () => {
     hideMenu();
     openColorPick(nid);

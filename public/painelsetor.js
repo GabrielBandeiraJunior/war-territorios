@@ -18,6 +18,7 @@ import {
   allyExp,
   bMenu,
   build,
+  buildFit,
   cfg,
   ctState,
   curSc,
@@ -310,6 +311,8 @@ function bMenuGet() {
         else if (MINE_RES[k] && ecoOn() && S.every((x) => !mineOkC(x, k)))
           [why, short] = k === 'ser' ? ['só em setor de floresta', 'sem floresta'] : ['sem depósito neste setor', 'sem depósito'];
         else if (lack.length) [why, short] = ['faltam ' + lack.join(', '), ouro ? 'faltam ' + ouro : 'falta material'];
+        const fit = many && !ship ? buildFit(L, k) : null;
+        if (fit && !why && !fit.ok.length) [why, short] = ['nenhum setor selecionado pode receber', 'nenhum'];
         const ic = b.querySelector('.bi,img,svg');
         return {
           k,
@@ -318,6 +321,7 @@ function bMenuGet() {
           cost,
           price: [cost + ' de ouro', ...res.map(([m, v]) => v + ' de ' + nm[m])].join(', '),
           done: !!b.querySelector('.bdone'),
+          qty: fit && fit.ok.length ? fit.can + ' de ' + L.length : '',
           why,
           short,
         };

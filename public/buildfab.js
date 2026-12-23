@@ -44,7 +44,7 @@ const itemAng = (i, n, c) => {
     a0 = Math.max(0, Math.min(90 - span, catAng(c) - span / 2));
   return a0 + st * i;
 };
-const itemTxt = (it) => (it.done ? '✔' : it.why ? it.short : it.cost + ' ouro');
+const itemTxt = (it) => (it.done ? '✔' : it.why ? it.short : it.qty ? 'constrói ' + it.qty : it.cost + ' ouro');
 
 function close(keepPill) {
   open = false;
@@ -65,7 +65,7 @@ function setHot(it) {
   layer.querySelectorAll('.bfi').forEach((e) => e.classList.toggle('hot', !!it && e.dataset.k === it.k));
   if (it) {
     vibra(8);
-    say(`<b>${it.name}</b> ${it.done ? 'já construído' : it.why || it.price}`, 0, it.done || it.why ? 'no' : 'ok');
+    say(`<b>${it.name}</b> ${it.done ? 'já construído' : it.why || it.price + (it.qty ? ', constrói ' + it.qty + ' selecionados' : '')}`, 0, it.done || it.why ? 'no' : 'ok');
   } else if (cat >= 0) say(`<b>${menu.cats[cat].name}</b> ${drag ? 'solte aqui para cancelar' : 'escolha a construção'}`);
 }
 function setCat(i) {
@@ -99,7 +99,7 @@ function paint() {
     e.classList.toggle('done', it.done);
     e.classList.toggle('no', !!it.why && !it.done);
     e.querySelector('small').textContent = itemTxt(it);
-    e.setAttribute('aria-label', `${it.name}: ${it.done ? 'já construído' : it.why || it.price}`);
+    e.setAttribute('aria-label', `${it.name}: ${it.done ? 'já construído' : it.why || it.price + (it.qty ? ', constrói ' + it.qty + ' selecionados' : '')}`);
   }
 }
 function pick(k) {

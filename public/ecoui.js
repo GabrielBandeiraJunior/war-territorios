@@ -123,7 +123,7 @@ export function ecoModal(E, regionOf) {
 export const WX_ICON = {1: '🥶', 2: '🌵'};
 
 // ---- custo de recrutar (precisa bater com ECO.rec em src/econ.js; há um teste que confere) ----
-export const REC = {occGold: 1.5, civGold: 2.2, scarce: 1.5};
+export const REC = {occGold: 1.5, civGold: 2.2, scarce: 1.5, food: 0.2, max: 4};
 const f1 = (x) => (Math.round(x * 10) / 10).toString().replace('.', ',');
 // w tropas pedidas num setor: primeiro a reserva (preço normal), o resto com civis (mais caros); setor ocupado e comida escassa encarecem tudo
 export function recQuote(r, w, base, scarce) {
@@ -132,6 +132,42 @@ export function recQuote(r, w, base, scarce) {
     fr = Math.min(w, r.eres | 0),
     fc = Math.min(w - fr, r.eciv | 0);
   return {w, fr, fc, u, uc: u * REC.civGold, occ, scarce: !!scarce, cost: fr * u + fc * u * REC.civGold};
+}
+// quantas tropas saem de verdade e quanto custam, somando os setores na ordem em que o servidor atende (mesma conta de ecoRecruit):
+// reserva, depois civis, limitado por ouro, comida e fila. want(r) = tropas pedidas no setor
+export function recPlan(L, want, base, scarce, gold, food) {
+  const P = {w: 0, n: 0, fr: 0, fc: 0, cost: 0, why: ''},
+    lim = new Set();
+  for (const r of L) {
+    const w = want(r);
+    P.w += w;
+    if ((r.eq || []).filter((x) => x[0] !== 'b').length >= REC.max) {
+      lim.add('fila de recrutamento cheia (' + REC.max + ')');
+      continue;
+    }
+    const q = recQuote(r, w, base, scarce);
+    let {fr, fc} = q;
+    if (fr + fc < w) lim.add('acabaram os reservistas e civis disponíveis');
+    if (fr + fc < 1) continue;
+    const sg = gold / Math.max(1e-9, q.cost),
+      sf = food / Math.max(1e-9, (fr + fc) * REC.food),
+      s = Math.min(1, sg, sf);
+    if (s < 1) {
+      fr = Math.floor(fr * s);
+      fc = Math.floor(fc * s);
+      lim.add(sg <= sf ? 'falta ouro' : 'falta comida');
+    }
+    if (fr + fc < 1) continue;
+    const c = fr * q.u + fc * q.uc;
+    gold -= c;
+    food -= (fr + fc) * REC.food;
+    P.fr += fr;
+    P.fc += fc;
+    P.cost += c;
+  }
+  P.n = P.fr + P.fc;
+  P.why = [...lim].join('; ');
+  return P;
 }
 // explicação do preço (dica do botão Recrutar e linha no painel do setor)
 export function recTip(q) {

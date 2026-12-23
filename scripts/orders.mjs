@@ -197,6 +197,22 @@ t('reconstruir', !inner.dam);
 inner.dam = 0.5;
 send(r, A, {t: 'recon', rs: [inner.id]});
 t('reconstruir vários', !inner.dam);
+{
+  // seleção misturada: só os danificados são reconstruídos e cobrados; sem ouro para todos, avisa
+  const [a, b, c] = me.secs;
+  a.dam = 0.5;
+  b.dam = c.dam = 0;
+  const g1 = me.gold,
+    custo = g.reconCost(a);
+  send(r, A, {t: 'recon', rs: [a.id, b.id, c.id]});
+  t('reconstruir seleção misturada cobra só o danificado', !a.dam && Math.abs(g1 - me.gold - custo) < 0.01, [g1, me.gold, custo]);
+  a.dam = b.dam = 0.5;
+  me.gold = g.reconCost(a);
+  send(r, A, {t: 'recon', rs: [a.id, b.id, c.id]});
+  t('reconstruir sem ouro para todos avisa', !a.dam && b.dam === 0.5 && /1 de 2/.test(JSON.stringify(last(A, 'lg'))), last(A, 'lg'));
+  b.dam = 0;
+  rich();
+}
 
 // guerra de novo, para mísseis, aviação e marinha
 g.gt += 700;

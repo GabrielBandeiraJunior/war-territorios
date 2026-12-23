@@ -249,11 +249,16 @@ function updMv() {
   const bar = $('#mvbar');
   if (!bar) return;
   const own = t && selReg && selReg.nat === humanNat;
-  const show = t && !MV.to && (MV.on || MV.sel || own);
+  // PC: o botão Mover fica dentro do card Enviar, à esquerda do texto; a barra solta só aparece para escolher o destino
+  const go = $('#mvgo'),
+    casa = TOUCH ? bar : $('#sendp');
+  if (go.parentElement !== casa) TOUCH ? bar.insertBefore(go, $('#mvx')) : casa.prepend(go);
+  if (!TOUCH) go.style.display = own && !MV.on ? '' : 'none';
+  const show = t && !MV.to && (MV.on || MV.sel || (own && TOUCH));
   bar.classList.toggle('on', !!show);
   if (show) {
     const n = selAll().length;
-    $('#mvgo').style.display = MV.on || !n ? 'none' : '';
+    if (TOUCH) go.style.display = MV.on || !n ? 'none' : '';
     $('#mvsel').style.display = TOUCH && !MV.on && !MV.sel ? '' : 'none';
     $('#mvx').style.display = MV.on || MV.sel ? '' : 'none';
     const de = n > 1 ? n + ' setores' : MV.on ? rn(MV.from) : '';

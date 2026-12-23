@@ -4,7 +4,7 @@ import {climate, tempAt} from '../public/climate.js';
 import {ECO, MINES, mineOk} from '../src/econ.js';
 import {seaLos} from '../src/navy.js';
 import {NAVY} from '../public/navydata.js';
-import {REC, recQuote} from '../public/ecoui.js';
+import {REC, recQuote, recPlan} from '../public/ecoui.js';
 import {genWorld, HIST_END, wdx, TER, linkOk, seaPath, canalSector, alliedRoute, pfOf} from '../public/world.js';
 import {ARMY, POP_SC} from '../public/efetivos.js';
 // --quick: pula as simulações longas de bots (o resto roda igual); as longas usam sorteio com semente fixa (resultado repetível)
@@ -1019,7 +1019,10 @@ if (!QUICK)
   }
   {
     // custo de recrutar: o do cliente (recQuote) bate com o cobrado pelo servidor; civis e setor ocupado custam mais
-    t('recrutar: constantes de custo do cliente = servidor', REC.occGold === ECO.rec.occGold && REC.civGold === ECO.rec.civGold && REC.scarce === 1.5);
+    t(
+      'recrutar: constantes de custo do cliente = servidor',
+      REC.occGold === ECO.rec.occGold && REC.civGold === ECO.rec.civGold && REC.scarce === 1.5 && REC.food === ECO.rec.food && REC.max === ECO.rec.max,
+    );
     const ge = mk({bots: false, wl: 4, eco: true}),
       nat = ge.nations.find((n) => n && n.alive && n.secs.length > 3 && !n.neutral),
       [s1, s2] = nat.secs;
@@ -1052,6 +1055,48 @@ if (!QUICK)
     t('recrutar: reservista de setor nacional custa o preço base', Math.abs(cNat - 50 * u) < 1e-6);
     t('recrutar: civil custa mais que reservista (×2,2)', Math.abs(cCiv - 50 * u * ECO.rec.civGold) < 1e-6);
     t('recrutar: setor ocupado custa mais (×1,5)', Math.abs(cOcc - 50 * u * ECO.rec.occGold) < 1e-6);
+    {
+      // o botão promete exatamente o que o servidor entrega: reserva + civis, com e sem ouro/comida, em um ou vários setores, e com a fila cheia
+      const ruim = [];
+      const S = nat.secs.slice(0, 3);
+      for (const [res, civ, w, gold, food, cheia] of [
+        [175, 106, 2000, 1e6, 1e6],
+        [147, 300, 500, 1e6, 1e6],
+        [175, 106, 2000, 200, 1e6],
+        [175, 106, 2000, 1e6, 11],
+        [0, 0, 100, 1e6, 1e6],
+        [50, 50, 10, 1e6, 1e6],
+        [175, 106, 500, 700, 40],
+        [50, 50, 10, 1e6, 1e6, true],
+      ])
+        for (const L of [[s1], [s2], S]) {
+          nat.gold = gold;
+          nat.food = food;
+          for (const r of L) {
+            r.res = res;
+            r.civ = civ;
+            r.rebel = 0;
+            r.q = cheia ? Array.from({length: 4}, () => ({k: 'r', n: 1, d: 9, g: 0, f: 0})) : [];
+          }
+          const P = recPlan(
+              L.map((r) => ({eres: r.res, eciv: r.civ, est: ge.ecoStatus(r), occ: r.occ, eq: r.q.map((x) => [x.k, x.n])})),
+              () => w,
+              u,
+              false,
+              gold,
+              food,
+            ),
+            antes = L.reduce((a, r) => a + r.res + r.civ, 0);
+          ge.recruitMany(
+            nat.id,
+            L.map((r) => r.id),
+            w,
+          );
+          const n = antes - L.reduce((a, r) => a + r.res + r.civ, 0);
+          if (n !== P.n || Math.abs(gold - nat.gold - P.cost) > 1e-6) ruim.push([res, civ, w, gold, food, L.length, P.n, n]);
+        }
+      t('recrutar: o botão mostra a quantidade e o preço que o servidor entrega', !ruim.length, ruim.slice(0, 4));
+    }
     t('recrutar: a cotação do cliente bate com o cobrado', Math.abs(qNat - cNat) < 1e-6 && Math.abs(qOcc - cOcc) < 1e-6);
   }
   {
