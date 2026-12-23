@@ -170,6 +170,34 @@ const send = (r, p, m) => {
   t('integrar: sem ouro para todos, integra o que der', meus.filter((s) => !s.occ).length === 1 && n.gold === 10, [n.gold, meus.map((s) => s.occ)]);
 }
 
+/* ---------- redistribuir tropas ---------- */
+{
+  const r = await room({});
+  const A = await join(r, 'Ana');
+  send(r, A, {t: 'start'});
+  send(r, A, {t: 'skip'});
+  if (r.phase !== 'play') r.beginMatch();
+  const g = r.game,
+    n = g.nations[A.nat],
+    S = n.secs,
+    soma = () => S.reduce((s, x) => s + x.armies, 0);
+  S.forEach((x, i) => (x.armies = i ? 2 : 100));
+  S[S.length - 1].rebel = true;
+  const antes = soma(),
+    livres = S.slice(0, -1),
+    fora = S[S.length - 1].armies;
+  send(r, A, {t: 'redist'});
+  const v = livres.map((x) => Math.floor(x.armies));
+  t('redistribuir: partes iguais (diferença de no máximo 1)', Math.max(...v) - Math.min(...v) <= 1, v);
+  t('redistribuir: o total não muda', Math.abs(soma() - antes) < 1e-6, [antes, soma()]);
+  t('redistribuir: setor em revolta fica como está', S[S.length - 1].armies === fora);
+  t(
+    'redistribuir: avisa o jogador',
+    A.inbox.some((m) => m.t === 'lg' && m.x.includes('redistribuídas')),
+    A.inbox.slice(-3),
+  );
+}
+
 /* ---------- registro de erros ---------- */
 {
   const logs = [],

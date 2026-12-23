@@ -1,7 +1,7 @@
 // Módulo extraído de client.js (ajuda, ranking, engrenagem e chat). Usa o estado do client.js por importação circular (ligações vivas).
 import {$, cv} from './dom.js';
 import {SCN} from './scenarios.js';
-import {AU, sfx, auCtx} from './audio.js';
+import {AU, sfx, auCtx, setMusicVol} from './audio.js';
 import {li} from './icons.js';
 import {CREDITS} from './credits.js';
 import {
@@ -90,6 +90,9 @@ function syncAudioBtns() {
   $('#bsfx').textContent = AU.sfx ? '🔊 Efeitos' : '🔇 Efeitos';
   $('#bmus').style.opacity = 1;
   $('#bmus').textContent = AU.mus ? '🎵 Música' : '🎵 Música (off)';
+  $('#bmusm').textContent = AU.musMenu ? '🎵 Trilha do menu' : '🎵 Trilha do menu (off)';
+  $('#musvol').value = Math.round(AU.vol * 100);
+  $('#musvolv').textContent = Math.round(AU.vol * 100) + '%';
 }
 
 const GTABS = [
@@ -315,6 +318,23 @@ export function initChatui() {
       localStorage.setItem('war_mus', AU.mus ? '1' : '0');
     } catch {}
     if (AU.mus) auCtx();
+    syncAudioBtns();
+  };
+
+  $('#bmusm').onclick = () => {
+    AU.musMenu = !AU.musMenu;
+    try {
+      localStorage.setItem('war_musmenu', AU.musMenu ? '1' : '0');
+    } catch {}
+    if (AU.musMenu) auCtx();
+    syncAudioBtns();
+  };
+
+  $('#musvol').oninput = () => {
+    setMusicVol($('#musvol').value / 100);
+    try {
+      localStorage.setItem('war_musvol', AU.vol);
+    } catch {}
     syncAudioBtns();
   };
 

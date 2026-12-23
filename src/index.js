@@ -37,6 +37,7 @@ const SB_ACT = new Set([
   'ecoi',
   'pacify',
   'recon',
+  'redist',
   'shipb',
   'shipg',
   'shipx',
@@ -732,6 +733,16 @@ export class Room extends DurableObject {
         break;
       case 'pacify':
         if (this.phase === 'play' && n && !g.over) g.pacify(p.nat, m.r | 0);
+        break;
+      case 'redist':
+        if (this.phase === 'play' && n && !g.over) {
+          const d = g.redistribute(p.nat);
+          if (d)
+            this.send(p, {
+              t: 'lg',
+              x: '⚖ Tropas redistribuídas: cerca de ' + d.q + ' em cada um de ' + d.n + ' setores' + (d.fora ? ' (' + d.fora + ' em combate ou revolta ficaram de fora)' : ''),
+            });
+        }
         break;
       case 'recon':
         if (this.phase === 'play' && n && !g.over) {

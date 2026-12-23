@@ -1,5 +1,5 @@
 import {climate, tempAt, foodK, depOf, BUILD_RES} from './climate.js';
-import {$, cv} from './dom.js';
+import {holdPress, $, cv} from './dom.js';
 import {initA11y} from './a11y.js';
 import {initModal} from './modal.js';
 import {makeWaterLayer} from './waterlayer.js';
@@ -8,6 +8,7 @@ import {BUILD, VER} from './build.js';
 import {SINFO, getSRV, getHostBase, initHost} from './host.js';
 import {showNews as showNewsImpl} from './news.js';
 import {AU, auCtx, SFX, sfx, bindAudio} from './audio.js';
+import './musica.js';
 import {terrainGrid} from './terrain.js';
 import {drawIcon, iconImg, li} from './icons.js';
 import {watchEmojis, drawEmoji} from './emoji.js';
@@ -4085,6 +4086,12 @@ addEventListener('keydown', (e) => {
   }
 });
 $('#mvint').onclick = integAll;
+holdPress(
+  $('#redist'),
+  () => send({t: 'redist'}),
+  1000,
+  () => toast('Segure o botão por 1 segundo para redistribuir as tropas'),
+);
 $('#mvsel').onclick = () => {
   MV.sel = true;
   if (selReg && selReg.nat === humanNat) multi.add(selReg.id);

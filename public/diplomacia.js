@@ -1,7 +1,7 @@
 // separado do client.js
 import {sfx} from './audio.js';
 import {wdx, W} from './world.js';
-import {$} from './dom.js';
+import {holdPress, $} from './dom.js';
 import {
   ECOS,
   akey,
@@ -164,34 +164,16 @@ function showNatMenu(nid, x, y) {
       hideMenu();
     });
   const wb = cmenu.querySelector('[data-o=war]');
-  if (wb) {
-    // guerra só vale segurando o botão por 1 s (mouse, dedo ou Enter/Espaço); soltar antes cancela
-    let tm = 0;
-    const solta = () => {
-        clearTimeout(tm);
-        tm = 0;
-        wb.classList.remove('hold');
+  if (wb)
+    holdPress(
+      wb,
+      () => {
+        if (!wb.isConnected || cmenu.style.display === 'none') return;
+        send({t: 'dip', k: 'war', to: nid});
+        hideMenu();
       },
-      segura = () => {
-        if (tm || wb.disabled) return;
-        wb.classList.add('hold');
-        tm = setTimeout(() => {
-          const vale = wb.isConnected && cmenu.style.display !== 'none';
-          solta();
-          if (!vale) return;
-          send({t: 'dip', k: 'war', to: nid});
-          hideMenu();
-        }, WAR_HOLD);
-      };
-    wb.addEventListener('pointerdown', (e) => e.button === 0 && segura());
-    for (const ev of ['pointerup', 'pointerleave', 'pointercancel', 'blur', 'keyup']) wb.addEventListener(ev, solta);
-    wb.addEventListener('keydown', (e) => {
-      if (e.key !== 'Enter' && e.key !== ' ') return;
-      e.preventDefault();
-      segura();
-    });
-    wb.addEventListener('contextmenu', (e) => e.preventDefault()); // toque longo no celular
-  }
+      WAR_HOLD,
+    );
   cmenu.querySelector('[data-o=color]')?.addEventListener('click', () => {
     hideMenu();
     openColorPick(nid);

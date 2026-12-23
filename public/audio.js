@@ -1,11 +1,16 @@
 // Áudio sintetizado (sem arquivos): efeitos (SFX) e uma música por época. O cliente informa se está sob ataque e qual o cenário.
-const ctl = {atk: () => 0, sc: () => ''};
+const ctl = {atk: () => 0, sc: () => '', synth: () => true};
 export const bindAudio = (o) => Object.assign(ctl, o);
 /* ---------- áudio (sintetizado, sem arquivos) ---------- */
-export const AU = {ctx: null, master: null, sfx: true, mus: false, t: {}, ch: 0};
+// mus = música na partida; musMenu = trilha do menu; vol = volume da música (0 a 1), separado dos efeitos
+export const AU = {ctx: null, master: null, music: null, sfx: true, mus: false, musMenu: true, vol: 1, t: {}, ch: 0};
+const MUSGAIN = 0.55;
 try {
   AU.sfx = localStorage.getItem('war_sfx') !== '0';
   AU.mus = localStorage.getItem('war_mus') === '1';
+  AU.musMenu = localStorage.getItem('war_musmenu') !== '0';
+  const v = parseFloat(localStorage.getItem('war_musvol'));
+  if (v >= 0 && v <= 1) AU.vol = v;
 } catch {}
 export function auCtx() {
   if (!AU.ctx) {
@@ -14,12 +19,28 @@ export function auCtx() {
       AU.master = AU.ctx.createGain();
       AU.master.gain.value = 0.55;
       AU.master.connect(AU.ctx.destination);
+      AU.music = AU.ctx.createGain();
+      AU.music.gain.value = MUSGAIN * AU.vol;
+      AU.music.connect(AU.ctx.destination);
     } catch {
       return null;
     }
   }
   if (AU.ctx.state === 'suspended') AU.ctx.resume();
   return AU.ctx;
+}
+export function setMusicVol(v) {
+  AU.vol = Math.max(0, Math.min(1, v));
+  if (AU.music) AU.music.gain.value = MUSGAIN * AU.vol;
+}
+let bus = null; // saída atual de tone/noise: a música usa o próprio volume
+function comoMusica(fn) {
+  bus = AU.music;
+  try {
+    return fn();
+  } finally {
+    bus = null;
+  }
 }
 function tone(f, t0, dur, type, vol, f2) {
   const c = AU.ctx,
@@ -32,7 +53,7 @@ function tone(f, t0, dur, type, vol, f2) {
   g.gain.linearRampToValueAtTime(vol, t0 + 0.015);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   o.connect(g);
-  g.connect(AU.master);
+  g.connect(bus || AU.master);
   o.start(t0);
   o.stop(t0 + dur + 0.05);
 }
@@ -53,7 +74,7 @@ function noise(t, dur, vol, f0, f1) {
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   s.connect(f);
   f.connect(g);
-  g.connect(AU.master);
+  g.connect(bus || AU.master);
   s.start(t);
 }
 export const SFX = {
@@ -231,7 +252,7 @@ function musBar(t, era, tense) {
   if (tense)
     for (let i = 0; i < 4; i++)
       setTimeout(() => {
-        if (AU.mus && AU.ctx) SFX.drum(AU.ctx.currentTime);
+        if (AU.mus && AU.ctx && ctl.synth()) comoMusica(() => SFX.drum(AU.ctx.currentTime));
       }, i * 1000);
   tone(root, t, 4.6, 'sine', 0.09);
   tone(root * 1.5, t, 4.6, 'sine', 0.045);
@@ -240,7 +261,7 @@ function musBar(t, era, tense) {
   return 4;
 }
 setInterval(() => {
-  if (!AU.mus || !AU.ctx || document.hidden) {
+  if (!AU.mus || !AU.ctx || document.hidden || !ctl.synth()) {
     MUS.nextT = 0;
     return;
   }
@@ -248,7 +269,7 @@ setInterval(() => {
     tense = ctl.atk() > 0;
   if (MUS.nextT < c) MUS.nextT = c + 0.05;
   let g = 0;
-  while (MUS.nextT < c + 0.5 && g++ < 3) MUS.nextT += musBar(MUS.nextT, ctl.sc(), tense);
+  while (MUS.nextT < c + 0.5 && g++ < 3) MUS.nextT += comoMusica(() => musBar(MUS.nextT, ctl.sc(), tense));
 }, 120);
 addEventListener(
   'pointerdown',

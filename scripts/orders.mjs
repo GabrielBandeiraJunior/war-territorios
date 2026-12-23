@@ -214,6 +214,14 @@ t('reconstruir vários', !inner.dam);
   rich();
 }
 
+{
+  const [a, b] = me.secs;
+  Object.assign(a, {armies: 30, rebel: false, sg: null});
+  Object.assign(b, {armies: 2, rebel: false, sg: null});
+  send(r, A, {t: 'redist'});
+  t('redistribuir tropas', a.armies < 30 && b.armies > 2, [a.armies, b.armies]);
+}
+
 // guerra de novo, para mísseis, aviação e marinha
 g.gt += 700;
 send(r, A, {t: 'dip', k: 'war', to: nb});

@@ -1969,6 +1969,24 @@ export class Game {
     }
     return {g, r, x, t};
   }
+  // divide por igual as tropas paradas do país entre os setores; setores em revolta ou em combate ficam como estão
+  redistribute(nat) {
+    const n = this.nations[nat];
+    if (!n || !n.alive) return null;
+    const S = n.secs.filter((r) => !r.rebel && !r.sg && !this.battles.some((b) => b.to === r.id));
+    if (S.length < 2) return null;
+    const total = S.reduce((s, r) => s + r.armies, 0),
+      q = Math.floor(total / S.length),
+      sobra = total - q * S.length;
+    if (q < 1) for (const r of S) r.armies = total / S.length;
+    else {
+      // a sobra vai de 1 em 1 para os primeiros (a fração que resta, para o primeiro)
+      const um = Math.floor(sobra);
+      S.forEach((r, i) => (r.armies = q + (i < um ? 1 : 0)));
+      S[0].armies += sobra - um;
+    }
+    return {n: S.length, q: Math.floor(total / S.length), fora: n.secs.length - S.length};
+  }
   tradeError(o) {
     const N = this.nations,
       F = N[o.from],

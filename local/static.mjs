@@ -12,8 +12,9 @@ const TYPES = {
   '.webmanifest': 'application/manifest+json',
   '.woff2': 'font/woff2',
   '.ogg': 'audio/ogg',
+  '.mp3': 'audio/mpeg',
 };
-export const STATIC_NAME = /^[\w.-]+\.(html|js|png|webp|ico|webmanifest|woff2|ogg)$/;
+export const STATIC_NAME = /^[\w.-]+\.(html|js|png|webp|ico|webmanifest|woff2|ogg|mp3)$/;
 
 function asset(name) {
   try {

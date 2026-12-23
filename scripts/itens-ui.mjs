@@ -94,6 +94,21 @@ try {
       await pg.evaluate(() => clearInterval(window.__dam));
     }
     await pg.evaluate(() => document.querySelector('#mvx').click());
+    {
+      const n = () => pg.sent.filter((x) => x.includes('"redist"')).length;
+      const bx = await pg.locator('#redist').boundingBox();
+      t('redistribuir: botão na tela', !!bx && bx.width > 0, bx);
+      await pg.locator('#redist').dispatchEvent('pointerdown', {button: 0});
+      await sleep(300);
+      await pg.locator('#redist').dispatchEvent('pointerup', {button: 0});
+      await sleep(1000);
+      t('redistribuir: toque curto não envia', n() === 0, n());
+      await pg.locator('#redist').dispatchEvent('pointerdown', {button: 0});
+      await sleep(1300);
+      await pg.locator('#redist').dispatchEvent('pointerup', {button: 0});
+      t('redistribuir: segurar 1 s envia uma vez', n() === 1, n());
+      await pg.screenshot({path: process.env.FOTO || 'scripts/ui-out/redist.png'}).catch(() => {});
+    }
     t('toque: ✕ limpa a marcação', (await pg.evaluate(() => window.__dbg.multi.size)) === 0);
     t('conforto: sem opção de borda no toque', !(await pg.evaluate(() => document.querySelector('#confBorda').style.display !== 'none')));
     t('celular: nenhum erro na página', !errs.length, errs.slice(0, 4));
