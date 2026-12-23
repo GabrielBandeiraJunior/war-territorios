@@ -595,7 +595,7 @@ async function desenho() {
       );
       await sleep(700);
       t(G, 'botão de desenhar aparece na partida', await pg.isVisible('#bdraw'));
-      if (!toque) await pg.mouse.click(5, 5);
+      if (!toque) await pg.mouse.move(cx, cy); // longe da borda, que faz o mapa andar
       await liga();
       await sleep(200);
       const c0 = await cam();
@@ -706,6 +706,20 @@ async function desenho() {
       await pg.evaluate(() => document.querySelector('#rdnext').click());
       await sleep(300);
       t(G, 'redistribuir: segue para o destino', await pg.isVisible('#rdgo'));
+      if (!toque) {
+        // desenhando até a borda, o mapa anda e o traço continua preso a ele
+        const c3 = await cam();
+        await pg.keyboard.press('e');
+        await pg.mouse.move(cx, cy);
+        await pg.mouse.down();
+        await pg.mouse.move(cx + 80, cy - 90, {steps: 3});
+        await pg.mouse.move(vp.width - 2, cy - 90, {steps: 4});
+        await sleep(900);
+        const larg = await pg.evaluate(() => document.querySelector('#traco .area').getBBox().width);
+        await pg.mouse.move(cx + 80, cy + 60, {steps: 4});
+        await pg.mouse.up();
+        t(G, 'desenho acompanha o mapa andando pela borda', (await cam()) !== c3 && larg > vp.width / 2 + 20 && (await sel()).length > 0, Math.round(larg) + 'px');
+      }
       t(G, 'sem erro de script', !errs.length, errs[0] || '');
     } finally {
       await ctx.close();

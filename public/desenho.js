@@ -64,7 +64,14 @@ function dentro(p) {
   }
   return out;
 }
+// o mapa andou pela borda da tela: o traço fica preso ao mapa e segue até o mouse
+export function drawPan(q, dx, dy) {
+  q.x += dx;
+  q.y += dy;
+  drawMove(q, q.e);
+}
 export function drawMove(q, e) {
+  q.e = {clientX: e.clientX, clientY: e.clientY};
   if (Math.hypot(e.clientX - q.x, e.clientY - q.y) >= 3) {
     q.p.push(mapa(e, q.p[q.p.length - 1]));
     q.x = e.clientX;

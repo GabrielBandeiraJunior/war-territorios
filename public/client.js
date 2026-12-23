@@ -55,7 +55,7 @@ import {initLayout, layoutEdit, layoutResetAll} from './layout.js';
 import {copyText, renderPlayers, renderRes, showNews, toggleDip, togglePlayers, initPanelsui} from './panelsui.js';
 import {MV, SBT, bbTipRefresh, mvReset, sbRender, sbSend, toggleHud, updMv, initBuildbar} from './buildbar.js';
 import {initBuildfab} from './buildfab.js';
-import {drawCancel, drawEnd, drawMove, drawOn, drawStart, initDesenho} from './desenho.js';
+import {drawCancel, drawEnd, drawMove, drawOn, drawPan, drawStart, initDesenho} from './desenho.js';
 import {initConforto, vibra} from './conforto.js';
 import {soldado} from './soldado.js';
 import {chAdd, chEsc, chOpen, chRender, chat, gearShow, qr, toggleHelp, initChatui} from './chatui.js';
@@ -5521,7 +5521,7 @@ initModal(); // depois das teclas personalizadas (que podem usar o Esc) e antes 
 initConforto({
   playing: () => phase === 'play' || phase === 'over',
   pan: (dx, dy) => {
-    if (drag && !drag.order && !drag.marq) {
+    if (drag && !drag.order && !drag.marq && !drag.draw) {
       if (drag.moved) return; // já está arrastando o próprio mapa: a borda brigaria com a mão
       drag.cx += dx;
       drag.cy += dy;
@@ -5530,6 +5530,7 @@ initConforto({
     cam.y += dy;
     clampCam();
     camT = performance.now();
+    if (drag && drag.draw && drag.moved) drawPan(drag.draw, dx, dy);
     const q = drag && drag.marq;
     if (q && q.px !== undefined) {
       // o canto inicial do quadrado de seleção fica preso ao mapa
