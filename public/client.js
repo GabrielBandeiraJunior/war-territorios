@@ -52,6 +52,7 @@ import {initKeys, keyOf} from './keys.js';
 import {initLayout, layoutEdit, layoutResetAll} from './layout.js';
 import {copyText, renderPlayers, renderRes, showNews, toggleDip, togglePlayers, initPanelsui} from './panelsui.js';
 import {MV, SBT, bbTipRefresh, mvReset, sbRender, sbSend, toggleHud, updMv, initBuildbar} from './buildbar.js';
+import {initBuildfab} from './buildfab.js';
 import {chAdd, chEsc, chOpen, chRender, chat, gearShow, qr, toggleHelp, initChatui} from './chatui.js';
 import {DIPC, cycleView, dipGroups, drawBuildIcons, flagAnchors, popMax, popTxt, popgrScale, rateFill, stripSprite, troopSample, viewFill} from './viewfill.js';
 import {drawAlerts, drawWorld2, spec, specTick, specUpd} from './worldfx.js';
@@ -5675,6 +5676,7 @@ $('#ntfclr').onclick = () => {
   ntfRender(true);
 };
 initBuildbar();
+initBuildfab();
 $('#secinfo').addEventListener('click', (e) => {
   if (e.target.closest('.secx')) {
     inspectReg = null;
@@ -5790,6 +5792,7 @@ function updSector() {
   const r = inspectReg,
     el = $('#secbody');
   $('#secinfo').classList.toggle('empty', !r);
+  bMenu = null;
   if (!r) {
     el._h = null;
     $('#bbuild')._h = null;
@@ -5936,6 +5939,7 @@ function updSector() {
               dep('ser', 70, '3 ferro', 'corta madeira (só em setor de floresta)'),
             ],
           ]);
+        bMenu = {rb, cats: CATS};
         if (!CATS.some((c) => c[0] === bCat)) bCat = null;
         const cur = CATS.find((c) => c[0] === bCat);
         bPopHtml = cur ? `<div class="row">${cur[3].join('')}</div>` : '';
@@ -6112,6 +6116,61 @@ function shipClick(rb) {
       );
   }
   send({t: 'shipb', r: rb.id});
+}
+// menu Construir do celular (buildfab.js): as mesmas categorias e regras dos botões do computador, já com o motivo quando não dá para construir
+let bMenu = null;
+const EXTRA_COST = {farm: 60, mfe: 90, mca: 90, poc: 100, ser: 70},
+  CAT_SHORT = {inf: 'Infra', def: 'Defesa', atk: 'Ataque', rec: 'Recursos'};
+function bMenuGet() {
+  if (!bMenu || bMenu.rb.nat !== humanNat || bMenu.rb.rebel) return null;
+  const {rb, cats} = bMenu,
+    L = selAll(),
+    many = L.length > 1,
+    gg = Math.floor(myGold),
+    f = ECOS && ECOS.f,
+    have = f ? {iron: f[1], coal: f[2], wood: f[3], oil: f[12] ?? 0} : {iron: 0, coal: 0, wood: 0, oil: 0},
+    nm = {iron: 'ferro', coal: 'carvão', wood: 'madeira', oil: 'petróleo'};
+  const out = cats.map(([id, icon, name, html]) => {
+    const box = document.createElement('div');
+    box.innerHTML = html.join('');
+    eraText(box);
+    const items = [...box.querySelectorAll('[data-b],[data-ship]')]
+      .filter((b) => !BAN.has(b.dataset.b))
+      .map((b) => {
+        const k = b.dataset.b || 'ship',
+          ship = k === 'ship',
+          cost = ship ? navyCfg().cost : COST[k] || EXTRA_COST[k],
+          res = Object.entries((ecoOn() && (ship ? navyCfg().eco : BUILD_RES[k])) || {}),
+          lack = res.filter(([m, v]) => have[m] < v).map(([m, v]) => `${v - have[m]} de ${nm[m]}`),
+          ouro = gg < cost ? cost - gg : 0,
+          S = many ? L : [rb];
+        if (ouro) lack.unshift(ouro + ' de ouro');
+        let why = '',
+          short = '';
+        if (k === 'port' && S.every((x) => !x.coastal)) [why, short] = ['só em setor no litoral', 'sem mar'];
+        else if (MINE_RES[k] && ecoOn() && S.every((x) => !mineOkC(x, k)))
+          [why, short] = k === 'ser' ? ['só em setor de floresta', 'sem floresta'] : ['sem depósito neste setor', 'sem depósito'];
+        else if (lack.length) [why, short] = ['faltam ' + lack.join(', '), ouro ? 'faltam ' + ouro : 'falta material'];
+        const ic = b.querySelector('.bi,img,svg');
+        return {
+          k,
+          name: ship ? navyCfg().name : (b.querySelector('.n') || b).textContent.trim(),
+          icon: ic ? ic.outerHTML : `<span class="em">${b.firstChild && b.firstChild.nodeType === 3 ? b.firstChild.textContent.trim() : ''}</span>`,
+          cost,
+          price: [cost + ' de ouro', ...res.map(([m, v]) => v + ' de ' + nm[m])].join(', '),
+          done: !!b.querySelector('.bdone'),
+          why,
+          short,
+        };
+      });
+    return {id, icon, name, short: CAT_SHORT[id], items};
+  });
+  return {id: rb.id, name: many ? L.length + ' setores' : rn(rb), cats: out.filter((c) => c.items.length)};
+}
+function buildFrom(k) {
+  if (!bMenu) return;
+  if (k === 'ship') shipClick(bMenu.rb);
+  else build(bMenu.rb, k);
 }
 // lista flutuante de construções (acima do botão da categoria, fora do card)
 let bPopHtml = '';
@@ -8506,6 +8565,8 @@ window.__dbg = {
 // ligações usadas pelos módulos extraídos (importação circular)
 export {
   BAN,
+  bMenuGet,
+  buildFrom,
   realNat,
   BI,
   BLD,

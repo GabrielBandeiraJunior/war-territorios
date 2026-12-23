@@ -1,4 +1,4 @@
-// Testes de navegador SEM janela (Edge/Chrome headless), tudo automático: node scripts/e2e.mjs [layout|teclas|barra|celular|navio|petroleo]
+// Testes de navegador SEM janela (Edge/Chrome headless), tudo automático: node scripts/e2e.mjs [layout|teclas|barra|celular|construir|navio|petroleo]
 // Imprime só as falhas e um resumo. Prints de falha em scripts/ui-out/.
 import fs from 'node:fs';
 import {startServer, launchBrowser} from './srv.mjs';
@@ -302,6 +302,164 @@ async function celular() {
       t(G, 'sem erros JS', !errs.length, errs[0]);
     } catch (e) {
       t(G, 'fluxo', false, e.message.slice(0, 100));
+    }
+    await ctx.close();
+  };
+  await Promise.all([um(844, 390), um(667, 375), um(390, 844), um(360, 640)]);
+}
+
+/* ---------- celular: botão Construir (segurar, arrastar até a categoria e a construção, soltar) ---------- */
+async function construir() {
+  const um = async (w, h) => {
+    const G = `construir ${w}x${h}`,
+      ctx = await br.newContext({viewport: {width: w, height: h}, hasTouch: true, isMobile: true});
+    try {
+      await ctx.addInitScript(() => addEventListener('DOMContentLoaded', () => document.body.classList.add('rotok')));
+      const {pg, errs} = await boot(ctx, {eco: true, sandbox: true}),
+        cdp = await ctx.newCDPSession(pg),
+        toque = (type, p) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: p ? [{x: p[0], y: p[1]}] : []}),
+        meio = (s) =>
+          pg.evaluate((s) => {
+            const b = document.querySelector(s).getBoundingClientRect();
+            return [b.left + b.width / 2, b.top + b.height / 2];
+          }, s),
+        anda = async (a, b) => {
+          for (let i = 1; i <= 8; i++) await toque('touchMove', [a[0] + ((b[0] - a[0]) * i) / 8, a[1] + ((b[1] - a[1]) * i) / 8]);
+        },
+        aberto = () => pg.evaluate(() => document.querySelector('#bflayer').classList.contains('on')),
+        aviso = () => pg.evaluate(() => document.querySelector('#bfpill').textContent);
+      // no sandbox o servidor não manda o ouro e os recursos do país controlado: informa ao navegador (a obra é feita pelo servidor de verdade)
+      await pg.evaluate(() => {
+        const d = window.__dbg;
+        d.handle({t: 'd', gt: 10, g: 9000000, inc: 0});
+        d.handle({t: 'eco', f: Array(24).fill(500), r: [], wx: []});
+      });
+      // conta as ordens de construção que saem para o servidor
+      await pg.evaluate(() => {
+        window.__ord = [];
+        const s = WebSocket.prototype.send;
+        WebSocket.prototype.send = function (d) {
+          if (typeof d === 'string' && d.includes('"build"')) window.__ord.push(JSON.parse(d));
+          return s.call(this, d);
+        };
+      });
+      let fab = await meio('#bfab');
+      await toque('touchStart', fab);
+      await toque('touchEnd');
+      t(G, 'sem setor escolhido, avisa', !(await aberto()) && /setor seu/.test(await aviso()), await aviso());
+      // escolhe um setor nosso, sem trilho nem fortaleza
+      const id = await pg.evaluate(() => {
+        const d = window.__dbg,
+          r = d.regions.find((r) => r.nat === d.humanNat && !r.fort && !r.rail && !r.rebel);
+        Object.assign(d.cam, {k: 8, x: innerWidth / 2 - r.cx * 8, y: innerHeight * 0.35 - r.cy * 8});
+        return r.id;
+      });
+      for (let k = 0; k < 4; k++) {
+        await sleep(500);
+        const pt = await pg.evaluate((id) => {
+          const {regions, cam: c} = window.__dbg,
+            r = regions[id];
+          return [r.cx * c.k + c.x, r.cy * c.k + c.y];
+        }, id);
+        await pg.touchscreen.tap(pt[0], pt[1]);
+        await sleep(700);
+        if (await pg.evaluate(() => !document.querySelector('#bfab').classList.contains('off'))) break;
+      }
+      await sleep(400);
+      fab = await meio('#bfab');
+      const livre = await pg.evaluate(() => {
+        const q = (s) => document.querySelector(s),
+          a = q('#bfab').getBoundingClientRect(),
+          cruza = (e) => {
+            if (!e || !e.offsetWidth) return false;
+            const b = e.getBoundingClientRect();
+            return Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+          };
+        return {
+          cobre: ['#ntf', '#bbar', '#mvbar', '#secinfo', '#mini', '#hud', '#bzin', '#bgear', '#bchat', '#sidebtn'].filter((s) => cruza(q(s))),
+          borda: Math.min(a.left, innerWidth - a.right, innerHeight - a.bottom),
+        };
+      });
+      t(G, 'botão não cobre nada', !livre.cobre.length, livre.cobre.join(','));
+      t(G, 'botão longe das bordas', livre.borda >= 20, String(livre.borda));
+      // todas as categorias e construções dentro da tela, sem se cobrir
+      await toque('touchStart', fab);
+      const nc = await pg.evaluate(() => document.querySelectorAll('.bfc').length);
+      t(G, 'quatro categorias', nc === 4, String(nc));
+      let de = fab;
+      for (let i = 1; i <= nc; i++) {
+        const c = await meio(`.bfc:nth-of-type(${i})`);
+        await anda(de, c);
+        de = c;
+        const r = await pg.evaluate(() => {
+          const L = [...document.querySelectorAll('#bflayer button')].map((e) => [e.textContent, e.getBoundingClientRect()]),
+            ruim = L.filter(([, b]) => b.left < 0 || b.top < 0 || b.right > innerWidth || b.bottom > innerHeight).map((x) => x[0]);
+          for (let i = 0; i < L.length; i++)
+            for (let j = 0; j < i; j++) {
+              const a = L[i][1],
+                b = L[j][1];
+              const redondos = a.width === a.height && b.width === b.height;
+              if (
+                redondos
+                  ? Math.hypot(a.left - b.left, a.top - b.top) < a.width
+                  : Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1
+              )
+                ruim.push(L[i][0] + '×' + L[j][0]);
+            }
+          const p = document.querySelector('#bfpill').getBoundingClientRect();
+          for (const [n, b] of L) if (Math.min(p.right, b.right) > Math.max(p.left, b.left) && Math.min(p.bottom, b.bottom) > Math.max(p.top, b.top)) ruim.push('faixa×' + n);
+          const corta = [...document.querySelectorAll('#bflayer .bfi')]
+            .filter((e) => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1)
+            .map((e) => e.textContent);
+          return {n: document.querySelectorAll('.bfi').length, ruim, corta};
+        });
+        t(G, `categoria ${i}: construções visíveis e separadas`, r.n > 0 && !r.ruim.length, r.n + ' ' + r.ruim.join(','));
+        t(G, `categoria ${i}: texto cabe no botão`, !r.corta.length, r.corta.join(','));
+        await pg.screenshot({path: `${OUT}construir_${w}_${i}.png`});
+      }
+      // volta ao botão e solta: cancela
+      await anda(de, fab);
+      await toque('touchEnd');
+      t(G, 'soltar no botão cancela', !(await aberto()) && !(await pg.evaluate(() => window.__ord.length)));
+      // solta em cima da categoria (sem construção): cancela
+      await toque('touchStart', fab);
+      await anda(fab, await meio('.bfc:nth-of-type(2)'));
+      await toque('touchEnd');
+      t(G, 'soltar na categoria cancela', !(await aberto()) && !(await pg.evaluate(() => window.__ord.length)));
+      // toque interrompido pelo sistema: cancela
+      await toque('touchStart', fab);
+      let c = await meio('.bfc:nth-of-type(2)');
+      await anda(fab, c);
+      await anda(c, await meio('.bfi[data-k="fort"]'));
+      await toque('touchCancel');
+      t(G, 'toque interrompido não constrói', !(await aberto()) && !(await pg.evaluate(() => window.__ord.length)));
+      // o gesto completo
+      await toque('touchStart', fab);
+      c = await meio('.bfc:nth-of-type(2)');
+      await anda(fab, c);
+      const f = await meio('.bfi[data-k="fort"]');
+      await anda(c, f);
+      await pg.screenshot({path: `${OUT}construir_${w}_alvo.png`});
+      await toque('touchEnd');
+      let o = await pg.evaluate(() => window.__ord);
+      t(G, 'arrastar e soltar constrói a fortaleza no setor', o.length === 1 && o[0].b === 'fort' && !(await aberto()), JSON.stringify(o));
+      t(G, 'mostra que a ordem foi enviada', /Fortaleza.*ordem enviada/.test(await aviso()), await aviso());
+      // só com toques
+      await toque('touchStart', fab);
+      await toque('touchEnd');
+      t(G, 'toque simples deixa o menu aberto', await aberto());
+      await pg.tap('.bfc:nth-of-type(1)', {timeout: 3000});
+      await pg.tap('.bfi[data-k="rail"]', {timeout: 3000});
+      o = await pg.evaluate(() => window.__ord);
+      t(G, 'por toques também constrói', o.length === 2 && o[1].b === 'rail' && !(await aberto()), JSON.stringify(o));
+      const feito = await pg
+        .waitForFunction((r) => window.__dbg.regions[r].fort, o[0] ? o[0].r : id, {timeout: 40000})
+        .then(() => true)
+        .catch(() => false);
+      t(G, 'fortaleza fica pronta no jogo', feito);
+      t(G, 'sem erros JS', !errs.length, errs[0]);
+    } catch (e) {
+      t(G, 'fluxo', false, e.message.slice(0, 160));
     }
     await ctx.close();
   };
@@ -910,6 +1068,7 @@ try {
   if (!only || only === 'layout' || only === 'cards') await cards();
   if (!only || only === 'barra') await barra();
   if (!only || only === 'celular') await celular();
+  if (!only || only === 'construir') await construir();
   if (!only || only === 'teclas') await teclas();
   if (!only || only === 'avisos') await avisos();
   if (!only || only === 'livre') await livre();

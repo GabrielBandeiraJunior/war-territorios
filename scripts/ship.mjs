@@ -88,7 +88,7 @@ if (!out('git status --porcelain')) {
 } else {
   const m = msg.replace(/"/g, '\\"');
   sh(
-    `git -c user.name="GabrielBandeiraJunior" -c user.email="gabrielbandeirajunior@users.noreply.github.com" commit -q -m "${m}" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"`,
+    `git -c user.name="GabrielBandeiraJunior" -c user.email="gabrielbandeirajunior@users.noreply.github.com" commit -q -m "${m}" -m "Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"`,
   );
   console.log(out('git log --oneline -1'));
 }

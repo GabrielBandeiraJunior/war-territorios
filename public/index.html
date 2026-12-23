@@ -632,6 +632,21 @@ body.tmv:not(.tmvc) #sendp{display:none!important}body:is(.tmv,.pcmv).tmvc #send
 body:is(.tmv,.pcmv) #mvbar.on{display:flex}
 #mvc{display:none;gap:6px}body.tmvc #mvc{display:flex}#mvc button{min-height:30px;padding:3px 12px;font-size:13px;flex:1}
 
+/* celular: botão Construir de segurar e arrastar (buildfab.js) */
+#bfab{display:none;position:fixed;z-index:6;width:60px;height:60px;padding:0;border-radius:50%;flex-direction:column;align-items:center;justify-content:center;gap:1px;line-height:1;background:#2f5d3a;border:2px solid #8fd6a0;color:#fff;box-shadow:0 3px 12px rgba(0,0,0,.55);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#bfab.vis{display:flex}#bfab span{font-size:21px}#bfab b{font-size:12px;letter-spacing:0}
+#bfab.off{background:#272b25;border-color:#6b7066;color:#c4c8bf}#bfab.on{z-index:16;background:#650b00;border-color:#ff9a86}
+#bflayer{display:none;position:fixed;inset:0;z-index:15;background:rgba(5,8,5,.55);touch-action:none;-webkit-user-select:none;user-select:none}#bflayer.on{display:block}
+#bflayer button{transition:none;position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0;margin:0;min-width:0;min-height:0;line-height:1.05;text-align:center;white-space:normal;color:#fff;background:#1d211b;border:2px solid #6b7066;letter-spacing:0;text-transform:none}
+#bflayer .bfc{width:54px;height:54px;border-radius:50%}#bflayer .bfc span{font-size:18px;line-height:1.1}#bflayer .bfc b{font-size:12px}
+#bflayer .bfi{width:64px;height:62px;border-radius:10px}#bflayer .bfi b{font-size:12px}#bflayer .bfi small{font-size:12px;color:#ffd84a}#bflayer .bfi :is(img,svg,.bi){width:15px;height:15px;margin:0}
+#bflayer .hot{background:#f0bf5c;border-color:#fff;color:#14100a;z-index:2}#bflayer .hot small{color:#14100a}
+#bflayer .bfi.no{border-style:dashed;color:#c4c8bf}#bflayer .bfi.done small{color:#8fe3a0}#bflayer .bfi:is(.no,.done).hot{background:#4a4e46;border-color:#fff;color:#fff}#bflayer .bfi.no.hot small{color:#ffd84a}#bflayer .bfi.done.hot small{color:#8fe3a0}
+#bfpill{display:none;position:fixed;z-index:17;left:0;right:0;margin:0 auto;width:fit-content;top:calc(56px + var(--st));max-width:92vw;padding:8px 14px;border-radius:10px;background:#11140f;border:2px solid #6b7066;color:#e0e4da;font-size:15px;line-height:1.25;text-align:center;pointer-events:none}
+#bfpill.on{display:block}#bfpill b{color:#ffd84a;margin-right:4px}#bfpill.ok{border-color:#8fd6a0}#bfpill.no{border-color:#ffb03a}
+@media (orientation:portrait){#bfpill{top:calc(14px + var(--st))}}
+#bflayer .bfi .em{font-size:14px;line-height:1}#bflayer .bfi.hot:not(.no,.done) :is(img,svg){filter:brightness(0)}
+
 /* celular: um botão Ações (gaveta com construir/recrutar), cartão do setor recolhido e avisos numa caixinha */
 body.tmv #bbuild{display:none!important}#actbtn,#ntf,#ntfp,#actdrawer{display:none}body.tmv #actbtn{display:inline-block}
 #sbp{display:none}body:not(.sbx) #sbbtn{display:none!important}
