@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.61.1","d":"2026-12-23","t":"Tributo de paz: a eliminação de um país não cobra mais o ouro guardado de outro"},
 {"v":"1.61.0","d":"2026-12-23","t":"Paz com exigências: ao propor paz, escolha manter como está ou exigir setores, ouro, recursos e tributo, com contraproposta"},
 {"v":"1.60.0","d":"2026-12-23","t":"Desenhar em linha livre no mapa para selecionar setores (botão do lápis ou tecla E; no celular, com um dedo)"},
 {"v":"1.59.1","d":"2026-12-23","t":"Fechar a janela do jogo encerra o servidor: nada fica em segundo plano"},

@@ -360,6 +360,26 @@ for (const sc of ['nap', 'ww1', 'ww2']) {
     t('tributo acaba no prazo', g.tribs.length === 0);
   }
   {
+    // um pagador é eliminado por revolta no meio do passo da economia: os outros tributos não mudam
+    const g = new Game(1, {bots: false, goal: 60}, {emit() {}, elim() {}}),
+      L = g.nations.filter((n) => n && n.alive && !n.neutral),
+      [A, B, C, D] = L.sort((x, y) => x.secs.length - y.secs.length);
+    g.started = true;
+    while (A.secs.length > 1) g.setOwner(A.secs[1], B.id);
+    A.gold = 0;
+    C.gold = 1000;
+    D.gold = 0;
+    for (const [x, y] of [
+      [A, B],
+      [C, D],
+    ])
+      g.tribs.push({from: x.id, to: y.id, pct: 30, e: 1e9});
+    Object.assign(A.secs[0], {prev: B.id, rebel: true, rebT: 1e6, rarm: 0, armies: 50});
+    for (let i = 0; i < 8; i++) g.step(0.1);
+    t('tributo: pagador eliminado por revolta sai da lista', !A.alive && g.tribs.length === 1, g.tribs.length);
+    t('tributo: eliminação de outro país não cobra o estoque', C.gold >= 1000, C.gold);
+  }
+  {
     const {g, A, B} = mkp();
     B.human = 9;
     g.proposePeace(A.id, B.id, {get: {r: B.secs.slice(0, g.peaceMax(B.id) + 1).map((r) => r.id)}});
