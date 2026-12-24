@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.66.0","d":"2026-12-24","t":"Velocidade da partida (1x a 3x), agressividade dos bots e bots com todas as ações de jogador"},
 {"v":"1.65.2","d":"2026-12-24","t":"Botão Voltar ao menu no fim da partida, F5 volta sozinho para a partida, e correções em salvar, reconectar e no toque do celular"},
 {"v":"1.65.1","d":"2026-12-24","t":"Perguntas e avisos com o visual do jogo no lugar das janelas do navegador"},
 {"v":"1.65.0","d":"2026-12-24","t":"Salvar e continuar a partida, entrar no meio, escolher a versao do jogo e conta opcional com codigo secreto"},
