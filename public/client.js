@@ -76,6 +76,7 @@ import {
   setFocusCont,
   showNatMenu,
   showPeace,
+  showTrade,
   tdlg,
   tickProps,
   tpbar,
@@ -3719,7 +3720,7 @@ function handle(m) {
     case 'tr': {
       const f = nations[m.from];
       addProp('tr' + m.id, m.from, `${f.name} propõe uma troca`, 40, [
-        ['Ver', () => openTrade(m.from, m), true],
+        ['Ver', () => showTrade(m), true],
         ['Recusar', () => send({t: 'trn', id: m.id})],
       ]);
       break;
@@ -4131,7 +4132,9 @@ function rdTap() {
 function rdNext() {
   if (!meus().length) return toast('Marque pelo menos um setor de onde tirar as tropas');
   MV.src = meus().map((x) => x.id);
-  MV.rd = 'to'; // a marcação continua: é só acrescentar ou tirar setores
+  MV.rd = 'to'; // destino começa sem nada marcado
+  multi.clear();
+  selReg = inspectReg = null;
   updSector();
   updMv();
 }
@@ -5394,8 +5397,9 @@ cv.addEventListener('pointerup', (e) => {
   }
   if (!r) return;
   if (tradePick && !tradePick.view) {
-    const s = r.nat === humanNat ? tradePick.give : r.nat === tradePick.other ? tradePick.get : null;
-    if (!s) toast('Escolha setores seus ou de ' + (nations[tradePick.other] || {}).name);
+    const mine = tradePick.side === 'give';
+    const s = r.nat !== (mine ? humanNat : tradePick.other) ? null : mine ? tradePick.give : tradePick.get;
+    if (!s) toast('Agora marque só setores ' + (mine ? 'seus' : 'de ' + (nations[tradePick.other] || {}).name));
     else {
       s.has(r.id) ? s.delete(r.id) : s.add(r.id);
       tradeBar();
