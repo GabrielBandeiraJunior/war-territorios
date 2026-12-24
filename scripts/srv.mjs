@@ -15,7 +15,7 @@ const freePort = () =>
       s.close(() => ok(p));
     });
   });
-export async function startServer() {
+export async function startServer(env = {}) {
   const out = path.join(os.tmpdir(), 'war-teste-srv-' + process.pid + '.cjs'),
     {build} = createRequire(here + '/package.json')('esbuild');
   await build({
@@ -30,8 +30,13 @@ export async function startServer() {
     external: ['bufferutil', 'utf-8-validate'],
     define: {'import.meta.dirname': JSON.stringify(here), 'import.meta.url': JSON.stringify('file:///' + here.replace(/\\/g, '/') + '/server.mjs')},
   });
+  const casa = fs.mkdtempSync(path.join(os.tmpdir(), 'war-teste-casa-'));
   const port = await freePort(),
-    p = spawn(process.execPath, [out, '--port=' + port], {stdio: 'ignore', cwd: here, env: {...process.env, WAR_NO_OPEN: '1'}});
+    p = spawn(process.execPath, [out, '--port=' + port], {
+      stdio: 'ignore',
+      cwd: here,
+      env: {...process.env, WAR_NO_OPEN: '1', WAR_HOME: casa, WAR_CONTA: 'http://127.0.0.1:1', ...env},
+    });
   for (let i = 0; i < 60; i++) {
     try {
       if ((await fetch('http://127.0.0.1:' + port + '/')).ok) break;
@@ -45,6 +50,7 @@ export async function startServer() {
       p.kill();
       try {
         fs.unlinkSync(out);
+        fs.rmSync(casa, {recursive: true, force: true, maxRetries: 3});
       } catch {}
     },
   };

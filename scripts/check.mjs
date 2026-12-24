@@ -64,6 +64,8 @@ S.push(
   s('regras do jogo', ['rules']),
   s('névoa, limite de tempo e erros', ['itens']),
   s('ciclo de vida do servidor', ['lifecycle'], 'rede'),
+  s('salvar e continuar partida', ['salvar'], 'rede'),
+  s('contas', ['contas']),
 );
 let bad = 0;
 const t0 = Date.now();

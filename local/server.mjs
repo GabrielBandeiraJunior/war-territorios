@@ -223,7 +223,17 @@ async function saves(req, res, u, p, post) {
   return send(res, r.ok ? 200 : 409, {...r, id: rid});
 }
 
+// endereço por onde o jogador chegou, só se for mesmo o deste PC (o passe da conta é preso a ele); nunca aceita o que o navegador mandar aqui
+function marca(req) {
+  const h = String(req.headers.host || ''),
+    m = /^(\d+(?:\.\d+){3}):(\d+)$/.exec(h),
+    meu = m && +m[2] === (BEHIND ? BEHIND.port : PORT) && addrs().some((a) => a.ip === m[1]);
+  req.headers['x-war-loc'] = isLoop(req) ? '1' : '0';
+  req.headers['x-war-aud'] = isLoop(req) || meu ? h : '';
+}
+
 const handler = async (req, res) => {
+  marca(req);
   if (S.retired) res.setHeader('connection', 'close');
   try {
     const u = new URL(req.url, 'http://x');
@@ -396,11 +406,12 @@ S.wss = new WebSocketServer({noServer: true});
 
 const pickReq = (req) => ({method: req.method, url: req.url});
 S.onUpgrade = async (req, socket, head) => {
+  marca(req);
   try {
     const wm = new URL(req.url, 'http://x').pathname.match(/^\/ws\/([a-z0-9]{3,12})$/);
     if (wm && legacyOwns(wm[1])) return void proxyWs(req, socket, head);
     if (S.front) return void proxyWs({...pickReq(req), headers: {...req.headers, 'x-war-from': isLoop(req) ? 'loop' : 'rede'}}, socket, head, S.front.port);
-    const r = new Request('http://localhost' + req.url, {headers: {...req.headers, upgrade: 'websocket', 'x-war-loc': isLoop(req) ? '1' : '0'}});
+    const r = new Request('http://localhost' + req.url, {headers: {...req.headers, upgrade: 'websocket'}});
     const resp = await worker.fetch(r, env);
     if (resp.status !== 101) {
       const t = await resp.text();

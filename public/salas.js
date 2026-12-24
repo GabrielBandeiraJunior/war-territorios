@@ -96,7 +96,13 @@ function renderRooms() {
       .forEach(
         (b) =>
           (b.onclick = async () => {
-            if (!confirm('Encerrar esta sala de vez? Quem estiver nela será desconectado e a partida se perde.')) return;
+            if (
+              !confirm(
+                'Encerrar esta sala de vez? Quem estiver nela será desconectado.' +
+                  (canClose ? ' A partida em andamento fica em "Continuar partida salva".' : ' A partida se perde.'),
+              )
+            )
+              return;
             let ok = false;
             try {
               ok = (await fetch('/api/room/close?id=' + encodeURIComponent(b.dataset.x), {method: 'POST', headers: {'x-war': '1'}})).ok;

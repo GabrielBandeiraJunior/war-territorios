@@ -1518,6 +1518,84 @@ async function tardio() {
   await ctxB.close();
 }
 
+/* ---------- salvar, sair, continuar pelo menu, voltar em outro aparelho ---------- */
+async function salvar() {
+  const G = 'salvar',
+    ctxA = await br.newContext({viewport: {width: 1366, height: 768}}),
+    ctxB = await br.newContext(),
+    ctxC = await br.newContext();
+  try {
+    const {pg, errs} = await boot(ctxA, {eco: true});
+    await pg.click('#savebtn');
+    await pg.waitForFunction(() => document.querySelector('#toasts').textContent.includes('Partida salva'), null, {timeout: 8000});
+    const nat = await pg.evaluate(() => window.__dbg.humanNat),
+      id = await pg.evaluate(() => new URL(location.href).searchParams.get('r'));
+    // amigo entra, sai, e volta "em outro aparelho" (navegador sem o código)
+    const url = srv.url + '?r=' + id + '&go=1&nm=Amigo',
+      b = await ctxB.newPage();
+    await b.goto(url);
+    await b.waitForSelector('#latebtn', {state: 'visible', timeout: 20000});
+    await b.click('#latebtn');
+    await b.waitForFunction(() => window.__dbg.humanNat > 0, null, {timeout: 15000});
+    const natB = await b.evaluate(() => window.__dbg.humanNat);
+    await b.close();
+    await sleep(500);
+    const c = await ctxC.newPage();
+    let pergunta = '';
+    c.on('dialog', (d) => {
+      pergunta = d.message();
+      d.accept();
+    });
+    await c.goto(url);
+    await c.waitForFunction(() => window.__dbg && window.__dbg.humanNat > 0, null, {timeout: 20000});
+    t(G, 'volta ao mesmo país sem o código do navegador', (await c.evaluate(() => window.__dbg.humanNat)) === natB && /É você/.test(pergunta), pergunta);
+    // caixa de confirmação do anfitrião (aqui tudo é local e entra direto: confere só o desenho)
+    await pg.evaluate(async () => (await import('./partidas.js')).claimsShow([{id: 1, name: 'Amigo', nat: 1}]));
+    t(G, 'anfitrião vê o pedido', await pg.evaluate(() => document.querySelector('#claimbox').getBoundingClientRect().height > 40));
+    await pg.screenshot({path: OUT + 'salvar-pedido.png'});
+    await pg.evaluate(async () => (await import('./partidas.js')).claimsShow([]));
+    await c.close();
+    await pg.click('#menu').catch(() => {});
+    await sleep(400);
+    await pg.goto(srv.url);
+    await pg.waitForSelector('#contbtn', {state: 'visible', timeout: 15000});
+    await pg.screenshot({path: OUT + 'salvar-menu.png'});
+    await pg.click('#contbtn');
+    await pg.waitForSelector('#contlist [data-go]', {timeout: 8000});
+    await pg.screenshot({path: OUT + 'salvar-lista.png'});
+    t(G, 'lista cabe na janela', await pg.evaluate(() => document.querySelector('#contov .card').scrollWidth <= document.querySelector('#contov .card').clientWidth + 1));
+    await pg.waitForFunction(async () => !(await (await fetch('/api/status')).json()).players, null, {timeout: 8000});
+    await pg.click('#contlist [data-go]');
+    await pg.waitForFunction(() => window.__dbg && window.__dbg.phase === 'play' && window.__dbg.humanNat > 0, null, {timeout: 25000});
+    t(G, 'continua com o mesmo país', (await pg.evaluate(() => window.__dbg.humanNat)) === nat);
+    t(G, 'sem erros na página', !errs.length, errs.join(' | '));
+    // celular: o menu e a janela cabem
+    const m = await (await br.newContext({viewport: {width: 844, height: 390}, hasTouch: true, isMobile: true})).newPage();
+    await m.goto(srv.url);
+    await m.waitForSelector('#contbtn', {timeout: 15000});
+    await m.evaluate(() => document.querySelector('#contbtn').click());
+    await m.waitForSelector('#contlist [data-go]', {timeout: 8000});
+    await m.screenshot({path: OUT + 'salvar-celular.png'});
+    t(
+      G,
+      'celular: botão Voltar alcançável',
+      await m.evaluate(() => (document.querySelector('#contclose').scrollIntoView(), document.querySelector('#contclose').getBoundingClientRect().bottom <= innerHeight + 1)),
+    );
+    await m.context().close();
+    // página da conta
+    const k = await ctxB.newPage(),
+      ek = [];
+    pageErrors(k, ek);
+    await k.setViewportSize({width: 460, height: 680});
+    await k.goto(srv.url + 'conta.html?aba=criar');
+    await k.screenshot({path: OUT + 'conta-criar.png'});
+    t(G, 'página da conta', (await k.isVisible('input[name=rep]')) && !(await k.isVisible('input[name=codigo]')) && !ek.length, ek.join());
+  } catch (e) {
+    t(G, 'execução', false, e.message.slice(0, 200));
+  }
+  for (const x of [ctxA, ctxB, ctxC]) await x.close();
+}
+
 /* ---------- menu sem chat/zoom, cores da Pesquisa iguais à legenda, atalhos trocáveis ---------- */
 async function teclas() {
   const G = 'teclas',
@@ -1716,6 +1794,7 @@ try {
   if (!only || only === 'tutorial') await tutorial();
   if (!only || only === 'livre') await livre();
   if (!only || only === 'tardio') await tardio();
+  if (!only || only === 'salvar') await salvar();
   if (!only || only === 'navio') await Promise.all(SCS.map(navio));
   if (!only || only === 'petroleo') await Promise.all(SCS.map(petroleo));
 } finally {

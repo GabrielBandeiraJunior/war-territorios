@@ -200,7 +200,7 @@ function showOverlay(id) {
     setTimeout(staleReload, 0);
     if (window.__updRefresh) window.__updRefresh(); // volta ao menu: reconfere se há versão nova (o botão de atualizar não pode sumir)
   }
-  for (const o of ['menuov', 'roomsov', 'rankov', 'loading', 'end', 'lost']) $('#' + o).style.display = o === id || (id === 'menu' && o === 'menuov') ? 'flex' : 'none';
+  for (const o of ['menuov', 'roomsov', 'rankov', 'contov', 'loading', 'end', 'lost']) $('#' + o).style.display = o === id || (id === 'menu' && o === 'menuov') ? 'flex' : 'none';
 }
 // recarga de silos (míssil) e aeroportos (bombardeiro/espião): tempo que falta até poder lançar de novo
 function cdRem(kind, r) {

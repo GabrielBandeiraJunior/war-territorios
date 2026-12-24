@@ -319,6 +319,7 @@ const LP = {
   bell: '<path d="M6 10a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 21h4"/>',
   flask: '<path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3M8 15h8"/>',
   trophy: '<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 14v4M8 21h8M10 18h4"/>',
+  save: '<path d="M5 3h11l4 4v14H4V4a1 1 0 0 1 1-1zM8 3v6h7V3M8 21v-7h8v7"/>',
   download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
   phone: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
   pause: '<path d="M8 5v14M16 5v14"/>',

@@ -48,7 +48,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const NOTICE_DELAY_S = 30; // com outros jogadores conectados, a ação espera esse tempo depois do aviso
 
 const ACTIONS = {
-  quit: {url: '/api/quit', title: 'Encerrando o servidor…', verb: 'encerra', warn: 'As partidas em andamento acabam.'},
+  quit: {url: '/api/quit', title: 'Encerrando o servidor…', verb: 'encerra', warn: 'As partidas ficam salvas em "Continuar partida salva".'},
   restart: {url: '/api/restart', title: 'Reiniciando o servidor…', verb: 'reinicia', warn: 'As salas abertas continuam funcionando, sem queda.'},
   update: {url: '/api/update/apply', title: 'Atualizando o WAR…', verb: 'atualiza', warn: 'As salas abertas continuam funcionando, sem queda.'},
 };

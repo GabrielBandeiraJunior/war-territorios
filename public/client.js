@@ -5,6 +5,8 @@ import {initModal} from './modal.js';
 import {makeWaterLayer} from './waterlayer.js';
 import {sectorEco, queueCards, hudEco, ecoModal, WX_ICON, recQuote, recPlan, recTip, recLine, integTxt, integWait} from './ecoui.js';
 import {BUILD, VER} from './build.js';
+import {contaQ, contaSair} from './conta.js';
+import {claimsShow, saveBtnUpd} from './partidas.js';
 import {SINFO, getSRV, getHostBase, initHost} from './host.js';
 import {showNews as showNewsImpl} from './news.js';
 import {AU, auCtx, SFX, sfx, bindAudio} from './audio.js';
@@ -3517,10 +3519,19 @@ function handle(m) {
       if (phase === 'play') {
         updHud();
         pauseBtnUpd();
+        saveBtnUpd();
         saveMark();
       }
       break;
     }
+    case 'claims':
+      claimsShow(m.l);
+      break;
+    case 'claimok':
+      try {
+        localStorage.setItem('war_tok_' + claimId, m.tok);
+      } catch {}
+      break;
     case 'go':
       startPlayUI();
       break;
@@ -4769,7 +4780,8 @@ addEventListener('online', wakeCheck);
 addEventListener('pageshow', (e) => {
   if (e.persisted) wakeCheck();
 });
-function openSock(id, spec, first) {
+let claimId = ''; // sala em que se espera o anfitrião confirmar "sou eu, em outro aparelho"
+function openSock(id, spec, first, claim) {
   const name = ($('#pname').value || 'Jogador').trim().slice(0, 16);
   let tok = '';
   try {
@@ -4783,7 +4795,9 @@ function openSock(id, spec, first) {
     '?name=' +
     encodeURIComponent(name) +
     (tok ? '&tok=' + encodeURIComponent(tok) : '') +
-    (spec ? '&spec=1' : '');
+    (spec ? '&spec=1' : '') +
+    (claim ? '&claim=1' : '') +
+    contaQ();
   const sock = new WebSocket(url);
   ws = sock;
   let opened = false;
@@ -4802,6 +4816,11 @@ function openSock(id, spec, first) {
     if (ws !== sock) return;
     if (ev.code === 4000) {
       toMenu('Esta sala foi aberta em outra aba.');
+      return;
+    }
+    if (ev.code === 4002) return openSock(id, spec, true); // o anfitrião confirmou: entra com o código novo
+    if (ev.code === 4003 || (claim && phase === 'menu')) {
+      toMenu(ev.code === 4003 ? 'O anfitrião não confirmou que é você. Entre com outro nome.' : 'O pedido não foi enviado. Tente de novo.');
       return;
     }
     if (ev.code === 4001) {
@@ -4823,7 +4842,7 @@ function openSock(id, spec, first) {
       async () => {
         if (ws !== sock) return;
         try {
-          const r = await fetch('/api/check/' + id + '?name=' + encodeURIComponent(name) + '&tok=' + encodeURIComponent(tok), {signal: AbortSignal.timeout(6000)}); // sem prazo, um deploy no meio deixava a tela em "reconectando" para sempre
+          const r = await fetch('/api/check/' + id + '?name=' + encodeURIComponent(name) + '&tok=' + encodeURIComponent(tok) + contaQ(), {signal: AbortSignal.timeout(6000)}); // sem prazo, um deploy no meio deixava a tela em "reconectando" para sempre
           if (r.status === 404) {
             toMenu('A sala não existe mais.');
             return;
@@ -4935,18 +4954,34 @@ async function join(id, spec) {
   try {
     tok = localStorage.getItem('war_tok_' + id) || '';
   } catch {}
+  let claim = false;
+  $('#loadcancel').style.display = 'none';
   $('#loadtxt').textContent = 'ENTRANDO NA SALA…';
   showOverlay('loading');
   try {
-    const r = await fetch('/api/check/' + id + '?name=' + encodeURIComponent(name) + '&tok=' + encodeURIComponent(tok));
+    const r = await fetch('/api/check/' + id + '?name=' + encodeURIComponent(name) + '&tok=' + encodeURIComponent(tok) + contaQ());
     if (r.status === 404) {
       saveDrop(id);
       toMenu('Sala inexistente (ou já apagada pelo servidor).');
       return;
     }
     const j = await r.json();
-    if (!j.ok) {
-      const why = j.reason === 'pais' ? `"${name}" é nome de um país do jogo` : j.reason === 'em uso' ? `Já existe um jogador chamado "${name}" nessa sala` : 'Digite um nome';
+    if (j.sair) {
+      contaSair();
+      toast('Sua conta saiu deste aparelho (a senha mudou ou o prazo venceu). Entre de novo pelo menu.');
+    }
+    if (j.reason === 'dono' && !spec && confirm(`"${name}" já joga nesta partida com ${j.nat} e está fora agora. É você?`)) {
+      claim = true;
+      claimId = id;
+      $('#loadtxt').textContent = 'ESPERANDO O ANFITRIÃO CONFIRMAR QUE É VOCÊ…';
+      $('#loadcancel').style.display = '';
+    } else if (!j.ok) {
+      const why =
+        j.reason === 'pais'
+          ? `"${name}" é nome de um país do jogo`
+          : j.reason === 'em uso' || j.reason === 'dono'
+            ? `Já existe um jogador chamado "${name}" nessa sala`
+            : 'Digite um nome';
       toMenu(why + '. Escolha outro nome para entrar.');
       $('#pname').focus();
       $('#pname').select();
@@ -4961,7 +4996,7 @@ async function join(id, spec) {
   }
   spectOnly = !!spec;
   rcN = 0;
-  openSock(id, spec, true);
+  openSock(id, spec, true, claim);
   history.replaceState(null, '', '/?r=' + id);
 }
 function toMenu(msg) {
@@ -4977,6 +5012,8 @@ function toMenu(msg) {
     } catch {}
   }
   phase = 'menu';
+  claimsShow([]);
+  saveBtnUpd();
   updKeys();
   if (TUT) tutEnd();
   props.clear();
@@ -5900,6 +5937,7 @@ $('#joincode').onclick = () => join($('#code').value);
     rf();
   };
 } // filtros da lista de salas
+$('#loadcancel').onclick = () => toMenu('');
 $('#showrooms').onclick = () => {
   showOverlay('roomsov');
   refreshRooms();

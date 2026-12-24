@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Conta do WAR</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:#11140f;color:#e0e4da;font:16px/1.45 system-ui,sans-serif;display:flex;justify-content:center;padding:24px 16px}
+main{width:100%;max-width:400px;display:flex;flex-direction:column;gap:16px}
+h1{margin:0;font-size:24px}
+p{margin:0;color:#b5b9ae}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+form{display:flex;flex-direction:column;gap:12px}
+label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:#b5b9ae}
+input{font:inherit;padding:11px;border:1px solid #4a5046;border-radius:4px;background:#1d211b;color:#fff}
+button{font:inherit;font-weight:600;padding:11px;border-radius:4px;border:1px solid #f46145;background:#a3230f;color:#fff;cursor:pointer}
+button.alt{background:#1d211b;border-color:#4a5046;color:#e0e4da;font-weight:400}
+nav button[aria-pressed=true]{background:#423000;border-color:#f7be1d;color:#ffdf9a}
+button:disabled{opacity:.6;cursor:wait}
+:focus-visible{outline:2px solid #f7be1d;outline-offset:2px}
+#erro{color:#ffb3a6;min-height:1.4em}
+#cod{font:700 22px/1.4 ui-monospace,monospace;letter-spacing:.06em;padding:14px;border:1px solid #f7be1d;background:#2b2100;color:#ffdf9a;border-radius:4px;text-align:center;user-select:all}
+.lin{display:flex;gap:8px}.lin button{flex:1}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Conta do WAR</h1>
+<section id="dados" hidden>
+<nav aria-label="O que fazer"><button class="alt" data-aba="entrar">Entrar</button><button class="alt" data-aba="criar">Criar conta</button><button class="alt" data-aba="recuperar">Esqueci a senha</button><button class="alt" data-aba="trocar">Trocar senha</button></nav>
+<form id="f" style="margin-top:16px">
+<p id="exp"></p>
+<label>Usuário<input name="user" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="16" required></label>
+<label id="lcod">Código secreto<input name="codigo" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" placeholder="XXXX-XXXX-XXXX-XXXX"></label>
+<label id="lsen"><span id="tsen">Senha</span><input name="senha" type="password" maxlength="100"></label>
+<label id="lnov"><span id="tnov">Senha nova</span><input name="nova" type="password" autocomplete="new-password" maxlength="100"></label>
+<label id="lrep">Repita a senha<input name="rep" type="password" autocomplete="new-password" maxlength="100"></label>
+<div id="erro" role="alert"></div>
+<button id="ok">Entrar</button>
+</form>
+</section>
+<section id="fim" hidden style="display:flex;flex-direction:column;gap:14px">
+<p id="msg" style="color:#e0e4da"></p>
+<div id="cbox" hidden style="display:flex;flex-direction:column;gap:12px">
+<p>Este é o seu <b>código secreto</b>. Guarde agora: ele é a única forma de voltar se você esquecer a senha, e não será mostrado de novo.</p>
+<div id="cod"></div>
+<div class="lin"><button class="alt" id="copia">Copiar</button><button class="alt" id="baixa">Baixar</button></div>
+</div>
+<button id="volta">Voltar ao jogo</button>
+</section>
+<p id="fora" hidden></p>
+</main>
+<script type="module" src="contapag.js"></script>
+</body>
+</html>

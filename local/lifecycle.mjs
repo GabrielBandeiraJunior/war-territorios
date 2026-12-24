@@ -234,7 +234,7 @@ export function toStandby() {
 
 const standbyHtml = () => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WAR — servidor local</title>
 <body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0b1118;color:#fff;font:16px system-ui;text-align:center">
-<div><h1 style="margin:0 0 8px">WAR</h1><p id="m" style="opacity:.8;margin:0 0 22px;max-width:440px">${FIRST_RUN ? 'O servidor do WAR está desligado. Ligue quando quiser criar salas ou jogar com amigos (ele escolhe uma porta livre sozinho).' : 'Servidor encerrado. As partidas acabaram.'}</p>
+<div><h1 style="margin:0 0 8px">WAR</h1><p id="m" style="opacity:.8;margin:0 0 22px;max-width:440px">${FIRST_RUN ? 'O servidor do WAR está desligado. Ligue quando quiser criar salas ou jogar com amigos (ele escolhe uma porta livre sozinho).' : 'Servidor encerrado. As partidas ficaram salvas: continue pelo menu quando ligar de novo.'}</p>
 <button id="b" style="padding:12px 26px;font-size:17px;font-weight:800;border:0;border-radius:999px;background:linear-gradient(180deg,#7dffb0,#2fd66f);color:#05230f;cursor:pointer">⏻ ${FIRST_RUN ? 'Ligar servidor' : 'Religar servidor'}</button>
 <button id="x" style="padding:12px 18px;font-size:14px;border:1px solid #3a4a5c;border-radius:999px;background:none;color:#9db4cd;cursor:pointer">Fechar de vez</button></div>
 <script>

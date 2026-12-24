@@ -26,3 +26,5 @@ Usamos `MAJOR.MINOR.PATCH`. **Leia `VERSIONING.md` antes de publicar** e escolha
 - Os arquivos usam CRLF; edite com cuidado para manter as quebras de linha.
 - A pasta `public/` é servida inteira; arquivos novos precisam de extensão aceita em `local/build.mjs` e `local/server.mjs`.
 - Opções pessoais (gráficos, tema, layout, estilo do mapa) ficam só na engrenagem ⚙, nunca no menu inicial; o menu tem apenas o que vale para a sala/partida.
+- Partidas salvas: `src/partida.js` (o que está em andamento; **campo novo que muda durante a partida precisa entrar nele ou em `dump()`**), `local/partidas.mjs` (arquivos na pasta `partidas`), `public/partidas.js` (telas). Se mudar o mapa ou o formato, salvos antigos só abrem na versão deles (`local/versoes.mjs`, que acha as versões pela linha "Partidas salvas: formato 1" escrita pelo `release.mjs`). Testes: `scripts/salvar.mjs` e `node scripts/e2e.mjs salvar`.
+- Contas: `src/contas.js` (Durable Object `Contas`, só no site), `public/conta.html` (login, só em HTTPS), `public/conta.js`. Dono redefine com `node scripts/conta.mjs <usuário>`, depois de rodar `--preparar` uma vez após o primeiro deploy. Teste: `scripts/contas.mjs`.

@@ -8,6 +8,7 @@ const DIALOGS = {
   resov: 'Pesquisa',
   roomsov: 'Salas',
   rankov: 'Ranking',
+  contov: 'Continuar partida salva',
   helpov: 'Ajuda',
   instov: 'Instalar o servidor',
   chatbox: 'Chat',

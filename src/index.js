@@ -271,6 +271,7 @@ export class Room extends DurableObject {
       const j = r.ok ? await r.json() : {};
       if (this.passes.size > 200) this.passes.clear();
       if (j.user) this.passes.set(k, {u: j.user, t: Date.now()});
+      else if (r.ok) this.vencido = passe; // a senha mudou ou o prazo acabou: o navegador precisa entrar de novo
       return j.user || '';
     } catch {
       return '';
@@ -330,7 +331,7 @@ export class Room extends DurableObject {
       const p = this.acha(await this.conta(u), clean(u.searchParams.get('tok'), 64)),
         nm = clean(u.searchParams.get('name'), 16),
         bad = this.badName(nm, p);
-      if (bad !== 'em uso') return json(bad ? {ok: false, reason: bad} : {ok: true});
+      if (bad !== 'em uso') return json({...(bad ? {ok: false, reason: bad} : {ok: true}), ...(this.vencido && this.vencido === u.searchParams.get('pa') ? {sair: 1} : {})});
       const q = !p && this.ausente(nm); // o nome é de quem já joga aqui e está fora: pode ser a mesma pessoa em outro aparelho
       return json(q ? {ok: false, reason: 'dono', nat: this.game.nations[q.nat].name} : {ok: false, reason: bad});
     }
@@ -1278,10 +1279,31 @@ async function clientErr(req) {
   }
   return new Response(null, {status: 204});
 }
+// contas: só no site (o servidor de casa manda o jogador para a página segura e aqui confere o passe)
+async function rotaConta(req, env, u) {
+  const op = u.pathname.slice('/api/conta/'.length);
+  if (req.method !== 'POST' || env.LOCAL || !env.CONTAS || !/^[a-z]+$/.test(op)) return json({}, 404);
+  const o = req.headers.get('origin');
+  if (o && o !== u.origin) return json({ok: false, erro: 'Origem inválida.'}, 403);
+  let m;
+  try {
+    m = JSON.parse((await req.text()).slice(0, 2000)) || {};
+  } catch {
+    return json({}, 400);
+  }
+  return env.CONTAS.get(env.CONTAS.idFromName('main')).fetch('https://contas/' + op, {
+    method: 'POST',
+    headers: {'x-ip': req.headers.get('cf-connecting-ip') || ''},
+    body: JSON.stringify({...m, site: u.host}),
+  });
+}
+export {Contas} from './contas.js';
+
 export default {
   async fetch(req, env) {
     const u = new URL(req.url);
     if (u.pathname === '/api/err' && req.method === 'POST') return clientErr(req);
+    if (u.pathname.startsWith('/api/conta/')) return rotaConta(req, env, u);
     if (u.pathname === '/api/ranking') return env.LOBBY.get(env.LOBBY.idFromName('main')).fetch('https://lobby/rank');
     if (u.pathname === '/api/rooms' && req.method === 'GET') return env.LOBBY.get(env.LOBBY.idFromName('main')).fetch('https://lobby/list');
     if (u.pathname === '/api/rooms' && req.method === 'POST') {
@@ -1312,7 +1334,7 @@ export default {
     }
     const ck = u.pathname.match(/^\/api\/check\/([a-z0-9]{3,12})$/);
     // endereço que o jogador abriu: o passe da conta só vale para ele
-    u.searchParams.set('aud', env.LOCAL ? req.headers.get('host') || '' : u.host);
+    u.searchParams.set('aud', env.LOCAL ? req.headers.get('x-war-aud') || '' : u.host);
     if (ck) return env.ROOM.get(env.ROOM.idFromName(ck[1])).fetch('https://room/check' + u.search);
     const m = u.pathname.match(/^\/ws\/([a-z0-9]{3,12})$/);
     if (m) {
