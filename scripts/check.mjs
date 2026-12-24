@@ -75,6 +75,7 @@ S.push(
   s('ciclo de vida do servidor', ['lifecycle'], 'rede'),
   s('salvar e continuar partida', ['salvar'], 'rede'),
   s('contas', ['contas']),
+  s('salvamentos difíceis', ['salvar2'], 'rede'),
 );
 let bad = 0;
 const t0 = Date.now();

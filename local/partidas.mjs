@@ -32,12 +32,16 @@ const rm = (f) => {
 // uma partida continuada em que ninguém entrou não regrava nada (senão todos virariam "ausentes" e ganhariam proteção na próxima)
 const canSave = (o) => !!(o && o.cfg && !o.cfg.tutorial && o.phase === 'play' && o.game && o.game.started && [...o.players.values()].some((p) => p.on || p.leftGt !== undefined));
 
+// automático em uso de cada sala. Só se escreve por cima do que ESTA sessão criou: continuar um salvo antigo não apaga o mais novo
+const atual = new Map();
+export const retomada = (id) => atual.delete(id);
+
 // grava o estado já comprimido; escreve ao lado e troca de nome, para uma queda de energia não estragar o salvo anterior
 function write(o, kind, gz) {
   const id = o.cfg.id,
     now = Date.now(),
-    last = files(id).find((x) => x.kind === kind),
-    f = kind === 'a' && last && now - last.at < AUTO_MS ? last.f : `${id}-${kind}-${now}.war`,
+    last = kind === 'a' && atual.get(id),
+    f = last && now - last.at < AUTO_MS ? last.f : `${id}-${kind}-${now}.war`,
     N = o.game.nations;
   const head = {
     v: 1,
@@ -60,6 +64,7 @@ function write(o, kind, gz) {
     fs.closeSync(fd);
   }
   fs.renameSync(tmp, path.join(DIR, f));
+  if (kind === 'a' && f !== (last && last.f)) atual.set(id, {f, at: now});
   for (const x of files(id)
     .filter((y) => y.kind === kind)
     .slice(KEEP))
@@ -81,10 +86,12 @@ export function saveNow(o, kind = 'a') {
   if (!canSave(o)) return null;
   return write(o, kind, zlib.gzipSync(JSON.stringify(o.foto())));
 }
+// salva só se há algo novo: sala vazia já foi gravada quando o último saiu (um processo antigo parado não pode gravar por cima do progresso novo)
+export const guarda = (o) => (o.connected() > 0 || [...o.players.values()].some((p) => p.leftGt !== undefined && Date.now() - p.leftAt < 5000) ? saveNow(o) : null);
 export function flushAll() {
   for (const id of S.env.ROOM ? S.env.ROOM.ids() : []) {
     try {
-      saveNow(S.env.ROOM.raw(id));
+      guarda(S.env.ROOM.raw(id));
     } catch (e) {
       console.error('não salvei a sala ' + id + ':', e);
     }

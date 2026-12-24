@@ -80,7 +80,7 @@ export const SEMVER = /^\d+\.\d+\.\d+$/;
 // anti-CSRF: um site qualquer aberto no navegador não pode mandar POST para o servidor local
 export const csrfOk = (req) => req.headers['x-war'] === '1' && (req.headers['sec-fetch-site'] || 'same-origin') !== 'cross-site';
 export const isLoop = (req) => {
-  if (BEHIND && req.headers['x-war-from'] === 'rede') return false; // veio de outro PC, repassado pela versão instalada
+  if (req.headers['x-war-from'] === 'rede') return false; // veio de outro PC, repassado por outro processo deste (só tira permissão, nunca dá)
   const a = req.socket.remoteAddress || '';
   return /^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(a) && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.host || '');
 };

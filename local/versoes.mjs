@@ -2,7 +2,6 @@
 // Este programa continua dono da porta (firewall, janela e endereço dos amigos não mudam) e repassa tudo para a versão escolhida,
 // que roda escondida numa porta interna deste PC e usa a mesma pasta de partidas.
 import fs from 'node:fs';
-import http from 'node:http';
 import net from 'node:net';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -174,19 +173,4 @@ export function drop(v) {
   } catch {
     return false;
   }
-}
-
-/* ---------- repasse para a versão escolhida (o cabeçalho Host original segue junto: só o PC do anfitrião continua sendo "local") ---------- */
-export function frontHttp(req, res) {
-  const loc = /^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(req.socket.remoteAddress || '');
-  const up = http.request({host: '127.0.0.1', port: S.front.port, method: req.method, path: req.url, headers: {...req.headers, 'x-war-from': loc ? 'loop' : 'rede'}}, (r) => {
-    res.writeHead(r.statusCode, r.headers);
-    r.pipe(res);
-  });
-  up.on('error', () => {
-    if (!res.headersSent) res.writeHead(502);
-    res.end();
-  });
-  res.on('close', () => up.destroy());
-  req.pipe(up);
 }

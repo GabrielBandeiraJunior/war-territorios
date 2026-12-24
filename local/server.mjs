@@ -32,7 +32,7 @@ import {
 } from './lifecycle.mjs';
 import {presence, initPresence} from './presence.mjs';
 import * as partidas from './partidas.mjs';
-import {versions, pick, drop, frontHttp} from './versoes.mjs';
+import {versions, pick, drop} from './versoes.mjs';
 
 installLogger();
 if (TAKEOVER) S.legacy = {port: +TAKEOVER, ids: new Set()};
@@ -110,7 +110,7 @@ function ns(Cls, disk) {
       const o = inst.get(id);
       if (!o || !o.cfg) return false;
       try {
-        partidas.saveNow(o); // fechar a sala não perde a partida: ela fica em "Continuar partida"
+        partidas.guarda(o); // fechar a sala não perde a partida: ela fica em "Continuar partida"
       } catch (e) {
         console.error(e);
       }
@@ -190,12 +190,21 @@ async function buildStatus() {
 // rotas que continuam com este programa enquanto uma versão antiga atende o jogo (janela, encerrar, atualizar, endereços)
 const FRONT_OWN = /^\/(app|api\/(presence|status|log|gpu(\/.*)?|prefs|quit|restart|notice\/cancel|retire|update\/.*))$/;
 
+// sala que ainda roda no servidor da versão anterior (após atualização)
+const fechaAntiga = (id) =>
+  fetch(localUrl(S.legacy.port, '/api/room/close?id=' + id), {method: 'POST', headers: {...CSRF_HEADER, 'x-war-internal': '1'}, signal: AbortSignal.timeout(5000)}).then(
+    (r) => r.ok,
+    () => false,
+  );
+
 // partidas salvas: só o navegador deste PC lista, salva, continua e apaga
 async function saves(req, res, u, p, post) {
   if (!post) return send(res, 200, partidas.list());
   if (!hostOnly(req)) return send(res, 403, {ok: false});
   const f = u.searchParams.get('f') || '',
     id = u.searchParams.get('id') || '';
+  // depois de reiniciar ou atualizar, a sala aberta continua no processo anterior: é ele que salva
+  if (p === '/api/saves/new' && legacyOwns(id)) return proxyHttp(req, res, S.legacy.port);
   if (p === '/api/saves/new') {
     let ok = null;
     try {
@@ -216,10 +225,20 @@ async function saves(req, res, u, p, post) {
   }
   const rid = d.head.id,
     live = env.ROOM.raw(rid);
+  if (legacyOwns(rid)) {
+    // parada e vazia no processo anterior: fecha lá (ele salva antes) e continua aqui
+    const l = await lget(S.legacy.port, '/api/rooms').then(
+      (r) => r.json(),
+      () => [],
+    );
+    const la = l.find((x) => x.id === rid);
+    if (la && !la.players && (await fechaAntiga(rid))) S.legacy.ids.delete(rid);
+  }
   if (legacyOwns(rid) || (live && live.connected() > 0)) return send(res, 409, {ok: false, reason: 'ocupada', id: rid});
-  if (live && live.phase === 'play') partidas.saveNow(live); // a que estava parada na memória não se perde
+  if (live) partidas.guarda(live); // a que estava parada na memória não se perde
   const r = await (await env.ROOM.get(rid).fetch('http://room/load', {method: 'POST', body: JSON.stringify(d.state)})).json();
   if (!r.ok) env.ROOM.drop(rid);
+  else partidas.retomada(rid);
   return send(res, r.ok ? 200 : 409, {...r, id: rid});
 }
 
@@ -249,7 +268,7 @@ const handler = async (req, res) => {
       if (st.players) return send(res, 409, {ok: false, error: 'há jogadores numa sala aberta: saiam dela antes de trocar de versão'});
       return send(res, 200, pick(v));
     }
-    if (S.front && !p.startsWith('/__war/') && !(p === '/api/serverinfo' || p === '/api/rooms' ? !post : FRONT_OWN.test(p))) return void frontHttp(req, res);
+    if (S.front && !p.startsWith('/__war/') && !(p === '/api/serverinfo' || p === '/api/rooms' ? !post : FRONT_OWN.test(p))) return void proxyHttp(req, res, S.front.port);
     if (p === '/api/serverinfo')
       return send(res, 200, {
         local: true,
@@ -280,14 +299,7 @@ const handler = async (req, res) => {
       const id = u.searchParams.get('id') || '';
       const may = hostOnly(req) && ROOM_ID.test(id);
       let ok = may && env.ROOM.del(id);
-      if (!ok && may && legacyOwns(id)) {
-        // sala que ainda roda no servidor da versão anterior (após atualização)
-        try {
-          ok = (
-            await fetch(localUrl(S.legacy.port, '/api/room/close?id=' + id), {method: 'POST', headers: {...CSRF_HEADER, 'x-war-internal': '1'}, signal: AbortSignal.timeout(5000)})
-          ).ok;
-        } catch {}
-      }
+      if (!ok && may && legacyOwns(id)) ok = await fechaAntiga(id);
       return send(res, ok ? 200 : 403, {ok: !!ok});
     }
     // janela do jogo (só no PC do anfitrião): página de entrada, opção da GPU e preferências do perfil antigo
@@ -345,6 +357,8 @@ const handler = async (req, res) => {
     }
     if (process.argv.includes('--live') && p === '/__live') return void serveLive(req, res);
     if (req.method === 'GET' && serveStatic(req, res)) return;
+    const ck = p.match(/^\/api\/check\/([a-z0-9]{3,12})$/);
+    if (ck && legacyOwns(ck[1])) return void proxyHttp(req, res, S.legacy.port);
     const chunks = [];
     let sz = 0;
     for await (const c of req) {
@@ -353,8 +367,6 @@ const handler = async (req, res) => {
       chunks.push(c);
     }
     const body = chunks.length ? Buffer.concat(chunks) : undefined;
-    const ck = p.match(/^\/api\/check\/([a-z0-9]{3,12})$/);
-    if (ck && legacyOwns(ck[1])) return void (await proxyHttp(req, res));
     if (p === '/api/rooms' && req.method === 'GET') {
       const own = u.searchParams.get('own') === '1';
       const mine = S.front
@@ -404,13 +416,12 @@ if (BEHIND)
   }, 2000);
 S.wss = new WebSocketServer({noServer: true});
 
-const pickReq = (req) => ({method: req.method, url: req.url});
 S.onUpgrade = async (req, socket, head) => {
   marca(req);
   try {
     const wm = new URL(req.url, 'http://x').pathname.match(/^\/ws\/([a-z0-9]{3,12})$/);
     if (wm && legacyOwns(wm[1])) return void proxyWs(req, socket, head);
-    if (S.front) return void proxyWs({...pickReq(req), headers: {...req.headers, 'x-war-from': isLoop(req) ? 'loop' : 'rede'}}, socket, head, S.front.port);
+    if (S.front) return void proxyWs(req, socket, head, S.front.port);
     const r = new Request('http://localhost' + req.url, {headers: {...req.headers, upgrade: 'websocket'}});
     const resp = await worker.fetch(r, env);
     if (resp.status !== 101) {

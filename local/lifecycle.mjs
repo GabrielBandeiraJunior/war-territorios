@@ -20,6 +20,13 @@ const SAFETY_NET_MS = 45000; // se o servidor novo não assumiu a porta nesse te
 export const lget = (port, path) => fetch(localUrl(port, path), {headers: INTERNAL_HEADER, signal: AbortSignal.timeout(4000)});
 
 export async function legacyRefresh() {
+  if (S.front)
+    S.front.ids = await lget(S.front.port, '/__war/rooms')
+      .then(
+        (r) => r.json(),
+        () => S.front && S.front.ids,
+      )
+      .catch(() => []); // salas na versão escolhida
   if (!S.legacy) return;
   try {
     const r = await lget(S.legacy.port, '/__war/rooms');
@@ -31,15 +38,21 @@ export async function legacyRefresh() {
   }
 }
 export const legacyOwns = (id) => !!S.legacy && S.legacy.ids.has(id) && !S.env.ROOM.has(id);
-export const myRooms = () => [...S.env.ROOM.ids(), ...(S.legacy ? [...S.legacy.ids] : [])];
+export const myRooms = () => [...S.env.ROOM.ids(), ...(S.legacy ? [...S.legacy.ids] : []), ...((S.front && S.front.ids) || [])];
 
-export async function proxyHttp(req, res, body) {
-  const r = await fetch(localUrl(S.legacy.port, req.url), {method: req.method, headers: INTERNAL_HEADER, body, signal: AbortSignal.timeout(10000)});
-  const h = Object.fromEntries(r.headers);
-  delete h['content-encoding'];
-  delete h['content-length'];
-  res.writeHead(r.status, h);
-  res.end(Buffer.from(await r.arrayBuffer()));
+// repassa um pedido a outro processo deste PC. O endereço original (Host) segue junto, e quem veio de outro PC vai marcado
+const deOnde = (req) => ({'x-war-from': isLoop(req) ? 'loop' : 'rede'});
+export function proxyHttp(req, res, port) {
+  const up = http.request({host: '127.0.0.1', port, method: req.method, path: req.url, headers: {...req.headers, ...deOnde(req)}}, (r) => {
+    res.writeHead(r.statusCode, r.headers);
+    r.pipe(res);
+  });
+  up.on('error', () => {
+    if (!res.headersSent) res.writeHead(502);
+    res.end();
+  });
+  res.on('close', () => up.destroy());
+  req.pipe(up);
 }
 
 export function proxyWs(req, socket, head, port = S.legacy.port) {
@@ -64,7 +77,7 @@ export function proxyWs(req, socket, head, port = S.legacy.port) {
         ' ' +
         req.url +
         ' HTTP/1.1\r\n' +
-        Object.entries(req.headers)
+        Object.entries({...req.headers, ...deOnde(req)})
           .map(([k, v]) => k + ': ' + v)
           .join('\r\n') +
         '\r\n\r\n',
@@ -92,7 +105,7 @@ export function initLifecycle() {
       lost = up ? 0 : lost || Date.now();
       if (lost && Date.now() - lost > 45000) process.exit(0);
     }
-    if (S.retired && !S.env.ROOM.count() && !S.pipes && !(S.legacy && S.legacy.ids.size) && !S.wss.clients.size) process.exit(0);
+    if (S.retired && !S.env.ROOM.count() && !S.pipes && !(S.legacy && S.legacy.ids.size) && !(S.front && S.front.ids && S.front.ids.length) && !S.wss.clients.size) process.exit(0);
   }, RETIRED_TICK_MS).unref();
   if (S.legacy) legacyRefresh();
 }
@@ -100,6 +113,7 @@ export function initLifecycle() {
 /* ---------- passar a porta adiante ---------- */
 // esta instância deixa a porta pública e fica só com as salas que já existem (numa porta interna, só deste PC)
 export async function retire() {
+  await legacyRefresh(); // a lista de salas precisa estar em dia antes de passar a porta
   const inner = http.createServer(S.handler);
   inner.on('upgrade', S.onUpgrade);
   await new Promise((ok, no) => {
