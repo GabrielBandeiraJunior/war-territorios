@@ -66,8 +66,10 @@ function bot(room, slot, host) {
     } catch {
       return;
     }
-    if (m.t === 'init') b.me = m.you;
-    else if (m.t === 'pl') {
+    if (m.t === 'init') {
+      b.me = m.you;
+      b.tok = m.tok;
+    } else if (m.t === 'pl') {
       b.phase = m.phase;
       const mine = m.players.find((p) => p.id === b.me);
       if (mine) b.nat = mine.nat || 0;
@@ -167,8 +169,13 @@ async function main() {
   let cl = 0;
   for (const id of roomIds) {
     try {
-      const r = await fetch(base + '/api/room/close?id=' + id, {method: 'POST', headers: {'x-war': '1'}});
-      if (r.ok) cl++;
+      // logo depois de todos saírem só o anfitrião (o último a sair) encerra
+      for (const b of bots.filter((x) => x.room === id).reverse()) {
+        const r = await fetch(base + '/api/room/close?id=' + id + '&tok=' + (b.tok || ''), {method: 'POST', headers: {'x-war': '1'}});
+        if (!r.ok) continue;
+        cl++;
+        break;
+      }
     } catch {}
   }
   console.log(`salas encerradas: ${cl}/${roomIds.length}`);

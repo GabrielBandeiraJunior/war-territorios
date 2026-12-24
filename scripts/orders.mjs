@@ -569,6 +569,78 @@ t('corpo grande demais é recusado', (await http('/api/rooms', {method: 'POST', 
 t('consultar sala', (await http('/api/check/' + cj.id)).status === 200);
 t('fechar sala vazia', (await http('/api/room/close', {method: 'POST', body: JSON.stringify({id: cj.id})})).status < 500);
 t('websocket sem upgrade', (await http('/ws/' + cj.id)).status >= 400);
+/* ---------- encerrar sala, limite de salas e lista ---------- */
+{
+  const w = await room({}),
+    sai = (p) => {
+      p.on = false;
+      p.ws = null;
+      w.vazia = Date.now();
+    },
+    fecha = async (tok = '') => (await w.fetch(new Request('https://room/close?tok=' + tok, {method: 'POST'}))).status;
+  const D = await join(w, 'Dono'),
+    E = await join(w, 'Outro');
+  send(w, D, {t: 'start'});
+  send(w, D, {t: 'skip'});
+  w.tick();
+  t('não encerra sala com gente', (await fecha(D.tok)) === 409);
+  sai(D);
+  sai(E);
+  t('estranho não encerra partida que acabou de esvaziar', (await fecha()) === 409 && (await fecha('x')) === 409 && !w.dead);
+  t('quem não é anfitrião também espera', (await fecha(w.hostPlayer() === D ? E.tok : D.tok)) === 409);
+  const guardada = JSON.parse(JSON.stringify(w.foto())),
+    w2 = new M.Room(ctx(), env);
+  w2.restore(guardada);
+  t('a espera sobrevive a reinício do servidor', Math.abs(w2.vazia - w.vazia) < 5 && (await w2.fetch(new Request('https://room/close', {method: 'POST'}))).status === 409);
+  t('anfitrião encerra na hora', (await fecha(w.hostPlayer().tok)) === 200);
+  t('sala encerrada não aceita ninguém de volta', (await w.fetch(new Request('https://room/check?name=Dono&tok=' + D.tok))).status === 404);
+  const g0 = w.saveSeq;
+  w.save();
+  t('sala encerrada não volta a ser gravada', w.saveSeq === g0);
+  w2.vazia = Date.now() - 11 * 60000;
+  t('depois de 10 min qualquer um limpa a lista', (await w2.fetch(new Request('https://room/close', {method: 'POST'}))).status === 200);
+
+  const L = new M.Lobby(ctx(), env),
+    nova = async (ip) => (await (await L.fetch(new Request('https://lobby/nova', {method: 'POST', headers: {'x-ip': ip}}))).json()).ok;
+  let n = 0;
+  for (let i = 0; i < 15; i++) if (await nova('1.2.3.4')) n++;
+  t('limite de 10 salas novas por endereço', n === 10, n);
+  t('outro endereço não é afetado', await nova('1.2.3.5'));
+  n = 0;
+  for (let i = 0; i < 15; i++) if (await nova('2001:db8:0:7::' + i.toString(16))) n++;
+  t('IPv6: a mesma casa conta junto', n === 10, n);
+  const c = await L.ctx.storage.get('novas');
+  t('endereço não fica guardado em claro', !JSON.stringify(c.l).includes('1.2.3'));
+  for (const k in c.l) c.l[k].t -= 11 * 60000;
+  t('o limite passa depois de 10 min', await nova('1.2.3.4'));
+  const cheio = {...httpEnv, LOBBY: {idFromName: () => 1, get: () => ({fetch: async () => new Response('{"ok":false}')})}};
+  const rq = () => new Request('https://war.test/api/rooms', {method: 'POST', body: '{}', headers: {'cf-connecting-ip': '1.2.3.4'}});
+  t('site recusa sala acima do limite', (await M.default.fetch(rq(), cheio)).status === 429);
+  t('servidor de casa não tem esse limite', (await M.default.fetch(rq(), {...cheio, LOCAL: true})).status === 200);
+
+  // a lista: sala vazia sai em 30 min mesmo se o servidor da lista reiniciar no meio
+  const cx = ctx();
+  await cx.storage.put('rooms', [
+    {id: 'velha', players: 0, idle: 1, t: Date.now() - 31 * 60000},
+    {id: 'nova1', players: 3, t: Date.now() - 5000},
+  ]);
+  const L2 = new M.Lobby(cx, env);
+  await new Promise((ok) => setTimeout(ok, 20));
+  const ids = (await (await L2.fetch(new Request('https://lobby/list'))).json()).map((x) => x.id);
+  t('reinício não ressuscita sala vazia antiga', ids.join() === 'nova1', ids);
+
+  // sala na espera ou em pausa, com gente, continua dando notícia
+  const avisos = [],
+    e2 = {LOBBY: {idFromName: () => 1, get: () => ({fetch: async (u, o) => (avisos.push(JSON.parse(o.body)), new Response('{}'))})}};
+  const w3 = await room({});
+  w3.env = e2;
+  await join(w3, 'Espera');
+  avisos.length = 0;
+  w3.repAt = Date.now() - 31000;
+  w3.tick();
+  w3.tick();
+  t('sala na espera avisa a lista (uma vez a cada 30 s)', avisos.length === 1 && avisos[0].players === 1, avisos.length);
+}
 t('rota desconhecida', (await http('/nao-existe')).status === 404);
 
 console.log(`\n${bad ? '✘' : '✔'} ordens: ${ok} ok, ${bad} falhas`);

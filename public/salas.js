@@ -108,10 +108,22 @@ function renderRooms() {
               }))
             )
               return;
-            let ok = false;
+            let ok = false,
+              why = '';
             try {
-              ok = (await fetch('/api/room/close?id=' + encodeURIComponent(b.dataset.x), {method: 'POST', headers: {'x-war': '1'}})).ok;
+              const tok = localStorage.getItem('war_tok_' + b.dataset.x) || '',
+                rs = await fetch('/api/room/close?id=' + encodeURIComponent(b.dataset.x) + '&tok=' + encodeURIComponent(tok), {method: 'POST', headers: {'x-war': '1'}});
+              ok = rs.ok;
+              if (!ok) why = (await rs.json()).reason;
             } catch {}
+            if (why === 'recente' || why === 'ocupada') {
+              toast(
+                why === 'ocupada'
+                  ? 'Há jogadores nesta sala.'
+                  : 'Os jogadores saíram há pouco e podem voltar. Só o anfitrião pode encerrar agora; os outros, depois de 10 minutos.',
+              );
+              return void refreshRooms();
+            }
             if (!ok) toast('Não foi possível fechar esta sala (talvez ela rode em uma versão antiga do servidor: reinicie o WAR-Servidor).');
             saveDrop(b.dataset.x);
             refreshRooms();
@@ -277,8 +289,9 @@ async function createRoom(pre) {
     join(r.id);
   } catch {
     toMenu('Falha ao criar sala.');
+  } finally {
+    $('#create').disabled = false;
   }
-  $('#create').disabled = false;
 }
 
 export {RF, VOTE, createRoom, csVoteCast, csVoteShow, pauseBtnUpd, refreshRooms, renderRooms, saveDrop, saveMark, toolsNaBarra, vmSync};

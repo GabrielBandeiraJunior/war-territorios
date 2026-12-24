@@ -381,7 +381,7 @@ html,body{position:fixed;inset:0;width:100%;overscroll-behavior:none;-webkit-tap
 .chk{font-size:13px}
 @media (max-width:640px){.gg{grid-template-columns:1fr}}
 #focbar{display:none;position:fixed;top:128px;left:50%;transform:translateX(-50%);z-index:25;padding:6px 14px;border-radius:20px;background:rgba(11,15,10,.9);color:#f0bf5c;border:2px solid #f0bf5c;font-size:13px;cursor:pointer}#focbar small{opacity:.7;color:#e0e4da}
-#sitever{position:fixed;left:6px;bottom:4px;z-index:40;font:600 var(--fs1)/1 system-ui,sans-serif;color:#fff;letter-spacing:.3px;pointer-events:none;opacity:.85;text-shadow:0 0 2px #000,0 0 2px #000,0 1px 3px rgba(0,0,0,.8);-webkit-text-stroke:.35px rgba(0,0,0,.55)}
+#sitever{flex:none;padding:6px 0 8px;text-align:center;font:600 var(--fs1)/1.2 system-ui,sans-serif;opacity:.7}
 /* ===== árvore de pesquisa ===== */
 #resov .card{width:min(780px,96vw)}#resbody{display:flex;flex-direction:column;gap:14px}
 .rtop{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:12px 16px;background:rgba(255,255,255,.05);border:1px solid rgba(150,180,215,.14);border-radius:12px}
@@ -685,16 +685,15 @@ body.tmv #ntfp.on{display:flex;flex-direction:column;position:absolute;right:cal
   body.tmv #ntf{min-height:36px}
   body.playing #side{bottom:calc(112px + var(--sb))}
   body.playing.selown #side{bottom:calc(194px + var(--sb))}
-  body.playing #sitever{display:none}
 }
-@media (max-height:520px){body.playing #side{bottom:calc(112px + var(--sb))}body.playing #sitever{display:none}}
+@media (max-height:520px){body.playing #side{bottom:calc(112px + var(--sb))}}
 body.tmv #secinfo:not(.open){max-height:26px!important}
 #actlist .rcrow select,#sbp select,#specbar select{background:#191d17;color:#e0e4da;border:1px solid #4a4e46;border-radius:8px;padding:6px 4px}
 body.light #actlist .rcrow select,body.light #sbp select,body.light #specbar select{background:#fff;color:#0b1a2b;border-color:#b8c8dc}
 body.light #mvtxt,body.light #mvbar{color:#0b1a2b}
 body.light #secinfo [style*="ffd84a"]{color:#8a5a00!important}
 body.light #secinfo [style*="#9db4cd"],body.light #secinfo .muted{color:#3f5a76!important}
-body.light #sitever{color:#14263a;text-shadow:0 0 2px #fff,0 0 3px #fff;-webkit-text-stroke:0}
+body.light #sitever{color:#14263a}
 @media (min-width:761px) and (min-height:521px){#mvbar{bottom:calc(58px + var(--sb))}}
 
 /* ===== HUD "mesa de guerra": vale só durante a partida e não mexe nos temas Militar, Carmim e Histórico ===== */
@@ -733,7 +732,7 @@ body.light #hmeta{background:#c9d9e8}body.light #hmeta i{background:#a86f00}
 #madv{border:1px solid var(--bd);border-radius:10px;padding:0 14px}
 #madv summary{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;font-weight:600;list-style:none}
 #madv summary::-webkit-details-marker{display:none}#madv summary::before{content:"▸";color:#a9aca4}#madv[open] summary::before{content:"▾"}
-#madvsum{margin-left:auto;text-align:right;font-weight:400;font-size:var(--fs2);color:#a9aca4}
+#madv summary>span{flex:none;white-space:nowrap}#madvsum{margin-left:auto;text-align:right;font-weight:400;font-size:var(--fs2);color:#a9aca4}
 #madv .mopts{display:flex;flex-direction:column;gap:14px;padding:4px 0 14px}
 #menuwrap :is(h1,.mh,button,summary,#goalv){font-family:var(--ox)}
 #create,#mplay #showrooms{min-height:52px;font-size:17px;letter-spacing:.04em}

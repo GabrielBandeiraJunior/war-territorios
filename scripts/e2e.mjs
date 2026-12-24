@@ -2032,6 +2032,65 @@ async function tutorial() {
   }
 }
 
+// o site oficial (endereço .workers.dev atendido pelo servidor de teste): versão no menu, consultas inúteis e recusa de sala
+async function site() {
+  const G = 'site',
+    base = 'https://teste.workers.dev/';
+  for (const [nome, width, height] of [
+    ['pc', 1366, 768],
+    ['celular', 375, 812],
+    ['celular deitado', 812, 375],
+  ]) {
+    const ctx = await br.newContext({viewport: {width, height}, serviceWorkers: 'block'}),
+      pedidos = [];
+    try {
+      await ctx.route(base + '**', async (r) => {
+        const q = r.request(),
+          p = q.url().slice(base.length);
+        pedidos.push(p);
+        if (p === 'api/rooms' && q.method() === 'POST') return r.fulfill({status: 429, contentType: 'application/json', body: '{"err":"Muitas salas criadas em pouco tempo."}'});
+        const x = await fetch(srv.url + p);
+        await r.fulfill({status: x.status, contentType: x.headers.get('content-type') || 'text/plain', body: Buffer.from(await x.arrayBuffer())});
+      });
+      const pg = await ctx.newPage();
+      await pg.goto(base);
+      await pg.waitForSelector('#create', {timeout: 15000});
+      await sleep(1500);
+      const m = await pg.evaluate(() => ({
+        v: document.querySelector('#vtag').textContent,
+        solta: [...document.querySelectorAll('#sitever')].some((e) => e.checkVisibility()),
+        linhas: Math.round(
+          document.querySelector('#madv summary>span').getBoundingClientRect().height / parseFloat(getComputedStyle(document.querySelector('#madv summary>span')).fontSize),
+        ),
+        lateral: document.documentElement.scrollWidth > innerWidth,
+      }));
+      t(G, nome + ': versão ao lado do nome do jogo', /^v\d+\.\d+\.\d+/.test(m.v), m.v);
+      t(G, nome + ': versão não fica solta sobre a tela', !m.solta);
+      t(G, nome + ': título das opções avançadas numa linha só', m.linhas <= 1, m.linhas);
+      t(G, nome + ': sem rolagem lateral', !m.lateral);
+      t(G, nome + ': não consulta o servidor de casa', !pedidos.some((p) => p.startsWith('api/serverinfo')));
+      await pg.evaluate(() => {
+        document.querySelector('#pname').value = 'Teste';
+        document.querySelector('#create').click();
+      });
+      await sleep(1200);
+      const c = await pg.evaluate(() => ({trava: document.querySelector('#create').disabled, msg: document.body.innerText.includes('Muitas salas')}));
+      t(G, nome + ': sala recusada mostra o motivo e libera o botão', !c.trava && c.msg, JSON.stringify(c));
+      await pg.evaluate(() => (document.querySelector('#gearbox').style.display = 'flex'));
+      const g = await pg.evaluate(() => {
+        const a = document.querySelector('#sitever').getBoundingClientRect(),
+          b = document.querySelector('#gearbox').getBoundingClientRect();
+        return a.height > 0 && a.bottom <= b.bottom + 1 && a.top >= b.top;
+      });
+      t(G, nome + ': versão aparece no rodapé da engrenagem', g);
+      if (process.env.FOTO) await pg.screenshot({path: process.env.FOTO + '/site-' + nome.replace(/ /g, '-') + '.png'});
+    } catch (e) {
+      t(G, nome, false, e.message.slice(0, 160));
+    }
+    await ctx.close();
+  }
+}
+
 const SCS = ['nap', 'ww1', 'ww2', ''];
 try {
   if (!only || only === 'layout') await layout();
@@ -2052,6 +2111,7 @@ try {
   if (!only || only === 'velocidade') await velocidade();
   if (!only || only === 'recarrega') await recarrega();
   if (!only || only === 'fim') await fim();
+  if (!only || only === 'site') await site();
   if (!only || only === 'navio') await Promise.all(SCS.map(navio));
   if (!only || only === 'petroleo') await Promise.all(SCS.map(petroleo));
 } finally {

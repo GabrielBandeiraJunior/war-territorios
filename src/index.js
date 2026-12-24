@@ -58,6 +58,21 @@ const SB_ACT = new Set([
   'pza',
   'pzn',
 ]); // ordens que o anfitrião do sandbox dá em nome do país controlado
+const NOVAS_MAX = 10, // salas novas por endereço...
+  NOVAS_MS = 600000, // ...a cada 10 min
+  VAZIA_MS = 600000; // sala que esvaziou: por 10 min só o anfitrião encerra (os jogadores podem estar voltando)
+// IPv6: a casa inteira tem o mesmo começo (/64), e trocar o resto é de graça
+const rede = (ip) => {
+  if (!ip.includes(':')) return ip;
+  const [a, b] = ip.split('::'),
+    x = a ? a.split(':') : [],
+    y = b ? b.split(':') : [];
+  if (b !== undefined) while (x.length + y.length < 8) x.push('0');
+  return [...x, ...y]
+    .slice(0, 4)
+    .map((h) => h.replace(/^0+(?=.)/, '').toLowerCase())
+    .join(':');
+};
 export class Lobby extends DurableObject {
   rooms = new Map();
   saveAt = 0;
@@ -67,11 +82,23 @@ export class Lobby extends DurableObject {
     ctx.blockConcurrencyWhile(async () => {
       try {
         const saved = (await ctx.storage.get('rooms')) || [];
-        for (const r of saved) this.rooms.set(r.id, {...r, players: 0, idle: 1, t: Date.now()});
+        for (const r of saved) this.rooms.set(r.id, {...r, players: 0, idle: 1}); // mantém o horário guardado: senão cada reinício renovava os 30 min e a sala nunca saía
       } catch (e) {
         console.log('lobby restore falhou', e && e.message);
       }
     });
+  }
+  // limite de salas novas por endereço de internet (só no site); o endereço é guardado embaralhado, nunca em claro
+  async podeCriar(ip, now) {
+    const c = (await this.ctx.storage.get('novas')) || {sal: crypto.randomUUID(), l: {}};
+    for (const k in c.l) if (now - c.l[k].t > NOVAS_MS) delete c.l[k];
+    const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(c.sal + '|' + rede(ip)))),
+      k = [...h.slice(0, 12)].map((x) => x.toString(16).padStart(2, '0')).join(''),
+      e = c.l[k] || (c.l[k] = {n: 0, t: now});
+    if (e.n >= NOVAS_MAX) return false;
+    e.n++;
+    await this.ctx.storage.put('novas', c);
+    return true;
   }
   persist(now) {
     if (now - this.saveAt < 5000) return;
@@ -102,6 +129,7 @@ export class Lobby extends DurableObject {
   async fetch(req) {
     const u = new URL(req.url),
       now = Date.now();
+    if (u.pathname === '/nova') return json({ok: await this.podeCriar(req.headers.get('x-ip') || '', now)});
     if (u.pathname === '/score') {
       const rows = await req.json();
       await this.score(rows);
@@ -148,6 +176,8 @@ export class Room extends DurableObject {
   idleAt = 0;
   nextId = 1;
   res = 0; // quantas vezes esta partida foi retomada de um arquivo
+  vazia = 0; // quando o último jogador saiu
+  repAt = 0; // último aviso à lista de salas
   claims = new Map(); // pedidos "sou eu, em outro aparelho" esperando o anfitrião
   passes = new Map(); // passes de conta já conferidos
   constructor(ctx, env) {
@@ -164,11 +194,12 @@ export class Room extends DurableObject {
   }
   // estado da sala sobrevive a reinício/descarregamento do servidor (jogadores reconectam pelo token)
   save() {
-    if (this.cfg) this.ctx.waitUntil(this.persist(this.foto()));
+    if (this.cfg && !this.dead) this.ctx.waitUntil(this.persist(this.foto()));
   }
   foto() {
     const gt = this.game.gt;
     const o = {
+      vz: this.connected() ? Date.now() : this.vazia, // quando esvaziou (ou a última vez que se viu gente)
       res: this.res,
       cfg: this.cfg,
       seed: this.seed,
@@ -225,6 +256,7 @@ export class Room extends DurableObject {
         leftAt: Date.now(),
       });
     this.res = s.res | 0;
+    this.vazia = +s.vz || 0;
     this.phase = s.phase;
     this.selT = s.selT;
     this.paused = !!s.paused;
@@ -286,6 +318,7 @@ export class Room extends DurableObject {
   }
   async fetch(req) {
     const u = new URL(req.url);
+    if (this.dead && u.pathname !== '/close') return json({ok: false, reason: 'room'}, 404); // encerrada: ninguém volta para uma partida fora da lista
     if (u.pathname === '/init') {
       if (this.cfg) return json({ok: 1});
       const c = await req.json();
@@ -321,6 +354,11 @@ export class Room extends DurableObject {
     if (u.pathname === '/close') {
       // encerrar de vez uma sala vazia (ninguém conectado): qualquer um pode limpar a lista, mas nunca derruba quem está jogando
       if (this.connected() > 0) return json({ok: false, reason: 'ocupada'}, 409);
+      // todos caíram há pouco (F5, internet): só o anfitrião encerra; os outros esperam 10 min
+      const tok = clean(u.searchParams.get('tok'), 64),
+        dono = this.hostPlayer();
+      if (this.cfg && !this.dead && this.phase !== 'over' && Date.now() - this.vazia < VAZIA_MS && !(tok && dono && dono.tok === tok))
+        return json({ok: false, reason: 'recente'}, 409);
       if (this.cfg) this.shutdown();
       else
         try {
@@ -385,6 +423,7 @@ export class Room extends DurableObject {
         if (p.ws === server) {
           p.on = false;
           p.ws = null;
+          if (!this.connected()) this.vazia = Date.now();
           this.onLeave(p);
           this.save();
         }
@@ -595,6 +634,7 @@ export class Room extends DurableObject {
   }
   reportLobby(del, idle) {
     if (!this.cfg || (this.dead && !del)) return;
+    this.repAt = Date.now();
     const stub = this.env.LOBBY.get(this.env.LOBBY.idFromName('main'));
     const body = del
       ? {id: this.cfg.id, del: 1}
@@ -1096,6 +1136,7 @@ export class Room extends DurableObject {
       return;
     }
     this.idleAt = 0;
+    if (now - this.repAt > 30000) this.reportLobby(); // também na espera e em pausa: a lista esquece em 90 s quem não dá notícia
     if (this.pv) this.pvCheck(false);
     if (this.phase === 'select') {
       if (this.pc++ % 100 === 0) this.save();
@@ -1125,7 +1166,6 @@ export class Room extends DurableObject {
     for (let i = 0; i < n && !w; i++) w = g.step(st);
     this.pc++;
     if (this.pc % 300 === 0) this.save();
-    if (this.pc % 100 === 0) this.reportLobby();
     if (this.pc % 3 === 0) this.broadcastDelta();
     if (w) {
       this.phase = 'over';
@@ -1324,6 +1364,11 @@ export default {
         return json({err: 'json inválido'}, 400);
       }
       if (!c || typeof c !== 'object' || Array.isArray(c)) return json({err: 'json inválido'}, 400);
+      const ip = !env.LOCAL && req.headers.get('cf-connecting-ip');
+      if (ip) {
+        const l = await env.LOBBY.get(env.LOBBY.idFromName('main')).fetch('https://lobby/nova', {method: 'POST', headers: {'x-ip': ip}});
+        if ((await l.json()).ok === false) return json({err: 'Muitas salas criadas em pouco tempo. Espere alguns minutos ou entre em uma já aberta.'}, 429);
+      }
       const A = 'abcdefghjkmnpqrstuvwxyz23456789';
       let id = '';
       const b = crypto.getRandomValues(new Uint8Array(5));
@@ -1335,9 +1380,9 @@ export default {
     if (u.pathname === '/api/room/close' && req.method === 'POST') {
       const id = u.searchParams.get('id') || '';
       if (!/^[a-z0-9]{3,12}$/.test(id) || req.headers.get('x-war') !== '1') return json({ok: false}, 400);
-      const r = await env.ROOM.get(env.ROOM.idFromName(id)).fetch('https://room/close', {method: 'POST'});
+      const r = await env.ROOM.get(env.ROOM.idFromName(id)).fetch('https://room/close?tok=' + encodeURIComponent(u.searchParams.get('tok') || ''), {method: 'POST'});
       if (r.ok) await env.LOBBY.get(env.LOBBY.idFromName('main')).fetch('https://lobby/update', {method: 'POST', body: JSON.stringify({id, del: 1})});
-      return json({ok: r.ok}, r.ok ? 200 : r.status);
+      return r.ok ? json({ok: true}) : json(await r.json(), r.status);
     }
     const ck = u.pathname.match(/^\/api\/check\/([a-z0-9]{3,12})$/);
     // endereço que o jogador abriu: o passe da conta só vale para ele

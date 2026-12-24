@@ -9,6 +9,7 @@ export const getSRV = () => SRV;
 // uma única consulta (404 no site online = não é servidor local). Falha de rede ou erro 5xx (servidor ocupado, F5 no meio de uma troca)
 // tenta de novo (sem limite), para o painel do servidor e o botão de atualizar não sumirem por um tropeço.
 async function loadInfo() {
+  if (location.hostname.endsWith('.workers.dev')) return null; // site oficial: nem pergunta (cada pedido conta na cota)
   // servidor local reiniciando/atualizando (F5 no meio): continua tentando até ele voltar, em vez de concluir que é o site online
   for (let i = 0; ; i++) {
     try {
@@ -470,18 +471,20 @@ export function initHost({$, toast, copyText, getCfg, getPhase, VER}) {
       }, 300);
     };
   });
-  if (VER) {
-    // versão no canto (só no site; no .exe ela vai na barra de título)
+  // durante a partida a versão fica no rodapé da engrenagem (solta no canto da tela, cobria botões e painéis); no menu, ao lado do nome
+  const verNaEngrenagem = (x) => {
     const sv = document.createElement('div');
     sv.id = 'sitever';
-    sv.textContent = 'v' + VER;
-    document.body.appendChild(sv);
+    sv.textContent = 'WAR v' + x;
+    $('#gearbox').appendChild(sv);
+  };
+  if (VER) {
+    const v = $('#vtag');
+    if (v && !v.textContent) v.textContent = 'v' + VER;
+    verNaEngrenagem(VER);
   }
   SINFO.then((j) => {
     if (!j || !j.local || !j.version || j.version === 'dev' || $('#sitever')) return;
-    const sv = document.createElement('div');
-    sv.id = 'sitever';
-    sv.textContent = 'v' + j.version;
-    document.body.appendChild(sv);
+    verNaEngrenagem(j.version);
   }).catch(() => {});
 }
