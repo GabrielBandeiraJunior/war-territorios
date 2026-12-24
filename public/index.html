@@ -1221,7 +1221,7 @@ small{font-size:max(var(--fs1),.8333em)}
 }
 /* barra de baixo numa linha só: custo em duas linhas curtas, nome do setor com reticências; a dica some quando já há setor selecionado */
 .rcost{line-height:1.25}
-body.playing.art:not(.tmv) #bbar #bbuild{flex-wrap:nowrap}
+body.playing.art:not(.tmv) #bbar #bbuild{flex-wrap:nowrap}body.playing.art:not(.tmv) #bbar #bbuild:has([data-recall]) .hint{display:none}body.playing.art:not(.tmv) #bbar #bbuild:has([data-recall]){gap:3px}body.playing.art:not(.tmv) #bbar #bbuild:has([data-recall]) select#rcsel{flex-shrink:1!important;min-width:62px;padding:5px 4px}
 body.playing.art:not(.tmv) #bbar #bbuild>.st{flex:0 1 auto;min-width:48px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
 body.playing.art:not(.tmv) #bbar #bbuild .rcost{flex:0 1 auto;min-width:70px;max-width:210px;white-space:normal}
 body.playing.art:not(.tmv) #bbar #bbuild .rcost b{display:block}

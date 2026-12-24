@@ -242,6 +242,22 @@ try {
       return [a.left, a.right, innerWidth, document.querySelector('#bbuild').scrollWidth - document.querySelector('#bbuild').clientWidth];
     });
     t('reconstruir: a barra de construção cabe na tela', caixa[3] <= 2 && caixa[1] <= caixa[2], caixa);
+    // país rico em tela menor: números grandes também precisam caber
+    const tam = pg.viewportSize();
+    await pg.setViewportSize({width: 1100, height: 700});
+    await sleep(900);
+    const sobra = await pg.evaluate(() => {
+      const b = document.querySelector('#bbuild'),
+        tx = [...b.querySelector('[data-rc]').childNodes].find((x) => x.nodeType === 3);
+      if (tx) tx.textContent = ' +2000 · 10000 ';
+      const q = b.getBoundingClientRect();
+      return [...b.querySelectorAll('button,select')]
+        .filter((e) => e.offsetWidth)
+        .reduce((m, e) => Math.max(m, q.left - e.getBoundingClientRect().left, e.getBoundingClientRect().right - q.right), 0);
+    });
+    t('reconstruir: cabe numa tela de 1100 com números grandes', sobra <= 2, sobra);
+    await pg.setViewportSize(tam);
+    await sleep(900);
     pg.sent.length = 0;
     await pg.evaluate(() => document.querySelector('#bbuild [data-recall]').click());
     await sleep(200);
