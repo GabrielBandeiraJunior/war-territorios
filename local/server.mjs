@@ -6,7 +6,7 @@ import path from 'node:path';
 import os from 'node:os';
 import {WebSocketServer} from 'ws';
 import worker, {Room, Lobby} from '../src/index.js';
-import {PORT, VERSION, STANDBY, NO_OPEN, RETRY, TAKEOVER, ROOM_ID, CSRF_HEADER, HOME, sea, localUrl, hostOnly, isLoop} from './config.mjs';
+import {PORT, VERSION, STANDBY, NO_OPEN, RETRY, TAKEOVER, ROOM_ID, CSRF_HEADER, BEHIND, CONTA_URL, HOME, sea, localUrl, hostOnly, isLoop} from './config.mjs';
 import {installLogger, logFile, logTail} from './log.mjs';
 import {S} from './state.mjs';
 import {openApp, reopenApp, appPage, gpuOn, setGpu, savePrefs} from './appwin.mjs';
@@ -31,6 +31,8 @@ import {
   standbyHandler,
 } from './lifecycle.mjs';
 import {presence, initPresence} from './presence.mjs';
+import * as partidas from './partidas.mjs';
+import {versions, pick, drop, frontHttp} from './versoes.mjs';
 
 installLogger();
 if (TAKEOVER) S.legacy = {port: +TAKEOVER, ids: new Set()};
@@ -55,7 +57,7 @@ const storage = {
     fs.writeFileSync(rankFile, JSON.stringify(o));
   },
 };
-const memStorage = () => {
+const memStorage = (onPut) => {
   const m = new Map();
   return {
     async get(k) {
@@ -63,6 +65,7 @@ const memStorage = () => {
     },
     async put(k, v) {
       m.set(k, v);
+      if (onPut) onPut(k, v);
     },
     async delete(k) {
       m.delete(k);
@@ -75,7 +78,11 @@ function ns(Cls, disk) {
     let o = inst.get(name);
     if (!o) {
       o = new Cls(
-        {storage: disk ? storage : memStorage(), waitUntil: (p) => void Promise.resolve(p).catch(() => {}), blockConcurrencyWhile: (fn) => Promise.resolve().then(fn)},
+        {
+          storage: disk ? storage : memStorage((k, v) => k === 'room' && partidas.autoSave(o, v.d)),
+          waitUntil: (p) => void Promise.resolve(p).catch(() => {}),
+          blockConcurrencyWhile: (fn) => Promise.resolve().then(fn),
+        },
         env,
       );
       inst.set(name, o);
@@ -103,6 +110,11 @@ function ns(Cls, disk) {
       const o = inst.get(id);
       if (!o || !o.cfg) return false;
       try {
+        partidas.saveNow(o); // fechar a sala não perde a partida: ela fica em "Continuar partida"
+      } catch (e) {
+        console.error(e);
+      }
+      try {
         o.shutdown && o.shutdown();
       } catch {}
       inst.delete(id);
@@ -112,12 +124,21 @@ function ns(Cls, disk) {
     count: () => inst.size,
     has: (id) => inst.has(id),
     ids: () => [...inst.keys()],
+    raw: (id) => inst.get(id),
+    drop: (id) => inst.delete(id),
     get: (id) => ({fetch: (u, init) => get(id).fetch(u instanceof Request ? u : new Request(u, init))}),
   };
 }
 env.ROOM = ns(Room);
 env.LOBBY = ns(Lobby, true);
 env.VERSION = VERSION;
+env.LOCAL = true;
+// as contas ficam no site; aqui só se confere o passe de quem entra (sem internet, a sala segue sem conta)
+env.CONTAS = {
+  idFromName: (n) => n,
+  get: () => ({fetch: (_, init) => fetch(CONTA_URL + '/api/conta/passe', {...init, headers: {'content-type': 'application/json'}, signal: AbortSignal.timeout(4000)})}),
+};
+process.on('exit', partidas.flushAll);
 env.DEVICE =
   String(os.hostname() || 'PC')
     .replace(/[^\w .-]/g, '')
@@ -140,11 +161,11 @@ async function buildStatus() {
     .then((r) => r.json())
     .catch(() => []);
   let old = [];
-  if (S.legacy) {
-    try {
-      old = await (await lget(S.legacy.port, '/api/rooms')).json();
-    } catch {}
-  }
+  for (const o of [S.legacy, S.front])
+    if (o)
+      try {
+        old = [...old, ...(await (await lget(o.port, '/api/rooms?own=1')).json())];
+      } catch {}
   const tag = (l, legacy) => l.map((r) => ({id: r.id, name: r.name, players: r.players | 0, max: r.max | 0, phase: r.phase, legacy}));
   const rooms = [...tag(mine, false), ...tag(old, true)];
   return {
@@ -166,6 +187,42 @@ async function buildStatus() {
   };
 }
 
+// rotas que continuam com este programa enquanto uma versão antiga atende o jogo (janela, encerrar, atualizar, endereços)
+const FRONT_OWN = /^\/(app|api\/(presence|status|log|gpu(\/.*)?|prefs|quit|restart|notice\/cancel|retire|update\/.*))$/;
+
+// partidas salvas: só o navegador deste PC lista, salva, continua e apaga
+async function saves(req, res, u, p, post) {
+  if (!post) return send(res, 200, partidas.list());
+  if (!hostOnly(req)) return send(res, 403, {ok: false});
+  const f = u.searchParams.get('f') || '',
+    id = u.searchParams.get('id') || '';
+  if (p === '/api/saves/new') {
+    let ok = null;
+    try {
+      ok = partidas.saveNow(env.ROOM.raw(id), 'm');
+    } catch (e) {
+      console.error('salvar falhou:', e);
+    }
+    return send(res, ok ? 200 : 409, {ok: !!ok});
+  }
+  if (p === '/api/saves/del') return send(res, 200, {ok: partidas.remove(f)});
+  if (p !== '/api/saves/load') return send(res, 404, {});
+  let d;
+  try {
+    d = partidas.read(f);
+  } catch (e) {
+    console.error('abrir partida salva:', e);
+    return send(res, 409, {ok: false, reason: 'arquivo'});
+  }
+  const rid = d.head.id,
+    live = env.ROOM.raw(rid);
+  if (legacyOwns(rid) || (live && live.connected() > 0)) return send(res, 409, {ok: false, reason: 'ocupada', id: rid});
+  if (live && live.phase === 'play') partidas.saveNow(live); // a que estava parada na memória não se perde
+  const r = await (await env.ROOM.get(rid).fetch('http://room/load', {method: 'POST', body: JSON.stringify(d.state)})).json();
+  if (!r.ok) env.ROOM.drop(rid);
+  return send(res, r.ok ? 200 : 409, {...r, id: rid});
+}
+
 const handler = async (req, res) => {
   if (S.retired) res.setHeader('connection', 'close');
   try {
@@ -173,18 +230,34 @@ const handler = async (req, res) => {
     const p = u.pathname;
     const post = req.method === 'POST';
     if (p === '/api/presence' && isLoop(req)) return void presence(req, res);
+    if (p.startsWith('/api/versions') && isLoop(req)) {
+      const v = u.searchParams.get('v') || '';
+      if (!post) return send(res, 200, await versions());
+      if (!hostOnly(req)) return send(res, 403, {});
+      if (p.endsWith('/drop')) return send(res, 200, {ok: drop(v)});
+      const st = await buildStatus();
+      if (st.players) return send(res, 409, {ok: false, error: 'há jogadores numa sala aberta: saiam dela antes de trocar de versão'});
+      return send(res, 200, pick(v));
+    }
+    if (S.front && !p.startsWith('/__war/') && !(p === '/api/serverinfo' || p === '/api/rooms' ? !post : FRONT_OWN.test(p))) return void frontHttp(req, res);
     if (p === '/api/serverinfo')
       return send(res, 200, {
         local: true,
         port: PORT,
         addrs: addrs(),
-        version: VERSION,
+        version: S.front ? S.front.v : VERSION,
+        conta: CONTA_URL,
         pid: process.pid,
         old: S.retired,
         notice: S.notice,
         err: S.lastError,
         startedAt: S.startedAt,
       });
+    if (p === '/__war/stop' && post && BEHIND && req.headers['x-war-internal'] === '1' && isLoop(req)) {
+      send(res, 200, {ok: true});
+      return void setTimeout(() => process.exit(0), 100); // o 'exit' salva as partidas
+    }
+    if (p.startsWith('/api/saves') && isLoop(req)) return void (await saves(req, res, u, p, post));
     if (p === '/__war/rooms' && req.headers['x-war-internal'] === '1' && isLoop(req)) return send(res, 200, myRooms());
     if (process.env.WAR_TEST === '1' && p === '/__war/handoff' && isLoop(req)) return send(res, 200, await handoff());
     if (p === '/api/status' && isLoop(req)) return send(res, 200, await buildStatus());
@@ -274,7 +347,11 @@ const handler = async (req, res) => {
     if (ck && legacyOwns(ck[1])) return void (await proxyHttp(req, res));
     if (p === '/api/rooms' && req.method === 'GET') {
       const own = u.searchParams.get('own') === '1';
-      const mine = await worker.fetch(new Request('http://localhost/api/rooms'), env).then((r) => r.json());
+      const mine = S.front
+        ? await lget(S.front.port, '/api/rooms?own=1')
+            .then((r) => r.json())
+            .catch(() => [])
+        : await worker.fetch(new Request('http://localhost/api/rooms'), env).then((r) => r.json());
       let old = [];
       if (S.legacy && !own) {
         try {
@@ -305,14 +382,25 @@ const handler = async (req, res) => {
 
 S.handler = handler;
 S.server = http.createServer(STANDBY ? standbyHandler : handler);
-if (!STANDBY) lanStart();
+if (!STANDBY && !BEHIND) lanStart();
+// versão antiga: se quem atende os jogadores fechou, salva e fecha também
+if (BEHIND)
+  setInterval(() => {
+    try {
+      process.kill(BEHIND.pid, 0);
+    } catch {
+      process.exit(0);
+    }
+  }, 2000);
 S.wss = new WebSocketServer({noServer: true});
 
+const pickReq = (req) => ({method: req.method, url: req.url});
 S.onUpgrade = async (req, socket, head) => {
   try {
     const wm = new URL(req.url, 'http://x').pathname.match(/^\/ws\/([a-z0-9]{3,12})$/);
     if (wm && legacyOwns(wm[1])) return void proxyWs(req, socket, head);
-    const r = new Request('http://localhost' + req.url, {headers: {...req.headers, upgrade: 'websocket'}});
+    if (S.front) return void proxyWs({...pickReq(req), headers: {...req.headers, 'x-war-from': isLoop(req) ? 'loop' : 'rede'}}, socket, head, S.front.port);
+    const r = new Request('http://localhost' + req.url, {headers: {...req.headers, upgrade: 'websocket', 'x-war-loc': isLoop(req) ? '1' : '0'}});
     const resp = await worker.fetch(r, env);
     if (resp.status !== 101) {
       const t = await resp.text();
@@ -360,7 +448,7 @@ S.server.on('error', (e) => {
   setTimeout(() => process.exit(1), 8000);
 });
 
-S.server.listen(PORT, '0.0.0.0', () => {
+S.server.listen(PORT, BEHIND ? '127.0.0.1' : '0.0.0.0', () => {
   if (STANDBY) {
     console.log('\n  WAR — servidor desligado. Abra http://localhost:' + PORT + ' e clique em "Ligar servidor".\n');
     if (!NO_OPEN) openApp({plain: true});
@@ -375,6 +463,6 @@ S.server.listen(PORT, '0.0.0.0', () => {
   else console.log('\n  (Radmin VPN não detectado: abra o Radmin, entre na rede e reinicie este programa)');
   for (const x of lan) console.log(`  Mesma rede (Wi-Fi/cabo):   http://${x.ip}:${PORT}`);
   console.log('\n  Se o Windows perguntar sobre o Firewall, clique em PERMITIR (redes privadas e públicas).');
-  console.log('  Para encerrar, feche esta janela. As partidas acabam quando o servidor fecha.\n');
+  console.log('  Para encerrar, feche esta janela. As partidas ficam salvas em "Continuar partida".\n');
   if (!NO_OPEN) openApp();
 });

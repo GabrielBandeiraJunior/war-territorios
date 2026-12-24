@@ -2,6 +2,7 @@
 import {scBan} from '../public/scenarios.js';
 import {CONTS, HIST_END, genWorld, W, H, SZ, linkOk, alliedRoute, seaAccess, seaLink, seaPath, reach, wdx, pfOf, TER} from '../public/world.js';
 import {EVT, EVS, evInfo} from '../public/events.js';
+import {partidaMethods} from './partida.js';
 import {ecoMethods, ECO, ECO_COST, BUILD_NAMES, climOf} from './econ.js';
 import {navyMethods} from './navy.js';
 import {peaceMethods} from './peace.js';
@@ -3196,6 +3197,7 @@ export class Game {
       st: this.st,
       ex: this.ex ? [...this.ex].map(([v, m]) => [v, [...m]]) : undefined,
       ct: this.ct ? {ct: this.ct, tr: this.regions.filter((r) => r.trT !== undefined).map((r) => [r.id, r.trT])} : undefined,
+      x: this.extraDump(),
     };
   }
   load(d) {
@@ -3310,6 +3312,7 @@ export class Game {
     }
     this.refreshAI();
     this.shares();
+    this.extraLoad(d.x);
   }
   botList() {
     const o = [];
@@ -3317,4 +3320,4 @@ export class Game {
     return o;
   }
 }
-Object.assign(Game.prototype, ecoMethods, navyMethods, peaceMethods);
+Object.assign(Game.prototype, ecoMethods, navyMethods, peaceMethods, partidaMethods);

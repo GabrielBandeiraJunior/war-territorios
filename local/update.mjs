@@ -4,7 +4,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import {pipeline} from 'node:stream/promises';
 import {Readable} from 'node:stream';
-import {sea, VERSION, REPO, SEMVER} from './config.mjs';
+import {sea, BEHIND, VERSION, REPO, SEMVER} from './config.mjs';
 import {S} from './state.mjs';
 import {handoff} from './lifecycle.mjs';
 
@@ -37,6 +37,7 @@ const RELEASES_PAGE = 'https://github.com/' + REPO + '/releases/latest';
 let upd = {at: 0, data: null, asset: null};
 
 export async function checkUpdate(force) {
+  if (BEHIND || S.front) return {cur: S.front ? S.front.v : VERSION, latest: VERSION, newer: false, canApply: false, err: '', page: RELEASES_PAGE}; // jogando numa versão escolhida: não oferece atualização
   if (!force && upd.data && Date.now() - upd.at < 45000) return upd.data;
   try {
     const r = await fetch(process.env.WAR_UPDATE_FEED || 'https://api.github.com/repos/' + REPO + '/releases/latest', {

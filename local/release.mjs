@@ -40,7 +40,7 @@ fs.writeFileSync(
   notes +
     '\n\nCommit: `' +
     head +
-    '`\n\n**Como usar:** baixe e execute `WAR-Instalador.exe` (instala tudo sozinho, inclusive o Radmin VPN). Amigos entram pelo Radmin VPN em `http://IP:PORTA`. O `.zip` é a versão portátil, sem instalação.\n',
+    '`\n\n**Como usar:** baixe e execute `WAR-Instalador.exe` (instala tudo sozinho, inclusive o Radmin VPN). Amigos entram pelo Radmin VPN em `http://IP:PORTA`. O `.zip` é a versão portátil, sem instalação.\n\nPartidas salvas: formato 1\n', // versoes.mjs procura esta última linha: não tire
 );
 sh(
   `gh release create ${tag} "${path.join(dist, 'WAR-Instalador.exe')}" "${zip}" "${path.join(dist, 'WAR-Servidor.exe')}" --title "WAR ${tag}" --notes-file "${path.join(dist, 'notes.md')}" --latest`,

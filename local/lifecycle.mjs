@@ -42,7 +42,7 @@ export async function proxyHttp(req, res, body) {
   res.end(Buffer.from(await r.arrayBuffer()));
 }
 
-export function proxyWs(req, socket, head) {
+export function proxyWs(req, socket, head, port = S.legacy.port) {
   S.pipes++;
   let done = false;
   let up = null;
@@ -58,7 +58,7 @@ export function proxyWs(req, socket, head) {
       up.destroy();
     } catch {}
   };
-  up = net.connect(S.legacy.port, '127.0.0.1', () => {
+  up = net.connect(port, '127.0.0.1', () => {
     up.write(
       req.method +
         ' ' +

@@ -48,13 +48,18 @@ export function freePort(from = 8787) {
 }
 export const PORT = PORT_ARG || (FIRST_RUN || OPENED_BY_USER ? freePort(8787) : 8787);
 
-export const VERSION = typeof __WAR_VERSION__ !== 'undefined' ? __WAR_VERSION__ : 'dev';
+export const VERSION = process.env.WAR_FAKE_VERSION || (typeof __WAR_VERSION__ !== 'undefined' ? __WAR_VERSION__ : 'dev'); // WAR_FAKE_VERSION: só para o teste
+// versão antiga rodando por trás da instalada (versoes.mjs): "pid:porta" de quem atende os jogadores
+const [BEHIND_PID, BEHIND_PORT] = (process.env.WAR_BEHIND || '').split(':').map(Number);
+export const BEHIND = BEHIND_PID ? {pid: BEHIND_PID, port: BEHIND_PORT} : null;
+export const CONTA_URL = process.env.WAR_CONTA || 'https://war-territorios.gbrlbjor.workers.dev'; // onde ficam as contas dos jogadores
 export const REPO = 'GabrielBandeiraJunior/war-territorios';
 export const PUB = path.resolve(import.meta.dirname || '.', '../public');
 export const EXE_DIR = sea ? path.dirname(process.execPath) : process.cwd();
 
 // pasta onde ficam ranking.json e servidor.log: ao lado do .exe, ou em %LOCALAPPDATA%\WAR se ali não der para gravar
 export const HOME = (() => {
+  if (process.env.WAR_HOME) return process.env.WAR_HOME;
   try {
     fs.accessSync(EXE_DIR, fs.constants.W_OK);
     return EXE_DIR;
@@ -75,6 +80,7 @@ export const SEMVER = /^\d+\.\d+\.\d+$/;
 // anti-CSRF: um site qualquer aberto no navegador não pode mandar POST para o servidor local
 export const csrfOk = (req) => req.headers['x-war'] === '1' && (req.headers['sec-fetch-site'] || 'same-origin') !== 'cross-site';
 export const isLoop = (req) => {
+  if (BEHIND && req.headers['x-war-from'] === 'rede') return false; // veio de outro PC, repassado pela versão instalada
   const a = req.socket.remoteAddress || '';
   return /^(::1|127\.0\.0\.1|::ffff:127\.0\.0\.1)$/.test(a) && /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(req.headers.host || '');
 };

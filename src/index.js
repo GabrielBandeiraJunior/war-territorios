@@ -127,6 +127,9 @@ export class Lobby extends DurableObject {
   }
 }
 
+// jogou até o fim da sessão: está conectado ou saiu há menos de 2 min de jogo (o relógio para quando a sala esvazia)
+const jogou = (p, gt) => p.on || (p.leftGt !== undefined && gt - p.leftGt < 120);
+
 /* ---------------- Room: uma partida ---------------- */
 export class Room extends DurableObject {
   cfg = null;
@@ -143,6 +146,9 @@ export class Room extends DurableObject {
   overAt = 0;
   idleAt = 0;
   nextId = 1;
+  res = 0; // quantas vezes esta partida foi retomada de um arquivo
+  claims = new Map(); // pedidos "sou eu, em outro aparelho" esperando o anfitrião
+  passes = new Map(); // passes de conta já conferidos
   constructor(ctx, env) {
     super(ctx, env);
     ctx.blockConcurrencyWhile(async () => {
@@ -157,18 +163,33 @@ export class Room extends DurableObject {
   }
   // estado da sala sobrevive a reinício/descarregamento do servidor (jogadores reconectam pelo token)
   save() {
-    if (!this.cfg) return;
+    if (this.cfg) this.ctx.waitUntil(this.persist(this.foto()));
+  }
+  foto() {
+    const gt = this.game.gt;
     const o = {
+      res: this.res,
       cfg: this.cfg,
       seed: this.seed,
       phase: this.phase,
       selT: this.selT,
       nextId: this.nextId,
       paused: !!this.paused,
-      players: [...this.players.values()].map((p) => ({id: p.id, tok: p.tok, name: p.name, nat: p.nat, host: p.host, spec: !!p.spec, played: !!p.played})),
+      players: [...this.players.values()].map((p) => ({
+        id: p.id,
+        tok: p.tok,
+        name: p.name,
+        nat: p.nat,
+        host: p.host,
+        spec: !!p.spec,
+        played: !!p.played,
+        acc: p.acc || undefined,
+        prot: p.prot ? 1 : undefined,
+        here: jogou(p, gt) ? 1 : 0,
+      })),
     };
     if (this.phase === 'play' || this.phase === 'over') o.game = this.game.dump();
-    this.ctx.waitUntil(this.persist(o));
+    return o;
   }
   // a partida já passa de 125 KB em JSON puro, perto do limite de 128 KB por valor do armazenamento; comprimida fica em ~35 KB e a gravação não falha mais em silêncio
   async persist(o) {
@@ -186,11 +207,80 @@ export class Room extends DurableObject {
     this.newGame(s.seed);
     this.nextId = s.nextId || 1;
     for (const q of s.players)
-      this.players.set(q.id, {id: q.id, tok: q.tok, name: q.name, nat: q.nat, host: q.host, spec: q.spec, played: q.played, ws: null, on: false, n: 0, t: 0, leftAt: Date.now()});
+      this.players.set(q.id, {
+        id: q.id,
+        tok: q.tok,
+        name: q.name,
+        nat: q.nat,
+        host: q.host,
+        spec: q.spec,
+        played: q.played,
+        acc: q.acc || '',
+        prot: !!q.prot,
+        ws: null,
+        on: false,
+        n: 0,
+        t: 0,
+        leftAt: Date.now(),
+      });
+    this.res = s.res | 0;
     this.phase = s.phase;
     this.selT = s.selT;
     this.paused = !!s.paused;
     if (s.game) this.game.load(s.game);
+  }
+  // continuar uma partida salva em arquivo: volta do ponto exato e fica parada até o primeiro jogador entrar
+  retomar(s) {
+    if (this.connected() > 0) return 'ocupada';
+    this.stopTimer();
+    this.players.clear();
+    this.claims.clear();
+    this.pv = null;
+    this.idleAt = 0;
+    try {
+      this.restore(s);
+      if (!s.game || s.game.reg.length !== this.game.regions.length) throw new Error('mapa diferente');
+    } catch (e) {
+      console.log('continuar partida falhou', e && e.message);
+      this.cfg = null;
+      this.players.clear();
+      return 'versao';
+    }
+    this.paused = false;
+    this.res++;
+    for (const q of s.players) {
+      const p = this.players.get(q.id);
+      p.prot = !q.here; // ficou de fora da sessão anterior: 10 min de proteção quando voltar
+      p.host = false;
+      if (!p.nat && p.played) p.played = p.spec = false; // perdeu o país: pode assumir o de um bot
+    }
+    this.save();
+    this.reportLobby(false, 1);
+    return '';
+  }
+  // conta do jogador (opcional): o passe só vale para o endereço em que foi emitido; sem internet, segue pelo código do navegador
+  async conta(u) {
+    const passe = String(u.searchParams.get('pa') || '').slice(0, 400),
+      aud = String(u.searchParams.get('aud') || '');
+    if (!passe || !this.env.CONTAS) return '';
+    const k = aud + '|' + passe,
+      c = this.passes.get(k);
+    if (c && Date.now() - c.t < 600000) return c.u;
+    try {
+      const r = await this.env.CONTAS.get(this.env.CONTAS.idFromName('main')).fetch('https://contas/passe', {method: 'POST', body: JSON.stringify({passe, aud})});
+      const j = r.ok ? await r.json() : {};
+      if (this.passes.size > 200) this.passes.clear();
+      if (j.user) this.passes.set(k, {u: j.user, t: Date.now()});
+      return j.user || '';
+    } catch {
+      return '';
+    }
+  }
+  // jogador desta sala: pela conta ou, sem ela, pelo código guardado no navegador
+  acha(acc, tok) {
+    const l = [...this.players.values()];
+    const p = (acc && l.find((x) => x.acc === acc)) || l.find((x) => x.tok === tok);
+    return p && acc && p.acc && p.acc !== acc ? null : p; // o mesmo navegador com outra conta é outra pessoa
   }
   async fetch(req) {
     const u = new URL(req.url);
@@ -237,19 +327,36 @@ export class Room extends DurableObject {
     }
     if (u.pathname === '/check') {
       if (!this.cfg) return json({ok: false, reason: 'room'}, 404);
-      const bad = this.badName(clean(u.searchParams.get('name'), 16), clean(u.searchParams.get('tok'), 64));
-      return json(bad ? {ok: false, reason: bad} : {ok: true});
+      const p = this.acha(await this.conta(u), clean(u.searchParams.get('tok'), 64)),
+        nm = clean(u.searchParams.get('name'), 16),
+        bad = this.badName(nm, p);
+      if (bad !== 'em uso') return json(bad ? {ok: false, reason: bad} : {ok: true});
+      const q = !p && this.ausente(nm); // o nome é de quem já joga aqui e está fora: pode ser a mesma pessoa em outro aparelho
+      return json(q ? {ok: false, reason: 'dono', nat: this.game.nations[q.nat].name} : {ok: false, reason: bad});
+    }
+    if (u.pathname === '/load') {
+      const e = this.retomar(await req.json());
+      return json({ok: !e, reason: e}, e ? 409 : 200);
     }
     if (u.pathname === '/ws') {
       if (!this.cfg) return new Response('sala inexistente', {status: 404});
       if (req.headers.get('Upgrade') !== 'websocket') return new Response('esperava websocket', {status: 426});
-      const tok = clean(u.searchParams.get('tok'), 64) || crypto.randomUUID();
-      let p = [...this.players.values()].find((x) => x.tok === tok);
+      const acc = await this.conta(u);
+      let tok = clean(u.searchParams.get('tok'), 64) || crypto.randomUUID();
+      let p = this.acha(acc, tok);
+      if (!p && [...this.players.values()].some((x) => x.tok === tok)) tok = crypto.randomUUID();
+      if (!p && u.searchParams.get('claim') === '1') {
+        const q = this.ausente(clean(u.searchParams.get('name'), 16));
+        if (!q) return new Response('ninguém para reassumir', {status: 409});
+        if (!(this.env.LOCAL && req.headers.get('x-war-loc') === '1')) return this.pedir(q, acc);
+        q.tok = tok; // quem está no próprio PC do servidor não precisa de confirmação
+        p = q;
+      }
       if (!p && this.connected() >= MAXP) return new Response('sala cheia', {status: 403});
       {
         const nm = clean(u.searchParams.get('name'), 16);
         if (!p || nm !== p.name) {
-          const bad = this.badName(nm, tok);
+          const bad = this.badName(nm, p);
           if (bad) return new Response('nome ' + bad, {status: 409});
         }
       }
@@ -266,6 +373,7 @@ export class Room extends DurableObject {
       }
       p.name = clean(u.searchParams.get('name'), 16) || 'Jogador ' + p.id;
       if (u.searchParams.get('spec') === '1') p.spec = true;
+      if (acc) p.acc = acc;
       p.ws = server;
       p.on = true;
       if (!this.hostPlayer() || !this.hostPlayer().on) this.setHost(p);
@@ -290,16 +398,56 @@ export class Room extends DurableObject {
     return new Response('?', {status: 404});
   }
   // nome inválido: igual ao de outro jogador da sala (ou nome de país do jogo)
-  badName(name, tok) {
+  badName(name, eu) {
     const k = norm(name);
     if (!k) return 'vazio';
     if (COUNTRY_NAMES.has(k)) return 'pais';
     if (this.game) for (const n of this.game.nations) if (n && norm(n.name) === k) return 'pais';
     for (const q of this.players.values()) {
-      if (q.tok === tok) continue;
+      if (q === eu) continue;
       if ((q.on || q.nat) && norm(q.name) === k) return 'em uso';
     }
     return null;
+  }
+  // dono de um país que está desconectado, pelo nome
+  ausente(name) {
+    const k = norm(name);
+    return (k && this.phase === 'play' && [...this.players.values()].find((q) => !q.on && q.nat && norm(q.name) === k)) || null;
+  }
+  // "sou eu, em outro aparelho": quem pede espera o anfitrião confirmar (não conta como conectado nem recebe nada da partida)
+  pedir(q, acc) {
+    if (this.claims.size >= 5 || [...this.claims.values()].some((c) => c.q === q)) return new Response('já há um pedido', {status: 409});
+    const [client, server] = Object.values(new WebSocketPair()),
+      c = {id: this.nextId++, q, acc, ws: server};
+    server.accept();
+    this.claims.set(c.id, c);
+    const sai = () => {
+      if (this.claims.delete(c.id)) this.pedidos();
+    };
+    server.addEventListener('close', sai);
+    server.addEventListener('error', sai);
+    this.pedidos();
+    return new Response(null, {status: 101, webSocket: client});
+  }
+  pedidos() {
+    const h = this.hostPlayer();
+    if (h) this.send(h, {t: 'claims', l: [...this.claims.values()].map((c) => ({id: c.id, name: c.q.name, nat: c.q.nat}))});
+  }
+  responder(id, sim) {
+    const c = this.claims.get(id);
+    if (!c) return;
+    this.claims.delete(id);
+    if (c.q.on) sim = false; // o dono de verdade voltou antes
+    try {
+      if (sim) {
+        c.q.tok = crypto.randomUUID();
+        if (c.acc) c.q.acc = c.acc;
+        c.ws.send(JSON.stringify({t: 'claimok', tok: c.q.tok}));
+        this.save();
+      }
+      c.ws.close(sim ? 4002 : 4003, sim ? 'confirmado' : 'recusado');
+    } catch {}
+    this.pedidos();
   }
   connected() {
     let n = 0;
@@ -326,6 +474,7 @@ export class Room extends DurableObject {
           if (p) {
             p.nat = 0;
             p.spec = true;
+            if (this.res && !p.on && p.leftGt === undefined) p.played = p.spec = false; // caiu sem ter voltado à partida retomada: pode assumir outro país
             this.send(p, {t: 'elim', stats: this.game ? this.game.statsOut() : []});
             this.broadcastPl();
             if (this.phase === 'play') this.send(p, this.snapMsg(p));
@@ -334,9 +483,12 @@ export class Room extends DurableObject {
       },
     );
     this.phase = 'lobby';
+    this.res = 0;
     this.selT = SELECT_TIME;
     for (const p of this.players.values()) {
       p.nat = 0;
+      p.prot = false;
+      p.leftGt = undefined;
       p.played = false;
     }
   }
@@ -385,12 +537,19 @@ export class Room extends DurableObject {
         n.human = p.id;
         this.game.refreshAI();
       } else if (!n || n.human !== p.id) p.nat = 0;
+      if (p.nat && p.prot && this.phase === 'play') {
+        this.game.lateJoin(p.nat, p.id);
+        this.all({t: 'lg', x: '👋 ' + p.name + ' voltou à partida com ' + n.name + ' (protegido por 10 min)'});
+      }
+      p.prot = false;
     }
     this.send(p, {t: 'init', seed: this.seed, cs: this.game.cs, cfg: this.cfg, you: p.id, tok: p.tok, ver: BUILD});
     if (this.paused) this.send(p, {t: 'pz', v: true});
     if (this.chatLog && this.chatLog.length) this.send(p, {t: 'chathist', h: this.chatLog});
     this.send(p, this.plMsg());
     if (this.phase === 'play' || this.phase === 'over') this.send(p, this.snapMsg(p));
+    if (this.phase === 'play' && p.nat) this.game.reenviar(p.nat, (m) => this.send(p, m));
+    if (p.host && this.claims.size) this.pedidos();
   }
   fogOn() {
     return !!this.cfg.fog && this.phase === 'play';
@@ -502,6 +661,9 @@ export class Room extends DurableObject {
       R = g.regions,
       n = p.nat ? N[p.nat] : null;
     switch (m.t) {
+      case 'claimr':
+        if (p.host) this.responder(m.id | 0, !!m.v);
+        break;
       case 'ping': {
         this.send(p, {t: 'pong'});
         break;
@@ -846,9 +1008,8 @@ export class Room extends DurableObject {
     }
   }
   onLeave(p) {
-    const g = this.game;
+    p.leftGt = this.game.gt;
     if (this.phase === 'play' && p.nat) {
-      const n = g.nations[p.nat];
       // mantém a nação reservada por 20s; depois um bot assume (se houver bots)
       p.leftAt = Date.now();
     } else if (p.nat && this.phase !== 'play' && this.phase !== 'over') {
@@ -857,6 +1018,7 @@ export class Room extends DurableObject {
     if (p.host) {
       const h = [...this.players.values()].find((q) => q.on);
       if (h) this.setHost(h);
+      if (this.claims.size) this.pedidos();
     }
     this.broadcastPl();
     this.reportLobby();
@@ -1149,6 +1311,8 @@ export default {
       return json({ok: r.ok}, r.ok ? 200 : r.status);
     }
     const ck = u.pathname.match(/^\/api\/check\/([a-z0-9]{3,12})$/);
+    // endereço que o jogador abriu: o passe da conta só vale para ele
+    u.searchParams.set('aud', env.LOCAL ? req.headers.get('host') || '' : u.host);
     if (ck) return env.ROOM.get(env.ROOM.idFromName(ck[1])).fetch('https://room/check' + u.search);
     const m = u.pathname.match(/^\/ws\/([a-z0-9]{3,12})$/);
     if (m) {

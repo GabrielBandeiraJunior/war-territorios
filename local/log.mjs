@@ -2,9 +2,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import util from 'node:util';
-import {HOME} from './config.mjs';
+import {HOME, BEHIND} from './config.mjs';
 
-export const logFile = path.join(HOME, 'servidor.log');
+export const logFile = path.join(HOME, BEHIND ? 'servidor-versao-antiga.log' : 'servidor.log');
 const MAX_BYTES = 400000;
 const pad = (n) => String(n).padStart(2, '0');
 export const stamp = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
