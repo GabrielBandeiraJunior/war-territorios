@@ -35,7 +35,7 @@ export async function startServer(env = {}) {
     p = spawn(process.execPath, [out, '--port=' + port], {
       stdio: 'ignore',
       cwd: here,
-      env: {...process.env, WAR_NO_OPEN: '1', WAR_HOME: casa, WAR_CONTA: 'http://127.0.0.1:1', ...env},
+      env: {...process.env, WAR_NO_OPEN: '1', WAR_HOME: casa, WAR_CONTA: 'http://127.0.0.1:1', WAR_UPDATE_FEED: 'http://127.0.0.1:1/', ...env},
     });
   for (let i = 0; i < 60; i++) {
     try {

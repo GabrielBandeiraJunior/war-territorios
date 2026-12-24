@@ -1,7 +1,7 @@
 // Salvamentos em situações difíceis: todos os modos e cenários, vários ciclos com extinção, arquivos estragados, reiniciar o servidor com sala aberta,
 // abrir o programa de novo durante uma versão antiga, e voltar a um salvamento antigo sem perder o mais novo.
 import zlib from 'node:zlib';
-import {PORT, api, compila, fs, jogador, kids, kill, limpa, path, sleep, start, tmp, until} from './casa.mjs';
+import {PORT, api, compila, fs, github, jogador, kids, kill, limpa, path, sleep, start, tmp, until} from './casa.mjs';
 
 let ok = 0,
   bad = 0;
@@ -198,6 +198,16 @@ try {
   t('salvo sem os campos novos ainda abre', (await load(bom.f)).ok);
   a = jogador(id, 'Bia', tok);
   t('e a partida roda', !!(await a.tem((m) => m.t === 'snap')) && !!(await until(() => a.gt > sem.game.gt + 0.5)));
+
+  // 7) GitHub limitando as consultas: a lista vem do resumo público
+  await a.sai();
+  await vazio();
+  await kill(srv2);
+  fs.rmSync(path.join(tmp, 'versoes'), {recursive: true, force: true, maxRetries: 5, retryDelay: 500});
+  github.limite = true;
+  srv = await start();
+  const vl = (await api('/api/versions')).j;
+  t('versões aparecem mesmo com o GitHub limitando', vl.l.map((x) => x.v).join() === '7.0.0' && !vl.err, JSON.stringify(vl));
 } catch (e) {
   bad++;
   console.log('✘ FALHOU: erro no teste', e);

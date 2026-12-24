@@ -37,7 +37,7 @@ new ResizeObserver(() => {
 }).observe($('#savebtn'));
 
 /* ---------- versão do jogo ---------- */
-const nomeVer = (x) => 'v' + x.v + (x.here ? '' : ` (baixar ${x.mb} MB)`);
+const nomeVer = (x) => 'v' + x.v + (x.here ? '' : ` (baixar${x.mb ? ' ' + x.mb + ' MB' : ''})`);
 async function versoes() {
   vs = await get('/api/versions');
   const on = !!(vs && vs.can && (vs.l.length || vs.cur !== vs.base));
@@ -80,7 +80,11 @@ async function lista() {
         .map((s, i) => {
           const tem = vs && vs.can && (s.ver === vs.base || vs.l.some((x) => x.v === s.ver)),
             quem = s.pl.map((p) => chEsc(p[0]) + (p[1] ? ' (' + chEsc(p[1]) + ')' : '')).join(', ');
-          return `<div class="room" data-i="${i}" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px"><div class="tt" style="flex:1 1 240px;text-align:left"><b>${chEsc(s.name)}</b><small style="display:block">${new Date(s.at).toLocaleString('pt-BR', {dateStyle: 'short', timeStyle: 'short'})} · ${hora(s.gt)} de jogo · ${s.auto ? 'automático' : 'salva por você'} · v${chEsc(s.ver)}</small><small style="display:block;white-space:normal">${quem}</small></div>${
+          const falta =
+            vs && vs.can && !tem && s.ver !== cur
+              ? `<small style="display:block;white-space:normal;color:#f0bf5c">Salva na v${chEsc(s.ver)}, que não está disponível agora${vs.err ? ' (' + chEsc(vs.err) + ')' : ''}. Dá para tentar na v${chEsc(cur)}.</small>`
+              : '';
+          return `<div class="room" data-i="${i}" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px"><div class="tt" style="flex:1 1 240px;text-align:left"><b>${chEsc(s.name)}</b><small style="display:block">${new Date(s.at).toLocaleString('pt-BR', {dateStyle: 'short', timeStyle: 'short'})} · ${hora(s.gt)} de jogo · ${s.auto ? 'automático' : 'salva por você'} · v${chEsc(s.ver)}</small><small style="display:block;white-space:normal">${quem}</small>${falta}</div>${
             vs && vs.can && (vs.l.length || vs.cur !== vs.base)
               ? `<select class="tx" data-ver aria-label="Versão do jogo" title="Versão em que a partida vai abrir" style="width:auto">${opcoes(tem ? s.ver : cur)}</select>`
               : ''

@@ -1,6 +1,7 @@
 // Testes de navegador SEM janela (Edge/Chrome headless), tudo automático: node scripts/e2e.mjs [layout|teclas|barra|celular|construir|janelas|claro|navio|petroleo]
 // Imprime só as falhas e um resumo. Prints de falha em scripts/ui-out/.
 import fs from 'node:fs';
+import os from 'node:os';
 import {startServer, launchBrowser} from './srv.mjs';
 const OUT = new URL('./ui-out/', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 fs.mkdirSync(OUT, {recursive: true});
@@ -1549,12 +1550,35 @@ async function salvar() {
     await c.click('#askov [data-sim]');
     await c.waitForFunction(() => window.__dbg && window.__dbg.humanNat > 0, null, {timeout: 20000});
     t(G, 'volta ao mesmo país sem o código do navegador', (await c.evaluate(() => window.__dbg.humanNat)) === natB && /É você/.test(pergunta), pergunta);
-    // caixa de confirmação do anfitrião (aqui tudo é local e entra direto: confere só o desenho)
-    await pg.evaluate(async () => (await import('./partidas.js')).claimsShow([{id: 1, name: 'Amigo', nat: 1}]));
-    t(G, 'anfitrião vê o pedido', await pg.evaluate(() => document.querySelector('#claimbox').getBoundingClientRect().height > 40));
-    await pg.screenshot({path: OUT + 'salvar-pedido.png'});
-    await pg.evaluate(async () => (await import('./partidas.js')).claimsShow([]));
     await c.close();
+    await sleep(500);
+    // de outro PC (pelo endereço da rede): espera o anfitrião, que recusa e depois aceita
+    const ip = Object.values(os.networkInterfaces())
+      .flat()
+      .find((x) => x.family === 'IPv4' && !x.internal);
+    if (ip) {
+      const url2 = url.replace('127.0.0.1', ip.address),
+        ctxD = await br.newContext(),
+        d = await ctxD.newPage(),
+        pede = async () => {
+          await d.goto(url2);
+          await d.waitForSelector('#askov [data-sim]', {state: 'visible', timeout: 20000});
+          await d.click('#askov [data-sim]');
+          await pg.waitForSelector('#claimbox button', {state: 'visible', timeout: 15000});
+        };
+      await pede();
+      await pg.screenshot({path: OUT + 'salvar-pedido.png'});
+      await pg.click('#claimbox button[data-v="0"]');
+      await d.waitForSelector('#menuov', {state: 'visible', timeout: 10000});
+      t(G, 'outro PC: recusado volta ao menu com o motivo', /não confirmou/.test(await d.textContent('#menumsg')));
+      await pede();
+      await pg.click('#claimbox button[data-v="1"]');
+      await d.waitForFunction(() => window.__dbg && window.__dbg.humanNat > 0, null, {timeout: 20000}).catch(() => {});
+      t(G, 'outro PC: aceito entra no mesmo país', (await d.evaluate(() => window.__dbg.humanNat)) === natB);
+      t(G, 'outro PC: sem Salvar nem Continuar', !(await d.isVisible('#savebtn')));
+      await ctxD.close();
+      await sleep(500);
+    }
     await pg.click('#menu').catch(() => {});
     await sleep(400);
     await pg.goto(srv.url);

@@ -3452,6 +3452,13 @@ function onMsg(e) {
     onInit(m);
     return;
   }
+  // chega antes do mapa (quem pede ainda não entrou): não pode esperar na fila
+  if (m.t === 'claimok') {
+    try {
+      localStorage.setItem('war_tok_' + claimId, m.tok);
+    } catch {}
+    return;
+  }
   if (!worldReady) {
     queue.push(m);
     return;
@@ -3527,11 +3534,6 @@ function handle(m) {
     }
     case 'claims':
       claimsShow(m.l);
-      break;
-    case 'claimok':
-      try {
-        localStorage.setItem('war_tok_' + claimId, m.tok);
-      } catch {}
       break;
     case 'go':
       startPlayUI();

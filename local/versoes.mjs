@@ -24,9 +24,21 @@ const cmp = (a, b) => {
 };
 export const canPick = () => !!(sea || TEST);
 
-let cache = {at: 0, l: null};
+// a consulta normal tem limite de 60 por hora por rede; o resumo público (as 10 versões mais novas) não tem
+async function resumo() {
+  const r = await fetch(TEST ? TEST.feed + '.atom' : 'https://github.com/' + REPO + '/releases.atom', {headers: {'user-agent': 'WAR-Servidor'}, signal: AbortSignal.timeout(8000)});
+  if (!r.ok) throw new Error('o GitHub respondeu com erro ' + r.status);
+  const l = [];
+  for (const e of (await r.text()).split('<entry>').slice(1)) {
+    const v = (/\/releases\/tag\/v(\d+\.\d+\.\d+)"/.exec(e) || [])[1];
+    if (v && MARK.test(e)) l.push({v, url: 'https://github.com/' + REPO + '/releases/download/v' + v + '/WAR-Servidor.exe', size: 0, digest: ''});
+  }
+  return l;
+}
+
+let cache = {at: 0, l: null, err: ''}; // err: por que a última busca falhou
 async function feed() {
-  if (cache.l && Date.now() - cache.at < 10 * 60000) return cache.l;
+  if (Date.now() - cache.at < 10 * 60000) return cache.l || [];
   try {
     const l = [];
     for (let p = 1; p <= 5; p++) {
@@ -34,7 +46,8 @@ async function feed() {
         headers: {'user-agent': 'WAR-Servidor', accept: 'application/vnd.github+json'},
         signal: AbortSignal.timeout(8000),
       });
-      if (!r.ok) throw new Error('http ' + r.status);
+      if (r.status === 403 || r.status === 429) throw new Error('o GitHub limitou as consultas desta rede; tente daqui a alguns minutos');
+      if (!r.ok) throw new Error('o GitHub respondeu com erro ' + r.status);
       const j = await r.json();
       const ok = j.filter((x) => !x.draft && MARK.test(x.body || ''));
       for (const x of ok) {
@@ -44,16 +57,22 @@ async function feed() {
       }
       if (j.length < 100 || !ok.length) break; // as anteriores ainda não salvavam partidas
     }
-    cache = {at: Date.now(), l};
+    cache = {at: Date.now(), l, err: ''};
     fs.mkdirSync(DIR, {recursive: true});
     fs.writeFileSync(CACHE, JSON.stringify(l));
-  } catch {
-    // sem internet: usa a última lista e as que já foram baixadas
+  } catch (e) {
+    // usa a última lista, completada pelo resumo, e as que já foram baixadas; tenta de novo em 1 min
+    let l = cache.l;
     try {
-      cache = {at: Date.now() - 9 * 60000, l: JSON.parse(fs.readFileSync(CACHE, 'utf8'))};
-    } catch {
-      cache = {at: 0, l: null};
+      l = l || JSON.parse(fs.readFileSync(CACHE, 'utf8'));
+    } catch {}
+    const novas = await resumo().catch(() => []);
+    if (novas.length) {
+      const ja = l || [];
+      cache = {at: Date.now(), l: [...novas.filter((x) => !ja.some((y) => y.v === x.v)), ...ja], err: ''};
+      return cache.l;
     }
+    cache = {at: Date.now() - 9 * 60000, l, err: /GitHub/.test(e.message) ? e.message : 'sem internet para buscar as versões'};
   }
   return cache.l || [];
 }
@@ -68,12 +87,12 @@ export async function versions() {
       if (q && canPick() && q[1] !== VERSION && !m.has(q[1])) m.set(q[1], {v: q[1], mb: Math.round(fs.statSync(path.join(DIR, f)).size / 1048576), here: true});
     }
   } catch {}
-  return {base: VERSION, cur: S.front ? S.front.v : VERSION, can: canPick(), job, l: [...m.values()].sort((a, b) => cmp(a.v, b.v))};
+  return {base: VERSION, cur: S.front ? S.front.v : VERSION, can: canPick(), err: cache.err, job, l: [...m.values()].sort((a, b) => cmp(a.v, b.v))};
 }
 
 async function download(v) {
   const x = (await feed()).find((y) => y.v === v);
-  if (!x) throw new Error('versão não encontrada (sem internet?)');
+  if (!x) throw new Error(cache.err || 'versão não encontrada');
   if (!TEST && !String(x.url).startsWith('https://github.com/' + REPO + '/releases/download/')) throw new Error('origem inválida');
   fs.mkdirSync(DIR, {recursive: true});
   const tmp = file(v) + '.tmp',
@@ -82,16 +101,17 @@ async function download(v) {
   try {
     const r = await fetch(x.url, {headers: {'user-agent': 'WAR-Servidor'}});
     if (!r.ok || !r.body) throw new Error('download falhou (' + r.status + ')');
+    const size = x.size || +r.headers.get('content-length') || 0;
     const conta = new Transform({
       transform(c, _, cb) {
         h.update(c);
         n += c.length;
-        job.pct = Math.min(99, Math.round((n / x.size) * 100));
+        job.pct = Math.min(99, Math.round((n / (size || n * 2)) * 100));
         cb(null, c);
       },
     });
     await pipeline(Readable.fromWeb(r.body), conta, fs.createWriteStream(tmp));
-    if (n !== x.size) throw new Error('arquivo incompleto');
+    if (size ? n !== size : n < 1e6 && !TEST) throw new Error('arquivo incompleto');
     if (/^sha256:/.test(x.digest) && h.digest('hex') !== x.digest.slice(7)) throw new Error('verificação falhou');
     fs.renameSync(tmp, file(v));
   } catch (e) {

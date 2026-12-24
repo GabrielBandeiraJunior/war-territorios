@@ -31,7 +31,16 @@ const api = async (p, method = 'GET', body) => {
   return {s: r.status, j: await r.json().catch(() => null)};
 };
 // versões de mentira: o "download" é um arquivo qualquer e quem roda é este mesmo servidor com outro número
+export const github = {limite: false}; // simula o GitHub recusando por excesso de consultas
 const feed = http.createServer((q, r) => {
+  if (q.url === '/.atom')
+    return void r.end(
+      '<feed><entry><link href="https://github.com/x/y/releases/tag/v7.0.0"/>&lt;p&gt;Partidas salvas: formato 1&lt;/p&gt;</entry><entry><link href="https://github.com/x/y/releases/tag/v1.0.0"/>antiga</entry></feed>',
+    );
+  if (github.limite && !q.url.startsWith('/exe')) {
+    r.statusCode = 403;
+    return void r.end('{}');
+  }
   if (q.url.startsWith('/exe')) return r.end('conteudo');
   const v = (n, nota) => ({tag_name: 'v' + n, body: nota, assets: [{name: 'WAR-Servidor.exe', size: 8, browser_download_url: `http://127.0.0.1:${feed.address().port}/exe`}]});
   r.end(JSON.stringify([v('8.0.0', 'x\n\nPartidas salvas: formato 1\n'), v('7.0.0', 'antiga, sem salvamento')]));
@@ -40,6 +49,7 @@ await new Promise((r) => feed.listen(0, '127.0.0.1', r));
 const env = {
   ...process.env,
   WAR_NO_OPEN: '1',
+  WAR_UPDATE_FEED: 'http://127.0.0.1:1/', // o GitHub limita as consultas por hora: teste não consulta
   WAR_CONTA: 'http://127.0.0.1:1', // sem internet: tudo precisa funcionar sem conta
   WAR_VERSIONS_TEST: JSON.stringify({feed: `http://127.0.0.1:${feed.address().port}/`, cmd: [process.execPath, bundle]}),
 };
