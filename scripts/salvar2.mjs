@@ -188,14 +188,16 @@ try {
   fs.writeFileSync(path.join(dir, 'abc-m-1700000000000.war'), 'x');
   fs.writeFileSync(path.join(dir, 'leia.txt'), 'x');
   t('lista ignora o que não presta', (await api('/api/saves')).s === 200 && (await lista()).every((x) => x.id !== 'abc'));
-  t('depois disso, o bom ainda abre', (await load(bom.f)).ok);
+  const r60 = await load(bom.f);
+  t('depois disso, o bom ainda abre', r60.ok, JSON.stringify(r60));
   // salvo por uma versão sem os campos novos
   const sem = le(bom.f).s;
   delete sem.game.x;
   delete sem.res;
   for (const p of sem.players) delete p.here;
   grava(bom.f, sem);
-  t('salvo sem os campos novos ainda abre', (await load(bom.f)).ok);
+  const r66 = await load(bom.f);
+  t('salvo sem os campos novos ainda abre', r66.ok, JSON.stringify(r66));
   a = jogador(id, 'Bia', tok);
   t('e a partida roda', !!(await a.tem((m) => m.t === 'snap')) && !!(await until(() => a.gt > sem.game.gt + 0.5)));
 

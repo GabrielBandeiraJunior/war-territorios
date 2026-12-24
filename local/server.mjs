@@ -229,10 +229,10 @@ async function saves(req, res, u, p, post) {
     // parada e vazia no processo anterior: fecha lá (ele salva antes) e continua aqui
     const l = await lget(S.legacy.port, '/api/rooms').then(
       (r) => r.json(),
-      () => [],
+      () => null, // não respondeu: não dá para saber se há gente
     );
-    const la = l.find((x) => x.id === rid);
-    if (la && !la.players && (await fechaAntiga(rid))) S.legacy.ids.delete(rid);
+    const la = l && l.find((x) => x.id === rid);
+    if (l && (!la || (!la.players && (await fechaAntiga(rid)))) && S.legacy) S.legacy.ids.delete(rid);
   }
   if (legacyOwns(rid) || (live && live.connected() > 0)) return send(res, 409, {ok: false, reason: 'ocupada', id: rid});
   if (live) partidas.guarda(live); // a que estava parada na memória não se perde

@@ -31,7 +31,8 @@ export async function legacyRefresh() {
   try {
     const r = await lget(S.legacy.port, '/__war/rooms');
     if (!r.ok) throw 0;
-    S.legacy.ids = new Set(await r.json());
+    // a lista do processo antigo pode estar atrasada: sala que já roda aqui é daqui
+    S.legacy.ids = new Set((await r.json()).filter((id) => !(S.env.ROOM.raw(id) || {}).cfg));
     S.legacy.fail = 0;
   } catch {
     if ((S.legacy.fail = (S.legacy.fail || 0) + 1) >= 3) S.legacy = null;
