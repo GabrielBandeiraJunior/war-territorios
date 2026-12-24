@@ -29,7 +29,7 @@ async function crawl(pg, where, clicked, rounds = 4) {
           const r = e.getBoundingClientRect(),
             label = (e.textContent + ' ' + (e.title || '') + ' ' + (e.getAttribute('aria-label') || '')).trim().replace(/\s+/g, ' ').slice(0, 40),
             key = e.id || e.className + '|' + label;
-          if (!r.width || !r.height || e.disabled || getComputedStyle(e).visibility === 'hidden' || re.test(label) || e.closest('a[href]')) continue;
+          if (!r.width || !r.height || e.disabled || getComputedStyle(e).visibility === 'hidden' || re.test(label) || e.closest('a[href], #askov [data-sim]')) continue; // nas perguntas, só o Cancelar
           e.dataset.crawl = ++i;
           out.push({i, key});
         }

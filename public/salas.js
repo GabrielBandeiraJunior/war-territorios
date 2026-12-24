@@ -1,5 +1,6 @@
 // separado do client.js
 import {VER} from './build.js';
+import {pergunta} from './dialogo.js';
 import {chEsc} from './chatui.js';
 import {$} from './dom.js';
 import {getSRV} from './host.js';
@@ -97,10 +98,12 @@ function renderRooms() {
         (b) =>
           (b.onclick = async () => {
             if (
-              !confirm(
-                'Encerrar esta sala de vez? Quem estiver nela será desconectado.' +
-                  (canClose ? ' A partida em andamento fica em "Continuar partida salva".' : ' A partida se perde.'),
-              )
+              !(await pergunta({
+                titulo: 'Encerrar esta sala?',
+                texto: 'Quem estiver nela será desconectado.' + (canClose ? ' A partida em andamento fica em "Continuar partida salva".' : ' A partida se perde.'),
+                sim: 'Encerrar',
+                perigo: true,
+              }))
             )
               return;
             let ok = false;

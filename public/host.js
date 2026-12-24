@@ -1,5 +1,7 @@
 // Servidor hospedado num PC (WAR-Servidor.exe): endereços para os amigos, status, reiniciar/encerrar/atualizar com aviso
 // aos jogadores, e o aviso que os jogadores veem. No site online (Cloudflare) nada disso aparece (/api/serverinfo dá 404).
+import {pergunta} from './dialogo.js';
+
 let hostBaseUrl = '';
 let SRV = null;
 export const getHostBase = () => hostBaseUrl;
@@ -91,11 +93,18 @@ export function initHost({$, toast, copyText, getCfg, getPhase, VER}) {
     const others = st ? Math.max(0, st.players - me) : 0;
     const delay = others > 0 ? NOTICE_DELAY_S : 0;
     const rooms = st ? st.rooms.filter((r) => r.players > 0) : [];
-    let msg = kind === 'quit' ? 'Encerrar o servidor?' : kind === 'restart' ? 'Reiniciar o servidor?' : 'Atualizar o servidor agora?';
-    msg += '\n\n' + A.warn;
+    let msg = A.warn;
     if (others > 0) msg += `\n\n${others} outro(s) jogador(es) conectado(s) em ${rooms.length} sala(s). Eles recebem um aviso e a ação acontece em ${delay} s (dá para cancelar).`;
     if (kind === 'quit' || others > 0) {
-      if (!confirm(msg)) return;
+      busy = true; // dois cliques não abrem duas perguntas
+      const ok = await pergunta({
+        titulo: kind === 'quit' ? 'Encerrar o servidor?' : kind === 'restart' ? 'Reiniciar o servidor?' : 'Atualizar o servidor agora?',
+        texto: msg,
+        sim: kind === 'quit' ? 'Encerrar' : kind === 'restart' ? 'Reiniciar' : 'Atualizar',
+        perigo: kind === 'quit',
+      });
+      busy = false;
+      if (!ok) return;
     }
     busy = true;
     const v0 = (before && before.version) || '';

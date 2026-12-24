@@ -13,6 +13,7 @@ const CLOSE = {
   newsov: 'button',
   tradeov: null, // sem botão fixo: só esconde
   ecomodal: 'button[aria-label="Fechar"]',
+  askov: '[data-nao]',
 };
 const IDS = Object.keys(CLOSE);
 const seen = (e) => !!e && e.isConnected && e.getClientRects().length > 0;

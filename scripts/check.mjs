@@ -28,6 +28,15 @@ const syntax = async () => {
     if (!fs.existsSync(f)) continue;
     const r = await node('--check', f);
     if (r.status) return {status: 1, out: f + '\n' + r.out};
+    // janelas do navegador não têm o visual do jogo: use pergunta()/aviso() de public/dialogo.js
+    const n =
+      f.startsWith('public/') && f !== 'public/changelog.js'
+        ? fs
+            .readFileSync(f, 'utf8')
+            .split('\n')
+            .findIndex((l) => /(^|[^.\w'"`])(window\.)?(alert|confirm|prompt)\(/.test(l))
+        : -1;
+    if (n >= 0) return {status: 1, out: `erro: ${f}:${n + 1} usa alert/confirm do navegador`};
   }
   return {status: 0, out: ''};
 };

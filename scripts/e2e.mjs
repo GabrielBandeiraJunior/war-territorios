@@ -1542,11 +1542,11 @@ async function salvar() {
     await sleep(500);
     const c = await ctxC.newPage();
     let pergunta = '';
-    c.on('dialog', (d) => {
-      pergunta = d.message();
-      d.accept();
-    });
     await c.goto(url);
+    await c.waitForSelector('#askov [data-sim]', {state: 'visible', timeout: 20000});
+    pergunta = await c.evaluate(() => document.querySelector('#askov').innerText);
+    await c.screenshot({path: OUT + 'pergunta-voce.png'});
+    await c.click('#askov [data-sim]');
     await c.waitForFunction(() => window.__dbg && window.__dbg.humanNat > 0, null, {timeout: 20000});
     t(G, 'volta ao mesmo país sem o código do navegador', (await c.evaluate(() => window.__dbg.humanNat)) === natB && /É você/.test(pergunta), pergunta);
     // caixa de confirmação do anfitrião (aqui tudo é local e entra direto: confere só o desenho)
@@ -1564,6 +1564,31 @@ async function salvar() {
     await pg.waitForSelector('#contlist [data-go]', {timeout: 8000});
     await pg.screenshot({path: OUT + 'salvar-lista.png'});
     t(G, 'lista cabe na janela', await pg.evaluate(() => document.querySelector('#contov .card').scrollWidth <= document.querySelector('#contov .card').clientWidth + 1));
+    // apagar: janela do jogo (nunca a do navegador), Esc cancela, foco no botão seguro
+    let nativo = 0;
+    pg.on('dialog', (d) => (nativo++, d.dismiss()));
+    const nSalvos = await pg.evaluate(() => document.querySelectorAll('#contlist [data-go]').length);
+    await pg.locator('#contlist [data-del]').last().click();
+    await pg.waitForSelector('#askov [data-sim]', {state: 'visible'});
+    await sleep(350);
+    await pg.screenshot({path: OUT + 'pergunta-apagar.png'});
+    t(G, 'pergunta: foco no Cancelar', await pg.evaluate(() => document.activeElement.matches('#askov [data-nao]')));
+    await pg.keyboard.press('Escape');
+    t(
+      G,
+      'pergunta: Esc fecha só ela e não apaga',
+      await pg.evaluate(
+        (n) =>
+          getComputedStyle(document.querySelector('#askov')).display === 'none' &&
+          document.querySelector('#contov').offsetWidth > 0 &&
+          document.querySelectorAll('#contlist [data-go]').length === n,
+        nSalvos,
+      ),
+    );
+    await pg.locator('#contlist [data-del]').last().click();
+    await pg.click('#askov [data-sim]');
+    await pg.waitForFunction((n) => document.querySelectorAll('#contlist [data-go]').length === n - 1, nSalvos, {timeout: 5000});
+    t(G, 'pergunta: confirmar apaga, sem janela do navegador', !nativo);
     await pg.waitForFunction(async () => !(await (await fetch('/api/status')).json()).players, null, {timeout: 8000});
     await pg.click('#contlist [data-go]');
     await pg.waitForFunction(() => window.__dbg && window.__dbg.phase === 'play' && window.__dbg.humanNat > 0, null, {timeout: 25000});
@@ -1576,6 +1601,15 @@ async function salvar() {
     await m.evaluate(() => document.querySelector('#contbtn').click());
     await m.waitForSelector('#contlist [data-go]', {timeout: 8000});
     await m.screenshot({path: OUT + 'salvar-celular.png'});
+    await m.evaluate(() => document.querySelector('#contlist [data-del]').click());
+    await sleep(350);
+    await m.screenshot({path: OUT + 'pergunta-celular.png'});
+    t(
+      G,
+      'celular: a pergunta cabe',
+      await m.evaluate(() => ((r) => r.width > 0 && r.bottom <= innerHeight && r.right <= innerWidth)(document.querySelector('#askov [data-sim]').getBoundingClientRect())),
+    );
+    await m.evaluate(() => document.querySelector('#askov [data-nao]').click());
     t(
       G,
       'celular: botão Voltar alcançável',

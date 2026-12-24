@@ -6,6 +6,7 @@ import {makeWaterLayer} from './waterlayer.js';
 import {sectorEco, queueCards, hudEco, ecoModal, WX_ICON, recQuote, recPlan, recTip, recLine, integTxt, integWait} from './ecoui.js';
 import {BUILD, VER} from './build.js';
 import {contaQ, contaSair} from './conta.js';
+import {pergunta} from './dialogo.js';
 import {claimsShow, saveBtnUpd} from './partidas.js';
 import {SINFO, getSRV, getHostBase, initHost} from './host.js';
 import {showNews as showNewsImpl} from './news.js';
@@ -4970,7 +4971,11 @@ async function join(id, spec) {
       contaSair();
       toast('Sua conta saiu deste aparelho (a senha mudou ou o prazo venceu). Entre de novo pelo menu.');
     }
-    if (j.reason === 'dono' && !spec && confirm(`"${name}" já joga nesta partida com ${j.nat} e está fora agora. É você?`)) {
+    if (
+      j.reason === 'dono' &&
+      !spec &&
+      (await pergunta({titulo: 'É você?', texto: `"${name}" já joga nesta partida com ${j.nat} e está fora agora.`, sim: 'Sim, sou eu', nao: 'Não'}))
+    ) {
       claim = true;
       claimId = id;
       $('#loadtxt').textContent = 'ESPERANDO O ANFITRIÃO CONFIRMAR QUE É VOCÊ…';

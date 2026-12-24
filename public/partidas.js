@@ -1,5 +1,6 @@
 // Partidas salvas neste PC, versão do jogo e pedidos "sou eu, em outro aparelho". Salvar e versão só existem no jogo instalado.
 import {$} from './dom.js';
+import {pergunta} from './dialogo.js';
 import {chEsc} from './chatui.js';
 import {VER} from './build.js';
 import {SINFO, getSRV} from './host.js';
@@ -92,7 +93,7 @@ async function lista() {
     .forEach((d) => {
       const s = l[+d.dataset.i];
       d.querySelector('[data-del]').onclick = async () => {
-        if (!confirm('Apagar esta partida salva? Não dá para desfazer.')) return;
+        if (!(await pergunta({titulo: 'Apagar esta partida salva?', texto: 'Não dá para desfazer.', sim: 'Apagar', perigo: true}))) return;
         await post('/api/saves/del?f=' + encodeURIComponent(s.f));
         lista();
       };
@@ -125,7 +126,8 @@ async function continuar(s, d) {
           ? 'O arquivo está estragado. Tente outro salvamento.'
           : 'O servidor não respondeu.',
     );
-  if (r.reason === 'ocupada' && !confirm('Esta partida já está aberta com jogadores. Entrar nela como está agora?')) return erro('A partida já está aberta.');
+  if (r.reason === 'ocupada' && !(await pergunta({titulo: 'Esta partida já está aberta', texto: 'Há jogadores nela. Você entra no ponto em que ela está agora.', sim: 'Entrar'})))
+    return erro('A partida já está aberta.');
   location.href = '/?r=' + encodeURIComponent(s.id) + '&go=1&nm=' + encodeURIComponent(($('#pname').value || 'Jogador').trim().slice(0, 16)); // recarrega: a página precisa ser da versão escolhida
 }
 $('#contbtn').onclick = async () => {

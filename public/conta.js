@@ -1,5 +1,6 @@
 // Conta do jogador (opcional). O login é feito na página segura do site (conta.html); aqui só fica o passe que ela devolve, preso a este endereço.
 import {$} from './dom.js';
+import {aviso} from './dialogo.js';
 import {chEsc} from './chatui.js';
 import {SINFO, getSRV} from './host.js';
 
@@ -26,7 +27,7 @@ function abre(aba) {
     sessionStorage.setItem(K + '_n', n);
   } catch {}
   const w = open(`${site()}/conta.html?aud=${encodeURIComponent(location.host)}&n=${n}&aba=${aba}`, 'warconta', 'width=460,height=680');
-  if (!w) alert('O navegador bloqueou a janela de login. Permita janelas deste endereço e tente de novo.');
+  if (!w) aviso({titulo: 'Janela de login bloqueada', texto: 'O navegador não deixou a janela abrir. Permita janelas deste endereço e tente de novo.'});
 }
 function recebe(d) {
   let n = '';
