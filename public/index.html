@@ -1141,7 +1141,7 @@ body.lbot #botstack{min-height:144px}
 :is(#resov,#dipov,#plov,#rankov,#contov,#instov)>.card>:is(h2,button){flex:none}
 :is(#resbody,#dipbody,#plbody,#rankbox,#contlist,#insttxt){min-height:0;max-height:none!important;overflow:auto;-webkit-overflow-scrolling:touch}
 #resbody>*{flex:none}#contlist>*{flex:none}
-#vmodes{margin-right:var(--svw,0px)}#menuov #menuwrap #contabox{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:var(--fs2)}#contabox button{padding:6px 12px;font-size:var(--fs2)}
+#vmodes{margin-right:var(--svw,0px)}@media (max-width:1300px){#savebtn .bt{display:none}}@media (max-width:1180px){#hud .bt{display:none}#hud [data-ic]>.li{margin-right:0}}#menuov #menuwrap #contabox{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:var(--fs2)}#contabox button{padding:6px 12px;font-size:var(--fs2)}
 #roomsov>#roomscard{max-height:calc(100dvh - 16px - var(--st) - var(--sb));overflow:auto}
 @media (max-height:520px){
  :is(#resov,#dipov,#plov,#rankov,#contov,#instov)>.card{padding:10px 18px;gap:8px}

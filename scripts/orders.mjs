@@ -465,6 +465,23 @@ t('ordens inválidas não geram erro no servidor', !thrown.length, thrown.slice(
 const bad_ = r.game.regions.filter((x) => !Number.isFinite(x.armies) || x.armies < 0);
 t('ordens inválidas não corrompem o mapa', !bad_.length && r.game.nations.every((n) => !n || Number.isFinite(n.gold)));
 
+{
+  // "sou eu, em outro aparelho": só o anfitrião responde ao pedido
+  const h = [...r.players.values()].find((p) => p.host),
+    o = [...r.players.values()].find((p) => p !== h),
+    fim = [],
+    q = {tok: 'velho', on: false, name: 'X', nat: 1},
+    pede = () => r.claims.set(900, {id: 900, q, ws: {send() {}, close: (c) => fim.push(c)}});
+  pede();
+  if (o) send(r, o, {t: 'claimr', id: 900, v: 1});
+  t('quem não é anfitrião não confirma o pedido', !!o && r.claims.has(900) && q.tok === 'velho');
+  send(r, h, {t: 'claimr', id: 900, v: 0});
+  t('anfitrião recusa', fim[0] === 4003 && q.tok === 'velho' && !r.claims.size);
+  pede();
+  send(r, h, {t: 'claimr', id: 900, v: 1});
+  t('anfitrião aceita e o código antigo deixa de valer', fim[1] === 4002 && q.tok !== 'velho');
+}
+
 t(
   'toda ordem do servidor é testada',
   !orders.filter((o) => !used.has(o)).length,
