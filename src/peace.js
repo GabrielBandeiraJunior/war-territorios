@@ -176,16 +176,20 @@ export const peaceMethods = {
     this.emit([o.from, o.to], {t: 'lg', d: 1, x: '📜 Acordo de paz: ' + T.name + ' cede ' + desc(o.get) + '; ' + F.name + ' cede ' + desc(o.give)});
   },
   // tributo: parte do que ENTROU no estoque do pagador durante o passo da economia
+  // estoque de cada pagador, guardado pelo próprio tributo: a lista pode encolher no meio do passo (país eliminado por revolta)
   tribSnap() {
-    return this.tribs.map((t) => keys().map((k) => this.nations[t.from][k] || 0));
+    return new Map(this.tribs.map((t) => [t, keys().map((k) => this.nations[t.from][k] || 0)]));
   },
   tribPay(before) {
     const after = this.tribSnap();
-    this.tribs.forEach((t, i) => {
+    this.tribs.forEach((t) => {
+      const b0 = before.get(t),
+        a0 = after.get(t);
+      if (!b0) return; // tributo criado durante o passo: começa no próximo
       const A = this.nations[t.from],
         B = this.nations[t.to];
       keys().forEach((k, j) => {
-        const v = (Math.max(0, after[i][j] - before[i][j]) * t.pct) / 100;
+        const v = (Math.max(0, a0[j] - b0[j]) * t.pct) / 100;
         if (v) {
           A[k] -= v;
           B[k] = (B[k] || 0) + v;
