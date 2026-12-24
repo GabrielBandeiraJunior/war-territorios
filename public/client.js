@@ -5011,6 +5011,7 @@ async function join(id, spec) {
 const AQUI = 'war_aqui';
 function aquiMarca(spec) {
   try {
+    if (phase === 'over') return sessionStorage.removeItem(AQUI); // partida acabou: F5 leva ao menu
     sessionStorage.setItem(AQUI, JSON.stringify({id: cfg.id, spec, nm: $('#pname').value, tut: TUT ? TUT.step : -1}));
   } catch {}
 }
@@ -5950,6 +5951,7 @@ $('#lostleave').onclick = () => {
 };
 $('#menu').onclick = () => toMenu();
 $('#leave').onclick = () => toMenu();
+$('#endmenu').onclick = () => toMenu();
 $('#again').onclick = () => send({t: 'again'});
 $('#joincode').onclick = () => join($('#code').value);
 {

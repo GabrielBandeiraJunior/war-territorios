@@ -196,6 +196,7 @@ const recruit = (r) => {
 };
 function showOverlay(id) {
   document.body.classList.toggle('inmenu', id === 'menu');
+  document.body.classList.toggle('fim', id === 'end'); // tela final: esconde as barras da partida, que ficariam por cima dela
   if (id === 'menu') {
     setTimeout(staleReload, 0);
     if (window.__updRefresh) window.__updRefresh(); // volta ao menu: reconfere se há versão nova (o botão de atualizar não pode sumir)

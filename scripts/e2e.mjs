@@ -1659,6 +1659,89 @@ async function salvar() {
   for (const x of [ctxA, ctxB, ctxC]) await x.close();
 }
 
+/* ---------- fim de partida: Voltar ao menu à vista, no PC e no celular, para o anfitrião e para quem só entrou ---------- */
+async function fim() {
+  const G = 'fim';
+  for (const [nome, vp] of [
+    ['pc', {width: 1366, height: 768}],
+    ['celular deitado', {width: 844, height: 390}],
+    ['celular em pé', {width: 390, height: 844}],
+  ]) {
+    const ctx = await br.newContext({viewport: vp});
+    try {
+      await ctx.addInitScript(() => {
+        const W = window.WebSocket;
+        window.WebSocket = class extends W {
+          constructor(...a) {
+            super(...a);
+            window.__ws = this;
+          }
+        };
+      });
+      const {pg, errs} = await boot(ctx, {eco: true});
+      const acaba = () =>
+        pg.evaluate(() => {
+          const d = window.__dbg,
+            st = d.nations.filter((n) => n && n.id).slice(0, 12);
+          window.__ws.onmessage({
+            data: JSON.stringify({
+              t: 'end',
+              win: [d.humanNat],
+              lead: d.humanNat,
+              pct: 0.41,
+              names: ['Teste'],
+              shares: [0.41],
+              stats: st.map((n) => ({id: n.id, name: n.name, share: 0.1, peak: 0.1, conq: 3, lost: 1, kills: 9, dead: 2, gold: 50, alive: true, pl: 0})),
+            }),
+          });
+        });
+      const vis = (id) =>
+        pg.evaluate((i) => {
+          const e = document.getElementById(i),
+            r = e.getBoundingClientRect();
+          return (
+            r.width > 0 &&
+            r.top >= 0 &&
+            r.bottom <= innerHeight &&
+            r.left >= 0 &&
+            r.right <= innerWidth &&
+            e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+          );
+        }, id);
+      await acaba();
+      await sleep(2800); // o pódio termina de subir
+      await pg.screenshot({path: OUT + 'fim-' + vp.width + '.png'});
+      t(G, nome + ': Voltar ao menu à vista sem rolar', await vis('endmenu'));
+      t(G, nome + ': Nova partida à vista sem rolar', await vis('again'));
+      t(
+        G,
+        nome + ': barras da partida somem',
+        await pg.evaluate(() => ['bbar', 'bbuild', 'hud', 'side', 'mini', 'actdrawer'].every((i) => getComputedStyle(document.getElementById(i)).visibility === 'hidden')),
+      );
+      // rolando até o fim, a última linha da tabela não fica tapada
+      t(
+        G,
+        nome + ': dá para rolar até o fim da tabela',
+        await pg.evaluate(() => {
+          const e = document.getElementById('end');
+          e.scrollTop = 1e6;
+          const r = [...document.querySelectorAll('#endstats .stt tr')].pop().getBoundingClientRect();
+          e.scrollTop = 0;
+          return r.bottom <= innerHeight + 1;
+        }),
+      );
+      await pg.click('#endmenu');
+      await sleep(400);
+      t(G, nome + ': volta ao menu', (await pg.isVisible('#create')) && !(await pg.isVisible('#end')) && (await pg.evaluate(() => window.__dbg.phase)) === 'menu');
+      t(G, nome + ': as barras voltam na próxima partida', await pg.evaluate(() => !document.body.classList.contains('fim')));
+      t(G, nome + ': sem erros na página', !errs.length, errs.join(' | '));
+    } catch (e) {
+      t(G, nome + ' execução', false, e.message.slice(0, 200));
+    }
+    await ctx.close();
+  }
+}
+
 /* ---------- F5: volta sozinho para a sala; sair, link novo e aba nova continuam no menu ---------- */
 async function recarrega() {
   const G = 'recarrega',
@@ -1920,6 +2003,7 @@ try {
   if (!only || only === 'tardio') await tardio();
   if (!only || only === 'salvar') await salvar();
   if (!only || only === 'recarrega') await recarrega();
+  if (!only || only === 'fim') await fim();
   if (!only || only === 'navio') await Promise.all(SCS.map(navio));
   if (!only || only === 'petroleo') await Promise.all(SCS.map(petroleo));
 } finally {
