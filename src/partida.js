@@ -35,7 +35,7 @@ export const partidaMethods = {
       }
     this.nations.forEach((n, i) => {
       const v = n && d.n && d.n[i];
-      if (v) NAT.forEach((k, j) => v[j] !== null && v[j] !== undefined && (n[k] = v[j]));
+      if (v) NAT.forEach((k, j) => (n[k] = v[j] ?? undefined));
     });
     Object.assign(this, d.g || {});
   },

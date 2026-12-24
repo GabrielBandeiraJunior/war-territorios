@@ -80,6 +80,48 @@ function jogador(id, name, tok = '', q = '', remoto = false) {
   };
   return o;
 }
+// estado da partida: o que está em andamento volta igual
+{
+  const {mineOk} = await import('../src/econ.js');
+  const {Game} = await import('../src/game.js'),
+    o = {bots: true, goal: 80, eco: true, ev: true, cont: true},
+    h = {emit() {}, elim() {}},
+    g = new Game(7, o, h);
+  g.start();
+  const [A, B] = g.nations.filter((n) => n && n.id && n.secs.length > 3).map((n) => n.id);
+  g.nations[A].human = 1;
+  g.nations[B].human = 2;
+  for (let i = 0; i < 1500; i++) g.step(0.1);
+  const r = g.nations[A].secs[0];
+  for (const x of g.regions.filter((y) => y.nat && !y.mine).slice(0, 40)) x.mfe = x.mine = mineOk(x, 'mfe'); // setores só com ferro
+  g.missiles.push({id: 9999, from: r.id, to: g.nations[B].secs[0].id, nat: A, kind: 'msl', t: 1, dur: 60});
+  g.peaces.set(77, {id: 77, from: B, to: A, exp: g.gt + 20, get: {r: [], g: 5, x: {}, pct: 0}, give: {r: [], g: 0, x: {}, pct: 0}, dur: 5, tmin: 5});
+  g.trades.set(78, {id: 78, from: B, to: A, exp: g.gt + 20, give: {g: 1}, get: {g: 2}});
+  g.pend.set(B + '>' + A, g.gt + 20);
+  r.sg = {own: B, D0: 10, t0: g.gt - 5};
+  r.cd = g.gt + 100;
+  const foto = JSON.parse(JSON.stringify(g.dump())),
+    g2 = new Game(7, o, h);
+  g2.start();
+  g2.load(foto);
+  const j = JSON.stringify;
+  t('mísseis em voo', j(g2.missiles) === j(g.missiles) && g2.missiles.length > 0);
+  t('cerco e recarga do silo', j(g2.regions[r.id].sg) === j(r.sg) && g2.regions[r.id].cd === r.cd);
+  t(
+    'memória dos bots',
+    g.nations.every((n, i) => !n || (j(n.pers) === j(g2.nations[i].pers) && n.warT === g2.nations[i].warT)),
+  );
+  const re = [];
+  g2.reenviar(A, (m) => re.push(m.t));
+  t('propostas esperando resposta são mostradas de novo', re.sort().join() === 'prop,pz,tr', re.join());
+  t(
+    'minas iguais',
+    g.regions.every((x, i) => ['mfe', 'mca', 'poc', 'ser', 'farm'].every((k) => !!x[k] === !!g2.regions[i][k])),
+  );
+  t('salvar de novo dá o mesmo resultado', j(JSON.parse(j(g2.dump())).x) === j(foto.x) && g2.dump().reg.every((x, i) => x[0] === foto.reg[i][0] && x[1] === foto.reg[i][1]));
+  for (let i = 0; i < 200; i++) g2.step(0.1);
+  t('a partida continuada anda', g2.gt > g.gt + 19);
+}
 try {
   await build({
     entryPoints: [path.join(local, 'server.mjs')],

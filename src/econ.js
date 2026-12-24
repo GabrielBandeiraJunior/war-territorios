@@ -570,6 +570,7 @@ export const ecoMethods = {
   },
   ecoDump() {
     return {
+      mv: 1, // minas já separadas por tipo (sem isto, o bit 2 é a mina única das partidas antigas)
       r: this.regions.map((r) => [Math.round(r.res * 10) / 10, Math.round(r.civ * 10) / 10, (r.farm ? 1 : 0) | mineBits(r) | (r.integ ? 4 : 0), r.q, r.draft || 0]),
       n: this.nations.map((n) => (n ? [Math.round(n.food), Math.round(n.iron), Math.round(n.coal), Math.round(n.wood), Math.round(n.oil)] : 0)),
       wx: this.wx,
@@ -587,7 +588,7 @@ export const ecoMethods = {
       const fb = e[2] || 0;
       for (const [k, b] of Object.entries(MINE_BIT)) r[k] = !!(fb & b);
       // partida salva antes das minas separadas: bit 2 sem os novos bits = mina antiga; vira as extrações que o setor comporta
-      if (fb & 2 && !(fb & 56)) for (const k of ['mca', 'poc']) r[k] = mineOk(r, k);
+      if (!d.mv && fb & 2 && !(fb & 56)) for (const k of ['mca', 'poc']) r[k] = mineOk(r, k);
       if (r.mfe && !mineOk(r, 'mfe')) r.mfe = false;
       mineSync(r);
       r.integ = !!((e[2] || 0) & 4);
