@@ -5563,6 +5563,8 @@ cv.addEventListener('pointermove', (e) => {
     ncT = setTimeout(() => showNatCard(nid, e.clientX, e.clientY), GOV.card ? 120 : 380);
   } else if (natCard.style.display === 'block') showNatCard(nid, e.clientX, e.clientY);
 });
+// celular: soltar o dedo em movimento contava como "arremesso" da página, e o navegador engolia o próximo toque em qualquer botão por ~1 s
+cv.addEventListener('touchmove', (e) => e.cancelable && e.preventDefault(), {passive: false});
 cv.addEventListener('pointerdown', hideNatCard);
 cv.addEventListener('pointerleave', hideNatCard);
 cv.addEventListener(

@@ -569,12 +569,17 @@ async function desenho() {
             ant = r;
             await sleep(150);
           }
-          if (toque) await pg.tap('#bdraw');
-          else await pg.keyboard.press('e');
+          if (toque) {
+            // toque com duração de dedo: no de 0 ms do pg.tap o navegador às vezes não gera o clique
+            const q = JSON.parse(ant);
+            await tq('touchStart', [[q.x + q.width / 2, q.y + q.height / 2]]);
+            await sleep(80);
+            await tq('touchEnd', []);
+          } else await pg.keyboard.press('e');
           for (let i = 0; i < 30 && (await modo()) !== ligado; i++) await sleep(100);
           return (await modo()) === ligado;
         },
-        liga = async () => t(G, 'modo de desenho ligado', await toca(true));
+        liga = async () => t(G, 'modo de desenho ligado', await toca(true)); // toque logo depois de arrastar o mapa: já foi engolido pelo navegador (fling)
       // centro do país bem no meio da tela, com vários setores à vista
       const cx = vp.width / 2,
         cy = toque ? vp.height * 0.42 : vp.height / 2,
