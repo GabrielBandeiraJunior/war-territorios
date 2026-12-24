@@ -6102,23 +6102,31 @@ requestAnimationFrame((t) => {
 let TUT = null;
 const TUTS = [
   [
-    '<b>Bem-vindo!</b> Este é o <b>seu país</b> (a cor mais destacada). Os números nos setores são as <b>tropas</b>. Clique num setor <b>seu</b> para selecioná-lo; o painel à esquerda mostra terreno, mão de obra e o que há no setor. Use <b>Próximo ▸</b> quando quiser pular um passo.',
+    '<b>Bem-vindo!</b> Este é o <b>seu país</b> (a cor mais destacada). Os números nos setores são as <b>tropas</b>. Arraste o fundo ou leve o mouse até a <b>borda da tela</b> para andar pelo mapa; a roda (ou a pinça) dá zoom. Clique num setor <b>seu</b> para selecioná-lo: o painel mostra terreno, mão de obra e o que há nele. Use <b>Próximo ▸</b> para pular um passo.',
     () => selReg && selReg.nat === humanNat,
   ],
   [
-    'Agora <b>recrute</b> tropas: botão de recrutar na barra de baixo (custa ouro 💰). Cada setor tem <b>reserva</b> de voluntários (🪖, barata e rápida) e <b>civis</b> (👷, mais caro e demorado); recrutar entra numa <b>fila</b> (cards verdes no painel do setor, com ✕ para cancelar).',
+    'Agora <b>recrute</b>: o botão na barra de baixo mostra o <b>total de tropas</b> e o <b>preço real</b> em ouro 💰. Primeiro vão os <b>reservistas</b> (🪖, baratos e rápidos), depois os <b>civis</b> (👷, mais caros e demorados). Os recrutas saem da <b>população</b> do setor, entram numa <b>fila</b> (✕ cancela) e treinam mais devagar <b>sob ataque</b>.',
     () => TUT.did.recruit,
   ],
   [
-    'Hora de <b>atacar</b>: <b>arraste</b> do seu setor até um setor <b>vizinho de outra cor</b> (no celular: botão <b>Mover</b>, toque no destino e confirme). A barra <b>Enviar</b> escolhe a porcentagem (teclas 1 a 9 e 0) e mostra quantas tropas vão. <b>Ctrl+arrastar</b> seleciona vários setores; <b>Alt+arrastar</b> manda tropas de toda a fronteira.',
+    'Hora de <b>atacar</b>: <b>arraste</b> do seu setor até um setor <b>vizinho de outra cor</b> (no celular: <b>➜ Mover</b>, toque no destino e confirme). A barra <b>Enviar</b> escolhe a porcentagem (teclas 1 a 9 e 0) e mostra quantas tropas vão. <b>Alt+arrastar</b> ataca com toda a fronteira. Cada batalha dura no máximo <b>10 segundos</b>; se não houver caminho, o motivo aparece na tela.',
     () => TUT.did.send,
   ],
   [
-    '<b>Reforçar</b>: arraste de um setor seu até outro <b>seu</b>, mesmo longe. As tropas andam <b>setor por setor</b> (chegam na hora com <b>trilho</b> nos dois). Com <b>aeroporto</b> no setor de origem elas voam direto para qualquer setor seu.',
+    '<b>Reforçar</b>: arraste de um setor seu até outro <b>seu</b>, mesmo longe. As tropas andam <b>setor por setor</b> (chegam na hora com <b>trilho</b> nos dois). Com <b>aeroporto</b> na origem elas voam direto para qualquer setor seu. Por mar, saem de um <b>porto</b>; alguns <b>estreitos</b> e lagos dá para atravessar sem ele.',
     () => TUT.did.move || !(humanNat && nations[humanNat].secs.length > 2),
   ],
   [
-    '<b>Construir</b>: com um setor seu selecionado, a barra de baixo tem categorias. <b>Trilho</b> (+50% tropas e envio instantâneo), <b>Fortaleza</b> (defesa), <b>Porto</b> (ouro e mar), <b>Fábrica estatal</b> (recrutar e armas mais baratos) e <b>Universidade</b> (pontos de pesquisa). As obras aparecem na fila em âmbar, com ✕ para cancelar.',
+    '<b>Vários setores de uma vez</b>: aperte <b>E</b> (ou o botão ✏) e <b>desenhe</b> uma linha em volta dos seus setores. Também dá com <b>Ctrl+arrastar</b> (quadrado) e <b>Shift+clique</b> (marca um a um). No celular, toque em <b>✏</b> ou <b>⛶ Vários</b>: um dedo desenha, dois movem o mapa. Depois recrute, construa, mova ou integre todos juntos. <b>Esc</b> limpa.',
+    () => multi.size > 1,
+  ],
+  [
+    '<b>⚖ Redistribuir</b> (tecla <b>R</b>): <b>segure 1 segundo</b> para dividir as tropas por igual no país todo, ou só entre os setores selecionados. Com um <b>toque curto</b> você escolhe: marque <b>de onde tirar</b>, toque em <b>Próximo</b>, marque <b>para onde enviar</b> e segure o botão.',
+    () => TUT.did.redist,
+  ],
+  [
+    '<b>Construir</b>: com um setor seu selecionado, escolha na barra de baixo: <b>Trilho</b> (+50% tropas e envio instantâneo), <b>Fortaleza</b> (defesa), <b>Porto</b> (ouro e mar), <b>Fábrica estatal</b> (recrutar e armas mais baratos) ou <b>Universidade</b> (pesquisa). Com vários setores, o botão diz <b>em quantos</b> dá para construir. No celular: segure <b>Construir</b>, arraste até a obra e solte. <b>🛠 Reconstruir</b> conserta só os danificados.',
     () => TUT.did.build,
   ],
   [
@@ -6126,19 +6134,19 @@ const TUTS = [
     () => ecoModalOpen() || !ecoOn(),
   ],
   [
-    '<b>Fazenda</b> 🌾 produz comida. <b>Minas/poços</b> ⛏ dão ferro, carvão e petróleo só onde há <b>depósito</b> (modo de mapa <b>Recursos</b>); a <b>serraria</b> só em floresta. Se faltar comida as tropas definham.',
-    () => !ecoOn() || TUT.did.build || (humanNat && nations[humanNat].secs.some((r) => r.farm || r.mine)),
+    '<b>Fazenda</b> 🌾 produz comida e faz a população crescer mais rápido. <b>Minas/poços</b> ⛏ dão ferro, carvão e petróleo só onde há <b>depósito</b> (modo de mapa <b>Recursos</b>); a <b>serraria</b> só em floresta. Se faltar comida as tropas definham. Construa uma delas.',
+    () => !ecoOn() || TUT.did.farm,
   ],
   [
-    '<b>Setor conquistado</b> fica <b>ocupado</b> (rende pouco e pode revoltar). Selecione-o e clique em <b>🏛 Integrar</b> (60 de ouro + 5 de ferro) quando estiver estável: a ocupação acaba de uma vez. Reduza revoltas com <b>guarnição</b>, <b>fortaleza</b>, aliança com a nação de origem ou o botão <b>Pacificar</b>. Ícones ⚠ 🔴 🔥 avisam o risco.',
-    () => false,
+    '<b>Setor conquistado</b> fica <b>ocupado</b>: rende pouco, pode revoltar e só libera recrutas <b>aos poucos</b>. Quando estiver estável, clique em <b>🏛 Integrar</b> (60 de ouro + 5 de ferro) e a ocupação acaba; com vários selecionados, um botão integra <b>todos os que já podem</b>. Contra revoltas: <b>guarnição</b>, <b>fortaleza</b> ou <b>Pacificar</b>. Ícones ⚠ ❗ 🔥 avisam o risco.',
+    () => TUT.did.integ,
   ],
   [
     'Setor com <b>porto</b>? Construa um <b>navio de guerra</b> ⚓ e escolha o <b>posto</b> dele no mar ou num setor litorâneo. Passe o mouse no navio: a área marcada é exatamente onde ele atira. Ele afunda navios e tropas que <b>cruzam o mar</b>, nunca setores em terra, e gasta petróleo ao navegar.',
     () => TUT.did.ship || !(humanNat && nations[humanNat].secs.some((r) => r.port && r.coastal && !r.lake)),
   ],
   [
-    '<b>Armas de longo alcance</b>: o <b>silo</b> lança <b>mísseis</b> e a <b>base aérea</b> faz <b>bombardeio</b>, <b>espionagem</b> e <b>paraquedistas</b> (setor inimigo ao alcance, ao alcance). Selecione o alvo e lance; o painel mostra o ⏳ tempo até o próximo. O <b>antiaéreo</b> derruba parte do que chega e o <b>radar</b> revela setores inimigos.',
+    '<b>Armas de longo alcance</b>: o <b>silo</b> lança <b>mísseis</b> e o <b>aeroporto</b> faz <b>bombardeio</b>, <b>espionagem</b> e <b>paraquedistas</b>, sempre em setores dentro do alcance. Selecione o alvo e lance; o painel mostra o ⏳ tempo até o próximo. O <b>antiaéreo</b> derruba parte do que chega e o <b>radar</b> revela setores inimigos.',
     () => false,
   ],
   [
@@ -6150,7 +6158,15 @@ const TUTS = [
     () => viewMode !== 'normal' || TUT.did.view,
   ],
   [
-    '<b>Diplomacia</b>: <b>botão direito</b> numa nação (toque longo no celular) ou o painel <b>Nações</b>. Só se invade um país depois de <b>declarar guerra</b> (liberado aos 10 min); a guerra acaba com um <b>tratado de paz</b> aceito (10 min sem guerra). Há <b>aliança</b>, <b>não agressão</b>, <b>ajuda militar</b>, <b>troca</b> de setores/ouro e <b>embargo</b>. <b>G</b> lista seus acordos e quanto falta para cada um acabar.',
+    '<b>Diplomacia</b>: <b>botão direito</b> numa nação (toque longo no celular) ou o painel <b>Nações</b>. Há <b>aliança</b> e <b>não agressão</b> (30 min cada, com quantos países quiser), <b>ajuda militar</b>, <b>troca</b> de setores e ouro e <b>embargo</b>. <b>G</b> lista seus acordos e quanto falta para cada um acabar.',
+    () => false,
+  ],
+  [
+    '<b>Guerra</b>: aqui no treino você ataca à vontade, mas nas partidas normais só se invade um país depois de <b>declarar guerra</b>: <b>segure 1 segundo</b> o botão no menu da nação. Nos primeiros <b>10 min</b> ninguém pode declarar.',
+    () => false,
+  ],
+  [
+    '<b>Paz</b>: no menu do país em guerra, <b>🕊 Enviar tratado de paz</b>. Escolha <b>Paz como está</b> ou <b>📜 Impor exigências</b>: setores (no máximo metade), ouro, recursos, <b>tributo</b> por alguns minutos e 10, 20 ou 30 min sem guerra. A janela mostra a <b>chance</b> de um bot aceitar; um jogador pode aceitar, recusar ou fazer <b>contraproposta</b>.',
     () => false,
   ],
   [
@@ -6158,11 +6174,11 @@ const TUTS = [
     () => false,
   ],
   [
-    '<b>Chat e jogadores</b>: o botão de chat tem salas <b>Sala</b>, <b>Aliados</b> e <b>Privado</b>, com frases rápidas. O botão de jogadores mostra quem está online e permite assumir um país livre.',
+    '<b>Jogar com amigos</b>: quem cria a sala pode pôr <b>limite de tempo</b> (30 min, 1 h ou 2 h); no fim vence quem tiver a maior parte do mundo. Dá para <b>entrar com a partida em andamento</b>: você assume um país de bot e fica <b>10 min protegido</b>. O <b>chat</b> tem <b>Sala</b>, <b>Aliados</b> e <b>Privado</b>.',
     () => false,
   ],
   [
-    '<b>Seu jeito de jogar</b>: a engrenagem ⚙ tem gráficos, áudio, jogabilidade e interface; tema claro/escuro, estilo do mapa e layout ficam lá. <b>V</b> esconde os painéis; <b>H</b> abre a ajuda completa; a roda do mouse dá zoom e arrastar o fundo move o mapa.',
+    '<b>Seu jeito de jogar</b>: na engrenagem ⚙ você <b>troca ou desliga os atalhos</b>, ajusta o volume, o tamanho das letras, o tema, os gráficos e o <b>lugar dos painéis</b>, e desliga o mapa que anda pela borda. A aba <b>Versões</b> conta o que mudou em cada atualização. <b>V</b> esconde os painéis, <b>H</b> abre a ajuda completa e <b>Esc</b> fecha qualquer janela.',
     () => false,
   ],
   ['Pronto! 🎉 Você vence ao dominar <b>40% do mundo</b> (somando aliados). Boa sorte, comandante!', () => false],
@@ -6179,7 +6195,11 @@ function tutSeen(o) {
     const d = regions[o.to];
     if (d && d.nat === humanNat) TUT.did.move = 1;
     else TUT.did.send = 1;
-  } else if (t === 'build') TUT.did.build = 1;
+  } else if (t === 'build') {
+    TUT.did.build = 1;
+    if (['farm', 'mfe', 'mca', 'poc', 'ser'].includes(o.b)) TUT.did.farm = 1;
+  } else if (t === 'redist') TUT.did.redist = 1;
+  else if (t === 'ecoi') TUT.did.integ = 1;
   else if (t === 'shipb') TUT.did.ship = 1;
 }
 function tutShow(i) {

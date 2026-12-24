@@ -1543,6 +1543,94 @@ async function teclas() {
   await ctx.close();
 }
 
+// tutorial: monta a partida sozinho, todos os passos cabem na tela e as ações novas são reconhecidas
+async function tutorial() {
+  for (const [nome, vp, toque] of [
+    ['pc', {width: 1300, height: 800}, false],
+    ['celular', {width: 390, height: 844}, true],
+  ]) {
+    const G = 'tutorial ' + nome,
+      ctx = await br.newContext({viewport: vp, ...(toque ? {hasTouch: true, isMobile: true} : {})});
+    try {
+      const pg = await ctx.newPage(),
+        errs = [];
+      pageErrors(pg, errs);
+      await pg.goto(srv.url);
+      await pg.waitForSelector('#create', {timeout: 15000});
+      await pg.evaluate(() => document.querySelector('#showtut').click());
+      await pg.waitForFunction(() => window.__dbg?.phase === 'play' && document.querySelector('#tut').style.display === 'block', null, {timeout: 30000});
+      const passo = () => pg.evaluate(() => document.querySelector('#tutstep').textContent),
+        clica = (id) => pg.evaluate((i) => document.querySelector(i).click(), id),
+        total = +(await passo()).split(' ').pop(),
+        vistos = [];
+      for (let i = 1; i <= total; i++) {
+        const c = await pg.evaluate(() => {
+          const e = document.querySelector('#tut'),
+            b = e.getBoundingClientRect();
+          return {
+            x: document.querySelector('#tuttxt').textContent,
+            fit: b.top >= 0 && b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight * 0.75,
+            r: [b.top, b.bottom].map(Math.round).join('-'),
+          };
+        });
+        vistos.push(c.x);
+        t(G, 'passo ' + i + ' cabe na tela', c.fit, c.r);
+        if (i < total) await clica('#tutnext');
+      }
+      t(G, 'chega ao último passo', (await passo()) === `Passo ${total} de ${total}`, await passo());
+      for (const p of ['Redistribuir', 'desenhe', 'Impor exigências', 'segure 1 segundo', 'limite de tempo', 'Versões'])
+        t(
+          G,
+          'explica: ' + p,
+          vistos.some((x) => x.toLowerCase().includes(p.toLowerCase())),
+        );
+      // ações reconhecidas: volta ao passo, age e espera avançar sozinho
+      const ir = async (txt) => {
+          const n = vistos.findIndex((x) => x.startsWith(txt));
+          while (+(await passo()).split(' ')[1] > n + 1) await clica('#tutprev');
+          return n + 1;
+        },
+        avanca = (n) =>
+          pg
+            .waitForFunction((k) => document.querySelector('#tutstep').textContent.startsWith('Passo ' + k + ' '), n + 1, {timeout: 6000})
+            .then(
+              () => true,
+              () => false,
+            );
+      let n = await ir('Fazenda');
+      await pg.evaluate(() => {
+        const d = window.__dbg,
+          r = d.regions.find((x) => x.nat === d.humanNat);
+        d.send({t: 'build', r: r.id, b: 'fort'});
+      });
+      await sleep(1800);
+      t(G, 'fortaleza não pula o passo da fazenda', (await passo()).startsWith('Passo ' + n + ' '), await passo());
+      await pg.evaluate(() => {
+        const d = window.__dbg,
+          r = d.regions.find((x) => x.nat === d.humanNat);
+        d.send({t: 'build', r: r.id, b: 'farm'});
+      });
+      t(G, 'fazenda conclui o passo', await avanca(n), await passo());
+      n = await ir('⚖ Redistribuir');
+      await pg.evaluate(() => window.__dbg.send({t: 'redist'}));
+      t(G, 'redistribuir conclui o passo', await avanca(n), await passo());
+      n = await ir('Vários setores');
+      if (!toque) {
+        await pg.keyboard.press('Escape');
+        await pg.evaluate(() => {
+          const d = window.__dbg;
+          for (const r of d.regions.filter((x) => x.nat === d.humanNat).slice(0, 3)) d.multi.add(r.id);
+        });
+        t(G, 'selecionar vários conclui o passo', await avanca(n), await passo());
+      }
+      t(G, 'sem erros JS', !errs.length, errs[0]);
+    } catch (e) {
+      t(G, 'fluxo', false, e.message.slice(0, 200));
+    }
+    await ctx.close();
+  }
+}
+
 const SCS = ['nap', 'ww1', 'ww2', ''];
 try {
   if (!only || only === 'layout') await layout();
@@ -1556,6 +1644,7 @@ try {
   if (!only || only === 'claro') await claro();
   if (!only || only === 'teclas') await teclas();
   if (!only || only === 'avisos') await avisos();
+  if (!only || only === 'tutorial') await tutorial();
   if (!only || only === 'livre') await livre();
   if (!only || only === 'tardio') await tardio();
   if (!only || only === 'navio') await Promise.all(SCS.map(navio));

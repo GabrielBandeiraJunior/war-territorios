@@ -226,8 +226,9 @@ try {
     await sleep(1200);
     t('reconstruir: aparece com um só setor danificado', /Reconstruir/.test(await txt('#bbuild [data-recall]')), await txt('#bbuild'));
     await dano(1, 3);
+    const nSel = await pg.evaluate(() => window.__dbg.multi.size); // o país sorteado pode ter só 2 setores
     await sleep(1200);
-    t('reconstruir: seleção misturada mostra só os danificados', /1 danificado\(de 3 selecionados\)/.test(await txt('#bbuild [data-recall]')), await txt('#bbuild'));
+    t('reconstruir: seleção misturada mostra só os danificados', (await txt('#bbuild [data-recall]')).includes(`1 danificado(de ${nSel} selecionados)`), await txt('#bbuild'));
     const caixa = await pg.evaluate(() => {
       const a = document.querySelector('#bbuild').getBoundingClientRect();
       return [a.left, a.right, innerWidth, document.querySelector('#bbuild').scrollWidth - document.querySelector('#bbuild').clientWidth];
@@ -240,7 +241,7 @@ try {
     t('reconstruir: a ordem leva só o danificado', rec.length === 1 && JSON.parse(rec[0]).rs.length === 1, rec);
     await pg.evaluate(() => document.querySelector('#bbuild [data-cat="inf"]').click());
     await sleep(700);
-    t('construir: mostra quantos dá para fazer', /Constrói \d+ de 3 selecionados/.test(await txt('#bpop .bmats[data-mk="rail"]')), await txt('#bpop'));
+    t('construir: mostra quantos dá para fazer', new RegExp(`Constrói \\d+ de ${nSel} selecionados`).test(await txt('#bpop .bmats[data-mk="rail"]')), await txt('#bpop'));
     t(
       'enviar: botões de % dentro do card com vários setores',
       await pg.evaluate(() =>
