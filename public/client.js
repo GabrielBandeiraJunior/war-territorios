@@ -76,6 +76,7 @@ import {
   setFocusCont,
   showNatMenu,
   showPeace,
+  showTrade,
   tdlg,
   tickProps,
   tpbar,
@@ -3658,9 +3659,18 @@ function handle(m) {
     case 'pv':
       csVoteShow(m);
       break;
-    case 'pz':
-      setPaused(m.v);
+    case 'pz': {
+      if (m.id === undefined) {
+        setPaused(m.v); // pausa da sala
+        break;
+      }
+      const f = nations[m.from];
+      addProp('pz' + m.from, m.from, `${f.name} ${m.counter ? 'fez uma contraproposta de paz' : 'exige paz com condições'}`, 90, [
+        ['Ver', () => showPeace(m), true],
+        ['Recusar', () => send({t: 'pzn', id: m.id})],
+      ]);
       break;
+    }
     case 'nn':
       renameNat(m.id, m.name);
       break;
@@ -3719,19 +3729,14 @@ function handle(m) {
     case 'tr': {
       const f = nations[m.from];
       addProp('tr' + m.id, m.from, `${f.name} propõe uma troca`, 40, [
-        ['Ver', () => openTrade(m.from, m), true],
+        ['Ver', () => showTrade(m), true],
         ['Recusar', () => send({t: 'trn', id: m.id})],
       ]);
       break;
     }
-    case 'pz': {
-      const f = nations[m.from];
-      addProp('pz' + m.from, m.from, `${f.name} ${m.counter ? 'fez uma contraproposta de paz' : 'exige paz com condições'}`, 90, [
-        ['Ver', () => showPeace(m), true],
-        ['Recusar', () => send({t: 'pzn', id: m.id})],
-      ]);
+    case 'pzx': // minha contraproposta foi aceita pelo servidor: a proposta original não vale mais
+      dropProp('pz' + m.from);
       break;
-    }
     case 'pzq':
       peaceQuote(m);
       break;
@@ -4131,7 +4136,9 @@ function rdTap() {
 function rdNext() {
   if (!meus().length) return toast('Marque pelo menos um setor de onde tirar as tropas');
   MV.src = meus().map((x) => x.id);
-  MV.rd = 'to'; // a marcação continua: é só acrescentar ou tirar setores
+  MV.rd = 'to'; // destino começa sem nada marcado
+  multi.clear();
+  selReg = inspectReg = null;
   updSector();
   updMv();
 }
@@ -4151,7 +4158,7 @@ const rdBtn = holdPress($('#redist'), rdRun, 1000, rdTap),
   rdGo = holdPress($('#rdgo'), rdRun, 1000, () => toast('Segure por 1 segundo para redistribuir'));
 $('#rdnext').onclick = rdNext;
 addEventListener('keyup', (e) => {
-  if (keyOf(e.key.toLowerCase()) !== 'r') return;
+  if (keyOf((e.key || '').toLowerCase()) !== 'r') return;
   rdBtn.solta({type: 'keyup'});
   rdGo.solta({type: 'keyup'});
 });
@@ -4552,8 +4559,11 @@ function updSector() {
       const c = b.dataset.b ? COST[b.dataset.b] || {farm: 60, mfe: 90, mca: 90, poc: 100, ser: 70}[b.dataset.b] || 0 : Math.ceil(recQ(rb, 0)?.u || recG()),
         poor = b.disabled && gg < c;
       b.classList.toggle('poor', poor);
-      const noDep = ecoOn() && MINE_RES[b.dataset.b] && !mineOkC(rb, b.dataset.b);
-      b.style.opacity = noDep ? 0.45 : '';
+      // seleção múltipla: vale a seleção inteira, não só o setor de referência (basta um poder receber)
+      const noDep = ecoOn() && MINE_RES[b.dataset.b] && (mOn ? mSel : [rb]).every((x) => !mineOkC(x, b.dataset.b)),
+        ft = b.querySelector('.bdone') ? '' : fitTxt(b.dataset.b);
+      b.classList.toggle('can', !!ft && ft[2] > 0);
+      b.style.opacity = noDep || (ft && ft[0].startsWith('Nenhum')) ? 0.45 : '';
       if (poor) {
         b.style.setProperty('--p', Math.max(0, Math.min(100, (gg / c) * 100)) + '%');
         b.title = (b.dataset.t0 || '') + ` — faltam ${c - gg} de ouro`;
@@ -4562,7 +4572,6 @@ function updSector() {
         b.title = b.dataset.t0 || '';
       }
       if (noDep) b.title = b.dataset.b === 'ser' ? 'Serraria só em setor de floresta' : 'Sem depósito deste recurso no setor (veja o modo de mapa Recursos)';
-      const ft = b.querySelector('.bdone') ? '' : fitTxt(b.dataset.b);
       if (ft) b.title += ` — ${ft[0].replace(/<\/?b>/g, '')}${ft[1] ? ' (' + ft[1] + ')' : ''}`;
     });
   }
@@ -4902,7 +4911,7 @@ function setPaused(v) {
 }
 addEventListener('keydown', (e) => {
   if (!VOTE.el || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName)) return;
-  const k = keyOf(e.key.toLowerCase());
+  const k = keyOf((e.key || '').toLowerCase());
   if (k !== 'y' && k !== 'n') return;
   e.preventDefault();
   csVoteCast(k === 'y' ? 1 : 0);
@@ -5394,8 +5403,9 @@ cv.addEventListener('pointerup', (e) => {
   }
   if (!r) return;
   if (tradePick && !tradePick.view) {
-    const s = r.nat === humanNat ? tradePick.give : r.nat === tradePick.other ? tradePick.get : null;
-    if (!s) toast('Escolha setores seus ou de ' + (nations[tradePick.other] || {}).name);
+    const mine = tradePick.side === 'give';
+    const s = r.nat !== (mine ? humanNat : tradePick.other) ? null : mine ? tradePick.give : tradePick.get;
+    if (!s) toast('Agora marque só setores ' + (mine ? 'seus' : 'de ' + (nations[tradePick.other] || {}).name));
     else {
       s.has(r.id) ? s.delete(r.id) : s.add(r.id);
       tradeBar();
@@ -5560,7 +5570,7 @@ addEventListener('pointerdown', () => (kbNav = false), true);
 addEventListener('keydown', (e) => {
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
   if (kbNav && (e.key === 'Enter' || e.key === ' ') && ['BUTTON', 'A'].includes(e.target.tagName)) return;
-  const k = keyOf(e.key.toLowerCase()),
+  const k = keyOf((e.key || '').toLowerCase()),
     play = phase === 'play';
   if (!k) return; // atalho desligado ou trocado (⚙ Jogabilidade)
   if (k === ' ') {

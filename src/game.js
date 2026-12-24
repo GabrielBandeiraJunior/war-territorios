@@ -1063,8 +1063,9 @@ export class Game {
           return this.sendTroops(c, b, 0, n) || true;
         }
       }
-      if (!rk) {
-        const ph = this.ownPath(a, b); // sem ferrovia nem aeroporto: anda setor por setor pelo território do país
+      // dentro do país vale o caminho por terra: mar e passagem por aliado só quando não há ligação pelo próprio território
+      const ph = rk === 'land' || rk === 'air' ? null : this.ownPath(a, b);
+      if (ph || !rk) {
         if (!ph) {
           if (this.nations[a.nat].human)
             this.emit([a.nat], {

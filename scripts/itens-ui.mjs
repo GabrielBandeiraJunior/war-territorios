@@ -108,6 +108,14 @@ try {
       await pg.evaluate(() => document.querySelector('#rdnext').click());
       await sleep(200);
       t('redistribuir: depois pede o destino', /PARA ONDE/.test(await barra()), await barra());
+      t('redistribuir: o destino começa sem marcação', (await pg.evaluate(() => window.__dbg.multi.size)) === 0);
+      await pg.evaluate(() => {
+        const d = window.__dbg;
+        d.regions
+          .filter((r) => r.nat === d.humanNat)
+          .slice(0, 2)
+          .forEach((r) => d.multi.add(r.id));
+      });
       await pg.locator('#rdgo').dispatchEvent('pointerdown', {button: 0});
       await sleep(1300);
       await pg.locator('#rdgo').dispatchEvent('pointerup', {button: 0});

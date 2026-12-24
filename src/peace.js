@@ -110,8 +110,10 @@ export const peaceMethods = {
     // contraproposta: responde a uma proposta recebida deste mesmo país (sem espera)
     const counter = this.peaces.get(m && m.cid),
       isCounter = !!counter && counter.from === to && counter.to === from;
-    if (isCounter) this.peaces.delete(counter.id);
-    else {
+    if (isCounter) {
+      this.peaces.delete(counter.id);
+      this.emit([from], {t: 'pzx', from: to}); // tira a proposta respondida da lista de quem contrapropôs
+    } else {
       const cd = (this.propCd.get('peace:' + from + '>' + to) || 0) - this.gt;
       if (cd > 0) return say('⏳ Aguarde ' + Math.ceil(cd) + ' s para mandar novas exigências a ' + T.name);
       if ([...this.peaces.values()].some((p) => p.from === from && p.to === to)) return say('✉ ' + T.name + ' ainda não respondeu');

@@ -127,6 +127,33 @@ border.armies = 500;
 send(r, A, {t: 'send', from: border.id, to: inner.id, n: 7});
 t('mover número exato de tropas', border.armies === 493, border.armies);
 
+// mesmo país, litoral a litoral: com caminho por dentro, as tropas vão por terra (e não dando a volta pelo mar)
+{
+  const perto = (x, y) => x.adj.includes(y.id);
+  let par;
+  for (const n of N()) {
+    if (!n || !n.alive || n.neutral || par) continue;
+    for (const x of n.secs.filter((s) => s.coastal)) {
+      const porto = x.port;
+      x.port = true;
+      const y = n.secs.find((s) => s !== x && s.coastal && !perto(x, s) && g.route(x, s, 0) === 'sea' && g.ownPath(x, s));
+      if (y) par = [n, x, y];
+      else x.port = porto;
+      if (par) break;
+    }
+  }
+  t('há um caso com rota por mar e por terra', !!par);
+  if (par) {
+    const [n, x, y] = par;
+    x.armies = 100;
+    g.marches.length = 0;
+    g.sendTroops(x, y, 0, 10);
+    const m = g.marches.at(-1);
+    t('tropas vão por dentro do país', !!m && !m.sea && x.adj.includes(m.to) && R()[m.to].nat === n.id, m && {sea: m.sea, to: m.to, destino: y.id});
+    g.marches.length = 0;
+  }
+}
+
 send(r, A, {t: 'dip', k: 'truce', to: nb});
 send(r, B, {t: 'dpd', k: 'truce', from: na});
 t('recusar tratado de paz mantém a guerra', g.atWar(na, nb));
@@ -177,6 +204,13 @@ g.propCd.clear();
 pz = exigir();
 send(r, B, {t: 'pza', id: pz});
 t('aceitar exigências', !g.peaces.has(pz) && !g.atWar(na, nb), last(A, 'lg'));
+g.truces.delete(g.allyKey(na, nb));
+g.wars.add(g.allyKey(na, nb));
+g.propCd.clear();
+pz = exigir();
+send(r, B, {t: 'pz', to: na, get: {g: 5}, dur: 10, cid: pz});
+t('contraproposta tira a original da lista de quem respondeu', !g.peaces.has(pz) && last(B, 'pzx')?.from === na && last(A, 'pz')?.counter === 1, last(B, 'lg'));
+send(r, A, {t: 'pzn', id: last(A, 'pz')?.id});
 g.truces.delete(g.allyKey(na, nb));
 
 // construção, reserva, fila e pesquisa

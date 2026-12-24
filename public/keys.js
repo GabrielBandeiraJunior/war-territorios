@@ -134,7 +134,7 @@ function take(e) {
   if (['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock'].includes(e.key)) return;
   const d = wait,
     lab = ACTS.find((a) => a[0] === d)[1],
-    k = e.key.toLowerCase();
+    k = (e.key || '').toLowerCase();
   if (k === 'escape') {
     say('Nada mudou.');
     return stop();

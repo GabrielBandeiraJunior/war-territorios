@@ -706,6 +706,7 @@ async function desenho() {
       await pg.evaluate(() => document.querySelector('#rdnext').click());
       await sleep(300);
       t(G, 'redistribuir: segue para o destino', await pg.isVisible('#rdgo'));
+      t(G, 'redistribuir: o destino começa sem nada marcado', !(await sel()).length, (await sel()).length);
       if (!toque) {
         // desenhando até a borda, o mapa anda e o traço continua preso a ele
         const c3 = await cam();
@@ -1413,6 +1414,74 @@ async function avisos() {
       return document.querySelectorAll('#tradeov [data-xg], #tradeov [data-xr]').length;
     });
     t(G, 'janela de troca mostra campos de recursos (eco ligada)', tr === 10, String(tr));
+    // escolher no mapa: um botão para cada lado
+    const lado = await pg.evaluate(async () => {
+      const q = (s) => document.querySelector(s);
+      q('#tmapr').click();
+      await new Promise((r) => setTimeout(r, 200));
+      const barra = q('#tpbar').textContent;
+      q('#tpok').click();
+      return [!!q('#tmapg'), barra];
+    });
+    t(G, 'troca: marcar no mapa um lado de cada vez', lado[0] && /cede/.test(lado[1]) && !/VOCÊ cede/.test(lado[1]), JSON.stringify(lado));
+    // proposta recebida: só o que foi preenchido, com o mapa visível
+    const rec = await pg.evaluate(async () => {
+      const d = window.__dbg,
+        o = d.regions.find((r) => r.nat > 0 && r.nat !== d.humanNat).nat,
+        meu = d.regions.find((r) => r.nat === d.humanNat).id;
+      document.querySelector('#tno').click();
+      d.handle({t: 'tr', id: 999, from: o, give: {g: 50, r: [], x: {}}, get: {g: 0, r: [meu], x: {}}});
+      [...document.querySelectorAll('button')].find((b) => b.textContent === 'Ver').click();
+      await new Promise((r) => setTimeout(r, 200));
+      const v = document.querySelector('#tradeov'),
+        out = [v.classList.contains('ver'), v.querySelectorAll('input, select').length, v.querySelector('.tdeal').textContent];
+      document.querySelector('#tfechar').click();
+      return out;
+    });
+    // exigência de paz recebida ('pz' também é a mensagem de pausa), painel ao lado sem escurecer o mapa, rascunho e vencimento
+    const paz = await pg.evaluate(async () => {
+      const d = window.__dbg,
+        q = (s) => document.querySelector(s),
+        espera = (ms) => new Promise((r) => setTimeout(r, ms)),
+        ver = () => [...document.querySelectorAll('button')].find((b) => b.textContent === 'Ver')?.click(),
+        o = d.regions.find((r) => r.nat > 0 && r.nat !== d.humanNat).nat,
+        meu = d.regions.find((r) => r.nat === d.humanNat).id,
+        lado = (g, r) => ({g, r, x: {}, pct: 0}),
+        S = {};
+      [...document.querySelectorAll('.pi button')].filter((b) => b.textContent === 'Recusar').forEach((b) => b.click());
+      d.openTrade(o);
+      q('#tgg').value = 7;
+      q('#tmapg').click();
+      d.handle({t: 'pz', id: 998, from: o, get: lado(60, [meu]), give: lado(0, []), dur: 10, tmin: 5, counter: 0});
+      S.pausou = d.paused;
+      ver();
+      await espera(400);
+      const v = q('#tradeov'),
+        c = v.querySelector('.tcard')?.getBoundingClientRect();
+      S.aberta = v.classList.contains('ver') && /60 de ouro/.test(v.textContent);
+      S.fundo = getComputedStyle(v).backgroundColor;
+      S.lado = !!c && (innerWidth <= 760 || c.left > innerWidth / 2);
+      d.handle({t: 'pzx', from: o});
+      await espera(100);
+      S.fechou = getComputedStyle(v).display === 'none' && !document.querySelector('.pi');
+      S.rascunho = getComputedStyle(q('#tpbar')).display !== 'none';
+      q('#tpok').click();
+      S.ouro = q('#tgg').value;
+      q('#tno').click();
+      d.handle({t: 'tr', id: 997, from: o, give: {g: 50, r: [], x: {}}, get: {g: 0, r: [meu], x: {}}});
+      ver();
+      const p = performance.now.bind(performance);
+      performance.now = () => p() + 60000;
+      await espera(1500);
+      performance.now = p;
+      S.venceu = getComputedStyle(v).display === 'none';
+      return S;
+    });
+    t(G, 'exigência de paz recebida abre no painel (e não vira pausa)', paz.aberta && !paz.pausou, JSON.stringify(paz));
+    t(G, 'painel da proposta fica ao lado e não escurece o mapa', paz.lado && paz.fundo === 'rgba(0, 0, 0, 0)', JSON.stringify(paz));
+    t(G, 'proposta respondida some e o rascunho no mapa volta', paz.fechou && paz.rascunho && paz.ouro === '7', JSON.stringify(paz));
+    t(G, 'proposta vencida fecha o painel', paz.venceu, JSON.stringify(paz));
+    t(G, 'proposta recebida mostra só o pedido, sem campos vazios', rec[0] && rec[1] === 0 && /50 de ouro/.test(rec[2]) && !/Alimentos/.test(rec[2]), JSON.stringify(rec));
     t(G, 'sem erros JS', !errs.length, errs[0]);
   } catch (e) {
     t(G, 'execução', false, e.message.slice(0, 120));

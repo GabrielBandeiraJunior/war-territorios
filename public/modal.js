@@ -84,7 +84,7 @@ function key(e) {
     return;
   }
   // com uma janela aberta, Espaço não recruta, setas não movem o mapa e Enter não abre o chat (os botões da janela continuam respondendo)
-  if (e.key === ' ' || e.key === 'Enter' || e.key.startsWith('Arrow')) e.stopImmediatePropagation();
+  if (e.key === ' ' || e.key === 'Enter' || e.key?.startsWith('Arrow')) e.stopImmediatePropagation();
 }
 export function initModal() {
   addEventListener('keydown', key, true);
