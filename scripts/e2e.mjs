@@ -1659,6 +1659,67 @@ async function salvar() {
   for (const x of [ctxA, ctxB, ctxC]) await x.close();
 }
 
+/* ---------- F5: volta sozinho para a sala; sair, link novo e aba nova continuam no menu ---------- */
+async function recarrega() {
+  const G = 'recarrega',
+    ctx = await br.newContext({viewport: {width: 1366, height: 768}}),
+    ctxB = await br.newContext();
+  const play = (p) => p.waitForFunction(() => window.__dbg && window.__dbg.phase === 'play', null, {timeout: 20000}),
+    noMenu = async (p) => (await p.waitForSelector('#create', {timeout: 15000}), await sleep(1500), p.evaluate(() => window.__dbg.phase === 'menu'));
+  try {
+    const {pg, errs} = await boot(ctx, {eco: true}),
+      nat = await pg.evaluate(() => window.__dbg.humanNat),
+      url = pg.url();
+    for (let i = 0; i < 3; i++) {
+      await pg.reload();
+      await play(pg);
+      await pg.waitForFunction(() => window.__dbg.humanNat > 0, null, {timeout: 15000});
+    }
+    t(G, 'F5 três vezes: mesma sala, país e anfitrião', (await pg.evaluate(() => window.__dbg.humanNat)) === nat && pg.url() === url && (await pg.isVisible('#savebtn')));
+    const b = await ctxB.newPage();
+    await b.goto(url + '&go=1&spec=1&nm=Plateia');
+    await play(b);
+    await b.reload();
+    await play(b);
+    await sleep(500);
+    t(G, 'espectador volta como espectador', (await b.evaluate(() => window.__dbg.humanNat)) === 0 && !(await b.isVisible('#latebtn')));
+    // aba nova com o mesmo link: só o convite, sem derrubar a aba que está jogando
+    const c = await ctx.newPage();
+    await c.goto(url);
+    t(G, 'aba nova fica no menu', await noMenu(c));
+    t(G, 'a aba que joga não cai', await pg.evaluate(() => window.__dbg.phase === 'play'));
+    await c.close();
+    await pg.evaluate(() => document.querySelector('#menu').click());
+    await pg.reload();
+    t(G, 'depois de sair, F5 fica no menu', await noMenu(pg));
+    // tutorial: volta no mesmo passo
+    await pg.evaluate(() => document.querySelector('#showtut').click());
+    await play(pg);
+    await pg.waitForSelector('#tut', {state: 'visible'});
+    await pg.evaluate(() => document.querySelector('#tutnext').click());
+    const passo = await pg.textContent('#tutstep');
+    await pg.reload();
+    await play(pg);
+    await pg.waitForSelector('#tut', {state: 'visible', timeout: 8000}).catch(() => {});
+    t(G, 'tutorial volta no mesmo passo', /^Passo [2-9]/.test(passo) && (await pg.textContent('#tutstep')) === passo && (await pg.isVisible('#tut')), passo);
+    // sala que não existe mais: menu com o motivo, sem ficar preso
+    await pg.evaluate(() => {
+      const a = JSON.parse(sessionStorage.war_aqui);
+      sessionStorage.war_aqui = JSON.stringify({...a, id: 'zzzz9'});
+      history.replaceState(null, '', '/?r=zzzz9');
+      addEventListener('pagehide', () => (sessionStorage.war_aqui = JSON.stringify({...a, id: 'zzzz9'})));
+    });
+    await pg.reload();
+    await pg.waitForFunction(() => /inexistente/.test(document.querySelector('#menumsg').textContent), null, {timeout: 15000});
+    t(G, 'sala apagada: menu com o motivo', await pg.isVisible('#menuov'));
+    t(G, 'sem erros na página', !errs.length, errs.join(' | '));
+  } catch (e) {
+    t(G, 'execução', false, e.message.slice(0, 200));
+  }
+  await ctx.close();
+  await ctxB.close();
+}
+
 /* ---------- menu sem chat/zoom, cores da Pesquisa iguais à legenda, atalhos trocáveis ---------- */
 async function teclas() {
   const G = 'teclas',
@@ -1858,6 +1919,7 @@ try {
   if (!only || only === 'livre') await livre();
   if (!only || only === 'tardio') await tardio();
   if (!only || only === 'salvar') await salvar();
+  if (!only || only === 'recarrega') await recarrega();
   if (!only || only === 'navio') await Promise.all(SCS.map(navio));
   if (!only || only === 'petroleo') await Promise.all(SCS.map(petroleo));
 } finally {

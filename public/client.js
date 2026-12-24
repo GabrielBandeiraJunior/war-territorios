@@ -3489,6 +3489,7 @@ function handle(m) {
         humanNat = godNat || (godNat = (nations.filter((n) => n && n.alive && !n.neutral).sort((a, b) => b.cells - a.cells)[0] || {}).id || 0);
       }
       if (mine) spectOnly = !!mine.spec && !(cfg.sandbox && isHost && cfg.sb && cfg.sb.god);
+      if (mine) aquiMarca(!!mine.spec);
       if (picking()) selNat = humanNat;
       const np = m.phase === 'lobby' ? 'room' : m.phase;
       if (np === 'play' && phase !== 'play' && phase !== 'over') {
@@ -3904,7 +3905,7 @@ function startPlayUI() {
   if (cfg && SCN[cfg.sc]) toast('📜 ' + SCN[cfg.sc].name + ' — ' + SCN[cfg.sc].date);
   if (TUT && TUT.auto) {
     TUT.auto = 0;
-    tutShow(0);
+    tutShow(TUT.step);
   }
   setPaused(paused);
   document.body.classList.add('playing');
@@ -5006,7 +5007,30 @@ async function join(id, spec) {
   openSock(id, spec, true, claim);
   history.replaceState(null, '', '/?r=' + id);
 }
+// sala aberta nesta aba: recarregar a página (F5) volta direto para ela; sair para o menu esquece
+const AQUI = 'war_aqui';
+function aquiMarca(spec) {
+  try {
+    sessionStorage.setItem(AQUI, JSON.stringify({id: cfg.id, spec, nm: $('#pname').value, tut: TUT ? TUT.step : -1}));
+  } catch {}
+}
+function aquiVolta(id) {
+  let a = null;
+  try {
+    a = JSON.parse(sessionStorage.getItem(AQUI) || 'null');
+  } catch {}
+  // só ao recarregar: aba duplicada copia a marca e tiraria a original da sala
+  const nav = performance.getEntriesByType('navigation')[0];
+  if (!a || a.id !== id || !((nav && nav.type === 'reload') || document.wasDiscarded)) return false;
+  if (a.nm) $('#pname').value = a.nm;
+  if (a.tut >= 0) TUT = {auto: 1, step: a.tut, did: {}};
+  join(id, a.spec);
+  return true;
+}
 function toMenu(msg) {
+  try {
+    sessionStorage.removeItem(AQUI);
+  } catch {}
   EVUI.reset();
   hideReconn();
   curSeed = null;
@@ -6264,6 +6288,7 @@ function tutSeen(o) {
 function tutShow(i) {
   if (!TUT) return;
   TUT.step = i;
+  aquiMarca(spectOnly);
   const el = $('#tut');
   el.style.display = 'block';
   el.classList.remove('ok');
@@ -6275,6 +6300,7 @@ function tutShow(i) {
 }
 function tutEnd() {
   TUT = null;
+  if (phase !== 'menu') aquiMarca(spectOnly);
   $('#tut').style.display = 'none';
 }
 initLayout();
@@ -6363,6 +6389,7 @@ window.__dbg = {
 
 // ligações usadas pelos módulos extraídos (importação circular)
 export {
+  aquiVolta,
   glOK,
   fReg,
   glG,

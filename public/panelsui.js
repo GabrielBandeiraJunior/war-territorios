@@ -12,6 +12,7 @@ import {
   TUTS,
   akey,
   allyExp,
+  aquiVolta,
   cfg,
   embs,
   focusCore,
@@ -564,7 +565,7 @@ export function initPanelsui() {
       if (nm && !$('#pname').value) $('#pname').value = nm;
       history.replaceState(null, '', location.pathname + '?r=' + encodeURIComponent(qr));
       setTimeout(() => join(qr, Q2.get('spec') === '1'), 50);
-    }
+    } else if (qr) setTimeout(() => aquiVolta(qr), 50);
   }
 }
 
