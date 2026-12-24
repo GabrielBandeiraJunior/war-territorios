@@ -4287,15 +4287,17 @@ function updSector() {
   }
   h += '</div></div>' + queueCards(r, mine, ecoOn());
   {
-    // seleção múltipla: um botão integra todos os setores ocupados que já podem
+    // um botão integra de uma vez os setores ocupados que já podem: os da seleção, ou do país todo se só um setor está aberto
     const {oc, ok} = integList(),
-      many = selAll().length > 1 && oc.length > 0,
+      multiSel = selAll().length > 1,
+      many = multiSel && oc.length > 0,
+      todos = !multiSel && mine && oc.length > 1,
       txt = `🏛 Integrar ${ok.length} de ${oc.length}`,
       mb = $('#mvint');
-    if (many)
+    if (many || todos)
       h = h.replace(
         '<div class="scard sc2',
-        `<div class="row"><button class="alt" data-integall ${ok.length ? '' : 'disabled'} title="60 de ouro e 5 de ferro por setor. Ficam de fora os agitados e os conquistados há pouco.">${txt} setores ocupados</button></div><div class="scard sc2`,
+        `<div class="row"><button class="alt" data-integall ${ok.length ? '' : 'disabled'} title="60 de ouro e 5 de ferro por setor. Ficam de fora os agitados e os conquistados há pouco.">${txt} ${todos ? 'ocupados no país' : 'setores ocupados'}</button></div><div class="scard sc2`,
       );
     if (mb) {
       mb.style.display = many ? '' : 'none';

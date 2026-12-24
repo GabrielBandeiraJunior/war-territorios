@@ -166,9 +166,11 @@ const reconAll = (r) => {
   );
   if (many) toast('Reconstruindo os danificados: ' + dm.length + ' de ' + S.length + ' setores selecionados');
 };
-// setores ocupados da seleção e, deles, os que já podem ser integrados
+// setores ocupados da seleção (sem seleção múltipla: do país todo) e, deles, os que já podem ser integrados
 const integList = () => {
-  const oc = ecoOn() ? selAll().filter((x) => x.occ && !x.rebel) : [];
+  const sel = selAll(),
+    base = sel.length > 1 ? sel : regions.filter((x) => humanNat && x.nat === humanNat),
+    oc = ecoOn() ? base.filter((x) => x.occ && !x.rebel) : [];
   return {oc, ok: oc.filter((x) => !x.eagit && integWait(x, gt) <= 0)};
 };
 const integAll = () => {

@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.64.0","d":"2026-12-23","t":"Integrar de uma vez todos os setores ocupados do país, mesmo com um só setor aberto"},
 {"v":"1.63.0","d":"2026-12-23","t":"Exigência de paz recebida volta a aparecer, painel de proposta ao lado do mapa, tropas vão por terra dentro do país e destaque do que dá para construir"},
 {"v":"1.62.0","d":"2026-12-23","t":"Proposta de paz e troca mais limpa, marcar no mapa por lado e redistribuir sem marcacao antiga"},
 {"v":"1.61.2","d":"2026-12-23","t":"Tutorial atualizado: desenhar para selecionar, redistribuir, guerra e paz com exigências, limite de tempo e atalhos"},
