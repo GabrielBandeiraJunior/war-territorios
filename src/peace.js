@@ -115,12 +115,12 @@ export const peaceMethods = {
       this.emit([from], {t: 'pzx', from: to}); // tira a proposta respondida da lista de quem contrapropôs
     } else {
       const cd = (this.propCd.get('peace:' + from + '>' + to) || 0) - this.gt;
-      if (cd > 0) return say('⏳ Aguarde ' + Math.ceil(cd) + ' s para mandar novas exigências a ' + T.name);
+      if (cd > 0) return say('⏳ Aguarde ' + this.tx(cd) + ' para mandar novas exigências a ' + T.name);
       if ([...this.peaces.values()].some((p) => p.from === from && p.to === to)) return say('✉ ' + T.name + ' ainda não respondeu');
     }
     if (T.human) {
       o.id = this.tid++;
-      o.exp = this.gt + PEACE.ttl;
+      o.exp = this.gt + this.rt(PEACE.ttl);
       this.peaces.set(o.id, o);
       this.emit([to], {t: 'pz', id: o.id, from, get: o.get, give: o.give, dur: o.dur, tmin: o.tmin, counter: isCounter ? 1 : 0});
       say('✉ Exigências de paz enviadas para ' + T.name + '. Aguardando resposta.');
@@ -171,7 +171,7 @@ export const peaceMethods = {
         s.r.length ? s.r.length + ' setor(es)' : '',
         s.g ? s.g + ' de ouro' : '',
         Object.keys(s.x).length ? 'recursos' : '',
-        s.pct ? 'tributo de ' + s.pct + '% por ' + o.tmin + ' min' : '',
+        s.pct ? 'tributo de ' + s.pct + '% por ' + this.tx(o.tmin * 60) : '',
       ]
         .filter(Boolean)
         .join(' + ') || 'nada';
@@ -223,7 +223,7 @@ export const peaceMethods = {
       border = H.secs.filter((r) => r.adj.some((i) => R[i].nat === n.id)).sort((a, b) => a.armies - b.armies),
       r = border.slice(0, Math.min(2, this.peaceMax(foe))).map((s) => s.id),
       g = Math.floor(H.gold * 0.3);
-    if (!r.length && !g) return false;
+    if ((!r.length && !g) || !this.askOk(H)) return false;
     this.propCd.set(key, this.gt + PEACE.botCd);
     this.proposePeaceBot(n.id, foe, {get: {r, g}});
     return true;
@@ -232,7 +232,7 @@ export const peaceMethods = {
     const o = this.peaceClean(from, to, m);
     if (this.peaceError(o)) return;
     o.id = this.tid++;
-    o.exp = this.gt + PEACE.ttl;
+    o.exp = this.gt + this.rt(PEACE.ttl);
     this.peaces.set(o.id, o);
     this.emit([to], {t: 'pz', id: o.id, from, get: o.get, give: o.give, dur: o.dur, tmin: o.tmin, counter: 0});
   },

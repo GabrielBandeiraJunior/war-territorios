@@ -1,4 +1,5 @@
 // Eventos mundiais no navegador: faixa do topo, avisos, véu no mapa, ícone do petróleo e linha no painel do setor.
+import {real} from './vel.js';
 import {EVT, evInfo, evClock} from './events.js';
 import {wdx} from './world.js';
 
@@ -53,7 +54,7 @@ export function eventsUI(dep) {
     const i = evInfo(cur.k),
       run = started(),
       left = (run ? cur.t1 : cur.t0) - dep.gt(),
-      clock = evClock(left),
+      clock = evClock(real(left)),
       sig = cur.k + run + clock + min;
     if (sig === last && !force) return;
     last = sig;
@@ -91,7 +92,7 @@ export function eventsUI(dep) {
         const i = evInfo(cur.k),
           left = cur.t0 - dep.gt();
         // com a faixa aberta o aviso já está nela; o aviso curto só aparece com a faixa recolhida
-        if (min && left > 1) dep.toast(`⚠ ${i.ic} <b>${i.n}</b> chega em ${evClock(left)} · ${cur.a} · ${i.fx}`, null, 'evento');
+        if (min && left > 1) dep.toast(`⚠ ${i.ic} <b>${i.n}</b> chega em ${evClock(real(left))} · ${cur.a} · ${i.fx}`, null, 'evento');
         bar.classList.remove('blink');
         void bar.offsetWidth; // reinicia a animação
         bar.classList.add('blink');

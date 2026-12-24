@@ -1,3 +1,4 @@
+import {clk, real, vel} from './vel.js';
 import {recSplit} from './recruit.js';
 // Interface da economia avançada: funções puras que montam o HTML (a barra de recursos, o painel do setor e o painel do país).
 // O client.js só liga os eventos; assim o código da economia fica fora do client.js e pode ser testado sem navegador.
@@ -20,7 +21,7 @@ export const ECO_BN = {
   fab: ['🏭 Construindo Fábrica', 'Reduz o custo de recrutar e de mísseis/aviões.'],
   uni: ['🎓 Construindo Universidade', 'Gera pesquisa para melhorar as tecnologias.'],
 };
-export const fmtQ = (s) => (s >= 60 ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : s + 's');
+export const fmtQ = (t, s = Math.ceil(real(t))) => (s >= 60 ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : s + 's');
 const sg = (v) => (v >= 0 ? '+' : '') + v.toFixed(v % 1 ? 1 : 0);
 // [nome, explicação] de um item da fila: ['b', tipo] construção · ['r', n] reserva · ['c', n] civis
 export const queueName = (x) =>
@@ -38,7 +39,7 @@ export function queueRow(x, attr) {
     nm = queueName(x);
   return `<div class="row" style="font-size:var(--fs2);gap:6px;align-items:flex-start" title="${nm[1]}"><div style="flex:1"><div><b>${nm[0]}</b> · ${pct}% · ${eta(x)}</div><div class="muted" style="font-size:var(--fs1)">${nm[1]}</div>${bar(pct)}</div><button class="alt" ${attr} title="Cancelar e recuperar parte do custo">✕</button></div>`;
 }
-const mmss = (x) => Math.floor(x / 60) + ':' + String(Math.ceil(x) % 60).padStart(2, '0');
+const mmss = clk;
 // tempo que falta para integrar um setor conquistado (segundos), contado a partir do último pacote do servidor
 export const integWait = (r, gt) => Math.max(0, (r.ewait || 0) - (gt - (r.eocAt || 0)));
 export function integTxt(r, gt) {
@@ -67,8 +68,10 @@ export function queueCards(r, mine, on) {
     .join('');
 }
 // recursos na barra de cima: estoque e produção por minuto
+const RATES = [4, 7, 8, 9, 10, 11, 13]; // produção por minuto de jogo -> por minuto de relógio
+const rates = (f) => (vel() === 1 ? f : f.map((x, i) => (RATES.includes(i) ? Math.round(x * vel() * 1000) / 1000 : x)));
 export function hudEco(E) {
-  const f = E.f,
+  const f = rates(E.f),
     item = (ic, st, rate, tip, bad) => `<span title="${tip}" style="white-space:nowrap;${bad ? 'color:#ff6a5a' : ''}">${ic} <b>${st}</b> <small>${rate}/min</small></span>`;
   return (
     item(
@@ -98,7 +101,7 @@ export function hudEco(E) {
 }
 // painel do país: totais, setores e todas as filas (regionOf(id) -> região do cliente, para nome e clique)
 export function ecoModal(E, regionOf) {
-  const f = E.f,
+  const f = rates(E.f),
     c = E.ct || [0, 0, 0, 0, 0, 0, 0, 0],
     rows = E.r || [],
     sec = rows

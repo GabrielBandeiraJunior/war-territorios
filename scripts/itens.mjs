@@ -145,8 +145,9 @@ const send = (r, p, m) => {
   send(r, A, {t: 'skip'});
   if (r.phase !== 'play') r.beginMatch();
   const g = r.game,
-    n = g.nations[A.nat],
-    meus = n.secs.slice(0, 3);
+    n = g.nations[A.nat];
+  for (const x of g.regions) if (n.secs.length < 3 && x.nat !== n.id && g.nations[x.nat].secs.length > 3) g.setOwner(x, n.id); // o país é sorteado e pode ter só 2 setores
+  const meus = n.secs.slice(0, 3);
   t('integrar: país com 3 setores', meus.length === 3, n.secs.length);
   for (const s of meus) Object.assign(s, {occ: 1, rev: 0});
   meus[2].rev = 9; // agitado demais

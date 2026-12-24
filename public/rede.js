@@ -1,4 +1,5 @@
 // separado do client.js
+import {clk, real} from './vel.js';
 import {sfx} from './audio.js';
 import {makeWaterLayer} from './waterlayer.js';
 import {W, H, wdx} from './world.js';
@@ -220,10 +221,10 @@ function cdTxt(kind, r) {
   if (t === Infinity) return '';
   if (kind === 'sm' || kind === 'sa')
     return t > 0
-      ? `⏳ ${kind === 'sm' ? 'Silo' : 'Aeroporto'} recarregando: <b>${Math.ceil(t)} s</b> para o próximo ${kind === 'sm' ? 'míssil' : 'avião'}`
+      ? `⏳ ${kind === 'sm' ? 'Silo' : 'Aeroporto'} recarregando: <b>${Math.ceil(real(t))} s</b> para o próximo ${kind === 'sm' ? 'míssil' : 'avião'}`
       : `✔ ${kind === 'sm' ? 'Silo' : 'Aeroporto'} pronto para lançar`;
   const w = kind === 'm' ? 'míssil' : 'avião';
-  return t > 0 ? `⏳ Próximo ${w} em <b>${Math.ceil(t)} s</b> (recarga)` : `✔ ${kind === 'm' ? 'Míssil' : 'Aeroporto'} pronto — alvo dentro do alcance`;
+  return t > 0 ? `⏳ Próximo ${w} em <b>${Math.ceil(real(t))} s</b> (recarga)` : `✔ ${kind === 'm' ? 'Míssil' : 'Aeroporto'} pronto — alvo dentro do alcance`;
 }
 const SHIPIMG = {};
 // imagens do jogo (WebP) só são baixadas ao entrar numa partida: o menu abre mais leve
@@ -441,9 +442,7 @@ function lateUpd() {
     join = phase === 'play' && lateOk;
   el.style.display = join || left > 0 ? 'flex' : 'none';
   if (!join && left <= 0) return;
-  $('#latetxt').textContent = join
-    ? 'Partida em andamento: clique num país de bot para assumir, ou'
-    : `🛡 Proteção de recém-chegado: ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} (sem guerra, ninguém te ataca)`;
+  $('#latetxt').textContent = join ? 'Partida em andamento: clique num país de bot para assumir, ou' : `🛡 Proteção de recém-chegado: ${clk(left)} (sem guerra, ninguém te ataca)`;
   $('#latebtn').style.display = join ? '' : 'none';
   $('#latebtn').onclick = () => send({t: 'pick', nat: 0});
 }

@@ -1,4 +1,5 @@
 // Módulo extraído de client.js (pesquisa, jogadores e diplomacia). Usa o estado do client.js por importação circular (ligações vivas).
+import {clk, realTxt, vel} from './vel.js';
 import {$} from './dom.js';
 import {initHost, SINFO} from './host.js';
 import {initGpu} from './gpu.js';
@@ -83,7 +84,7 @@ const RDATA = {
       ['86', '17 s'],
       ['100', '13 s'],
     ],
-    val: (l) => 'alcance ' + l[0] + ' · recarga ' + l[1],
+    val: (l) => 'alcance ' + l[0] + ' · recarga ' + realTxt(parseInt(l[1])),
     unl: null,
   },
   r: {
@@ -189,8 +190,8 @@ function renderRes() {
     Math.floor(myRp) +
     '</b></div><div class="rhow">' +
     (nU
-      ? '🎓 ' + nU + ' universidade' + (nU > 1 ? 's' : '') + ' geram <b>+' + inc.toFixed(1) + '/s</b>' + (nU > 4 ? ' (só 4 contam)' : '')
-      : '🎓 Construa <b>universidades</b> (150 de ouro, no painel do setor) para gerar pontos. Cada uma dá +0,6/s, até 4.') +
+      ? '🎓 ' + nU + ' universidade' + (nU > 1 ? 's' : '') + ' geram <b>+' + (inc * vel()).toFixed(1) + '/s</b>' + (nU > 4 ? ' (só 4 contam)' : '')
+      : '🎓 Construa <b>universidades</b> (150 de ouro, no painel do setor) para gerar pontos. Cada uma dá +' + (0.6 * vel()).toFixed(1).replace('.', ',') + '/s, até 4.') +
     '</div></div>' +
     '<div class="rtree"><div class="rcol0"><div class="rroot" data-tip="Os pontos vêm das universidades. Gaste-os nos três ramos abaixo, sempre do nível mais baixo para o mais alto.">🎓<br><small>Pesquisa</small></div></div><div class="rbranches">' +
     ['m', 'r', 'a']
@@ -290,10 +291,7 @@ function renderPlayers() {
     );
 }
 
-const fmtT = (l) => {
-  l = Math.max(0, Math.ceil(l));
-  return Math.floor(l / 60) + ':' + String(l % 60).padStart(2, '0');
-};
+const fmtT = clk;
 
 function renderDip() {
   const el = $('#dipbody');

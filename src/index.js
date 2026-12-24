@@ -4,6 +4,7 @@ import {NAMES} from '../public/data.js';
 import {SCN} from '../public/scenarios.js';
 import {VER} from '../public/build.js';
 import {BUILD} from '../public/build.js';
+import {velOk} from '../public/vel.js';
 
 const MAXP = 16,
   SELECT_TIME = 20;
@@ -308,7 +309,8 @@ export class Room extends DurableObject {
 
         botsOnly: bo,
         tutorial: !!c.tutorial,
-        diff: ['easy', 'med', 'hard'].includes(c.diff) ? c.diff : 'med',
+        diff: ['easy', 'med', 'hard'].includes(c.diff) ? c.diff : 'med', // agressividade dos bots: baixa, média ou alta
+        vel: c.sandbox || c.tutorial ? 1 : velOk(c.vel), // velocidade da partida (o modo livre tem a própria)
         wl: 4,
       }; // wl: layout do mapa (3 = setores cortados por água ficam separados); salas sem wl usam o layout antigo
       this.newGame();
@@ -540,7 +542,7 @@ export class Room extends DurableObject {
       } else if (!n || n.human !== p.id) p.nat = 0;
       if (p.nat && p.prot && this.phase === 'play') {
         this.game.lateJoin(p.nat, p.id);
-        this.all({t: 'lg', x: '👋 ' + p.name + ' voltou à partida com ' + n.name + ' (protegido por 10 min)'});
+        this.all({t: 'lg', x: '👋 ' + p.name + ' voltou à partida com ' + n.name + ' (protegido por ' + this.game.tx(600) + ')'});
       }
       p.prot = false;
     }
@@ -606,6 +608,7 @@ export class Room extends DurableObject {
           goal: this.cfg.goal,
           fog: !!this.cfg.fog,
           diff: this.cfg.diff,
+          vel: this.cfg.vel || 1,
           idle: idle ? 1 : 0,
           botsOnly: !!this.cfg.botsOnly,
           host: String(this.env.DEVICE || '').slice(0, 24),
@@ -1114,8 +1117,12 @@ export class Room extends DurableObject {
         p.leftAt = 0;
         this.broadcastPl();
       }
-    let w = g.step(dt);
-    for (let i = 1, sp = (this.cfg.sandbox && this.cfg.sb ? this.cfg.sb.spd : 1) || 1; i < sp && !w; i++) w = g.step(dt);
+    // velocidade: o tempo de jogo anda vel vezes mais, em passos de no máximo o tamanho normal (batalhas e marchas contam com isso)
+    const vel = this.cfg.vel || 1,
+      n = this.cfg.sandbox && this.cfg.sb ? this.cfg.sb.spd || 1 : Math.ceil(vel),
+      st = this.cfg.sandbox ? dt : (dt * vel) / n;
+    let w = null;
+    for (let i = 0; i < n && !w; i++) w = g.step(st);
     this.pc++;
     if (this.pc % 300 === 0) this.save();
     if (this.pc % 100 === 0) this.reportLobby();
@@ -1193,7 +1200,7 @@ export class Room extends DurableObject {
     p.played = true;
     p.leftAt = 0;
     g.lateJoin(n.id, p.id);
-    this.all({t: 'lg', x: '👋 ' + p.name + ' entrou na partida com ' + n.name + ' (protegido por 10 min)'});
+    this.all({t: 'lg', x: '👋 ' + p.name + ' entrou na partida com ' + n.name + ' (protegido por ' + g.tx(600) + ')'});
     this.broadcastPl();
     this.send(p, this.snapMsg(p));
     this.save();

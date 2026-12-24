@@ -19,6 +19,7 @@ const t = (n, c, x = '') => (c ? ok++ : (bad++, console.log('✘ FALHOU:', n, x)
   const r = g.nations[A].secs[0];
   for (const x of g.regions.filter((y) => y.nat && !y.mine).slice(0, 40)) x.mfe = x.mine = mineOk(x, 'mfe'); // setores só com ferro
   g.missiles.push({id: 9999, from: r.id, to: g.nations[B].secs[0].id, nat: A, kind: 'msl', t: 1, dur: 60});
+  for (const m of [g.pend, g.trades, g.peaces]) m.clear(); // os bots também propõem: só valem as de baixo
   g.peaces.set(77, {id: 77, from: B, to: A, exp: g.gt + 20, get: {r: [], g: 5, x: {}, pct: 0}, give: {r: [], g: 0, x: {}, pct: 0}, dur: 5, tmin: 5});
   g.trades.set(78, {id: 78, from: B, to: A, exp: g.gt + 20, give: {g: 1}, get: {g: 2}});
   g.pend.set(B + '>' + A, g.gt + 20);

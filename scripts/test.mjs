@@ -286,7 +286,7 @@ if (!QUICK && LONGA !== 2)
     for (let i = 0; i < 4 * 3600 * 4 && !w; i++) w = g.step(0.25);
     t('modo só bots tem vencedor', !!w && w.pct >= 0.999);
   });
-// dificuldade dos bots: fácil não usa mísseis/aviões; difícil conquista mais que fácil
+// agressividade dos bots: todos usam mísseis/aviões; a alta usa mais que a baixa
 if (!QUICK && LONGA !== 1)
   seeded(21, () => {
     const run = (d) => {
@@ -301,8 +301,8 @@ if (!QUICK && LONGA !== 1)
     };
     const e = run('easy'),
       h = run('hard');
-    t('fácil: bots não lançam mísseis/aviões', e.ms === 0);
-    t('difícil: bots lançam mísseis/aviões', h.ms > 0);
+    t('agressividade baixa: bots também lançam mísseis/aviões', e.ms > 0, e.ms);
+    t('agressividade alta: lançam mais que na baixa', h.ms > e.ms, h.ms + ' x ' + e.ms);
   });
 if (LONGA) {
   console.log((bad ? `\n${bad} falha(s), ${ok} ok` : `✔ ${ok} testes passaram`) + ' (longa ' + LONGA + ') em ' + ((Date.now() - T0) / 1000).toFixed(0) + 's');
@@ -750,7 +750,7 @@ if (LONGA) {
     g.contStep();
     t('continente: depois de completar, o bot passa a outro alvo', n.ctGoal !== k);
   }
-  // bots: aliança só no difícil
+  // bots: aliança em qualquer agressividade
   {
     const ok2 = (d) => {
       const g3 = mk({bots: true, diff: d});
@@ -763,8 +763,7 @@ if (LONGA) {
       }
       return y;
     };
-    t('bots: não aceitam aliança no fácil/médio', ok2('easy') === 0 && ok2('med') === 0);
-    t('bots: aceitam aliança no difícil', ok2('hard') > 0);
+    for (const d of ['easy', 'med', 'hard']) t('bots: aceitam aliança (' + d + ')', ok2(d) > 0);
   }
 }
 // eventos mundiais (opção "ev")

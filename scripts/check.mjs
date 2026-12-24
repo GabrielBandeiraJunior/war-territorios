@@ -67,6 +67,7 @@ S.push(
   s('lógica', ['logic']),
   s('guerra', ['war']),
   s('batalhas até 10 s', ['battle']),
+  s('velocidade e bots', ['velocidade']),
   s('marinha e petróleo', ['navy']),
   s('movimento de tropas', ['move']),
   s('ordens do servidor e rotas', ['orders'], 'rede'),

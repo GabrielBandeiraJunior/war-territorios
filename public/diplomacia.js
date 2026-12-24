@@ -1,4 +1,5 @@
 // separado do client.js
+import {clk, realTxt} from './vel.js';
 import {sfx} from './audio.js';
 import {wdx, W} from './world.js';
 import {holdPress, $} from './dom.js';
@@ -144,13 +145,13 @@ function showNatMenu(nid, x, y) {
       ? '<div class="ci">Sua nação</div>'
       : !humanNat
         ? '<div class="ci">Entre numa nação para negociar</div>'
-        : `<button data-o="ally" ${al || wars.has(akey(nid, humanNat)) ? 'disabled' : ''}>${al ? (isHist(allyExp.get(akey(nid, humanNat))) ? 'Aliados históricos ★ · acabam em ' : 'Aliados · restam ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')) : '🤝 Propor aliança (30 min)'}</button><button data-o="trade" ${embOn(nid) ? 'disabled' : ''}>⇄ Propor troca…${embOn(nid) ? ' (embargo)' : ''}</button><button data-o="pact" ${embOn(nid) || (pacts.get(akey(nid, humanNat)) || 0) > gt || !friendlyC(nid, humanNat) ? 'disabled' : ''} title="Presente: +10% de ouro para os dois por 6 min, na hora (sem precisar aceitar). Só com aliados ou tratado. Até 3 ao mesmo tempo.">${(pacts.get(akey(nid, humanNat)) || 0) > gt ? '🎁 Presente ativo' : '🎁 Presente (+10% ouro)'}</button>` +
+        : `<button data-o="ally" ${al || wars.has(akey(nid, humanNat)) ? 'disabled' : ''}>${al ? (isHist(allyExp.get(akey(nid, humanNat))) ? 'Aliados históricos ★ · acabam em ' : 'Aliados · restam ' + clk(left)) : '🤝 Propor aliança (' + realTxt(1800) + ')'}</button><button data-o="trade" ${embOn(nid) ? 'disabled' : ''}>⇄ Propor troca…${embOn(nid) ? ' (embargo)' : ''}</button><button data-o="pact" ${embOn(nid) || (pacts.get(akey(nid, humanNat)) || 0) > gt || !friendlyC(nid, humanNat) ? 'disabled' : ''} title="Presente: +10% de ouro para os dois por ${realTxt(360)}, na hora (sem precisar aceitar). Só com aliados ou tratado. Até 3 ao mesmo tempo.">${(pacts.get(akey(nid, humanNat)) || 0) > gt ? '🎁 Presente ativo' : '🎁 Presente (+10% ouro)'}</button>` +
           (al
             ? '<button data-o="aid">🛡 Pedir ajuda militar</button>'
             : (() => {
                 const tl = Math.ceil((truces.get(akey(nid, humanNat)) || 0) - gt);
                 const np = naps.has(akey(nid, humanNat)),
-                  ts = Math.floor(tl / 60) + ':' + String(tl % 60).padStart(2, '0');
+                  ts = clk(tl);
                 const war = wars.has(akey(nid, humanNat)),
                   wait = Math.max(0, Math.ceil(600 - gt));
                 const main =
@@ -160,9 +161,9 @@ function showNatMenu(nid, x, y) {
                       ? '<button data-o="truce">🕊 Enviar tratado de paz</button>'
                       : cfg?.tutorial
                         ? ''
-                        : `<div class="cwsep"></div><button data-o="war" title="Segure por 1 segundo para declarar guerra" ${wait > 0 ? 'disabled' : ''}>⚔ Declarar guerra${wait > 0 ? '' : ' <small>(segure 1 s)</small>'}${wait > 0 ? ' · libera em ' + Math.floor(wait / 60) + ':' + String(wait % 60).padStart(2, '0') : ''}</button>`;
+                        : `<div class="cwsep"></div><button data-o="war" title="Segure por 1 segundo para declarar guerra" ${wait > 0 ? 'disabled' : ''}>⚔ Declarar guerra${wait > 0 ? '' : ' <small>(segure 1 s)</small>'}${wait > 0 ? ' · libera em ' + clk(wait) : ''}</button>`;
                 // a guerra fica por último, separada das opções pacíficas, e só vale segurando o botão
-                return `${tl > 0 || war ? '' : '<button data-o="nap" title="Tratado de não agressão: nenhum dos dois pode atacar o outro por 30 min. Não dá passagem de tropas nem visão (isso é da aliança).">📜 Propor não agressão (30 min)</button>'}${main}`;
+                return `${tl > 0 || war ? '' : '<button data-o="nap" title="Tratado de não agressão: nenhum dos dois pode atacar o outro por ' + realTxt(1800) + '. Não dá passagem de tropas nem visão (isso é da aliança).">📜 Propor não agressão (' + realTxt(1800) + ')</button>'}${main}`;
               })()));
   cmenu.style.display = 'block';
   const w = cmenu.offsetWidth,
@@ -302,7 +303,9 @@ function peaceChoice(nid) {
   const b = cmenu.querySelector('[data-o=truce]');
   if (!b) return;
   b.outerHTML =
-    '<button data-p="asis" title="Cada um fica com os setores que ocupa agora; 10 min sem guerra">🕊 Paz como está</button><button data-p="dem" title="Escolher setores, ouro, recursos, tributo e duração">📜 Impor exigências</button>';
+    '<button data-p="asis" title="Cada um fica com os setores que ocupa agora; ' +
+    realTxt(600) +
+    ' sem guerra">🕊 Paz como está</button><button data-p="dem" title="Escolher setores, ouro, recursos, tributo e duração">📜 Impor exigências</button>';
   cmenu.querySelector('[data-p=asis]').addEventListener('click', () => {
     send({t: 'dip', k: 'truce', to: nid});
     hideMenu();
@@ -377,7 +380,7 @@ function openPeace(other, draft) {
   closeView(true);
   const d = draft || {get: {}, give: {}, dur: 10, tmin: 5};
   peaceRef = {other, cid: d.cid};
-  const opt = (list, v) => list.map((n) => `<option value="${n}" ${v === n ? 'selected' : ''}>${n} min</option>`).join('');
+  const opt = (list, v) => list.map((n) => `<option value="${n}" ${v === n ? 'selected' : ''}>${realTxt(n * 60)}</option>`).join('');
   tdlg.innerHTML = `<div class="card tcard"><h2>${d.cid ? 'Contraproposta para ' : 'Exigências de paz a '}${esc(ot.name)}</h2>
   <div class="tcols"><div><h4>EU EXIJO</h4>${mapBtn('tmapr', 'Marcar no mapa o que ' + esc(ot.name) + ' cede')}${peaceSide('e', ot, d.get)}</div><div><h4>EU OFEREÇO</h4>${mapBtn('tmapg', 'Marcar no mapa o que eu cedo')}${peaceSide('v', me2, d.give)}</div></div>
   <div style="display:flex;gap:12px;flex-wrap:wrap"><label>Sem guerra por <select class="tx" id="pdur">${opt([10, 20, 30], d.dur)}</select></label><label>Tributo por <select class="tx" id="ptmin">${opt([5, 10], d.tmin)}</select></label></div>
@@ -416,7 +419,7 @@ function dealItems(side, tmin) {
     side.g ? '💰 ' + side.g + ' de ouro' : '',
     ...PTR.filter(([k]) => side.x && side.x[k]).map(([k, nm]) => nm + ': ' + side.x[k]),
     troops.length ? '🪖 ' + troops.reduce((t, e) => t + e[1], 0) + ' tropas (de ' + troops.map((e) => rn(regions[e[0]])).join(', ') + ')' : '',
-    side.pct ? '⏳ Tributo de ' + side.pct + '% por ' + tmin + ' min' : '',
+    side.pct ? '⏳ Tributo de ' + side.pct + '% por ' + realTxt(tmin * 60) : '',
   ].filter(Boolean);
 }
 // `solta`: vai abrir outra janela de proposta, então o rascunho guardado não volta
@@ -462,7 +465,7 @@ function showPeace(m) {
     (m.counter ? 'Contraproposta de ' : 'Exigências de paz de ') + esc(ot.name),
     {side: m.get, tmin: m.tmin},
     {side: m.give, tmin: m.tmin},
-    `<div class="muted">Sem guerra por ${m.dur} min</div>`,
+    `<div class="muted">Sem guerra por ${realTxt(m.dur * 60)}</div>`,
     '<button id="tok">Aceitar</button><button id="tcounter" class="alt">Contraproposta</button><button id="tno" class="alt">Recusar</button>',
   );
   $('#tok').onclick = () => {

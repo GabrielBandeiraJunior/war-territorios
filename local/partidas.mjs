@@ -50,7 +50,7 @@ function write(o, kind, gz) {
     ver: VERSION,
     name: o.cfg.name,
     sc: o.cfg.sc,
-    gt: Math.round(o.game.gt),
+    gt: Math.round(o.game.gt / (o.cfg.vel || 1)) /* tempo de relógio */,
     pl: [...o.players.values()].filter((p) => p.played || p.nat).map((p) => [p.name, p.nat && N[p.nat] ? N[p.nat].name : '']),
   };
   fs.mkdirSync(DIR, {recursive: true});

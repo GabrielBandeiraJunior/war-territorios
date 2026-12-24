@@ -1,4 +1,5 @@
 // separado do client.js
+import {clk, real, realTxt, vel} from './vel.js';
 import {$} from './dom.js';
 import {getHostBase} from './host.js';
 import {hudEco} from './ecoui.js';
@@ -186,7 +187,7 @@ function updHud() {
       }
       if (ecoModalOpen()) refreshEcoModal();
     }
-    $('#hinc').textContent = `(+${income(n).toFixed(1)}/s)`;
+    $('#hinc').textContent = `(+${(income(n) * vel()).toFixed(1)}/s)`;
     $('#htroops').textContent = n.secs.reduce((s, r) => s + Math.floor(r.armies), 0);
     let s = n.cells / totalLand;
     for (const a of n.allies) s += nations[a].cells / totalLand;
@@ -203,7 +204,7 @@ function updHud() {
   }
   $('#hgoal').textContent = 'meta ' + cfg.goal + '%';
   $('#specbtn').style.display = 'none'; // sem "voltar a jogar": não se entra numa partida já iniciada
-  const t = Math.floor(cfg.tl ? Math.max(0, cfg.tl * 60 - gt) : gt); // com limite de tempo, mostra o que falta
+  const t = Math.floor(cfg.tl ? Math.max(0, cfg.tl * 60 - real(gt)) : real(gt)); // com limite de tempo, mostra o que falta
   $('#htime').previousElementSibling.textContent = cfg.tl ? 'Resta ' : 'Tempo ';
   $('#htime').textContent = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
   updSector();
@@ -399,13 +400,13 @@ function updRank() {
         const left = Math.max(0, Math.ceil((allyExp.get(akey(n.id, humanNat)) || 0) - gt));
         const hist = isHist(allyExp.get(akey(n.id, humanNat))),
           pc = Math.min(100, (left / 600) * 100),
-          low = left < 60;
+          low = real(left) < 60;
         if (low && !allyWarn.has(n.id)) {
           allyWarn.add(n.id);
           toast(`⏳ Aliança ${hist ? 'histórica ' : ''}com <b>${n.name}</b> termina em menos de 1 minuto`);
         }
         if (!low) allyWarn.delete(n.id);
-        return `<div class="rk al ${low ? 'low' : ''}" data-n="${n.id}"><i style="background:${n.color}"></i><span>${n.name}${n.pl ? ` 👤${n.pl}` : ''} 🤝</span><b>${((n.cells / totalLand) * 100).toFixed(1)}%</b><small>${hist ? '★ ' : ''}${Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')}</small><u style="width:${pc}%"></u></div>`;
+        return `<div class="rk al ${low ? 'low' : ''}" data-n="${n.id}"><i style="background:${n.color}"></i><span>${n.name}${n.pl ? ` 👤${n.pl}` : ''} 🤝</span><b>${((n.cells / totalLand) * 100).toFixed(1)}%</b><small>${hist ? '★ ' : ''}${clk(left)}</small><u style="width:${pc}%"></u></div>`;
       })
       .join('');
     const alB = $('#allybody');
@@ -430,13 +431,12 @@ function updRank() {
         const al = humanNat && allied(n.id, humanNat) && n.id !== humanNat;
         const left = al ? Math.max(0, Math.ceil((allyExp.get(akey(n.id, humanNat)) || 0) - gt)) : 0,
           hh = al && isHist(allyExp.get(akey(n.id, humanNat))),
-          mm = String(Math.floor(left / 60)),
-          ss = String(left % 60).padStart(2, '0');
+          mmss = clk(left);
         const btn =
           humanNat && n.id !== humanNat
             ? al
-              ? `<button class="alt" disabled title="Aliança não pode ser rompida">${(hh ? '★ ' : '') + mm + ':' + ss}</button>`
-              : `<button class="alt" data-a="${n.id}" title="Propor aliança a ${n.name}: aliados não se atacam e podem pedir ajuda militar. Dura 30 minutos e não pode ser rompida. Bots podem recusar; jogadores recebem a proposta e decidem.">Aliar</button>`
+              ? `<button class="alt" disabled title="Aliança não pode ser rompida">${(hh ? '★ ' : '') + mmss}</button>`
+              : `<button class="alt" data-a="${n.id}" title="Propor aliança a ${n.name}: aliados não se atacam e podem pedir ajuda militar. Dura ${realTxt(1800)} e não pode ser rompida. Bots podem recusar; jogadores recebem a proposta e decidem.">Aliar</button>`
             : '';
         return `<div class="rk ${n.id === humanNat ? 'me' : ''}" data-n="${n.id}">${flagImg(n.id)}<span>${n.name}${n.pl ? ` 👤${n.pl}` : ''}${al ? ' 🤝' : humanNat && n.id !== humanNat && friendlyC(n.id, humanNat) ? ' 🕊' : humanNat && wars.has(akey(n.id, humanNat)) ? ' ⚔' : ''}</span><b>${((n.cells / totalLand) * 100).toFixed(1)}%</b>${btn}</div>`;
       })

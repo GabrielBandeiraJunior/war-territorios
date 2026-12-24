@@ -1,4 +1,5 @@
 // separado do client.js
+import {velTxt} from './vel.js';
 import {VER} from './build.js';
 import {pergunta} from './dialogo.js';
 import {chEsc} from './chatui.js';
@@ -18,7 +19,7 @@ function verTag(r) {
   const diff = VER && mm(r.ver) !== mm(VER);
   return ` · <span title="${diff ? (r.url ? 'Servidor de outro PC em versão diferente da sua: o jogo carrega a versão dele.' : 'Sala criada numa versão diferente da sua: pode haver diferenças.') : 'Versão da sala'}" style="${diff ? 'color:#ffd84a' : ''}">${diff ? '⚠ ' : ''}v${chEsc(r.ver)}</span>`;
 }
-const DIFFN = {easy: 'Fácil', med: 'Médio', hard: 'Difícil'};
+const DIFFN = {easy: 'Baixa', med: 'Média', hard: 'Alta'}; // agressividade dos bots;
 let ROOMS = [];
 const RF = {q: '', min: null, max: null, diff: '', bots: '', fog: ''}; // filtros da lista de salas (só no navegador)
 function roomMatch(r) {
@@ -51,12 +52,13 @@ function renderRooms() {
     const row = (r) => {
       const ph = r.phase === 'play' ? 'em jogo' : r.phase === 'over' ? 'terminou' : 'aguardando',
         bots = r.botsOnly ? 'só bots' : r.bots ? 'sim' : 'não',
-        df = r.bots || r.botsOnly ? DIFFN[r.diff] || 'Médio' : '—';
+        df = r.bots || r.botsOnly ? DIFFN[r.diff] || 'Média' : '—';
       const host = r.url ? chEsc(r.host || 'rede local') : r.host ? chEsc(r.host) + ' (este PC)' : 'Servidor online';
-      return `<div class="room"><div class="tt"><b>${chEsc(r.name)}</b><small>${chEsc(r.id)} · ${ph} · meta ${r.goal | 0}%${r.sc && SCN[r.sc] ? ' · 📜 ' + chEsc(SCN[r.sc].short) : ''}${verTag(r)}</small></div><div data-l="Jogadores">${r.players}/${r.max}</div><div data-l="Dificuldade">${df}</div><div data-l="Bots">${bots}</div><div data-l="Névoa">${r.fog ? 'ligada' : 'desligada'}</div><div data-l="Dispositivo" class="${r.url ? 'lan' : ''}" title="${host}">${r.url ? '🖥 ' : '☁ '}${host}</div><div class="rb">${(canClose || r.players === 0) && !r.url ? `<button class="alt" data-x="${chEsc(r.id)}" title="${r.players === 0 ? 'Encerrar de vez esta sala vazia' : 'Fechar esta sala (desconecta todos)'}">${r.players === 0 ? 'Encerrar' : 'Fechar'}</button>` : ''}<button data-j="${chEsc(r.id)}"${r.url ? ` data-u="${chEsc(r.url)}"` : ''}>Entrar</button><button class="alt" data-s="${chEsc(r.id)}"${r.url ? ` data-u="${chEsc(r.url)}"` : ''} title="Assistir sem jogar">Espectar</button></div></div>`;
+      return `<div class="room"><div class="tt"><b>${chEsc(r.name)}</b><small>${chEsc(r.id)} · ${ph} · meta ${r.goal | 0}% · velocidade ${velTxt(r.vel)}${r.sc && SCN[r.sc] ? ' · 📜 ' + chEsc(SCN[r.sc].short) : ''}${verTag(r)}</small></div><div data-l="Jogadores">${r.players}/${r.max}</div><div data-l="Agressividade">${df}</div><div data-l="Bots">${bots}</div><div data-l="Névoa">${r.fog ? 'ligada' : 'desligada'}</div><div data-l="Dispositivo" class="${r.url ? 'lan' : ''}" title="${host}">${r.url ? '🖥 ' : '☁ '}${host}</div><div class="rb">${(canClose || r.players === 0) && !r.url ? `<button class="alt" data-x="${chEsc(r.id)}" title="${r.players === 0 ? 'Encerrar de vez esta sala vazia' : 'Fechar esta sala (desconecta todos)'}">${r.players === 0 ? 'Encerrar' : 'Fechar'}</button>` : ''}<button data-j="${chEsc(r.id)}"${r.url ? ` data-u="${chEsc(r.url)}"` : ''}>Entrar</button><button class="alt" data-s="${chEsc(r.id)}"${r.url ? ` data-u="${chEsc(r.url)}"` : ''} title="Assistir sem jogar">Espectar</button></div></div>`;
     };
     $('#rooms').innerHTML = l.length
-      ? '<div class="rhead"><div>Sala</div><div>Jogadores</div><div>Bots: nível</div><div>Bots</div><div>Névoa</div><div>Dispositivo</div><div></div></div>' + l.map(row).join('')
+      ? '<div class="rhead"><div>Sala</div><div>Jogadores</div><div title="Agressividade dos bots: o quanto eles atacam">Agressiv.</div><div>Bots</div><div>Névoa</div><div>Dispositivo</div><div></div></div>' +
+        l.map(row).join('')
       : `<div class="muted" style="font-size:13px">${all.length ? 'Nenhuma sala com esses filtros.' : 'Nenhuma sala aberta. Crie a primeira!'}</div>`;
     // partidas em que este aparelho jogou e que não estão na lista (ex.: o servidor reiniciou): botão para voltar direto pelo código
     const mine = savesGet().filter((x) => Date.now() - x.at < 7 * 864e5 && !all.some((r) => r.id === x.id));
@@ -254,6 +256,7 @@ async function createRoom(pre) {
         goal: +$('#goal').value,
         fog: document.querySelector('#fogSeg .on').dataset.f === '1',
         tl: +document.querySelector('#tlSeg .on').dataset.t,
+        vel: +document.querySelector('#velSeg .on').dataset.v,
         ext: document.querySelector('#extSeg .on').dataset.f === '1',
         cont: document.querySelector('#contSeg .on').dataset.f === '1',
         ev: document.querySelector('#evSeg .on').dataset.f === '1',

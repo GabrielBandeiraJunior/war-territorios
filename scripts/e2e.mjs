@@ -26,6 +26,7 @@ async function boot(ctx, o = {}) {
   await pg.fill('#pname', 'Teste');
   if (o.sc) await pg.selectOption('#scSel', o.sc);
   if (o.eco === false) await pg.evaluate(() => document.querySelector('#ecoSeg [data-f="0"]').click());
+  if (o.vel) await pg.evaluate((v) => document.querySelector(`#velSeg [data-v="${v}"]`).click(), o.vel);
   if (o.sandbox) await pg.evaluate(() => document.querySelector('#modeSeg [data-m="2"]').click());
   await pg.evaluate(() => document.querySelector('#create').click());
   await pg.waitForFunction(() => window.__dbg && ['lobby', 'select', 'room'].includes(window.__dbg.phase), null, {timeout: 20000}).catch(() => {});
@@ -1524,6 +1525,52 @@ async function tardio() {
   await ctxB.close();
 }
 
+/* ---------- velocidade da partida: escolha na criação, lista de salas e relógio ---------- */
+async function velocidade() {
+  const G = 'velocidade',
+    ctx = await br.newContext({viewport: {width: 1366, height: 768}});
+  try {
+    const {pg, errs} = await boot(ctx, {eco: true, vel: 3}),
+      ler = () => pg.evaluate(() => ({gt: window.__dbg.gt, t: performance.now(), hud: document.querySelector('#htime').textContent})),
+      a = await ler();
+    await sleep(6000);
+    const b = await ler(),
+      ritmo = (b.gt - a.gt) / ((b.t - a.t) / 1000),
+      [m, s] = b.hud.split(':').map(Number);
+    t(G, 'o tempo de jogo anda 3x', ritmo > 2.6 && ritmo < 3.4, ritmo.toFixed(2));
+    t(G, 'o relógio mostra o tempo real', Math.abs(m * 60 + s - b.gt / 3) < 2.5, b.hud + ' · gt ' + b.gt.toFixed(1));
+    const l = await pg.evaluate(async () => (await fetch('/api/rooms')).json());
+    t(
+      G,
+      'a lista de salas traz a velocidade',
+      l.some((r) => r.vel === 3),
+      JSON.stringify(l).slice(0, 200),
+    );
+    const p2 = await ctx.newPage();
+    await p2.goto(srv.url);
+    await p2.waitForSelector('#create', {timeout: 15000});
+    const menu = await p2.evaluate(() => {
+      document.querySelector('#madv').open = true;
+      document.querySelector('#velSeg [data-v="1.5"]').click();
+      document.querySelector('#diffSeg [data-d="hard"]').click();
+      const r = document.querySelector('#velSeg').getBoundingClientRect();
+      return {tx: document.querySelector('#madvsum').textContent, larg: r.width, on: document.querySelectorAll('#velSeg .on').length};
+    });
+    t(
+      G,
+      'menu: resumo com velocidade e agressividade',
+      /Velocidade 1,5x/.test(menu.tx) && /agressividade alta/.test(menu.tx) && menu.on === 1 && menu.larg > 100,
+      JSON.stringify(menu),
+    );
+    await p2.locator('#velSeg').scrollIntoViewIfNeeded();
+    await p2.screenshot({path: OUT + 'velocidade-menu.png'});
+    t(G, 'sem erros JS', !errs.length, errs[0]);
+  } catch (e) {
+    t(G, 'fluxo', false, e.message.slice(0, 200));
+  }
+  await ctx.close();
+}
+
 /* ---------- salvar, sair, continuar pelo menu, voltar em outro aparelho ---------- */
 async function salvar() {
   const G = 'salvar',
@@ -2002,6 +2049,7 @@ try {
   if (!only || only === 'livre') await livre();
   if (!only || only === 'tardio') await tardio();
   if (!only || only === 'salvar') await salvar();
+  if (!only || only === 'velocidade') await velocidade();
   if (!only || only === 'recarrega') await recarrega();
   if (!only || only === 'fim') await fim();
   if (!only || only === 'navio') await Promise.all(SCS.map(navio));

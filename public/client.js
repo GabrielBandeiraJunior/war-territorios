@@ -1,3 +1,4 @@
+import {clk, realTxt, setVel, vel} from './vel.js';
 import {climate, tempAt, foodK, depOf, BUILD_RES} from './climate.js';
 import {holdPress, $, cv} from './dom.js';
 import {initA11y} from './a11y.js';
@@ -2463,7 +2464,7 @@ function drawWorld(now) {
       const q = missiles[i],
         a = regions[q.f],
         b = regions[q.to],
-        f = (tnow - q.t0) / 1000 / q.dur;
+        f = ((tnow - q.t0) / 1000 / q.dur) * vel();
       if (f >= 1) {
         const bx = b.cx * k + cam.x,
           by = b.cy * k + cam.y;
@@ -3133,7 +3134,7 @@ let paused = false,
   botSet = new Set();
 let ntfU = 0;
 function ntfAdd(m, key, rid) {
-  const t = Math.floor(gt / 60) + ':' + String(Math.floor(gt) % 60).padStart(2, '0');
+  const t = clk(Math.floor(gt));
   if (key && NTF[0] && NTF[0].key === key && NTF[0].r === rid) {
     const n = ++NTF[0].n;
     Object.assign(NTF[0], {t, m: m + ` <b>×${n}</b>`});
@@ -3414,6 +3415,7 @@ let curSeed = null;
 async function onInit(m) {
   verCheck(m.ver);
   cfg = m.cfg;
+  setVel(cfg.vel);
   document.body.classList.toggle('eco', !!(cfg && cfg.eco));
   recReset();
   paused = false;
@@ -3522,7 +3524,7 @@ function handle(m) {
         // entrou com a partida em andamento
         focusCore(humanNat);
         inspectReg = nations[humanNat].secs[0];
-        log(`Você comanda ${nations[humanNat].name}. Por 10 minutos você não declara guerra nem pode ser atacado.`);
+        log(`Você comanda ${nations[humanNat].name}. Por ${realTxt(600)} você não declara guerra nem pode ser atacado.`);
       }
       lateUpd();
       if (phase === 'play') {
@@ -3826,10 +3828,10 @@ function handle(m) {
         m.k === 'aid'
           ? `${f.name} pede ajuda militar`
           : m.k === 'pact'
-            ? `${f.name} enviou um presente (+10% de ouro, 6 min)`
+            ? `${f.name} enviou um presente (+10% de ouro, ${realTxt(360)})`
             : m.k === 'nap'
-              ? `${f.name} propõe um tratado de não agressão (30 min)`
-              : `${f.name} propõe um tratado de paz (10 min sem guerra)`,
+              ? `${f.name} propõe um tratado de não agressão (${realTxt(1800)})`
+              : `${f.name} propõe um tratado de paz (${realTxt(600)} sem guerra)`,
         30,
         [
           ['Aceitar', () => send({t: 'dpa', k: m.k, from: m.from})],
@@ -3995,8 +3997,8 @@ function frame(now) {
     stepFx(rdt * 0.3);
     return;
   }
-  gt += rdt;
-  for (const m of marches) m.t += rdt;
+  gt += rdt * vel();
+  for (const m of marches) m.t += rdt * vel();
   marches = marches.filter((m) => m.t < m.dur + 3);
   stepSieges(rdt);
   stepFx(rdt);
@@ -4262,7 +4264,7 @@ function updSector() {
   ${lateOk && phase === 'play' && !n.pl && !n.neutral ? `<button data-take="${r.nat}">Entrar na partida com ${n.name}</button>` : ''}
   <div class="sectiles"><div><small>Tropas</small><b>${r.fg ? '?' : Math.floor(r.armies)}</b></div><div><small>População</small><b>${r.fg ? '?' : r.pop >= 1 ? r.pop.toFixed(r.pop < 10 ? 1 : 0) + ' mi' : r.pop >= 0.01 ? Math.round(r.pop * 1000) + ' mil' : '~0'}</b></div></div>
   ${r.cap ? `<div style="color:#ffd84a">★ Capital${r.capName ? ' · ' + r.capName : ''} <small class="muted">(+ouro, +tropas; perdê-la custa 25% das tropas e metade do ouro)</small></div>` : ''}
-  </div><div class="scard sc2${secCol ? ' col' : ''}"><div class="sch"><span>Terreno &amp; Mão de Obra</span><button class="alt sct" aria-label="Recolher ou expandir" title="Recolher ou expandir">${secCol ? '▸' : '▾'}</button></div><div class="scb"><div><span class="poptxt">👥 ~${r.pop >= 1 ? r.pop.toFixed(r.pop < 10 ? 1 : 0) : r.pop >= 0.01 ? Math.round(r.pop * 1000) + ' mil' : 'quase desabitado'}${r.pop >= 1 ? ' mi' : ''} · </span>mobilização ${r.pf < 0.3 ? 'muito lenta' : r.pf < 0.7 ? 'lenta' : r.pf < 1.3 ? 'normal' : 'rápida'}${r.pg && !r.fg ? ` · população ${r.pg > 0 ? '+' : '−'}${Math.abs(r.pg * 100).toFixed(1)}%/min` : ''}${r.lake ? ' · margem de lago' : r.coastal ? ' · litoral' : ''}${r.fg ? ' · 🌫 fora de visão' : ''}</div>
+  </div><div class="scard sc2${secCol ? ' col' : ''}"><div class="sch"><span>Terreno &amp; Mão de Obra</span><button class="alt sct" aria-label="Recolher ou expandir" title="Recolher ou expandir">${secCol ? '▸' : '▾'}</button></div><div class="scb"><div><span class="poptxt">👥 ~${r.pop >= 1 ? r.pop.toFixed(r.pop < 10 ? 1 : 0) : r.pop >= 0.01 ? Math.round(r.pop * 1000) + ' mil' : 'quase desabitado'}${r.pop >= 1 ? ' mi' : ''} · </span>mobilização ${r.pf < 0.3 ? 'muito lenta' : r.pf < 0.7 ? 'lenta' : r.pf < 1.3 ? 'normal' : 'rápida'}${r.pg && !r.fg ? ` · população ${r.pg > 0 ? '+' : '−'}${Math.abs(r.pg * vel() * 100).toFixed(1)}%/min` : ''}${r.lake ? ' · margem de lago' : r.coastal ? ' · litoral' : ''}${r.fg ? ' · 🌫 fora de visão' : ''}</div>
   ${
     mine && !r.rebel && r.revp > 0
       ? (() => {
@@ -4277,7 +4279,7 @@ function updSector() {
   <div class="muted" style="font-size:var(--fs2)">${terTxt(r)}</div>
   ${EVUI.sectorLine(r)}
   ${r.cerco ? `<div style="font-size:var(--fs2);color:#ffb03a">⛓ <b>Cercado</b>: sem litoral, sem aeroporto e rodeado por inimigos — rende metade e as tropas se esgotam aos poucos.</div>` : ''}
-  ${r.rebel ? (r.rarm > 0 ? `<div style="font-size:var(--fs2);color:#ff6a5a">🔥 <b>Em revolta</b>: ${r.rarm} rebeldes lutam contra as suas ${Math.floor(r.armies)} tropas. Você pode retirá-las ou mandar reforços; sem sufocar a revolta a tempo, o setor vira país independente.</div>` : '<div style="font-size:var(--fs2);color:#ff6a5a">🔥 <b>Em revolta</b>: os rebeldes dominam o setor. Ataque com tropas vizinhas para retomar; se durar demais vira país independente.</div>') : r.revw ? `<div style="font-size:var(--fs2);color:#ffc24a">⚠ Agitação ${r.reva ? 'alta' : 'crescente'}: o povo resiste ao domínio estrangeiro. Guarnição, fortaleza e ouro (pacificar) seguram a revolta${mine ? ` · <button class="alt" data-pac style="padding:2px 8px;font-size:var(--fs1)" ${myGold < Math.ceil(50 * Math.max(0.6, Math.min(1.8, Math.sqrt(r.cells.length / SZ)))) ? 'disabled' : ''} title="Gasta ouro para acalmar o setor por 90 s">☮ Pacificar</button>` : ''}</div>` : ''}
+  ${r.rebel ? (r.rarm > 0 ? `<div style="font-size:var(--fs2);color:#ff6a5a">🔥 <b>Em revolta</b>: ${r.rarm} rebeldes lutam contra as suas ${Math.floor(r.armies)} tropas. Você pode retirá-las ou mandar reforços; sem sufocar a revolta a tempo, o setor vira país independente.</div>` : '<div style="font-size:var(--fs2);color:#ff6a5a">🔥 <b>Em revolta</b>: os rebeldes dominam o setor. Ataque com tropas vizinhas para retomar; se durar demais vira país independente.</div>') : r.revw ? `<div style="font-size:var(--fs2);color:#ffc24a">⚠ Agitação ${r.reva ? 'alta' : 'crescente'}: o povo resiste ao domínio estrangeiro. Guarnição, fortaleza e ouro (pacificar) seguram a revolta${mine ? ` · <button class="alt" data-pac style="padding:2px 8px;font-size:var(--fs1)" ${myGold < Math.ceil(50 * Math.max(0.6, Math.min(1.8, Math.sqrt(r.cells.length / SZ)))) ? 'disabled' : ''} title="Gasta ouro para acalmar o setor por ${realTxt(90)}">☮ Pacificar</button>` : ''}</div>` : ''}
   ${mine && !spectOnly && r.silo ? `<div class="muted cdline" data-cd="sm" style="font-size:var(--fs2)">${cdTxt('sm', r)}</div>` : ''}${mine && !spectOnly && r.air ? `<div class="muted cdline" data-cd="sa" style="font-size:var(--fs2)">${cdTxt('sa', r)}</div>` : ''}
   ${r.occ ? '<div style="font-size:var(--fs2);color:#ffb86b">🏴 Setor ocupado: rende pouco até a ocupação acabar</div>' : ''}${sectorEco(r, mine, ecoOn(), gt, true, selAll().length > 1)}${r.dam ? `<div style="font-size:var(--fs2);color:#ff8a7a">💥 Setor ${r.dam > 1 ? 'muito ' : ''}danificado: produção reduzida${mine ? ` · <button class="alt" data-recon style="padding:2px 8px;font-size:var(--fs1)" ${myGold < Math.ceil(60 * (r.dam > 1 ? 0.7 : 0.3) * Math.max(0.6, Math.min(1.8, Math.sqrt(r.cells.length / SZ)))) ? 'disabled' : ''}>🛠 Reconstruir</button>` : ''}</div>` : ''}`;
   if (!mine && humanNat && !spectOnly) {
@@ -4288,7 +4290,7 @@ function updSector() {
         g2 = Math.floor(myGold),
         ally = allied(r.nat, humanNat),
         rdA = bs.some((s) => (s.acd || 0) <= gt && Math.hypot(wdx(s.cx, r.cx), s.cy - r.cy) <= AIR.R);
-      h += `<div class="row"><button data-air="b" ${!ok || !rdA || ally || g2 < AIR.cost.b ? 'disabled' : ''} title="Mata até 40% das tropas (máx. 25). Antiaéreo pode abater.">${iconImg('bomber', 15)} Bombardear ${AIR.cost.b}</button><button data-air="s" ${!ok || !rdA || g2 < AIR.cost.s ? 'disabled' : ''} title="Revela os setores ao redor por 25 s">${iconImg('spy', 15)} Espionar ${AIR.cost.s}</button></div>${ok ? `<div class="muted cdline" data-cd="a" data-x="${r.cx}" data-y="${r.cy}" style="font-size:var(--fs1)">${cdTxt('a', r)}</div>` : `<div class="muted" style="font-size:var(--fs1)">Fora do alcance do aeroporto (${Math.round(dm)} > ${AIR.R}).</div>`}`;
+      h += `<div class="row"><button data-air="b" ${!ok || !rdA || ally || g2 < AIR.cost.b ? 'disabled' : ''} title="Mata até 40% das tropas (máx. 25). Antiaéreo pode abater.">${iconImg('bomber', 15)} Bombardear ${AIR.cost.b}</button><button data-air="s" ${!ok || !rdA || g2 < AIR.cost.s ? 'disabled' : ''} title="Revela os setores ao redor por ${realTxt(25)}">${iconImg('spy', 15)} Espionar ${AIR.cost.s}</button></div>${ok ? `<div class="muted cdline" data-cd="a" data-x="${r.cx}" data-y="${r.cy}" style="font-size:var(--fs1)">${cdTxt('a', r)}</div>` : `<div class="muted" style="font-size:var(--fs1)">Fora do alcance do aeroporto (${Math.round(dm)} > ${AIR.R}).</div>`}`;
     }
   }
   if (!mine && humanNat && !spectOnly && !allied(r.nat, humanNat)) {
@@ -5837,6 +5839,7 @@ function halDesc() {
       : '';
 }
 document.querySelectorAll('#tlSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#tlSeg button').forEach((x) => x.classList.toggle('on', x === b))));
+document.querySelectorAll('#velSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#velSeg button').forEach((x) => x.classList.toggle('on', x === b))));
 document.querySelectorAll('#diffSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#diffSeg button').forEach((x) => x.classList.toggle('on', x === b))));
 document.querySelectorAll('#modeSeg button').forEach(
   (b) =>
@@ -5919,6 +5922,7 @@ $('#goal').oninput = () => ($('#goalv').textContent = $('#goal').value);
 const advSum = () => {
   const on = (s) => $(s + ' .on');
   $('#madvsum').textContent = [
+    'Velocidade ' + on('#velSeg').textContent,
     on('#fogSeg').dataset.f === '1' ? 'Névoa ligada' : 'Sem névoa',
     ...(on('#tlSeg').dataset.t !== '0' ? ['Limite de ' + on('#tlSeg').textContent] : []),
     ...(on('#extSeg').dataset.f === '1' ? ['Recompensa de extinção'] : []),
@@ -5927,7 +5931,7 @@ const advSum = () => {
     on('#ecoSeg').dataset.f === '1' ? 'Economia avançada' : 'Economia clássica',
     ...($('#scSel').value && on('#hbSeg').dataset.f === '1' ? ['Alianças históricas'] : []),
     on('#botSeg').dataset.b === '1' ? 'Com bots' : 'Nações neutras',
-    'Bots: ' + on('#diffSeg').textContent,
+    'Bots: agressividade ' + on('#diffSeg').textContent.toLowerCase(),
     $('#scSel').selectedOptions[0]?.textContent || '',
   ].join(' · ');
 };
@@ -6371,6 +6375,9 @@ window.__dbg = {
   },
   get humanNat() {
     return humanNat;
+  },
+  get gt() {
+    return gt;
   },
   get marches() {
     return marches;

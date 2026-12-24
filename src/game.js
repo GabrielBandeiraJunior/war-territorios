@@ -6,10 +6,14 @@ import {partidaMethods} from './partida.js';
 import {ecoMethods, ECO, ECO_COST, BUILD_NAMES, climOf} from './econ.js';
 import {navyMethods} from './navy.js';
 import {peaceMethods} from './peace.js';
+import {botMethods} from './bots.js';
+import {durTxt} from '../public/vel.js';
+// agressividade dos bots (baixa, média, alta): muda só o quanto atacam. Produção, obras, pesquisa e diplomacia são iguais nas três.
+// iv: intervalo entre decisões; atk / civ: chance de a decisão poder ser militar / de gestão (a alta decide mais vezes, mas só para lutar)
 export const DIFF = {
-  easy: {ally: false, dom: 0.5, iv: 2, max: 1, minDiff: 5, ratio: 0.6, mis: 0, prod: 0.85, build: 0.4, camp: 0.2},
-  med: {ally: false, dom: 1, iv: 1, max: 3, minDiff: 2, ratio: 0.75, mis: 1, prod: 1, build: 1, camp: 0.4},
-  hard: {ally: true, dom: 1.6, iv: 0.6, max: 5, minDiff: 1, ratio: 0.85, mis: 1.6, prod: 1.15, build: 1, camp: 0.2},
+  easy: {iv: 1, atk: 0.5, civ: 1, dom: 0.5, minDiff: 5, ratio: 0.6, mis: 0.35, camp: 0.2},
+  med: {iv: 1, atk: 1, civ: 1, dom: 1, minDiff: 2, ratio: 0.75, mis: 1, camp: 0.4},
+  hard: {iv: 0.6, atk: 1, civ: 0.6, dom: 1.6, minDiff: 1, ratio: 0.85, mis: 1.6, camp: 0.2},
 };
 export const COST = {rail: 40, fort: 90, port: 70, silo: 120, aa: 100, radar: 80, air: 110, fab: 130, uni: 150};
 export const SIEGE = {mul: 0.5, drain: 0.003, min: 2, every: 2}; // cerco: setor sem litoral e sem aeroporto rodeado só por setores de nações em guerra com ele rende 50% e perde 0,3%/s das tropas (mínimo 2)
@@ -75,6 +79,7 @@ const ROUND = 0.6,
   BATTLE_SUP_MIN = 0.25, // perda mínima do atacante com superioridade esmagadora (ver resolveRound)
   BATTLE_SPEED_MAX = 40,
   BATTLE_MAX = 10, // nenhuma batalha passa deste tempo (s), qualquer que seja o número de tropas
+  BATTLE_MIN = 0.5, // nenhuma batalha acaba antes disto (s de relógio, em qualquer velocidade): dá para ver a luta acontecer
   BATTLE_TICK = 0.25, // maior passo do servidor: a batalha termina um passo antes do limite
   SIEGE_MAX = 150,
   ALLY_TIME = 1800, // aliança: 30 min
@@ -164,6 +169,18 @@ export class Game {
     this.over = false;
     this.last = new Int32Array(this.regions.length * 7).fill(-9);
     this.revInit();
+  }
+  // velocidade da partida: o tempo de jogo (gt) corre vel vezes mais rápido que o relógio
+  get vel() {
+    return this.settings.vel || 1;
+  }
+  // segundos de relógio -> tempo de jogo (prazos de resposta, que não encurtam com a velocidade)
+  rt(s) {
+    return s * this.vel;
+  }
+  // tempo de jogo -> texto com o tempo de relógio
+  tx(s) {
+    return durTxt(s / this.vel);
   }
   revInit() {
     this.gone = new Set();
@@ -269,7 +286,7 @@ export class Game {
         k = ks[Math.floor(this.evRand() * ks.length)],
         n = this.evStart(k, Math.max(this.gt, this.evs.nx)),
         i = evInfo(k);
-      this.emit(null, {t: 'lg', x: i.ic + ' ' + i.n + ' em ' + EVT.warn + ' s (' + n.a + ')'});
+      this.emit(null, {t: 'lg', x: i.ic + ' ' + i.n + ' em ' + this.tx(EVT.warn) + ' (' + n.a + ')'});
     }
   }
   // multiplicador do evento sobre um setor; kind: 'army' (produção de tropas) ou 'gold'
@@ -329,11 +346,12 @@ export class Game {
       T = this.nations[to],
       say = (x) => F.human && this.emit([from], {t: 'lg', d: 1, x});
     if (!this.settings.warRule || !F || !T || from === to || !F.alive || !T.alive || F.neutral || T.neutral) return false;
-    if (this.gt < WAR_GRACE) return (say('🕊 Ninguém pode declarar guerra nos primeiros 10 minutos (faltam ' + Math.ceil((WAR_GRACE - this.gt) / 60) + ' min)'), false);
+    if (this.gt < WAR_GRACE) return (say('🕊 Ninguém pode declarar guerra nos primeiros ' + this.tx(WAR_GRACE) + ' (faltam ' + this.tx(WAR_GRACE - this.gt) + ')'), false);
     if (this.friendly(from, to)) return (say('🕊 Há aliança ou tratado com ' + T.name + ': ainda não dá para declarar guerra'), false);
     const own = this.shield(from),
       other = this.shield(to);
-    if (own || other) return (say('🛡 ' + (own ? 'Você acabou de entrar' : T.name + ' acabou de entrar na partida') + ': sem guerra por mais ' + mmss(own || other)), false);
+    if (own || other)
+      return (say('🛡 ' + (own ? 'Você acabou de entrar' : T.name + ' acabou de entrar na partida') + ': sem guerra por mais ' + mmss((own || other) / this.vel)), false);
     if (this.atWar(from, to)) return false;
     this.wars.add(this.allyKey(from, to));
     this.fightAt.set(this.allyKey(from, to), this.gt);
@@ -355,9 +373,9 @@ export class Game {
       return void this.emit([from], {
         t: 'lg',
         d: 1,
-        x: '🛡 ' + (own ? 'Você acabou de entrar e não pode atacar' : T.name + ' acabou de entrar e não pode ser atacado') + ' (mais ' + mmss(own || other) + ')',
+        x: '🛡 ' + (own ? 'Você acabou de entrar e não pode atacar' : T.name + ' acabou de entrar e não pode ser atacado') + ' (mais ' + mmss((own || other) / this.vel) + ')',
       });
-    const w = Math.ceil(WAR_GRACE - this.gt);
+    const w = Math.ceil((WAR_GRACE - this.gt) / this.vel);
     this.emit([from], {
       t: 'lg',
       d: 1,
@@ -435,16 +453,17 @@ export class Game {
     return o;
   }
   // bots: propõem paz quando a guerra empaca e, havendo folga, declaram guerra ao país mais fraco ao alcance (por terra ou, sem opção, pelo mar)
-  aiWar(n) {
+  aiWar(n, war = true) {
     if (!this.settings.warRule || this.gt < WAR_GRACE || Math.random() > 0.08) return;
     const R = this.regions,
       foes = this.foes(n.id);
     for (const f of foes) if (this.aiPeace(n, f)) return;
     for (const f of foes)
-      if (this.gt - (this.fightAt.get(this.allyKey(n.id, f)) ?? 0) > WAR_STALL && !this.propWait('truce', n.id, f)) {
+      if (this.gt - (this.fightAt.get(this.allyKey(n.id, f)) ?? 0) > WAR_STALL && !this.propWait('truce', n.id, f) && this.askOk(this.nations[f])) {
         this.dip('truce', n.id, f);
         if (!this.nations[f].human) break;
       }
+    if (!war) return;
     // só ocupa vaga a guerra com combate recente: uma guerra parada (ex.: jogador que ignora a proposta de paz) não impede o bot de lutar com outros
     const hot = this.foes(n.id).filter((f) => this.gt - (this.fightAt.get(this.allyKey(n.id, f)) ?? 0) <= WAR_STALL).length,
       calm = Math.max(0, this.gt - (n.warT ?? WAR_GRACE)) / WAR_BOLD; // há quanto tempo não declara guerra: 1 = 10 min
@@ -903,7 +922,7 @@ export class Game {
     const e = +(this.gt + PACT.t).toFixed(1);
     this.pacts.set(this.pactKey(a, b), e);
     this.emit(null, {t: 'pc', a, b, v: 1, e});
-    this.emit([a, b], {t: 'lg', d: 1, x: '🎁 Presente: ' + this.nations[a].name + ' + ' + this.nations[b].name + ' (+10% de ouro para os dois por 6 min)'});
+    this.emit([a, b], {t: 'lg', d: 1, x: '🎁 Presente: ' + this.nations[a].name + ' + ' + this.nations[b].name + ' (+10% de ouro para os dois por ' + this.tx(PACT.t) + ')'});
   }
   breakPact(a, b) {
     const k = this.pactKey(a, b);
@@ -1252,7 +1271,7 @@ export class Game {
       this.emit([att], {t: 'lg', x: `🏳 Você ocupou ${rn(r)} (terra sem dono)`});
       return;
     }
-    this.emit([att], {t: 'lg', x: '💰 Saque em ' + rn(r) + ': +' + (loot + take) + ' de ouro (ocupado: rende pouco por 4 min)'});
+    this.emit([att], {t: 'lg', x: '💰 Saque em ' + rn(r) + ': +' + (loot + take) + ' de ouro (ocupado: rende pouco por ' + this.tx(OCC.t) + ')'});
     this.emit([att], {t: 'lg', x: `Você conquistou ${rn(r)} (${this.nations[prev].name})`});
     this.emit([prev], {t: 'lg', x: `${this.nations[att].name} tomou ${rn(r)} (${this.nations[prev].name})`});
     if (r.cap) {
@@ -1295,7 +1314,6 @@ export class Game {
   // enormes), espalhadas pelo tempo que falta. As chances são as mesmas; só o ritmo muda. No fim do prazo luta até um lado acabar.
   battleRush(b, dt) {
     const r = this.regions[b.to];
-    if (b.t0 === undefined) b.t0 = this.gt - dt;
     const left = BATTLE_MAX - BATTLE_TICK - (this.gt - b.t0),
       end = left <= 1e-6,
       small = () => Math.min(b.n, Math.max(1, r.armies));
@@ -1303,7 +1321,19 @@ export class Game {
     let need = end ? Infinity : Math.ceil(small() / 1.2 / Math.max(1, left / dt)) - Math.floor((2 * dt) / ROUND);
     const k = end ? 0 : Math.max(1, Math.ceil(need / 40));
     if (!end) need = Math.min(need, 40);
-    for (let i = 0; i < need && b.n > 0; i++) this.resolveRound(b, k || Math.max(1, Math.ceil(small() / 10)));
+    for (let i = 0; i < need && b.n > 0; i++) {
+      const kk = k || Math.max(1, Math.ceil(small() / 10));
+      if (this.battleHold(b, kk)) break;
+      this.resolveRound(b, kk);
+    }
+  }
+  // luta cedo demais para acabar: segura a rodada que deixaria o lado menor abaixo do que ele deve ter neste momento
+  // (as baixas se espalham pelo tempo mínimo; as chances não mudam). Tropas chegando em setor próprio não esperam
+  battleHold(b, k = 1) {
+    const r = this.regions[b.to],
+      el = (this.gt - b.t0) / this.rt(BATTLE_MIN);
+    if (el >= 1 - 1e-6 || r.nat === b.nat) return false;
+    return Math.min(b.n, r.armies) - 3 * k < (b.s0 || 0) * (1 - el);
   }
   // k: quantas tropas cada dado representa (1 no ritmo normal)
   resolveRound(b, k = 1) {
@@ -1585,7 +1615,7 @@ export class Game {
       }
       const ids = this.regions.filter((o) => Math.hypot(wdx(o.cx, r.cx), o.cy - r.cy) <= AIR.spyR).map((o) => o.id);
       (this.spy = this.spy || []).push({nat: ms.nat, ids, exp: this.gt + AIR.spyDur});
-      this.emit([ms.nat], {t: 'lg', x: '🕵 Espionagem concluída: setores revelados por ' + AIR.spyDur + 's'});
+      this.emit([ms.nat], {t: 'lg', x: '🕵 Espionagem concluída: setores revelados por ' + this.tx(AIR.spyDur)});
       return;
     }
     if (r.nat !== ms.def) return;
@@ -1675,7 +1705,7 @@ export class Game {
   botAccepts(bot, from) {
     const nb = this.nations[bot],
       nf = this.nations[from];
-    if (!this.D.ally || nb.allies.size >= BOT_ALLIES) return false; // bots só fazem aliança no difícil
+    if (nb.allies.size >= BOT_ALLIES) return false;
     return nf.cells >= nb.cells * 0.5 && Math.random() < 0.55;
   }
   // ainda não pode repetir a proposta: há uma sem resposta ou uma recusa recente (avisa o jogador)
@@ -1688,7 +1718,7 @@ export class Game {
       this.emit([from], {
         t: 'lg',
         d: 1,
-        x: pe ? '✉ ' + this.nations[to].name + ' ainda não respondeu' : '⏳ ' + this.nations[to].name + ' recusou há pouco: tente de novo em ' + Math.ceil(cd) + ' s',
+        x: pe ? '✉ ' + this.nations[to].name + ' ainda não respondeu' : '⏳ ' + this.nations[to].name + ' recusou há pouco: tente de novo em ' + this.tx(cd),
       });
     return true;
   }
@@ -1710,10 +1740,10 @@ export class Game {
     }
     if (this.propWait('ally', from, to)) return;
     if (T.human) {
-      if (!F.human && this.gt - (T.lastProp || -99) < 50) return;
+      if (!F.human && this.gt - (T.lastProp || -99) < this.rt(50)) return;
       if (F.human) this.emit([from], {t: 'lg', d: 1, x: `✉ Proposta de aliança enviada para ${T.name}. Aguardando resposta.`});
       T.lastProp = this.gt;
-      this.pend.set(from + '>' + to, this.gt + 30);
+      this.pend.set(from + '>' + to, this.gt + this.rt(30));
       this.emit([to], {t: 'prop', from});
       return;
     }
@@ -1782,7 +1812,7 @@ export class Game {
     } else return;
     if (T.human) {
       if (F.human) this.emit([from], {t: 'lg', d: 1, x: '✉ ' + DIPN[k] + ' enviado para ' + T.name + '. Aguardando resposta.'});
-      this.pend.set(k + ':' + from + '>' + to, this.gt + 30);
+      this.pend.set(k + ':' + from + '>' + to, this.gt + this.rt(30));
       this.emit([to], {t: 'dprop', k, from});
       return;
     }
@@ -1860,7 +1890,7 @@ export class Game {
       t: 'lg',
       d: 1,
       x:
-        (nap ? '✔ Tratado de não agressão (30 min): ' : '✔ Tratado de paz (' + (secs || TRUCE_TIME) / 60 + ' min sem guerra): ') +
+        (nap ? '✔ Tratado de não agressão (' + this.tx(NAP_TIME) + '): ' : '✔ Tratado de paz (' + this.tx(secs || TRUCE_TIME) + ' sem guerra): ') +
         this.nations[a].name +
         ' + ' +
         this.nations[b].name,
@@ -1917,7 +1947,8 @@ export class Game {
     const e = +(this.gt + EMB_TIME).toFixed(1);
     this.emb.set(from * 1000 + to, e);
     this.emit(null, {t: 'eb', from, to, v: 1, e});
-    this.emit(null, {t: 'lg', x: `Embargo: ${F.name} bloqueou o comércio de ${T.name} (-30% de ouro por 2 min)`});
+    // embargo de bot: só os dois envolvidos são avisados (os bots embargam bastante)
+    this.emit(F.human ? null : [from, to], {t: 'lg', x: `Embargo: ${F.name} bloqueou o comércio de ${T.name} (-30% de ouro por ${this.tx(EMB_TIME)})`});
   }
   incMul() {
     const c = new Float32Array(this.NN + 1);
@@ -2071,7 +2102,7 @@ export class Game {
       F = N[from],
       T = N[to];
     if (!F || !T) return;
-    const o = {id: this.tid++, from, to, give: this.cleanSide(give), get: this.cleanSide(get), exp: this.gt + TRADE_TTL};
+    const o = {id: this.tid++, from, to, give: this.cleanSide(give), get: this.cleanSide(get), exp: this.gt + this.rt(TRADE_TTL)};
     const err = this.tradeError(o);
     if (err) {
       this.emit([from], {t: 'lg', d: 1, x: '❌ Troca inválida: ' + err});
@@ -2430,7 +2461,7 @@ export class Game {
   /* ----- IA ----- */
   get D() {
     return DIFF[this.settings.diff] || DIFF.med;
-  } // dificuldade dos bots (fácil/médio/difícil; médio = comportamento original)
+  } // agressividade dos bots
   // Como um jogador: a cada "decisão" o bot faz UMA única ação (um ataque, uma movimentação, uma construção, um míssil...), nunca várias ao mesmo tempo.
   aiAct(n) {
     const D = this.D,
@@ -2438,8 +2469,10 @@ export class Game {
       secs = n.secs,
       P = this.pz(n);
     if (!secs.length) return;
-    this.aiWar(n);
-    if (this.navyAI(n)) return;
+    const war = Math.random() < D.atk,
+      civ = Math.random() < D.civ;
+    this.aiWar(n, war);
+    if (civ && this.navyAI(n)) return;
     if (secs.some((x) => x.rebel || x.rev >= 0.4) && Math.random() < 0.9) {
       // reage a revoltas: retoma rebeldes, pacifica e reforça a guarnição
       for (const x of secs)
@@ -2457,7 +2490,7 @@ export class Game {
         if (w.armies < this.garrison(w) && this.recruit(w)) return;
       }
     }
-    if (this.ct && n.ctGoal >= 0 && this.gt >= CONT.ai.after && Math.random() < D.camp && this.aiCont(n)) return;
+    if (war && this.ct && n.ctGoal >= 0 && this.gt >= CONT.ai.after && Math.random() < D.camp && this.aiCont(n)) return;
     const attack = () => {
       const c = [],
         lead = this.settings.botsOnly && n.id === this.leadId && n.share > 0.6;
@@ -2516,15 +2549,15 @@ export class Game {
     const builds = () => {
       if (this.gt < 180) return false;
       const bord = secs.filter((a) => a.adj.some((i) => !this.allied(R[i].nat, n.id)));
-      if (n.gold >= COST.fort && Math.random() < D.build) {
+      if (n.gold >= COST.fort && Math.random() < 0.95) {
         const c = bord.filter((a) => !a.fort).sort((x, y) => y.armies - x.armies)[0];
         if (c && this.build(c, 'fort')) return true;
       }
-      if (n.gold >= COST.port && Math.random() < 0.4 * D.build) {
+      if (n.gold >= COST.port && Math.random() < 0.4) {
         const c = secs.filter((a) => a.coastal && !a.port)[0];
         if (c && this.build(c, 'port')) return true;
       }
-      if (n.gold >= COST.rail + 60 && Math.random() < 0.3 * D.build) {
+      if (n.gold >= COST.rail + 60 && Math.random() < 0.3) {
         const c = secs.filter((a) => !a.rail && a.adj.some((i) => R[i].nat === n.id && R[i].rail))[0] || secs.filter((a) => !a.rail)[0];
         if (c && this.build(c, 'rail')) return true;
       }
@@ -2566,7 +2599,7 @@ export class Game {
       return false;
     };
     const diplo = () => {
-      if (!D.ally || this.settings.botsOnly || Math.random() > 0.1 || n.allies.size >= BOT_ALLIES) return false;
+      if (this.settings.botsOnly || Math.random() > 0.1 || n.allies.size >= BOT_ALLIES) return false;
       const nbr = new Set();
       for (const a of secs)
         for (const i of a.adj) {
@@ -2578,15 +2611,15 @@ export class Game {
       this.propose(n.id, arr[(Math.random() * arr.length) | 0]);
       return true;
     };
-    const acts = [attack, reinforce, builds, diplo, econ, () => Math.random() < (this.settings.botsOnly ? 0.5 : 0.6 * D.build) && this.aiRecruit(n)];
-    if (D.mis > 0)
+    const acts = civ ? [reinforce, builds, diplo, econ, () => this.aiGestao(n), () => Math.random() < (this.settings.botsOnly ? 0.5 : 0.6) && this.aiRecruit(n)] : [];
+    if (war)
       acts.push(
         () => this.aiMissile(n),
         () => this.aiAir(n),
         () => Math.random() < 0.15 && this.aiPara(n),
       );
     const sea = this.settings.warRule && this.gt >= WAR_GRACE && this.seaWar(n); // só tem inimigos do outro lado do mar: desembarcar vira prioridade
-    if (!this.settings.botsOnly && (sea || D.build >= 1)) acts.push(() => Math.random() < (sea ? 0.5 : 0.12 * P.amph) && this.aiAmphibious(n)); // jogo normal: bots médio/difícil também tentam desembarques (menos que no modo só bots)
+    if (!this.settings.botsOnly && war) acts.push(() => Math.random() < (sea ? 0.5 : 0.12 * P.amph) && this.aiAmphibious(n)); // jogo normal: bots também tentam desembarques (menos que no modo só bots)
     if (this.settings.botsOnly) {
       acts.push(
         () => Math.random() < Math.min(1, (n.share > 0.5 ? 1 : 0.5) * P.amph) && this.aiAmphibious(n),
@@ -2598,8 +2631,8 @@ export class Game {
       );
     } // modo só bots: faz tudo que um jogador faz (construir, pesquisar, recrutar, mísseis, aviões, desembarque)
     // ataque tem prioridade na maioria das vezes; o resto vem em ordem aleatória. Para na primeira ação que der certo.
-    const rest = acts.slice(1).sort(() => Math.random() - 0.5),
-      order = Math.random() < (this.settings.botsOnly ? 1 : 0.6) ? [attack, ...rest] : [...rest.slice(0, 2), attack, ...rest.slice(2)];
+    const rest = acts.sort(() => Math.random() - 0.5),
+      order = !war ? rest : Math.random() < (this.settings.botsOnly ? 1 : 0.6) ? [attack, ...rest] : [...rest.slice(0, 2), attack, ...rest.slice(2)];
     for (const f of order) if (f()) return;
   }
   // campanha no continente-alvo: recruta em lote (gasta o ouro parado) até ter força para o alvo mais fácil e ataca;
@@ -2804,14 +2837,7 @@ export class Game {
       if (r.dam > 0) r.dam = Math.max(0, r.dam - (dt * DAMG.recover) / 60);
       this.popStep(r, dt);
       if (r.armies < cap) {
-        r.acc +=
-          ((dt * r.pf) / 6) *
-          (r.rail ? 1.5 : 1) *
-          (r.cap ? 1.5 : 1) *
-          bm *
-          pm *
-          this.evMul(r, 'army') *
-          (this.nations[r.nat].ai ? this.D.prod * this.pz(this.nations[r.nat]).eco : 1);
+        r.acc += ((dt * r.pf) / 6) * (r.rail ? 1.5 : 1) * (r.cap ? 1.5 : 1) * bm * pm * this.evMul(r, 'army') * (this.nations[r.nat].ai ? this.pz(this.nations[r.nat]).eco : 1);
         if (r.acc >= 1) {
           r.acc -= 1;
           r.armies += 1;
@@ -2825,7 +2851,7 @@ export class Game {
           bm *
           pm *
           this.evMul(r, 'gold') *
-          (this.nations[r.nat].ai ? this.D.prod * this.pz(this.nations[r.nat]).eco : 1) +
+          (this.nations[r.nat].ai ? this.pz(this.nations[r.nat]).eco : 1) +
         dt * this.evOil(r) * pm; // petróleo: ouro fixo, que só a produção do setor (ocupação, revolta, dano) reduz
       this.nations[r.nat].gold += g;
       this.st[r.nat].gold += g;
@@ -2870,7 +2896,7 @@ export class Game {
   checkWin() {
     if (this.gt < 10 || this.settings.sandbox) return null;
     const goal = this.settings.goal / 100; // sandbox: ninguém vence
-    if (this.settings.tl && this.gt >= this.settings.tl * 60) return this.timeWin();
+    if (this.settings.tl && this.gt >= this.rt(this.settings.tl * 60)) return this.timeWin();
     for (let id = 1; id <= this.NN; id++) {
       const n = this.nations[id];
       if (!n.alive || n.neutral) continue;
@@ -2929,7 +2955,15 @@ export class Game {
       const t = this.regions[b.to],
         sp = t && t.nat !== b.nat ? Math.min(BATTLE_SPEED_MAX, Math.max(1, b.n / Math.max(1, t.armies)) * (b.n > t.armies ? 2 : 1)) : 1; // superioridade acelera o combate: velocidade = atacantes/defensores (55x55 = 1x; 60x10 = 6x)
       b.timer += dt * sp * 2; // todas as batalhas rodam em dobro da velocidade
+      if (b.t0 === undefined) {
+        b.t0 = this.gt - dt;
+        b.s0 = Math.min(b.n, Math.max(0, t.armies));
+      }
       while (b.timer >= ROUND && b.n > 0) {
+        if (this.battleHold(b)) {
+          b.timer = Math.min(b.timer, ROUND * 4); // não acumula: ao liberar, termina logo sem virar tudo num passo só
+          break;
+        }
         b.timer -= ROUND;
         this.resolveRound(b);
       }
@@ -3320,4 +3354,4 @@ export class Game {
     return o;
   }
 }
-Object.assign(Game.prototype, ecoMethods, navyMethods, peaceMethods, partidaMethods);
+Object.assign(Game.prototype, ecoMethods, navyMethods, peaceMethods, partidaMethods, botMethods);

@@ -485,7 +485,7 @@ export const ecoMethods = {
       ['radar', Math.ceil(ns / 20), 800, () => free('radar')],
       ['aa', Math.ceil(ns / 20), 900, () => free('aa')],
       ['air', Math.ceil(ns / 30), 1200, () => free('air')],
-      ['silo', this.settings.diff === 'hard' ? Math.ceil(ns / 30) : 0, 1500, () => free('silo')],
+      ['silo', Math.ceil(ns / 30), 1500, () => free('silo')],
     ];
     for (const [k, max, minGold, cand] of want) {
       if (n.gold < minGold || cnt(k) >= max) continue;

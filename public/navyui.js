@@ -1,5 +1,6 @@
 // Interface da marinha (branch futuro): navios e tiros no mapa, painel "Frota" e escolha do setor que o navio vai guardar.
 // O estado vem do servidor ({t:'sh', l:[[id,nat,hp,x,y,tx,ty,navegando,setor ou -1]]} e {t:'sf'} para cada salva); as regras ficam em src/navy.js.
+import {vel} from './vel.js';
 import {NAVY, NAVYC, navyKey} from './navydata.js';
 import {W, wdx} from './world.js';
 const escN = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
@@ -177,7 +178,7 @@ const pos = (s, now) => {
   const dx = wdx(s.x, s.tx),
     dy = s.ty - s.y,
     d = Math.hypot(dx, dy) || 1,
-    st = Math.min(d, (navyCfg().spd * (now - s.t0)) / 1000);
+    st = Math.min(d, (navyCfg().spd * vel() * (now - s.t0)) / 1000);
   return [s.x + (dx / d) * st, s.y + (dy / d) * st];
 };
 
