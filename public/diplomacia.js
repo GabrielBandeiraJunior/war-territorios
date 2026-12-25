@@ -12,7 +12,6 @@ import {
   colOv,
   cssRGB,
   ecoOn,
-  embs,
   focusBox,
   focusNat,
   friendlyC,
@@ -130,7 +129,6 @@ function hideMenu() {
   cmenu.style.display = 'none';
 }
 const WAR_HOLD = 1000; // ms segurando o botão para declarar guerra
-const embOn = (nid) => humanNat && ((embs.get(humanNat + '>' + nid) || 0) > gt || (embs.get(nid + '>' + humanNat) || 0) > gt);
 function showNatMenu(nid, x, y) {
   const n = nations[nid];
   if (!n || !n.alive) return hideMenu();
@@ -145,7 +143,7 @@ function showNatMenu(nid, x, y) {
       ? '<div class="ci">Sua nação</div>'
       : !humanNat
         ? '<div class="ci">Entre numa nação para negociar</div>'
-        : `<button data-o="ally" ${al || wars.has(akey(nid, humanNat)) ? 'disabled' : ''}>${al ? (isHist(allyExp.get(akey(nid, humanNat))) ? 'Aliados históricos ★ · acabam em ' : 'Aliados · restam ' + clk(left)) : '🤝 Propor aliança (' + realTxt(1800) + ')'}</button><button data-o="trade" ${embOn(nid) ? 'disabled' : ''}>⇄ Propor troca…${embOn(nid) ? ' (embargo)' : ''}</button><button data-o="pact" ${embOn(nid) || (pacts.get(akey(nid, humanNat)) || 0) > gt || !friendlyC(nid, humanNat) ? 'disabled' : ''} title="Presente: +10% de ouro para os dois por ${realTxt(360)}, na hora (sem precisar aceitar). Só com aliados ou tratado. Até 3 ao mesmo tempo.">${(pacts.get(akey(nid, humanNat)) || 0) > gt ? '🎁 Presente ativo' : '🎁 Presente (+10% ouro)'}</button>` +
+        : `<button data-o="ally" ${al || wars.has(akey(nid, humanNat)) ? 'disabled' : ''}>${al ? (isHist(allyExp.get(akey(nid, humanNat))) ? 'Aliados históricos ★ · acabam em ' : 'Aliados · restam ' + clk(left)) : '🤝 Propor aliança (' + realTxt(1800) + ')'}</button><button data-o="trade" >⇄ Propor troca…</button><button data-o="pact" ${(pacts.get(akey(nid, humanNat)) || 0) > gt || !friendlyC(nid, humanNat) ? 'disabled' : ''} title="Presente: +10% de ouro para os dois por ${realTxt(360)}, na hora (sem precisar aceitar). Só com aliados ou tratado. Até 3 ao mesmo tempo.">${(pacts.get(akey(nid, humanNat)) || 0) > gt ? '🎁 Presente ativo' : '🎁 Presente (+10% ouro)'}</button>` +
           (al
             ? '<button data-o="aid">🛡 Pedir ajuda militar</button>'
             : (() => {
@@ -175,7 +173,7 @@ function showNatMenu(nid, x, y) {
     hideMenu();
   });
   cmenu.querySelector('[data-o=truce]')?.addEventListener('click', () => peaceChoice(nid));
-  for (const k of ['aid', 'nap', 'emb', 'pact'])
+  for (const k of ['aid', 'nap', 'pact'])
     cmenu.querySelector('[data-o=' + k + ']')?.addEventListener('click', () => {
       send({t: 'dip', k, to: nid});
       hideMenu();

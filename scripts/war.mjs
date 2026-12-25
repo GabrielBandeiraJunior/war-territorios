@@ -137,7 +137,6 @@ for (const k of ['truce', 'ally']) {
   const C = h.nations.find((n) => n && n.alive && !n.neutral && n.id !== A && n.id !== B).id;
   h.truce(B, C);
   h.truce(B, A, true);
-  h.embargo(A, B);
   h.propCd.set('nap:' + A + '>' + B, 9999);
   ev.length = 0;
   for (const r of [...h.nations[B].secs]) h.setOwner(r, A);

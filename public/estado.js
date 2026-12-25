@@ -265,7 +265,6 @@ const fabK = () => (humanNat ? Math.min(3, nations[humanNat].secs.filter((s) => 
 const truces = new Map(),
   wars = new Set(), // pares "a,b" em guerra
   naps = new Set(), // chaves de truces que são tratados de não agressão (30 min)
-  embs = new Map(),
   rn = (r) => r.name || 'setor ' + r.idx,
   friendlyC = (a, b) => allied(a, b) || (truces.get(akey(a, b)) || 0) > gt,
   peaceC = (a, b) => friendlyC(a, b) || (!cfg?.tutorial && !nations[a]?.neutral && !nations[b]?.neutral && !wars.has(akey(a, b)));
@@ -279,7 +278,6 @@ export {
   allied,
   allyExp,
   buildSiege,
-  embs,
   finishSiege,
   friendlyC,
   income,

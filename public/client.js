@@ -146,7 +146,6 @@ import {
   allied,
   allyExp,
   buildSiege,
-  embs,
   finishSiege,
   friendlyC,
   income,
@@ -3422,7 +3421,6 @@ async function onInit(m) {
   style = 'pixels';
   fogOn = !!cfg.fog;
   truces.clear();
-  embs.clear();
   me.id = m.you;
   if (m.tok) {
     me.tok = m.tok;
@@ -3565,8 +3563,6 @@ function handle(m) {
         truces.set(akey(a, b), e);
         if (np) naps.add(akey(a, b));
       }
-      embs.clear();
-      for (const [a, b, e] of m.eb || []) embs.set(a + '>' + b, e);
       myGold = m.g;
       myInc = m.inc;
       myRp = m.rp | 0;
@@ -3813,11 +3809,6 @@ function handle(m) {
     case 'pc': {
       if (m.v) pacts.set(akey(m.a, m.b), m.e);
       else pacts.delete(akey(m.a, m.b));
-      break;
-    }
-    case 'eb': {
-      if (m.v) embs.set(m.from + '>' + m.to, m.e);
-      else embs.delete(m.from + '>' + m.to);
       break;
     }
     case 'dprop': {
@@ -6247,7 +6238,7 @@ const TUTS = [
     () => viewMode !== 'normal' || TUT.did.view,
   ],
   [
-    '<b>Diplomacia</b>: <b>botão direito</b> numa nação (toque longo no celular) ou o painel <b>Nações</b>. Há <b>aliança</b> e <b>não agressão</b> (30 min cada, com quantos países quiser), <b>ajuda militar</b>, <b>troca</b> de setores e ouro e <b>embargo</b>. <b>G</b> lista seus acordos e quanto falta para cada um acabar.',
+    '<b>Diplomacia</b>: <b>botão direito</b> numa nação (toque longo no celular) ou o painel <b>Nações</b>. Há <b>aliança</b> e <b>não agressão</b> (30 min cada, com quantos países quiser), <b>ajuda militar</b> e <b>troca</b> de setores e ouro. <b>G</b> lista seus acordos e quanto falta para cada um acabar.',
     () => false,
   ],
   [
@@ -6522,7 +6513,6 @@ export {
   ch,
   ctx,
   cw,
-  embs,
   fLand,
   fightAt,
   flagImg,

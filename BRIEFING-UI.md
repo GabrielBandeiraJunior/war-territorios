@@ -22,7 +22,7 @@ Sensação desejada: mesa de guerra / sala de comando. Tensa, legível e rápida
 - **Construções:** trilho, fortaleza, porto, silo de mísseis, antiaéreo, radar, aeroporto, fábrica estatal, universidade.
 - **Guerra:** ataques por terra, por mar (só de porto, seguindo a rota real na água), paraquedistas, mísseis, bombardeiros e aviões espiões.
 - **Pesquisa:** três ramos (mísseis, radar, antiaéreo), 3 níveis cada.
-- **Diplomacia:** aliança, cessar-fogo, ajuda militar, embargo, troca. Todos com tempo restante.
+- **Diplomacia:** aliança, cessar-fogo, ajuda militar, troca. Todos com tempo restante.
 - **Social:** chat (sala, aliados, privado), lista de jogadores, ranking de nações, avisos.
 - **Opções da sala:** névoa de guerra, bots (3 dificuldades), cenários históricos (Guerras Napoleônicas, 1ª e 2ª Guerra, entre outros), modos normal, só bots e sandbox, meta de vitória.
 - **Visões do mapa:** normal, terrenos, construções, crescimento de tropas.

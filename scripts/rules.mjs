@@ -129,17 +129,7 @@ for (const seed of [3, 11, 29]) {
     [a, b] = pair(g),
     A = g.nations[a.nat],
     B = g.nations[b.nat];
-  const m0 = g.incMul()[A.id];
-  g.emb.set(B.id * 1000 + A.id, 999);
-  t('1 embargo: −30%', near(g.incMul()[A.id], 0.7, 0.01));
-  const c = g.nations.find((n) => n && n.alive && n.id !== A.id && n.id !== B.id);
-  g.emb.set(c.id * 1000 + A.id, 999);
-  t('2 embargos: −60%', near(g.incMul()[A.id], 0.4, 0.01));
-  const d = g.nations.filter((n) => n && n.alive && n.id !== A.id && n.id !== B.id && n.id !== c.id)[0];
-  g.emb.set(d.id * 1000 + A.id, 999);
-  t('3 embargos: piso de 40%', near(g.incMul()[A.id], 0.4, 0.01), g.incMul()[A.id]);
-  g.emb.clear();
-  t('sem embargo = x1', near(g.incMul()[A.id], 1, 0.001));
+  t('sem presente = x1', near(g.incMul()[A.id], 1, 0.001));
   const peers = g.nations.filter((n) => n && n.alive && n.id !== A.id).slice(0, 5);
   for (const p of peers) g.ally(A.id, p.id);
   for (const p of peers) g.pact(A.id, p.id);
@@ -1102,7 +1092,7 @@ const near2 = (g, a, maxd) => g.regions.find((b) => b.nat !== a.nat && Math.hypo
   t('radar nível 3 revela mais que nível 1', c3 >= c1, [c0, c1, c3]);
 }
 
-sec('DIPLOMACIA, ALIANÇA, TRÉGUA, EMBARGO, PRESENTE');
+sec('DIPLOMACIA, ALIANÇA, TRÉGUA, PRESENTE');
 {
   const g = mk(),
     [a, b] = pair(g),
@@ -1147,49 +1137,6 @@ sec('DIPLOMACIA, ALIANÇA, TRÉGUA, EMBARGO, PRESENTE');
   g.gt += 601;
   g.step(0.5);
   t('tratado de paz termina e dá para atacar', g.sendTroops(a, b, 0.5) || g.battles.length > 0);
-}
-{
-  const g = mk(),
-    [a, b] = pair(g),
-    A = g.nations[a.nat],
-    B = g.nations[b.nat];
-  A.gold = 79;
-  g.embargo(A.id, B.id);
-  t('embargo sem 80 de ouro falha', !g.embargoed(A.id, B.id));
-  A.gold = 200;
-  g.embargo(A.id, B.id);
-  t('embargo custa 80 e dura 2 min', near(A.gold, 120, 0.001) && near(g.emb.get(A.id * 1000 + B.id) - g.gt, 120, 0.01));
-  t('embargo: alvo perde 30% da renda', near(g.incMul()[B.id], 0.7, 0.01));
-  t('embargo não impede o embargador de receber renda cheia', near(g.incMul()[A.id], 1, 0.01));
-  t(
-    'embargo bloqueia troca',
-    (() => {
-      g.proposeTrade(A.id, B.id, {g: 10, r: []}, {g: 0, r: []});
-      return g.tradeError({from: A.id, to: B.id, give: {g: 10, r: []}, get: {g: 0, r: []}}) === 'embargo ativo entre as nações';
-    })(),
-  );
-  t(
-    'embargo bloqueia presente',
-    (() => {
-      g.ally(A.id, B.id);
-      g.pact(A.id, B.id);
-      const r = !g.hasPact(A.id, B.id);
-      g.breakAlly(A.id, B.id, true);
-      return r;
-    })(),
-  );
-  g.gt += 121;
-  g.step(0.5);
-  t('embargo termina após 2 min', !g.embargoed(A.id, B.id));
-  t(
-    'não se embarga um aliado',
-    (() => {
-      g.ally(A.id, B.id);
-      A.gold = 500;
-      g.embargo(A.id, B.id);
-      return !g.embargoed(A.id, B.id);
-    })(),
-  );
 }
 {
   const g = mk(),
@@ -1535,7 +1482,6 @@ sec('PERSISTÊNCIA: salvar e restaurar a partida');
   A.rp = 33;
   g.ally(A.id, B.id);
   g.pact(A.id, B.id);
-  g.emb.set(B.id * 1000 + A.id, g.gt + 100);
   const rv = A.secs[2];
   rv.rev = 0.55;
   rv.aff = 0;
@@ -1587,7 +1533,7 @@ sec('PERSISTÊNCIA: salvar e restaurar a partida');
         !n || (Math.abs(n.gold - h.nations[i].gold) < 0.2 && JSON.stringify(n.tech) === JSON.stringify(h.nations[i].tech) && Math.abs((n.rp || 0) - (h.nations[i].rp || 0)) < 0.2),
     ),
   );
-  t('restaurar: alianças, presentes, embargos', h.nations[A.id].allies.has(B.id) && h.hasPact(A.id, B.id) && h.embargoed(A.id, B.id) && h.gt === g.gt);
+  t('restaurar: alianças, presentes', h.nations[A.id].allies.has(B.id) && h.hasPact(A.id, B.id) && h.gt === g.gt);
   t(
     'restaurar: posse coerente (cells)',
     h.nations.every((n) => !n || Math.abs(n.cells - n.secs.reduce((s, r) => s + r.wc, 0)) < 1e-6),

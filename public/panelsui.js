@@ -15,7 +15,6 @@ import {
   allyExp,
   aquiVolta,
   cfg,
-  embs,
   focusCore,
   gt,
   humanNat,
@@ -321,26 +320,11 @@ function renderDip() {
       const [a, b] = k.split(',').map(Number);
       return row(other(a, b), '⏳ ' + fmtT(e - gt));
     });
-  const eo = [],
-    ei = [];
-  for (const [k, e] of embs) {
-    const [f, t] = k.split('>').map(Number);
-    if (e <= gt) continue;
-    if (f === me0) eo.push(row(t, '⏳ ' + fmtT(e - gt)));
-    else if (t === me0) ei.push(row(f, '⏳ ' + fmtT(e - gt)));
-  }
   const gw = [...wars]
     .map((k) => k.split(',').map(Number))
     .filter((p) => p.includes(me0) && nations[other(...p)].alive)
     .map((p) => row(other(...p), 'sem prazo'));
-  const html =
-      sec('⚔ GUERRAS', gw) +
-      sec('🤝 ALIANÇAS', al) +
-      sec('🎁 PRESENTES ATIVOS', pc) +
-      sec('🕊 TRATADOS DE PAZ', tc) +
-      sec('📜 NÃO AGRESSÃO', np) +
-      sec('🚫 EMBARGOS QUE VOCÊ IMPÔS', eo) +
-      sec('⛔ EMBARGOS CONTRA VOCÊ', ei),
+  const html = sec('⚔ GUERRAS', gw) + sec('🤝 ALIANÇAS', al) + sec('🎁 PRESENTES ATIVOS', pc) + sec('🕊 TRATADOS DE PAZ', tc) + sec('📜 NÃO AGRESSÃO', np),
     sig = html.replace(/⏳ [^<]*/g, '⏳');
   if (el._sig === sig) {
     // só os cronômetros mudaram: atualiza o texto no lugar, sem recriar os botões (recriar a cada segundo perdia cliques e foco)

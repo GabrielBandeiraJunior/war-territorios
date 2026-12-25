@@ -317,8 +317,6 @@ if (ships().length) {
 }
 
 // relações que não mudam a guerra
-send(r, A, {t: 'dip', k: 'emb', to: nb});
-t('embargo', (last(B, 'lg')?.x || '').length > 0 || me.emb?.has?.(nb) || g.emb?.size > 0);
 send(r, A, {t: 'dip', k: 'pact', to: nb});
 send(r, B, {t: 'dpd', k: 'pact', from: na});
 

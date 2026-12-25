@@ -63,7 +63,7 @@ for (let s = 1; s <= seeds; s++) {
     (h) => g.accept(ni() | 0, h),
     (h) => {
       const t = ni() | 0;
-      if (t !== h) g.dip(['truce', 'aid', 'emb', 'pact'][(Math.random() * 4) | 0], h, t);
+      if (t !== h) g.dip(['truce', 'aid', 'pact'][(Math.random() * 3) | 0], h, t);
     },
     (h) => g.dipAccept(['truce', 'aid', 'pact'][(Math.random() * 3) | 0], ni() | 0, h),
     (h) => {

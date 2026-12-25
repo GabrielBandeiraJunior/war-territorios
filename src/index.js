@@ -617,7 +617,6 @@ export class Room extends DurableObject {
       tc: g.truceList(),
       wr: g.warList(),
       nb: g.newbieList(),
-      eb: g.embList(),
       mk,
       g: p.nat ? Math.floor(g.nations[p.nat].gold) : 0,
       inc: p.nat ? +g.income(g.nations[p.nat]).toFixed(2) : 0,
@@ -1028,7 +1027,7 @@ export class Room extends DurableObject {
         if (this.phase === 'play' && n && !g.over) g.answerTrade(m.id | 0, p.nat, true, Array.isArray(m.dst) ? m.dst.slice(0, 400) : null);
         break;
       case 'dip':
-        if (this.phase === 'play' && n && !g.over && ['war', 'truce', 'nap', 'aid', 'emb', 'pact'].includes(m.k)) {
+        if (this.phase === 'play' && n && !g.over && ['war', 'truce', 'nap', 'aid', 'pact'].includes(m.k)) {
           const to = m.to | 0;
           if (to !== p.nat) g.dip(m.k, p.nat, to);
         }

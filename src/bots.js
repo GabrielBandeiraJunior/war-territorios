@@ -27,9 +27,7 @@ export const botMethods = {
   aiGestao(n) {
     if (this.settings.botsOnly) return false;
     const foes = this.foes(n.id);
-    return (
-      this.botRecua(n) || this.botIntegra(n) || (foes.length > 0 && (this.botAjuda(n) || this.botEmbargo(n, foes) || this.botEspia(n, foes))) || this.botTroca(n) || this.botNap(n)
-    );
+    return this.botRecua(n) || this.botIntegra(n) || (foes.length > 0 && (this.botAjuda(n) || this.botEspia(n, foes))) || this.botTroca(n) || this.botNap(n);
   },
   // batalha perdida: traz de volta o que sobrou
   botRecua(n) {
@@ -51,13 +49,6 @@ export const botMethods = {
     this.dip('aid', n.id, T.id);
     return true;
   },
-  botEmbargo(n, foes) {
-    if (n.gold < 300 || Math.random() > 0.05) return false;
-    const T = foes.map((i) => this.nations[i]).sort((a, b) => b.cells - a.cells)[0];
-    if (!T || !T.alive || this.embargoed(n.id, T.id)) return false;
-    this.embargo(n.id, T.id);
-    return true;
-  },
   botEspia(n, foes) {
     if (Math.random() > 0.05 || n.gold < this.wcost(n, AIR.cost.s) + 150) return false;
     const a = n.secs.find((x) => x.air && !x.rebel && (x.acd || 0) <= this.gt);
@@ -68,8 +59,7 @@ export const botMethods = {
   // compra o recurso que falta com ouro, ou vende o que sobra quando falta ouro
   botTroca(n) {
     if (!this.settings.eco || this.gt < 120 || Math.random() > 0.12) return false;
-    const parc = (ok) =>
-        this.nations.filter((t) => t && t.id !== n.id && t.alive && !t.neutral && (t.human || t.ai) && !this.atWar(n.id, t.id) && !this.embargoed(n.id, t.id) && ok(t)),
+    const parc = (ok) => this.nations.filter((t) => t && t.id !== n.id && t.alive && !t.neutral && (t.human || t.ai) && !this.atWar(n.id, t.id) && ok(t)),
       falta = TRADE_RES.filter((k) => (n[k] || 0) < 25)[0],
       Q = 40;
     let give, get, T;

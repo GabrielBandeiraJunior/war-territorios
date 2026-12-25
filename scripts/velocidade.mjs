@@ -89,15 +89,13 @@ for (const [diff, vel] of [
                   : 'paz'
                 : m.t === 'ms'
                   ? {s: 'espião', b: 'bombardeiro'}[m.k] || 'míssil'
-                  : m.t === 'eb' && m.v
-                    ? 'embargo'
-                    : m.t === 'wr' && m.v
-                      ? 'guerra'
-                      : /^✔ Troca/.test(x)
-                        ? 'troca'
-                        : /^Ajuda militar/.test(x)
-                          ? 'ajuda'
-                          : '';
+                  : m.t === 'wr' && m.v
+                    ? 'guerra'
+                    : /^✔ Troca/.test(x)
+                      ? 'troca'
+                      : /^Ajuda militar/.test(x)
+                        ? 'ajuda'
+                        : '';
         if (k) c[k] = (c[k] || 0) + 1;
         if (H && Array.isArray(n) && n.includes(H.id) && ['prop', 'dprop', 'tr', 'pz'].includes(m.t)) pedidos.push(g.gt / vel);
       },
@@ -115,8 +113,7 @@ for (const [diff, vel] of [
   H.human = 1;
   g.refreshAI();
   while (g.gt < 25 * 60 && !g.over) g.step(0.1);
-  for (const k of ['aliança', 'não agressão', 'troca', 'embargo', 'espião', 'bombardeiro', 'míssil', 'guerra', 'ajuda', 'integrar'])
-    t(`bots ${diff}: ${k}`, c[k] > 0, JSON.stringify(c));
+  for (const k of ['aliança', 'não agressão', 'troca', 'espião', 'bombardeiro', 'míssil', 'guerra', 'ajuda', 'integrar']) t(`bots ${diff}: ${k}`, c[k] > 0, JSON.stringify(c));
   const gap = pedidos.slice(1).map((x, i) => x - pedidos[i]);
   t(
     `bots ${diff} ${vel}x: propostas ao jogador com pelo menos 50 s de intervalo`,
