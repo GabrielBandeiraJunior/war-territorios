@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.69.0","d":"2026-12-26","t":"Nome obrigatório para jogar, botão de fechar no topo de todas as janelas e telas de celular sem nada cortado"},
 {"v":"1.68.0","d":"2026-12-26","t":"Passe o mouse no ouro, nas tropas e nos recursos para ver por que crescem nessa velocidade; ouro por setor no painel, aviso de limite de tropas e ouro por segundo corrigido (faltava a capital)"},
 {"v":"1.67.1","d":"2026-12-26","t":"Ranking conta vitória por eliminação, Sair pede confirmação, criador que recarrega a página retoma o comando da sala, e correções na pausa e no painel Status"},
 {"v":"1.67.0","d":"2026-12-25","t":"Embargo removido: nenhum país (nem os bots) corta mais 30% da renda de outro. Para não negociar, basta recusar a troca."},
