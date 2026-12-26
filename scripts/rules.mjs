@@ -1,4 +1,5 @@
 // Bateria profunda de REGRAS do jogo: confere números e comportamentos contra o que o jogo promete. Uso: node scripts/rules.mjs
+import {TECH_KEYS} from '../public/techs.js';
 import {Game, COST, MISS, AIR, PARA, RECRUIT, OCC, TECH, PACT, DAMG, REV, FAB, UNI, ENC, REF, SIEGE} from '../src/game.js';
 import {TER, wdx, SZ, seaPath} from '../public/world.js';
 let ok = 0,
@@ -1574,7 +1575,8 @@ sec('PERSISTÊNCIA: salvar e restaurar a partida');
     'restaurar: ouro, pesquisa e tecnologia',
     g.nations.every(
       (n, i) =>
-        !n || (Math.abs(n.gold - h.nations[i].gold) < 0.2 && JSON.stringify(n.tech) === JSON.stringify(h.nations[i].tech) && Math.abs((n.rp || 0) - (h.nations[i].rp || 0)) < 0.2),
+        !n ||
+        (Math.abs(n.gold - h.nations[i].gold) < 0.2 && TECH_KEYS.every((k) => (n.tech[k] | 0) === h.nations[i].tech[k]) && Math.abs((n.rp || 0) - (h.nations[i].rp || 0)) < 0.2),
     ),
   );
   t('restaurar: alianças, presentes', h.nations[A.id].allies.has(B.id) && h.hasPact(A.id, B.id) && h.gt === g.gt);

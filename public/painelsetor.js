@@ -48,6 +48,7 @@ import {
   selT,
   send,
   setFocus,
+  techLinha,
   toast,
   toggleEcoModal,
   totalLand,
@@ -86,7 +87,7 @@ function updRoomBar() {
     else if (n) {
       const sum = (k) => n.secs.reduce((a, r) => a + k(r), 0),
         p = sum((r) => r.pop);
-      h = `<div class="seltop">${flagImg(humanNat)}<div><small>Sua nação</small><b>${n.name}</b></div></div><div class="seltiles"><div><small>Setores</small><b>${n.secs.length}</b></div><div><small>Tropas</small><b>${sum((r) => Math.floor(r.armies))}</b></div><div><small>População</small><b>${p >= 1 ? p.toFixed(p < 10 ? 1 : 0) + ' mi' : Math.round(p * 1000) + ' mil'}</b></div></div>`;
+      h = `<div class="seltop">${flagImg(humanNat)}<div><small>Sua nação</small><b>${n.name}</b></div></div><div class="seltiles"><div><small>Setores</small><b>${n.secs.length}</b></div><div><small>Tropas</small><b>${sum((r) => Math.floor(r.armies))}</b></div><div><small>População</small><b>${p >= 1 ? p.toFixed(p < 10 ? 1 : 0) + ' mi' : Math.round(p * 1000) + ' mil'}</b></div></div>${cfg.mil ? `<div class="selpesq">🎓 ${techLinha(humanNat) || 'Começa sem pesquisas prontas'}</div>` : ''}`;
     } else h = '<div class="seltop"><div><small>Sua nação</small><b>Nenhuma ainda</b></div></div>';
     if ($('#selnat')._h !== h) {
       $('#selnat')._h = h;

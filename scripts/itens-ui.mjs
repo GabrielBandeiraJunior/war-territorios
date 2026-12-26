@@ -343,6 +343,71 @@ try {
     t('nome: nenhum erro na página', !errs.length, errs.slice(0, 4));
     await ctx.close();
   }
+  // pesquisa com 8 ramos e preparo militar real: escolha do país, árvore no PC e no celular, opção desligada
+  for (const [w, h, cel] of [
+    [1366, 768, false],
+    [390, 844, true],
+    [844, 390, true],
+  ]) {
+    const errs = [],
+      ctx = await br.newContext({viewport: {width: w, height: h}, hasTouch: cel, isMobile: cel}),
+      pg = await ctx.newPage(),
+      nome = `pesquisa ${w}x${h}: `;
+    pg.on('pageerror', (e) => errs.push(String(e.message || e).slice(0, 160)));
+    await pg.goto(srv.url);
+    await pg.waitForSelector('#create', {timeout: 15000});
+    await pg.fill('#pname', 'Itens');
+    await pg.evaluate(() => document.querySelector('#create').click());
+    await pg.waitForFunction(() => window.__dbg?.phase === 'room', null, {timeout: 20000});
+    const escolhe = async (n) => {
+      await pg.evaluate((x) => window.__dbg.send({t: 'pick', nat: window.__dbg.nations.find((k) => k && k.name === x).id}), n);
+      await pg.waitForFunction((x) => document.querySelector('#selnat').innerText.includes(x), n, {timeout: 8000});
+      return pg.evaluate(() => document.querySelector('.selpesq')?.innerText || '');
+    };
+    const su = await escolhe('Suíça'),
+      eua = await escolhe('Estados Unidos');
+    t(nome + 'a escolha mostra o preparo do país', /Defesa 3/.test(su) && !/Infantaria/.test(su) && /Infantaria 2/.test(eua) && /Logística 3/.test(eua), [su, eua]);
+    await pg.evaluate(() => window.__dbg.send({t: 'start'}));
+    await sleep(700);
+    await pg.evaluate(() => window.__dbg.send({t: 'skip'}));
+    await pg.waitForFunction(() => window.__dbg.phase === 'play', null, {timeout: 30000});
+    await sleep(1200);
+    await pg.evaluate(() => [...document.querySelectorAll('button')].find((b) => /assim mesmo/i.test(b.innerText) && b.checkVisibility())?.click());
+    await pg.evaluate(() => document.querySelector('#bres').click());
+    await sleep(300);
+    const m = await pg.evaluate(() => {
+      const body = document.querySelector('#resbody'),
+        tree = document.querySelector('.rtree'),
+        det = document.querySelector('.rdet').getBoundingClientRect(),
+        card = document.querySelector('#resov .card').getBoundingClientRect();
+      return {
+        ramos: document.querySelectorAll('.rbr').length,
+        feitas: document.querySelectorAll('.rn.done').length,
+        lado: Math.max(body.scrollWidth - body.clientWidth, tree.scrollWidth - tree.clientWidth),
+        detalhe: det.top >= card.top && det.bottom <= card.bottom + 1,
+        cortados: [...document.querySelectorAll('.rbn b')]
+          .filter((b) => b.scrollWidth > b.clientWidth + 1 || b.getBoundingClientRect().right > b.parentElement.getBoundingClientRect().right + 1)
+          .map((b) => b.innerText),
+      };
+    });
+    t(nome + '8 ramos e as 14 pesquisas dos EUA prontas', m.ramos === 8 && m.feitas === 14, m);
+    t(nome + 'cabe sem rolar para o lado, detalhe à vista e nomes inteiros', m.lado <= 1 && m.detalhe && !m.cortados.length, m);
+    if (process.env.FOTOS) await pg.screenshot({path: `${process.env.FOTOS}/pesquisa-${w}.png`});
+    t(nome + 'nenhum erro na página', !errs.length, errs.slice(0, 4));
+    await ctx.close();
+  }
+  {
+    const errs = [],
+      {ctx, pg} = await play({viewport: {width: 1366, height: 768}}, errs, (pg) => pg.evaluate(() => document.querySelector('#milSeg [data-f="0"]').click()));
+    t(
+      'preparo desligado: ninguém começa com pesquisa',
+      await pg.evaluate(() => {
+        document.querySelector('#bres').click();
+        return !document.querySelector('.rn.done');
+      }),
+    );
+    await ctx.close();
+  }
   for (const [w, h] of [
     [390, 844],
     [360, 740],

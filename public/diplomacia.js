@@ -29,6 +29,7 @@ import {
   rn,
   send,
   setFocus,
+  techLinha,
   toast,
   truces,
   wars,
@@ -139,6 +140,7 @@ function showNatMenu(nid, x, y) {
   const left = al ? Math.max(0, Math.ceil((allyExp.get(akey(nid, humanNat)) || 0) - gt)) : 0;
   cmenu.innerHTML =
     `<div class="ct"><span class="dot" style="background:${n.color}"></span>${n.name}${n.pl ? ' · 👤 ' + n.pl : n.bot ? ' · 🤖' : ''}</div>` +
+    (cfg?.mil || techLinha(nid) ? `<div class="ci cpesq">🎓 ${techLinha(nid) || 'Sem pesquisas'}</div>` : '') +
     `<button data-o="focus">${focusNat === nid ? '✖ Tirar foco' : '🎯 Focar nesta nação'}</button><button data-o="color">🎨 Alterar cor</button>` +
     (mine
       ? '<div class="ci">Sua nação</div>'

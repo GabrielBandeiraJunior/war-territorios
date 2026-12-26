@@ -312,6 +312,7 @@ async function createRoom(pre) {
         ext: document.querySelector('#extSeg .on').dataset.f === '1',
         cont: document.querySelector('#contSeg .on').dataset.f === '1',
         ev: document.querySelector('#evSeg .on').dataset.f === '1',
+        mil: document.querySelector('#milSeg .on').dataset.f === '1',
         eco: document.querySelector('#ecoSeg .on').dataset.f === '1',
         hb: document.querySelector('#hbSeg .on').dataset.f === '1',
         botsOnly: document.querySelector('#modeSeg .on').dataset.m === '1',

@@ -54,6 +54,7 @@ import {navyInit, navyLoad, navySet, navyShot, navyDraw, navyPanel, navyPicking,
 watchEmojis(); // emojis dos textos viram ícones de linha (depois dos botões acima, para não duplicar)
 
 import {SCN, SCN_LIST, scBan} from './scenarios.js';
+import {TECH, TECH_KEYS, noTech, startTech, techName, techTxt, unpackTech} from './techs.js';
 import {W, H, HIST_END, CONTS, genWorld, fbm, fineNations, linkOk as _linkOk, alliedRoute, seaLink, seaPath, seaPos, reach as _reach, wdx, pfOf, TER, fixPieces} from './world.js';
 import {blurWin, buildChains, contour, labelPath, upWin} from './mapgeom.js';
 import {initKeys, keyOf} from './keys.js';
@@ -344,17 +345,6 @@ let S = 4,
   NF = FW * FH;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const COST = {rail: 40, fort: 90, port: 70, silo: 120, aa: 100, radar: 80, air: 110, fab: 130, uni: 150},
-  TECH = {
-    m: {
-      name: 'Mísseis',
-      ico: '🚀',
-      cost: [60, 140, 260],
-      R: [60, 72, 86, 100],
-      info: ['alcance 60', 'alcance 72 · recarga menor', 'alcance 86 · recarga menor', 'alcance 100 · recarga mínima'],
-    },
-    r: {name: 'Radar', ico: '📻', cost: [60, 140, 260], R: [35, 45, 58, 72]},
-    a: {name: 'Antiaéreo', ico: '📡', cost: [60, 140, 260], R: [45, 57, 69, 83], chance: [0, 0.075, 0.15, 0.225]},
-  },
   AIR = {R: 55, cost: {b: 60, s: 25}, max: 6},
   MISS = {cost: 40, R: 60, AAR: 30, radarR: 35, max: 4},
   missiles = [],
@@ -3289,8 +3279,17 @@ let myGold = 0,
   myInc = 0,
   lastProp = 0,
   myRp = 0,
-  myTk = {m: 0, r: 0, a: 0},
+  myTk = noTech(),
   techs = [];
+// pesquisas de um país: na partida, as atuais; na escolha do país, as que ele vai ter ao começar
+const techOf = (nid) => {
+  if (nid === humanNat && phase === 'play') return myTk;
+  if (phase === 'play' && techs[nid]) return unpackTech(techs[nid]);
+  const t = cfg && cfg.mil && nations[nid] ? startTech(nations[nid].name, cfg.sc) : noTech();
+  for (const k of TECH_KEYS) if (BAN.has('tech') || BAN.has('tech:' + k)) t[k] = 0;
+  return t;
+};
+const techLinha = (nid) => techTxt(techOf(nid), cfg && cfg.sc);
 function godFocus(n) {
   if (!n || n === humanNat) return;
   humanNat = godNat = n;
@@ -5471,7 +5470,7 @@ cv.addEventListener('pointermove', (e) => {
     t.style.left = e.clientX + 14 + 'px';
     t.style.top = e.clientY + 14 + 'px';
     t.innerHTML = picking()
-      ? `<b>${nations[r.nat].name}</b>${nations[r.nat].pl ? ' · 👤 ' + nations[r.nat].pl : ''}${r.cap ? ' · ★ ' + (r.capName || 'capital') : ''}`
+      ? `<b>${nations[r.nat].name}</b>${nations[r.nat].pl ? ' · 👤 ' + nations[r.nat].pl : ''}${r.cap ? ' · ★ ' + (r.capName || 'capital') : ''}${cfg?.mil && !nations[r.nat].neutral ? '<br>🎓 ' + (techLinha(r.nat) || 'começa sem pesquisas') : ''}`
       : `<b>${nations[r.nat].name}</b> · ${rn(r)}${r.cap ? ' ★' : ''} · ${r.armies < 0 ? '?' : Math.floor(r.armies)} tropas`;
   } else t.style.display = 'none';
 });
@@ -5910,6 +5909,7 @@ document.querySelectorAll('#pcts button').forEach(
 );
 document.querySelectorAll('#contSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#contSeg button').forEach((x) => x.classList.toggle('on', x === b))));
 document.querySelectorAll('#fogSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#fogSeg button').forEach((x) => x.classList.toggle('on', x === b))));
+document.querySelectorAll('#milSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#milSeg button').forEach((x) => x.classList.toggle('on', x === b))));
 document.querySelectorAll('#hbSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#hbSeg button').forEach((x) => x.classList.toggle('on', x === b))));
 document.querySelectorAll('#extSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#extSeg button').forEach((x) => x.classList.toggle('on', x === b))));
 document.querySelectorAll('#ecoSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#ecoSeg button').forEach((x) => x.classList.toggle('on', x === b))));
@@ -6022,6 +6022,7 @@ const advSum = () => {
     ...(on('#tlSeg').dataset.t !== '0' ? ['Limite de ' + on('#tlSeg').textContent] : []),
     ...(on('#extSeg').dataset.f === '1' ? ['Recompensa de extinção'] : []),
     ...(on('#contSeg').dataset.f === '1' ? ['Recompensa por continente'] : []),
+    on('#milSeg').dataset.f === '1' ? 'Preparo militar real' : 'Todos começam sem pesquisa',
     on('#evSeg').dataset.f === '1' ? 'Com eventos' : 'Sem eventos',
     on('#ecoSeg').dataset.f === '1' ? 'Economia avançada' : 'Economia clássica',
     ...($('#scSel').value && on('#hbSeg').dataset.f === '1' ? ['Alianças históricas'] : []),
@@ -6375,7 +6376,7 @@ const TUTS = [
     () => false,
   ],
   [
-    '<b>Pesquisa</b>: aperte <b>Q</b> (ou o botão <b>Pesquisa</b>). Mísseis, Radar e Antiaéreo têm níveis 1 a 3, pagos com <b>pontos</b> das universidades (até 4 contam). O nível 1 libera a construção de radar e antiaéreo.',
+    '<b>Pesquisa</b>: aperte <b>Q</b> (ou o botão <b>Pesquisa</b>). São 8 ramos com níveis 1 a 3, pagos com <b>pontos</b> das universidades (até 4 contam): <b>Infantaria, Blindados e Defesa</b> reduzem suas baixas, <b>Logística</b> acelera as tropas e <b>Indústria</b> barateia o recrutamento. O nível 1 de Radar e Antiaéreo libera essas construções.',
     () => $('#resov').style.display === 'flex' || TUT.did.res,
   ],
   [
@@ -6643,6 +6644,8 @@ export {
   IND,
   S,
   TECH,
+  techLinha,
+  techName,
   TOUCH,
   TUT,
   TUTS,

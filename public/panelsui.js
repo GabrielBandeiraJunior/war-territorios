@@ -32,6 +32,7 @@ import {
   send,
   showNatMenu,
   techBan,
+  techName,
   toast,
   totalLand,
   truces,
@@ -42,6 +43,7 @@ import {
   tutStart,
 } from './client.js';
 import {semNome} from './salas.js';
+import {TECH_KEYS} from './techs.js';
 import {chEsc, gearShow, qr} from './chatui.js';
 
 /* servidor hospedado num PC (WAR-Servidor.exe): mostra IP e porta para os amigos conectarem, por exemplo pelo Radmin VPN */
@@ -74,42 +76,63 @@ function copyText(t) {
 }
 
 // pesquisa: árvore de tecnologia (universidades geram pontos)
+// os números saem de techs.js, os mesmos que o servidor usa
+const pctN = (v) => (Math.round(v * 1000) / 10).toString().replace('.', ',') + '%',
+  passo = (k, s) => [0, 1, 2, 3].map((l) => [s + pctN(TECH[k].k * l)]);
 const RDATA = {
+  i: {
+    ico: '🪖',
+    desc: 'Tropas mais bem treinadas: você perde menos soldados em toda batalha, atacando ou defendendo.',
+    lv: passo('i', '−'),
+    val: (l) => l[0] + ' de baixas, no ataque e na defesa',
+  },
+  b: {
+    ico: '💥',
+    desc: 'Força de ataque: você perde menos soldados quando ataca. Soma com a Infantaria.',
+    lv: passo('b', '−'),
+    val: (l) => l[0] + ' de baixas ao atacar',
+  },
+  d: {
+    ico: '🛡',
+    desc: 'Posições preparadas: você perde menos soldados quando defende. Soma com a Infantaria e com a fortaleza.',
+    lv: passo('d', '−'),
+    val: (l) => l[0] + ' de baixas ao defender',
+  },
+  l: {
+    ico: '🚚',
+    desc: 'Transporte e suprimentos: suas tropas marcham mais rápido, por terra e por mar. Não muda paraquedistas.',
+    lv: passo('l', '+'),
+    val: (l) => l[0] + ' de velocidade das tropas',
+  },
+  f: {
+    ico: '🏭',
+    desc: 'Produção de guerra: recrutar custa menos ouro. Soma com as fábricas.',
+    lv: passo('f', '−'),
+    val: (l) => l[0] + ' no ouro para recrutar',
+  },
   m: {
     ico: '🚀',
-    nome: 'Mísseis',
     desc: 'Mísseis destroem as construções do setor-alvo e causam dano à produção. Cada silo lança um por vez. Pesquisar aumenta o alcance e reduz a recarga.',
-    lv: [
-      ['60', '25 s'],
-      ['72', '21 s'],
-      ['86', '17 s'],
-      ['100', '13 s'],
-    ],
-    val: (l) => 'alcance ' + l[0] + ' · recarga ' + realTxt(parseInt(l[1])),
-    unl: null,
+    lv: TECH.m.R.map((R, i) => [R, TECH.m.cd[i]]),
+    val: (l) => 'alcance ' + l[0] + ' · recarga ' + realTxt(l[1]),
   },
   r: {
     ico: '📻',
-    nome: 'Radar',
     desc: 'O radar revela os setores (e as tropas) dentro do alcance, mesmo com a névoa de guerra. O nível 1 libera a construção Radar (80 de ouro); os próximos aumentam o raio.',
-    lv: [['35'], ['45'], ['58'], ['72']],
+    lv: TECH.r.R.map((R) => [R]),
     val: (l) => 'raio de visão ' + l[0],
     unl: 'Libera a construção Radar',
   },
   a: {
     ico: '📡',
-    nome: 'Antiaéreo',
     desc: 'O antiaéreo derruba mísseis que chegam em setores seus ou de aliados dentro do alcance. O nível 1 libera a construção Antiaéreo (100 de ouro); os próximos aumentam o alcance e a chance de abate.',
-    lv: [
-      ['30', '+0%'],
-      ['38', '+5%'],
-      ['46', '+10%'],
-      ['55', '+15%'],
-    ],
+    lv: TECH.a.R.map((R, i) => [R, '+' + pctN(TECH.a.chance[i])]),
     val: (l) => 'alcance ' + l[0] + ' · abate ' + l[1],
     unl: 'Libera a construção Antiaéreo',
   },
 };
+const rNome = (k) => techName(k, cfg?.sc),
+  rIco = (k) => (cfg?.sc === 'nap' ? {b: '🐎', l: '🛒'}[k] : cfg?.sc === 'ww1' ? {b: '💣', l: '🚂'}[k] : null) || RDATA[k].ico;
 
 let resSel = null;
 
@@ -140,9 +163,9 @@ function resDetail(k, l) {
           : 'Bloqueado: pesquise o nível ' + (lv - 1) + ' antes.';
   return (
     '<b>' +
-    d.ico +
+    rIco(k) +
     ' ' +
-    d.nome +
+    rNome(k) +
     ' · ' +
     (lv ? 'nível ' + lv : 'base') +
     '</b><br>' +
@@ -185,7 +208,9 @@ function renderRes() {
     );
   };
   const line = (k, l) => '<i class="rline' + ((myTk[k] | 0) >= l ? ' on' : '') + '"></i>';
-  const sel = resSel && !techBan(resSel.k) ? resSel : {k: ['m', 'r', 'a'].find((k) => !techBan(k)) || 'm', l: 1};
+  const livre = TECH_KEYS.filter((k) => !techBan(k)),
+    prox = livre.find((k) => (myTk[k] | 0) < 3) || livre[0] || 'i', // abre na primeira pesquisa que ainda dá para fazer
+    sel = resSel && !techBan(resSel.k) ? resSel : {k: prox, l: Math.min(3, (myTk[prox] | 0) + 1)};
   $('#resbody').innerHTML =
     '<div class="rtop"><div class="rpts"><span>Pontos de pesquisa</span><b>' +
     Math.floor(myRp) +
@@ -194,17 +219,16 @@ function renderRes() {
       ? '🎓 ' + nU + ' universidade' + (nU > 1 ? 's' : '') + ' geram <b>+' + (inc * vel()).toFixed(1) + '/s</b>' + (nU > 4 ? ' (só 4 contam)' : '')
       : '🎓 Construa <b>universidades</b> (150 de ouro, no painel do setor) para gerar pontos. Cada uma dá +' + (0.6 * vel()).toFixed(1).replace('.', ',') + '/s, até 4.') +
     '</div></div>' +
-    '<div class="rtree"><div class="rcol0"><div class="rroot" data-tip="Os pontos vêm das universidades. Gaste-os nos três ramos abaixo, sempre do nível mais baixo para o mais alto.">🎓<br><small>Pesquisa</small></div></div><div class="rbranches">' +
-    ['m', 'r', 'a']
-      .filter((k) => !techBan(k))
+    '<div class="rtree"><div class="rcol0"><div class="rroot" data-tip="Os pontos vêm das universidades. Gaste-os nos ramos ao lado, sempre do nível mais baixo para o mais alto.">🎓<br><small>Pesquisa</small></div></div><div class="rbranches">' +
+    TECH_KEYS.filter((k) => !techBan(k))
       .map(
         (k) =>
           '<div class="rbr"><div class="rbn" data-tip="' +
           RDATA[k].desc.replace(/"/g, '&quot;') +
           '"><span>' +
-          RDATA[k].ico +
+          rIco(k) +
           '</span><b>' +
-          RDATA[k].nome +
+          rNome(k) +
           '</b></div><i class="rline on"></i>' +
           [1, 2, 3].map((l) => (l > 1 ? line(k, l) : '') + node(k, l)).join('') +
           '</div>',
@@ -221,7 +245,7 @@ function renderRes() {
     can = sel.l === cur + 1 && myRp >= cost;
   rb.style.display = sel.l === cur + 1 ? '' : 'none';
   rb.disabled = !can;
-  rb.textContent = can ? 'Pesquisar ' + RDATA[sel.k].nome + ' nível ' + sel.l + ' · ' + cost + ' pontos' : 'Faltam ' + Math.max(0, Math.ceil(cost - myRp)) + ' pontos';
+  rb.textContent = can ? 'Pesquisar ' + rNome(sel.k) + ' nível ' + sel.l + ' · ' + cost + ' pontos' : 'Faltam ' + Math.max(0, Math.ceil(cost - myRp)) + ' pontos';
   rb.onclick = () => {
     if (can) {
       send({t: 'tech', k: sel.k});
