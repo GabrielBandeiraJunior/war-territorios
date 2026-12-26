@@ -1189,6 +1189,7 @@ async function petroleo(sc) {
     ctx = await br.newContext({viewport: {width: 1300, height: 800}});
   try {
     const {pg, errs} = await boot(ctx, {sc, nat: 'oil'});
+    await pg.waitForFunction(() => document.querySelector('#heco')?.offsetWidth > 0, null, {timeout: 10000}).catch(() => {}); // o 1º pacote de economia chega ~1,5 s depois do início
     const oil = () =>
       pg.evaluate(() => {
         const m = /🛢\s*([\d.]+)/.exec(document.body.innerText);
