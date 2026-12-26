@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.69.2","d":"2026-12-26","t":"Modo livre mostra ouro e recursos e explica ordens recusadas, tutorial deixa reler passos, Esc não desmarca o setor"},
 {"v":"1.69.1","d":"2026-12-26","t":"Sorteios das batalhas mais protegidos (ninguém consegue prever o resultado) e erros do navegador agora ficam registrados para correção"},
 {"v":"1.69.0","d":"2026-12-26","t":"Nome obrigatório para jogar, botão de fechar no topo de todas as janelas e telas de celular sem nada cortado"},
 {"v":"1.68.0","d":"2026-12-26","t":"Passe o mouse no ouro, nas tropas e nos recursos para ver por que crescem nessa velocidade; ouro por setor no painel, aviso de limite de tropas e ouro por segundo corrigido (faltava a capital)"},
