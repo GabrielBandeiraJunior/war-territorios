@@ -20,6 +20,7 @@
     "move": "node scripts/move.mjs",
     "e2e": "node scripts/e2e.mjs",
     "check": "node scripts/check.mjs",
+    "check:auto": "node scripts/check.mjs auto",
     "check:ui": "node scripts/check.mjs ui",
     "check:full": "node scripts/check.mjs full",
     "rules": "node scripts/rules.mjs",

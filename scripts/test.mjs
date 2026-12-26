@@ -6,11 +6,13 @@ import {seaLos} from '../src/navy.js';
 import {NAVY} from '../public/navydata.js';
 import {REC, recQuote, recPlan} from '../public/ecoui.js';
 import {genWorld, HIST_END, REAL_END, wdx, TER, linkOk, seaPath, canalSector, alliedRoute, pfOf} from '../public/world.js';
+import {node} from './par.mjs';
 import {ARMY, POP_SC} from '../public/efetivos.js';
 // --quick: pula as simulações longas de bots (o resto roda igual); as longas usam sorteio com semente fixa (resultado repetível)
-// --longa=1 ou 2: só uma das simulações longas (rápido + longa 1 + longa 2 = completo; o check roda as três ao mesmo tempo)
+// --longa=1 ou 2: só uma das simulações longas (só ela, sem os testes rápidos; rápido + longa 1 + longa 2 = completo; o check roda as três ao mesmo tempo)
 const QUICK = process.argv.includes('--quick'),
   LONGA = +(process.argv.find((a) => a.startsWith('--longa=')) || '').slice(8) || 0,
+  DIFF = (process.argv.find((a) => a.startsWith('--diff=')) || '').slice(7),
   T0 = Date.now();
 const seeded = (seed, fn) => {
   let a = seed >>> 0;
@@ -45,6 +47,35 @@ const mk = (o = {}) => {
   g.ev = ev;
   return g;
 };
+
+// uma das duas partidas da simulação longa 2: só imprime quantos mísseis/aviões saíram
+if (DIFF) {
+  seeded(21, () => {
+    const g = mk({seed: 21, diff: DIFF});
+    for (let i = 0; i < 8000; i++) g.step(0.5);
+    console.log(g.ev.filter((m) => m.t === 'ms').length);
+  });
+  process.exit(0);
+}
+// modo só bots termina (simulação longa: só no teste completo)
+if (!QUICK && LONGA !== 2)
+  seeded(99, () => {
+    const g = mk({botsOnly: true, goal: 100, seed: 99});
+    let w = null;
+    for (let i = 0; i < 4 * 3600 * 4 && !w; i++) w = g.step(0.25);
+    t('modo só bots tem vencedor', !!w && w.pct >= 0.999);
+  });
+// agressividade dos bots: todos usam mísseis/aviões; a alta usa mais que a baixa
+if (!QUICK && LONGA !== 1 && !DIFF) {
+  const [e, h] = await Promise.all(['easy', 'hard'].map((d) => node(process.argv[1], '--longa=2', '--diff=' + d)));
+  const ms = [e, h].map((r) => (r.status ? NaN : +r.out.trim()));
+  t('agressividade baixa: bots também lançam mísseis/aviões', ms[0] > 0);
+  t('agressividade alta: lançam mais que na baixa (' + ms.join(' x ') + ')', ms[1] > ms[0]);
+}
+if (LONGA) {
+  console.log((bad ? `\n${bad} falha(s), ${ok} ok` : `✔ ${ok} testes passaram`) + ' (longa ' + LONGA + ') em ' + ((Date.now() - T0) / 1000).toFixed(0) + 's');
+  process.exit(bad ? 1 : 0);
+}
 
 // vassalagem
 {
@@ -390,36 +421,6 @@ const dist = (a, b) => Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy);
   a.radar = true;
   const v1 = g.visFor(a.nat);
   t('radar revela setores', !far || (!was && v1[far.id] === 1));
-}
-// modo só bots termina (simulação longa: só no teste completo)
-if (!QUICK && LONGA !== 2)
-  seeded(99, () => {
-    const g = mk({botsOnly: true, goal: 100, seed: 99});
-    let w = null;
-    for (let i = 0; i < 4 * 3600 * 4 && !w; i++) w = g.step(0.25);
-    t('modo só bots tem vencedor', !!w && w.pct >= 0.999);
-  });
-// agressividade dos bots: todos usam mísseis/aviões; a alta usa mais que a baixa
-if (!QUICK && LONGA !== 1)
-  seeded(21, () => {
-    const run = (d) => {
-      const g = mk({seed: 21, diff: d});
-      let ms = 0;
-      for (let i = 0; i < 8000; i++) {
-        g.step(0.5);
-      }
-      for (const m of g.ev) if (m.t === 'ms') ms++;
-      const sh = g.nations.filter(Boolean).map((n) => n.share);
-      return {ms, max: Math.max(...sh)};
-    };
-    const e = run('easy'),
-      h = run('hard');
-    t('agressividade baixa: bots também lançam mísseis/aviões', e.ms > 0, e.ms);
-    t('agressividade alta: lançam mais que na baixa', h.ms > e.ms, h.ms + ' x ' + e.ms);
-  });
-if (LONGA) {
-  console.log((bad ? `\n${bad} falha(s), ${ok} ok` : `✔ ${ok} testes passaram`) + ' (longa ' + LONGA + ') em ' + ((Date.now() - T0) / 1000).toFixed(0) + 's');
-  process.exit(bad ? 1 : 0);
 }
 
 // população: setores quase desabitados mobilizam bem mais devagar que os populosos

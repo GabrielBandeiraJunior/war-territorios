@@ -329,6 +329,11 @@ export class Game {
     if ((this.shield(a) || this.shield(b)) && !this.nations[a].neutral && !this.nations[b].neutral) return true;
     return !!this.settings.warRule && !this.nations[a].neutral && !this.nations[b].neutral && !this.atWar(a, b);
   }
+  // peace() com memória, para os laços dos bots que perguntam pelo mesmo país centenas de vezes seguidas (vale só dentro da decisão)
+  pazCom(id) {
+    const m = [];
+    return (x) => (m[x] ??= this.peace(x, id));
+  }
   // segundos de proteção que restam a um recém-chegado (0 = sem proteção)
   shield(id) {
     return Math.max(0, (this.newbies.get(id) || 0) - this.gt);
@@ -2621,13 +2626,14 @@ export class Game {
     }
     if (war && this.ct && n.ctGoal >= 0 && this.gt >= CONT.ai.after && this.rnd() < D.camp && this.aiCont(n)) return;
     const attack = () => {
-      const c = [],
+      const paz = this.pazCom(n.id),
+        c = [],
         lead = this.settings.botsOnly && n.id === this.leadId && n.share > 0.6;
       for (const a of secs) {
         if (a.armies < 5) continue;
         for (const id of reach(R, a)) {
           const d = R[id];
-          if (this.peace(d.nat, n.id)) continue;
+          if (paz(d.nat)) continue;
           const sendN = Math.floor((a.armies - 1) * D.ratio),
             diff = sendN - d.armies * (d.fort ? 1.5 : 1) * TER[d.ter].def * this.techEdge(n.id, d);
           if (diff >= D.minDiff / P.agg || (d.armies <= 2 && sendN >= 3) || (lead && sendN >= Math.ceil(d.armies * 0.35) + 4)) {
@@ -2823,12 +2829,14 @@ export class Game {
       const c = n.secs.filter((s) => s.adj.some((i) => R[i].nat !== n.id)).sort((x, y) => y.armies - x.armies)[0];
       if (c && this.build(c, 'air')) return true;
     }
+    const paz = this.pazCom(n.id);
+    let alvos = null;
     for (const a of n.secs) {
       if (!a.air || (a.acd || 0) > this.gt || n.gold < this.wcost(n, AIR.cost.b) + 50) continue;
       let best = null,
         bs = 0;
-      for (const d of R) {
-        if (d.nat === n.id || this.peace(d.nat, n.id) || d.armies < 8) continue;
+      alvos ??= R.filter((d) => d.nat !== n.id && d.armies >= 8 && !paz(d.nat));
+      for (const d of alvos) {
         if (Math.hypot(wdx(a.cx, d.cx), a.cy - d.cy) > AIR.R) continue;
         const sc = d.armies + (d.fab ? 40 : 0) + (d.uni ? 25 : 0);
         if (sc > bs) {
@@ -2851,15 +2859,24 @@ export class Game {
       const c = n.secs.filter((s) => !s.silo && s.adj.some((i) => R[i].nat !== n.id)).sort((x, y) => y.armies - x.armies)[0];
       if (c && this.build(c, 'silo')) return true;
     }
+    const paz = this.pazCom(n.id),
+      alc = this.missR(n);
+    let alvos = null;
     for (const a of n.secs) {
       if (!this.siloReady(a) || n.gold < this.wcost(n, MISS.cost) + 40) continue;
+      // alvos com algo a destruir: a lista é a mesma para todos os silos desta decisão
+      if (!alvos) {
+        alvos = [];
+        for (const d of R) {
+          if (d.nat === n.id) continue;
+          const s = (d.fort ? 3 : 0) + (d.port ? 2 : 0) + (d.silo ? 4 : 0) + (d.rail ? 1 : 0) + (d.aa ? 2 : 0) + (d.fab ? 9 : 0) + (d.uni ? 6 : 0);
+          if (s > 0 && !paz(d.nat)) alvos.push([s, d]);
+        }
+      }
       let best = null,
         bs = 0;
-      for (const d of R) {
-        if (d.nat === n.id || this.peace(d.nat, n.id)) continue;
-        const dist = Math.hypot(wdx(a.cx, d.cx), a.cy - d.cy);
-        if (dist > this.missR(n)) continue;
-        const s = (d.fort ? 3 : 0) + (d.port ? 2 : 0) + (d.silo ? 4 : 0) + (d.rail ? 1 : 0) + (d.aa ? 2 : 0) + (d.fab ? 9 : 0) + (d.uni ? 6 : 0);
+      for (const [s, d] of alvos) {
+        if (s <= bs || Math.hypot(wdx(a.cx, d.cx), a.cy - d.cy) > alc) continue;
         if (s > bs) {
           bs = s;
           best = d;
@@ -2906,10 +2923,11 @@ export class Game {
       .sort((x, y) => y.armies - x.armies)
       .slice(0, 3);
     if (!srcs.length) return false;
+    const paz = this.pazCom(n.id);
     for (const a of srcs) {
       const cand = [];
       for (const d of R) {
-        if (!d.coastal || d.nat === n.id || this.peace(d.nat, n.id)) continue;
+        if (!d.coastal || d.nat === n.id || paz(d.nat)) continue;
         const dist = Math.hypot(wdx(a.cx, d.cx), a.cy - d.cy);
         if (dist > 20 && (a.armies - 1) * 0.75 > d.armies * (d.fort ? 1.5 : 1) * TER[d.ter].def * this.techEdge(n.id, d) + 2) cand.push([dist, d]);
       }

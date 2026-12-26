@@ -5,7 +5,8 @@ import os from 'node:os';
 import {startServer, launchBrowser} from './srv.mjs';
 const OUT = new URL('./ui-out/', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 fs.mkdirSync(OUT, {recursive: true});
-const only = process.argv[2];
+const only = process.argv[2],
+  [PT, NP] = (process.argv[3] || '1/1').split('/').map(Number); // 'layout 2/3': só a 2ª de 3 partes
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let ok = 0;
 const fails = [];
@@ -89,6 +90,7 @@ const focus = (pg, id, k = 6) =>
 
 /* ---------- 1) layout: nada se sobrepõe, sem rolagem lateral, sem erros ---------- */
 async function layout() {
+  let vez = 0;
   const sizes = [
       [1440, 860, 0],
       [1280, 720, 0],
@@ -126,6 +128,7 @@ async function layout() {
     for (const eco of [true, false])
       for (const [w, h, m] of sizes) {
         if (th && (!eco || w === 1280 || w === 1100)) continue; // temas: só 3 tamanhos, com economia
+        if (vez++ % NP !== PT - 1) continue;
         const ctx = await br.newContext({viewport: {width: w, height: h}, hasTouch: !!m, isMobile: !!m}),
           tag = `layout ${th || 'escuro'} eco=${+eco} ${w}x${h}`;
         try {
@@ -2496,7 +2499,7 @@ async function site() {
 const SCS = ['nap', 'ww1', 'ww2', ''];
 try {
   if (!only || only === 'layout') await layout();
-  if (!only || only === 'layout' || only === 'cards') await cards();
+  if (!only || (only === 'layout' && NP === 1) || only === 'cards') await cards();
   if (!only || only === 'barra') await barra();
   if (!only || only === 'celular') await celular();
   if (!only || only === 'motivos') await motivos();

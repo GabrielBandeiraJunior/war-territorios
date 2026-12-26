@@ -1303,10 +1303,17 @@ export const wdx = (ax, bx) => {
   return d;
 }; // diferença em x pelo caminho mais curto (o mundo é cíclico)
 export const seaLink = (a, b) => a.sea.find((l) => l.to === b.id);
+// vizinhos por mar não mudam durante a partida: calcula uma vez por setor (quem chama só lê a lista)
+const RCH = new WeakMap();
 export const reach = (regions, a) => {
-  const out = new Set(a.adj);
-  if (a.port && a.coastal) for (const l of a.sea) if (l.d <= PORT_R && seaAccess(regions, a, regions[l.to])) out.add(l.to);
-  return [...out];
+  if (!a.port || !a.coastal) return a.adj;
+  let l = RCH.get(a);
+  if (!l) {
+    const out = new Set(a.adj);
+    for (const s of a.sea) if (s.d <= PORT_R && seaAccess(regions, a, regions[s.to])) out.add(s.to);
+    RCH.set(a, (l = [...out]));
+  }
+  return l;
 };
 /* ---------- rotas marítimas reais ----------
    Tropas que cruzam o mar saem de um porto e seguem pela ÁGUA (A* sobre as células de mar; o mundo dá a volta em x), contornando a terra.

@@ -145,7 +145,7 @@ const linkOk = (a, b) =>
     ownOk(a, b) ||
     ((!allied(a.nat, b.nat) || a.nat === b.nat) && alliedRoute(regions, a, b, (x, y) => allied(x, y) || lordOf(x) === lordOf(y))),
   reach = (a) => {
-    const l = _reach(regions, a);
+    const l = [..._reach(regions, a)]; // cópia: a lista original é guardada e não pode mudar
     if (a.air) for (const b of regions) if (paraOk(a, b)) l.push(b.id);
     return l;
   };
