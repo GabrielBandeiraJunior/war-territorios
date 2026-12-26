@@ -311,6 +311,75 @@ try {
     t('PC: nenhum erro na página', !errs.length, errs.slice(0, 4));
     await ctx.close();
   }
+  // QA de design: nome obrigatório, ✕ nas janelas e nada cortado no celular
+  {
+    const errs = [],
+      ctx = await br.newContext({viewport: {width: 1366, height: 768}}),
+      pg = await ctx.newPage();
+    pg.on('pageerror', (e) => errs.push(String(e.message || e).slice(0, 160)));
+    await pg.goto(srv.url);
+    await pg.waitForSelector('#create', {timeout: 15000});
+    await sleep(800);
+    const estado = () => pg.evaluate(() => ({fase: window.__dbg.phase, foco: document.activeElement.id, erro: !document.querySelector('#pnameerr').hidden}));
+    await pg.click('#create');
+    await sleep(500);
+    let e = await estado();
+    t('nome: vazio não cria sala, mostra o erro e foca o campo', e.fase === 'menu' && e.foco === 'pname' && e.erro, e);
+    await pg.keyboard.type('Itens');
+    e = await estado();
+    t('nome: o erro some ao digitar', !e.erro, e);
+    await pg.keyboard.press('Enter');
+    t(
+      'nome: Enter continua e cria a sala',
+      await pg
+        .waitForFunction(() => window.__dbg.phase !== 'menu', null, {timeout: 15000})
+        .then(() => true)
+        .catch(() => false),
+    );
+    const semX = await pg.evaluate(() =>
+      ['plov', 'dipov', 'resov', 'roomsov', 'contov', 'rankov', 'helpov', 'instov'].filter((id) => !document.querySelector('#' + id + ' h2 .ovx')),
+    );
+    t('janelas: todas têm ✕ no topo', !semX.length, semX);
+    t('nome: nenhum erro na página', !errs.length, errs.slice(0, 4));
+    await ctx.close();
+  }
+  for (const [w, h] of [
+    [390, 844],
+    [360, 740],
+    [844, 390],
+    [667, 375],
+  ]) {
+    const errs = [],
+      {ctx, pg} = await play({viewport: {width: w, height: h}, hasTouch: true, isMobile: true}, errs);
+    await pg.evaluate(() => [...document.querySelectorAll('button')].find((b) => /assim mesmo/i.test(b.innerText) && b.checkVisibility())?.click());
+    await sleep(500);
+    const m = await pg.evaluate(() => {
+      const q = (s) => document.querySelector(s),
+        n = q('#secbody .t');
+      for (const x of n.childNodes) if (x.nodeType === 3 && x.data.includes('·')) x.data = 'Papua Nova Guiné · Kavieng (ilhas) · ';
+      const cx = q('.secx').getBoundingClientRect(),
+        r = n.getBoundingClientRect(),
+        cs = getComputedStyle(n);
+      return {barra: q('#bbar').scrollWidth - q('#bbar').clientWidth, nome: r.right - parseFloat(cs.paddingRight), x: cx.width ? cx.left : 9999, corta: cs.textOverflow};
+    });
+    t(`celular ${w}x${h}: a barra de baixo cabe na tela`, m.barra <= 0, m);
+    if (w > h) {
+      const topo = await pg.evaluate(() => {
+        document.querySelector('#hnat b').textContent = 'Papua Nova Guiné';
+        document.querySelectorAll('#heco b').forEach((b, i) => (b.textContent = ['13080', '1106', '1096', '1020', '1113'][i]));
+        const h = document.querySelector('#hud'),
+          r = document.querySelector('#heco');
+        return {
+          recursos: r.scrollWidth - r.clientWidth,
+          barra: h.scrollWidth - h.clientWidth,
+          sair: Math.round(innerWidth - document.querySelector('#menu').getBoundingClientRect().right),
+        };
+      });
+      t(`celular ${w}x${h}: recursos e botão Sair inteiros no topo`, topo.recursos <= 0 && topo.barra <= 0 && topo.sair >= 0, topo);
+    }
+    if (w > h) t(`celular ${w}x${h}: nome longo do setor não passa por baixo do ✕`, m.nome <= m.x + 1 && m.corta === 'ellipsis', m);
+    await ctx.close();
+  }
 } finally {
   await br.close();
   srv.stop();

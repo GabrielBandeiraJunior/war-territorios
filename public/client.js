@@ -65,7 +65,7 @@ import {soldado} from './soldado.js';
 import {chAdd, chEsc, chOpen, chRender, chat, gearShow, qr, toggleHelp, initChatui} from './chatui.js';
 import {DIPC, cycleView, dipGroups, drawBuildIcons, flagAnchors, popMax, popTxt, popgrScale, rateFill, stripSprite, troopSample, viewFill} from './viewfill.js';
 import {drawAlerts, drawWorld2, spec, specTick, specUpd} from './worldfx.js';
-import {RF, VOTE, createRoom, csVoteCast, csVoteShow, pauseBtnUpd, refreshRooms, renderRooms, saveDrop, saveMark, toolsNaBarra, vmSync} from './salas.js';
+import {RF, VOTE, createRoom, csVoteCast, csVoteShow, pauseBtnUpd, refreshRooms, renderRooms, saveDrop, saveMark, semNome, toolsNaBarra, vmSync} from './salas.js';
 import {
   addProp,
   applyColOv,
@@ -5891,7 +5891,7 @@ $('#goal').oninput = () => ($('#goalv').textContent = $('#goal').value);
         .map((o) => {
           const y = (o.textContent.match(/\b(1[5-9]\d\d|20\d\d)\b/) || [''])[0],
             nm = o.textContent.replace(/\s*[(—–-].*$/, '').trim() || o.textContent;
-          return `<button type="button" class="sccard${o.value === ss.value ? ' on' : ''}" data-v="${o.value}" title="${o.textContent}"><span class="y">${y || '·'}</span><span class="t">${nm}</span></button>`;
+          return `<button type="button" class="sccard${o.value === ss.value ? ' on' : ''}" data-v="${o.value}" title="${o.textContent}"><span class="y">${y || 'Hoje'}</span><span class="t">${nm}</span></button>`;
         })
         .join('');
       cards.querySelectorAll('.sccard').forEach(
@@ -5948,7 +5948,9 @@ $('#menu').onclick = () => toMenu();
 $('#leave').onclick = () => toMenu();
 $('#endmenu').onclick = () => toMenu();
 $('#again').onclick = () => send({t: 'again'});
-$('#joincode').onclick = () => join($('#code').value);
+$('#joincode').onclick = () => {
+  if (!semNome(() => $('#joincode').click())) join($('#code').value);
+};
 {
   const rf = () => {
     const n = (v) => (v === '' ? null : Math.max(0, +v));
