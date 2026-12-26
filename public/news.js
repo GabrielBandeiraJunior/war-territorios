@@ -1,4 +1,5 @@
 // Novidades: na primeira abertura depois de atualizar, lista o que mudou desde a última versão que o jogador viu (1ª visita: só registra).
+import {regAviso} from './registro.js';
 import {LOG} from './changelog.js';
 
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'})[c]);
@@ -49,5 +50,7 @@ export function showNews(VER, force) {
     overlay.addEventListener('pointerdown', (e) => {
       if (e.target === overlay) close();
     });
-  } catch {}
+  } catch (err) {
+    regAviso('guardar war_seen_ver', err);
+  }
 }

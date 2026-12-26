@@ -1,3 +1,4 @@
+import {regAviso, regFalha} from './registro.js';
 import {clk, realTxt, setVel, vel} from './vel.js';
 import {climate, tempAt, foodK, depOf, BUILD_RES} from './climate.js';
 import {holdPress, $, cv} from './dom.js';
@@ -148,7 +149,6 @@ import {
   buildSiege,
   finishSiege,
   friendlyC,
-  income,
   isHist,
   linkOk,
   log,
@@ -365,7 +365,9 @@ let recSel = 0,
 try {
   recSel = +localStorage.getItem('war_recn') || 0;
   if (!RECRUIT.opts.includes(recSel)) recSel = 0;
-} catch {}
+} catch (err) {
+  regAviso('guardar war_recn', err);
+}
 // custo real de recrutar neste setor (economia avançada: reserva, civis, ocupação e comida escassa)
 const recQ = (r, w) => (ecoOn() && ECOS && r.eres !== undefined ? recQuote(r, w, recG(), ECOS.sc) : null),
   // o que o botão Recrutar vai entregar: total de tropas (reservistas + civis) e preço, somando os setores selecionados
@@ -442,13 +444,17 @@ function detectGfx() {
 let BAT = false;
 try {
   BAT = localStorage.getItem('war_bat') === '1';
-} catch {} // economia de bateria: 30 fps e sem efeitos pesados
+} catch (err) {
+  regAviso('guardar war_bat', err);
+} // economia de bateria: 30 fps e sem efeitos pesados
 let gfx = 'alto',
   gfxAuto = true,
   waves = true;
 try {
   waves = localStorage.getItem('war_waves') !== '0';
-} catch {}
+} catch (err) {
+  regAviso('guardar war_waves', err);
+}
 /* ---------- detalhes gráficos individuais (cada um liga/desliga; o padrão vem do nível escolhido) ---------- */
 // [chave, rótulo, grupo, padrão em [Baixo, Médio, Alto, Ultra]]
 const GOL = [
@@ -520,7 +526,9 @@ function goSave() {
     localStorage.setItem('war_gopt', JSON.stringify(GOO));
     if (GOO.waves !== undefined) localStorage.setItem('war_waves', GOO.waves ? '1' : '0');
     else localStorage.removeItem('war_waves');
-  } catch {}
+  } catch (err) {
+    regAviso('guardar war_gopt', err);
+  }
 }
 function goApply(k) {
   try {
@@ -1577,7 +1585,9 @@ let dpr = 1,
 let lite = 1;
 try {
   if (localStorage.getItem('war_lite') === '1') lite = 0.7;
-} catch {} // modo leve automático: reduz a resolução quando nem o gráfico Baixo roda bem
+} catch (err) {
+  regAviso('guardar war_lite', err);
+} // modo leve automático: reduz a resolução quando nem o gráfico Baixo roda bem
 function resize() {
   cw = innerWidth;
   ch = innerHeight;
@@ -1906,12 +1916,16 @@ function stripeUpdate(now) {
 let terOn = false;
 try {
   terOn = localStorage.getItem('war_ter') === '1';
-} catch {}
+} catch (err) {
+  regAviso('guardar war_ter', err);
+}
 function setTerOn(v) {
   terOn = !!v;
   try {
     localStorage.setItem('war_ter', terOn ? '1' : '0');
-  } catch {}
+  } catch (err) {
+    regAviso('guardar war_ter', err);
+  }
   document.querySelectorAll('#terlay button').forEach((b) => b.classList.toggle('on', (b.dataset.tl === '1') === terOn));
   mapDirty = true;
 }
@@ -1965,7 +1979,9 @@ import('./flags.js')
     try {
       updRank();
       updHud();
-    } catch {}
+    } catch (err) {
+      regFalha('ranking ao carregar bandeiras', err);
+    }
   })
   .catch(() => {});
 natCard.id = 'natcard';
@@ -3086,13 +3102,17 @@ function applyGfx(level, manual) {
     lite = 1;
     try {
       localStorage.removeItem('war_lite');
-    } catch {}
+    } catch (err) {
+      regAviso('guardar war_lite', err);
+    }
     gfxAuto = false;
     GOO = {};
     goSave();
     try {
       localStorage.setItem('war_gfx', level);
-    } catch {}
+    } catch (err) {
+      regAviso('guardar war_gfx', err);
+    }
   }
   goRecalc();
   goRender();
@@ -3284,12 +3304,16 @@ let sendMode = 'pct',
   sendSel = -1;
 try {
   sendMode = localStorage.getItem('war_smode') === 'qty' ? 'qty' : 'pct';
-} catch {}
+} catch (err) {
+  regAviso('guardar war_smode', err);
+}
 function setSendMode(m) {
   sendMode = m === 'qty' ? 'qty' : 'pct';
   try {
     localStorage.setItem('war_smode', sendMode);
-  } catch {}
+  } catch (err) {
+    regAviso('guardar war_smode', err);
+  }
   document.body.classList.toggle('sm-qty', sendMode === 'qty');
   document.querySelectorAll('#smode button').forEach((b) => b.classList.toggle('on', b.dataset.sm === sendMode));
   sendSel = -1;
@@ -3426,7 +3450,9 @@ async function onInit(m) {
     me.tok = m.tok;
     try {
       localStorage.setItem('war_tok_' + cfg.id, m.tok);
-    } catch {}
+    } catch (err) {
+      regAviso('guardar war_tok_', err);
+    }
   }
   BAN = scBan(cfg.sc);
   scApplyUI();
@@ -3456,7 +3482,9 @@ function onMsg(e) {
   if (m.t === 'claimok') {
     try {
       localStorage.setItem('war_tok_' + claimId, m.tok);
-    } catch {}
+    } catch (err) {
+      regAviso('guardar war_tok_', err);
+    }
     return;
   }
   if (!worldReady) {
@@ -3947,7 +3975,9 @@ function frame(now) {
           lite = lite > 0.75 ? 0.7 : 0.6;
           try {
             localStorage.setItem('war_lite', '1');
-          } catch {}
+          } catch (err) {
+            regAviso('guardar war_lite', err);
+          }
           resize();
           if (worldReady) {
             clampCam();
@@ -4498,7 +4528,9 @@ function updSector() {
         recSel = +rs.value;
         try {
           localStorage.setItem('war_recn', recSel);
-        } catch {}
+        } catch (err) {
+          regAviso('guardar war_recn', err);
+        }
         rs.blur();
         updSector();
       };
@@ -4697,7 +4729,9 @@ function setFocus(id, cont = -1) {
 let colOv = {};
 try {
   colOv = JSON.parse(localStorage.getItem('war_colov') || '{}') || {};
-} catch {}
+} catch (err) {
+  regAviso('guardar war_colov', err);
+}
 function refreshColors() {
   applyColOv();
   natRGB = nations.map((n) => (n ? packColor(n.color) : 0));
@@ -4709,7 +4743,9 @@ function refreshColors() {
   mapDirty = true;
   try {
     updRank();
-  } catch {}
+  } catch (err) {
+    regFalha('ranking', err);
+  }
 }
 tdlg.addEventListener('pointerdown', (e) => {
   if (e.target === tdlg) tdlg.style.display = 'none';
@@ -4783,7 +4819,9 @@ function openSock(id, spec, first, claim) {
   let tok = '';
   try {
     tok = localStorage.getItem('war_tok_' + id) || '';
-  } catch {}
+  } catch (err) {
+    regAviso('guardar war_tok_', err);
+  }
   const url =
     (location.protocol === 'https:' ? 'wss://' : 'ws://') +
     location.host +
@@ -4844,7 +4882,9 @@ function openSock(id, spec, first, claim) {
             toMenu('A sala não existe mais.');
             return;
           }
-        } catch {}
+        } catch (err) {
+          regAviso('reconectar', err);
+        }
         if (ws === sock) openSock(id, spec, false);
       },
       Math.min(4000, 600 * rcN),
@@ -4946,11 +4986,15 @@ async function join(id, spec) {
   const name = ($('#pname').value || 'Jogador').trim().slice(0, 16);
   try {
     localStorage.setItem('war_name', name);
-  } catch {}
+  } catch (err) {
+    regAviso('guardar war_name', err);
+  }
   let tok = '';
   try {
     tok = localStorage.getItem('war_tok_' + id) || '';
-  } catch {}
+  } catch (err) {
+    regAviso('guardar war_tok_', err);
+  }
   let claim = false;
   $('#loadcancel').style.display = 'none';
   $('#loadtxt').textContent = 'ENTRANDO NA SALA…';
@@ -5006,13 +5050,17 @@ function aquiMarca(spec) {
   try {
     if (phase === 'over') return sessionStorage.removeItem(AQUI); // partida acabou: F5 leva ao menu
     sessionStorage.setItem(AQUI, JSON.stringify({id: cfg.id, spec, nm: $('#pname').value, tut: TUT ? TUT.step : -1}));
-  } catch {}
+  } catch (err) {
+    regAviso('guardar partida', err);
+  }
 }
 function aquiVolta(id) {
   let a = null;
   try {
     a = JSON.parse(sessionStorage.getItem(AQUI) || 'null');
-  } catch {}
+  } catch (err) {
+    regAviso('guardar partida', err);
+  }
   // só ao recarregar: aba duplicada copia a marca e tiraria a original da sala
   const nav = performance.getEntriesByType('navigation')[0];
   if (!a || a.id !== id || !((nav && nav.type === 'reload') || document.wasDiscarded)) return false;
@@ -5024,7 +5072,9 @@ function aquiVolta(id) {
 function toMenu(msg) {
   try {
     sessionStorage.removeItem(AQUI);
-  } catch {}
+  } catch (err) {
+    regAviso('guardar partida', err);
+  }
   EVUI.reset();
   hideReconn();
   curSeed = null;
@@ -6000,7 +6050,9 @@ $('#copy').onclick = () => copyText($('#link').textContent);
     BAT = !BAT;
     try {
       localStorage.setItem('war_bat', BAT ? '1' : '0');
-    } catch {}
+    } catch (err) {
+      regAviso('guardar war_bat', err);
+    }
     upd();
     applyGfx(gfx, false);
     toast(BAT ? 'Economia de bateria <b>ligada</b>: 30 quadros/s e sem ondas, fumaça e efeitos.' : 'Economia de bateria desligada.');
@@ -6011,11 +6063,15 @@ $('#copy').onclick = () => copyText($('#link').textContent);
         if (!BAT && !b.charging && b.level < 0.2) {
           try {
             sessionStorage.setItem('war_batask', '1');
-          } catch {}
+          } catch (err) {
+            regAviso('guardar war_batask', err);
+          }
           setTimeout(() => toast('🔋 Bateria baixa. Ative a <b>Economia de bateria</b> em ⚙ para jogar por mais tempo.'), 4000);
         }
       });
-  } catch {}
+  } catch (err) {
+    regAviso('guardar war_batask', err);
+  }
 }
 // convite: cartão de imagem + compartilhar (WhatsApp, etc.)
 $('#invite').onclick = async () => {
@@ -6042,7 +6098,9 @@ $('#invite').onclick = async () => {
     im.src = 'icon-192.png';
     await im.decode();
     g.drawImage(im, 60, 60, 120, 120);
-  } catch {}
+  } catch (err) {
+    regAviso('imagem do resultado', err);
+  }
   g.fillStyle = '#ffd84a';
   g.font = '700 64px Georgia,serif';
   g.fillText('WAR', 210, 125);
@@ -6084,13 +6142,17 @@ let mapTheme = 'classico';
 try {
   const v = localStorage.getItem('war_mtheme');
   mapTheme = v === 'atlas' ? v : 'classico';
-} catch {}
+} catch (err) {
+  regAviso('guardar war_mtheme', err);
+}
 let layout = 'padrao',
   uiTheme = 'azul';
 try {
   layout = localStorage.getItem('war_layout') || 'padrao';
   uiTheme = localStorage.getItem('war_ui') || 'azul';
-} catch {}
+} catch (err) {
+  regAviso('guardar war_layout', err);
+}
 function setLayout(v) {
   if (!['padrao', 'compacto', 'esp', 'foco'].includes(v)) v = 'padrao';
   layout = v;
@@ -6098,10 +6160,14 @@ function setLayout(v) {
   document.querySelectorAll('.laysel button').forEach((b) => b.classList.toggle('on', b.dataset.lay === v));
   try {
     localStorage.setItem('war_layout', v);
-  } catch {}
+  } catch (err) {
+    regAviso('guardar war_layout', err);
+  }
   try {
     resize();
-  } catch {}
+  } catch (err) {
+    regFalha('redimensionar', err);
+  }
 }
 function setUiTheme(v) {
   if (!['azul', 'mil', 'car'].includes(v)) v = 'azul';
@@ -6110,7 +6176,9 @@ function setUiTheme(v) {
   document.querySelectorAll('.uisel button').forEach((b) => b.classList.toggle('on', b.dataset.ui === v));
   try {
     localStorage.setItem('war_ui', v);
-  } catch {}
+  } catch (err) {
+    regAviso('guardar war_ui', err);
+  }
 }
 function uiLock() {
   const on = mapTheme === 'atlas';
@@ -6131,10 +6199,14 @@ function setMapTheme(t) {
   document.querySelectorAll('#mtheme button,.mtsel button').forEach((b) => b.classList.toggle('on', b.dataset.mt === mapTheme));
   try {
     if (mapTheme !== 'terreno') localStorage.setItem('war_mtheme', mapTheme);
-  } catch {}
+  } catch (err) {
+    regAviso('guardar war_mtheme', err);
+  }
   try {
     updLegend();
-  } catch {}
+  } catch (err) {
+    regFalha('legenda', err);
+  }
   uiLock();
   if (worldReady) {
     buildOcean();
@@ -6169,7 +6241,9 @@ function setTheme(l) {
   if (worldReady) buildOcean();
   try {
     localStorage.setItem('war_theme', light ? 'light' : 'dark');
-  } catch {}
+  } catch (err) {
+    regAviso('guardar war_theme', err);
+  }
   $('#btheme').innerHTML = li(light ? 'moon' : 'sun', 18);
   mapDirty = true;
 }
@@ -6457,7 +6531,6 @@ export {
   toggleEcoModal,
   ecoModalOpen,
   refreshEcoModal,
-  income,
   updSector,
   bMenu,
   eraText,
@@ -6479,6 +6552,7 @@ export {
   refreshColors,
   ecoOn,
   myGold,
+  myInc,
   toMenu,
   selAll,
   BAN,

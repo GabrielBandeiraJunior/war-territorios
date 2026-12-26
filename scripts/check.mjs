@@ -65,6 +65,7 @@ S.push(
   {nome: 'sintaxe', tipo: 'cpu', fn: syntax},
   s('países sem mar', ['semmar']),
   s('lógica', ['logic']),
+  s('mesma semente, mesma partida', ['semente']),
   s('guerra', ['war']),
   s('batalhas até 10 s', ['battle']),
   s('velocidade e bots', ['velocidade']),

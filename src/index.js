@@ -8,6 +8,7 @@ import {velOk} from '../public/vel.js';
 
 const MAXP = 16,
   SELECT_TIME = 20;
+const erroLog = (onde) => (e) => console.log(onde, (e && e.message) || e);
 const json = (o, s = 200) => new Response(JSON.stringify(o), {status: s, headers: {'content-type': 'application/json', 'cache-control': 'no-store'}});
 const norm = (s) =>
   String(s || '')
@@ -103,7 +104,7 @@ export class Lobby extends DurableObject {
   persist(now) {
     if (now - this.saveAt < 5000) return;
     this.saveAt = now;
-    this.ctx.waitUntil(this.ctx.storage.put('rooms', [...this.rooms.values()]).catch(() => {}));
+    this.ctx.waitUntil(this.ctx.storage.put('rooms', [...this.rooms.values()]).catch(erroLog('guardar lista de salas falhou')));
   }
   async score(rows) {
     const lb = (await this.ctx.storage.get('lb')) || {};
@@ -360,10 +361,7 @@ export class Room extends DurableObject {
       if (this.cfg && !this.dead && this.phase !== 'over' && Date.now() - this.vazia < VAZIA_MS && !(tok && dono && dono.tok === tok))
         return json({ok: false, reason: 'recente'}, 409);
       if (this.cfg) this.shutdown();
-      else
-        try {
-          this.ctx.storage.delete('room');
-        } catch {}
+      else this.apagar();
       return json({ok: true});
     }
     if (u.pathname === '/check') {
@@ -523,6 +521,7 @@ export class Room extends DurableObject {
           }
         },
       },
+      crypto.getRandomValues(new Uint32Array(1))[0], // sorteio secreto: a semente do mapa vai para os navegadores
     );
     this.phase = 'lobby';
     this.res = 0;
@@ -654,7 +653,7 @@ export class Room extends DurableObject {
           ver: String(this.env.VERSION || VER || '').slice(0, 12),
           sc: this.cfg.sc || '',
         };
-    this.ctx.waitUntil(stub.fetch('https://lobby/update', {method: 'POST', body: JSON.stringify(body)}).catch(() => {}));
+    this.ctx.waitUntil(stub.fetch('https://lobby/update', {method: 'POST', body: JSON.stringify(body)}).catch(erroLog('avisar a lista de salas falhou')));
   }
   /* ----- mensagens do cliente ----- */
   // sandbox: o anfitrião pode "controlar" qualquer país; nas ordens de jogo ele age como esse país (p.nat vale o do país controlado só durante a mensagem)
@@ -1079,6 +1078,14 @@ export class Room extends DurableObject {
       this.timer = null;
     }
   }
+  // apaga o estado guardado; a falha vai para o registro (senão a sala fechada poderia voltar sem ninguém saber por quê)
+  apagar() {
+    this.ctx.waitUntil(
+      Promise.resolve()
+        .then(() => this.ctx.storage.delete('room'))
+        .catch(erroLog('apagar sala falhou')),
+    );
+  }
   // fechar a sala (anfitrião do servidor local): desconecta todos, tira da lista e apaga o estado
   shutdown() {
     this.stopTimer();
@@ -1090,9 +1097,7 @@ export class Room extends DurableObject {
     this.players.clear();
     this.reportLobby(true);
     this.dead = 1;
-    try {
-      this.ctx.storage.delete('room');
-    } catch {}
+    this.apagar();
   }
   canVote(p) {
     return !!(p && p.on && p.nat && !p.spec);
@@ -1191,7 +1196,7 @@ export class Room extends DurableObject {
     if (hs.length < 2) return; // ranking só conta partidas com 2+ jogadores
     const rows = hs.map((p) => ({name: p.name, w: w.win.includes(p.nat), c: g.st[p.nat].conq, k: g.st[p.nat].kills}));
     const stub = this.env.LOBBY.get(this.env.LOBBY.idFromName('main'));
-    this.ctx.waitUntil(stub.fetch('https://lobby/score', {method: 'POST', body: JSON.stringify(rows)}).catch(() => {}));
+    this.ctx.waitUntil(stub.fetch('https://lobby/score', {method: 'POST', body: JSON.stringify(rows)}).catch(erroLog('guardar ranking falhou')));
   }
   beginMatch() {
     const g = this.game,

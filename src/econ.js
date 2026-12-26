@@ -72,7 +72,7 @@ export const ecoMethods = {
   },
   ecoInit() {
     this.wx = [];
-    this.wxT = 30 + Math.random() * 30;
+    this.wxT = 30 + this.rnd() * 30;
     this.ecoMsgT = 0;
     for (const n of this.nations) {
       if (!n) continue;
@@ -174,9 +174,9 @@ export const ecoMethods = {
   ecoWeather() {
     this.wx = this.wx.filter((w) => w.until > this.gt);
     if (this.gt < this.wxT) return;
-    this.wxT = this.gt + ECO.wx.every[0] + Math.random() * (ECO.wx.every[1] - ECO.wx.every[0]);
+    this.wxT = this.gt + ECO.wx.every[0] + this.rnd() * (ECO.wx.every[1] - ECO.wx.every[0]);
     for (let tries = 0; tries < 25; tries++) {
-      const r = this.regions[(Math.random() * this.regions.length) | 0],
+      const r = this.regions[(this.rnd() * this.regions.length) | 0],
         n = this.nations[r.nat];
       if (!n || n.neutral || this.wxOf(r)) continue;
       const c = climOf(r),
@@ -184,7 +184,7 @@ export const ecoMethods = {
         cold = sea < -0.3 && c.tm < 14 && c.cls !== 7,
         dry = sea > 0.2 && c.wet < 1.3 && c.cls !== 7 && c.tm > 8;
       let k = null;
-      if (cold && (!dry || Math.random() < 0.5)) k = 'frio';
+      if (cold && (!dry || this.rnd() < 0.5)) k = 'frio';
       else if (dry) k = 'seca';
       if (!k) continue;
       this.wx.push({id: r.id, k, until: this.gt + ECO.wx.dur});
@@ -450,7 +450,7 @@ export const ecoMethods = {
   ecoBot(n, dt) {
     n._bt = (n._bt || 0) - dt;
     if (n._bt > 0) return;
-    n._bt = 8 + Math.random() * 6;
+    n._bt = 8 + this.rnd() * 6;
     const low = n.fnet < 0 && n.food < ECO.food.cap * n.secs.length * 0.4;
     if (low && n.gold > 90) {
       const c = n.secs.filter((r) => !r.farm && !r.rebel && !r.q.some((x) => x.b === 'farm')).sort((a, b) => b.pf - a.pf)[0];
@@ -471,7 +471,7 @@ export const ecoMethods = {
     const cnt = (k) => mine.filter((r) => r[k] || r.q.some((x) => x.b === k)).length,
       ns = mine.length,
       free = (f) => mine.filter((r) => r.q.length < 2 && !r[f] && !r.q.some((x) => x.b === f));
-    const pick = (list) => list.sort(() => Math.random() - 0.5)[0];
+    const pick = (list) => list.sort(() => this.rnd() - 0.5)[0];
     const want = [
       ['farm', Math.ceil(ns / 7), 150, () => free('farm').sort((x, y) => y.pf - x.pf)],
       ['mfe', Math.ceil(ns / 12), 220, () => free('mfe').filter((r) => mineOk(r, 'mfe'))],

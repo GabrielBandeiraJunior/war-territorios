@@ -1,4 +1,5 @@
 // Módulo extraído de client.js (pesquisa, jogadores e diplomacia). Usa o estado do client.js por importação circular (ligações vivas).
+import {regFalha} from './registro.js';
 import {clk, realTxt, vel} from './vel.js';
 import {$} from './dom.js';
 import {initHost, SINFO} from './host.js';
@@ -388,7 +389,9 @@ export function initPanelsui() {
     let ok = false;
     try {
       ok = TUTS[i][1]();
-    } catch {}
+    } catch (err) {
+      regFalha('tutorial', err);
+    }
     if (ok) {
       TUT.wait = 1;
       $('#tut').classList.add('ok');

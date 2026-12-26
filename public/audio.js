@@ -1,3 +1,4 @@
+import {regAviso} from './registro.js';
 // Áudio sintetizado (sem arquivos): efeitos (SFX) e uma música por época. O cliente informa se está sob ataque e qual o cenário.
 const ctl = {atk: () => 0, sc: () => '', synth: () => true};
 export const bindAudio = (o) => Object.assign(ctl, o);
@@ -14,7 +15,9 @@ try {
   if (v >= 0 && v <= 1) AU.vol = v;
   const e = parseFloat(localStorage.getItem('war_sfxvol'));
   if (e >= 0 && e <= 1.5) AU.sfxVol = e;
-} catch {}
+} catch (err) {
+  regAviso('guardar war_sfx', err);
+}
 export function auCtx() {
   if (!AU.ctx) {
     try {

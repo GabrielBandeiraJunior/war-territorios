@@ -252,7 +252,7 @@ export const navyMethods = {
     }
     if (tgt) {
       this.breakPact(s.nat, tgt.nat);
-      tgt.hp -= cfg.sd * (0.8 + Math.random() * 0.4);
+      tgt.hp -= cfg.sd * (0.8 + this.rnd() * 0.4);
       this.emit(null, {t: 'sf', n: s.nat, a: [s.x, s.y], b: [tgt.x, tgt.y], k: 1});
       if (tgt.hp <= 0) {
         this.ships = this.ships.filter((x) => x !== tgt);
@@ -387,7 +387,7 @@ export const navyMethods = {
     const cfg = this.navyCfg(),
       mine = this.shipsOf(n.id),
       R = this.regions;
-    if (this.ban.has('navy') || Math.random() > 0.35) return false;
+    if (this.ban.has('navy') || this.rnd() > 0.35) return false;
     const spot = (from) => {
       let best = null,
         bd = 1e9;

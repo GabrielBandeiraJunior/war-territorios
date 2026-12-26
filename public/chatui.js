@@ -1,4 +1,5 @@
 // Módulo extraído de client.js (ajuda, ranking, engrenagem e chat). Usa o estado do client.js por importação circular (ligações vivas).
+import {regAviso} from './registro.js';
 import {$, cv} from './dom.js';
 import {SCN} from './scenarios.js';
 import {AU, sfx, auCtx, setMusicVol, setSfxVol} from './audio.js';
@@ -298,7 +299,9 @@ export function initChatui() {
   $('#bmini').onclick = () => {
     try {
       localStorage.setItem('war_mini', localStorage.getItem('war_mini') === '0' ? '1' : '0');
-    } catch {}
+    } catch (err) {
+      regAviso('guardar war_mini', err);
+    }
     syncMini();
   };
 
@@ -312,7 +315,9 @@ export function initChatui() {
     AU.sfx = !AU.sfx;
     try {
       localStorage.setItem('war_sfx', AU.sfx ? '1' : '0');
-    } catch {}
+    } catch (err) {
+      regAviso('guardar war_sfx', err);
+    }
     if (AU.sfx) sfx('notify');
     syncAudioBtns();
   };
@@ -321,7 +326,9 @@ export function initChatui() {
     AU.mus = !AU.mus;
     try {
       localStorage.setItem('war_mus', AU.mus ? '1' : '0');
-    } catch {}
+    } catch (err) {
+      regAviso('guardar war_mus', err);
+    }
     if (AU.mus) auCtx();
     syncAudioBtns();
   };
@@ -330,7 +337,9 @@ export function initChatui() {
     AU.musMenu = !AU.musMenu;
     try {
       localStorage.setItem('war_musmenu', AU.musMenu ? '1' : '0');
-    } catch {}
+    } catch (err) {
+      regAviso('guardar war_musmenu', err);
+    }
     if (AU.musMenu) auCtx();
     syncAudioBtns();
   };
@@ -339,7 +348,9 @@ export function initChatui() {
     setSfxVol($('#sfxvol').value / 100);
     try {
       localStorage.setItem('war_sfxvol', AU.sfxVol);
-    } catch {}
+    } catch (err) {
+      regAviso('guardar war_sfxvol', err);
+    }
     syncAudioBtns();
   };
   // ao soltar o controle, toca um som para ouvir o volume escolhido
@@ -349,7 +360,9 @@ export function initChatui() {
     setMusicVol($('#musvol').value / 100);
     try {
       localStorage.setItem('war_musvol', AU.vol);
-    } catch {}
+    } catch (err) {
+      regAviso('guardar war_musvol', err);
+    }
     syncAudioBtns();
   };
 
@@ -388,11 +401,15 @@ export function initChatui() {
 
   try {
     setTheme(localStorage.getItem('war_theme') === 'light');
-  } catch {}
+  } catch (err) {
+    regAviso('guardar war_theme', err);
+  }
 
   try {
     $('#pname').value = localStorage.getItem('war_name') || '';
-  } catch {}
+  } catch (err) {
+    regAviso('guardar war_name', err);
+  }
 
   resize();
 }

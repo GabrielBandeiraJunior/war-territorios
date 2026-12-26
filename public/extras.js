@@ -1,4 +1,5 @@
 // separado do client.js
+import {regFalha} from './registro.js';
 import {updRank, updHud} from './painelsetor.js';
 import {allied, friendlyC, wars, akey, rn, linkOk, peaceC} from './estado.js';
 import {chEsc} from './chatui.js';
@@ -156,7 +157,9 @@ function loadHF() {
       try {
         updRank();
         updHud();
-      } catch {}
+      } catch (err) {
+        regFalha('ranking', err);
+      }
     })
     .catch(() => (hfAsked = false));
 }

@@ -126,7 +126,7 @@ export const peaceMethods = {
       say('✉ Exigências de paz enviadas para ' + T.name + '. Aguardando resposta.');
       return;
     }
-    if (Math.random() < this.peaceChance(o)) this.peaceExecute(o);
+    if (this.rnd() < this.peaceChance(o)) this.peaceExecute(o);
     else {
       this.propCd.set('peace:' + from + '>' + to, this.gt + PEACE.cd);
       say('❌ ' + T.name + ' recusou as exigências de paz');
@@ -217,7 +217,7 @@ export const peaceMethods = {
   aiPeace(n, foe) {
     const H = this.nations[foe],
       key = 'peace:' + n.id + '>' + foe;
-    if (!H.human || (this.propCd.get(key) || 0) > this.gt || Math.random() > 0.3) return false;
+    if (!H.human || (this.propCd.get(key) || 0) > this.gt || this.rnd() > 0.3) return false;
     if (this.peaceEdge(n.id, foe) < 0.3) return false;
     const R = this.regions,
       border = H.secs.filter((r) => r.adj.some((i) => R[i].nat === n.id)).sort((a, b) => a.armies - b.armies),

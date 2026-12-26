@@ -1,13 +1,12 @@
 // separado do client.js
 import {$} from './dom.js';
 import {vibra} from './conforto.js';
-import {wdx, linkOk as _linkOk, alliedRoute, reach as _reach, W, H, TER, HIST_END} from './world.js';
+import {wdx, linkOk as _linkOk, alliedRoute, reach as _reach, W, H, HIST_END} from './world.js';
 import {
   AIR,
   BAN,
   EVUI,
   RECRUIT,
-  SZ,
   TECH,
   cfg,
   disp,
@@ -246,15 +245,6 @@ function stepSieges(dt) {
     } else if (!s.conq && s.idx === 0 && s.target === 0) r.siege = null;
   }
 }
-const income = (n) => {
-  let s = 0;
-  for (const r of n.secs) {
-    if (r.rebel) continue;
-    const f = Math.max(0.6, Math.min(1.8, Math.sqrt(r.cells.length / SZ)));
-    s += (0.28 * f + (r.port ? 0.9 : 0)) * TER[r.ter].eco;
-  }
-  return s;
-};
 const pacts = new Map();
 const tkR = (nat, k) => {
   const t = nat === humanNat ? myTk : techs[nat] ? {m: techs[nat][0], r: techs[nat][1], a: techs[nat][2]} : {m: 0, r: 0, a: 0};
@@ -280,7 +270,6 @@ export {
   buildSiege,
   finishSiege,
   friendlyC,
-  income,
   isHist,
   linkOk,
   log,

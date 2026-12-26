@@ -1,5 +1,6 @@
 // Conforto do aparelho: vibração, tela sempre ligada durante a partida e mapa que anda com o mouse na borda.
 // São opções pessoais (ficam só neste dispositivo), em ⚙ Jogabilidade.
+import {regAviso} from './registro.js';
 import {$} from './dom.js';
 
 const LS = 'war_conforto';
@@ -7,7 +8,9 @@ const opt = {vibra: true, tela: true, canto: true}; // canto: nome novo para que
 try {
   const s = JSON.parse(localStorage.getItem(LS) || '{}') || {};
   for (const k in opt) if (typeof s[k] === 'boolean') opt[k] = s[k];
-} catch {}
+} catch (err) {
+  regAviso('guardar partida', err);
+}
 
 export function vibra(ms) {
   if (!opt.vibra) return;
@@ -78,7 +81,9 @@ export function initConforto({playing, pan}) {
       opt[k] = c.checked;
       try {
         localStorage.setItem(LS, JSON.stringify(opt));
-      } catch {}
+      } catch (err) {
+        regAviso('guardar partida', err);
+      }
       if (k === 'tela') wake();
     };
   }

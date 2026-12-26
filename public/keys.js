@@ -1,5 +1,6 @@
 // atalhos de uma tecla: podem ser desligados ou trocados em ⚙ Jogabilidade.
 // O jogo só conhece a tecla PADRÃO de cada ação; keyOf() traduz a tecla apertada para ela.
+import {regAviso} from './registro.js';
 import {$} from './dom.js';
 
 const ACTS = [
@@ -31,7 +32,9 @@ try {
   const s = JSON.parse(localStorage.getItem(LS) || '{}') || {};
   off = !!s.off;
   for (const [d, k] of Object.entries(s.map || {})) if (DEFS.has(d) && typeof k === 'string' && k.length <= 1) map[d] = k;
-} catch {}
+} catch (err) {
+  regAviso('guardar partida', err);
+}
 
 const bound = (d) => map[d] ?? d;
 const nome = (k) => (k === ' ' ? 'Espaço' : k.toUpperCase());
@@ -48,7 +51,9 @@ export function keyOf(k) {
 function save() {
   try {
     localStorage.setItem(LS, JSON.stringify({off, map}));
-  } catch {}
+  } catch (err) {
+    regAviso('guardar partida', err);
+  }
   texts();
   render();
 }

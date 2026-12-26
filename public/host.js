@@ -1,5 +1,6 @@
 // Servidor hospedado num PC (WAR-Servidor.exe): endereços para os amigos, status, reiniciar/encerrar/atualizar com aviso
 // aos jogadores, e o aviso que os jogadores veem. No site online (Cloudflare) nada disso aparece (/api/serverinfo dá 404).
+import {regAviso} from './registro.js';
 import {pergunta} from './dialogo.js';
 
 let hostBaseUrl = '';
@@ -24,7 +25,9 @@ async function loadInfo() {
         return j;
       }
       if (r.status >= 400 && r.status < 500) return null;
-    } catch {}
+    } catch (err) {
+      regAviso('dados do servidor', err);
+    }
     await new Promise((ok) => setTimeout(ok, Math.min(3000, 400 + i * 400)));
   }
 }

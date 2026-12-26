@@ -32,11 +32,11 @@ import {
   friendlyC,
   gt,
   humanNat,
-  income,
   isHist,
   isHost,
   mineOkC,
   myGold,
+  myInc,
   nations,
   phase,
   players,
@@ -187,7 +187,7 @@ function updHud() {
       }
       if (ecoModalOpen()) refreshEcoModal();
     }
-    $('#hinc').textContent = `(+${(income(n) * vel()).toFixed(1)}/s)`;
+    $('#hinc').textContent = `(+${(myInc * vel()).toFixed(1)}/s)`;
     $('#htroops').textContent = n.secs.reduce((s, r) => s + Math.floor(r.armies), 0);
     let s = n.cells / totalLand;
     for (const a of n.allies) s += nations[a].cells / totalLand;

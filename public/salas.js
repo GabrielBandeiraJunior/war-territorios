@@ -1,4 +1,5 @@
 // separado do client.js
+import {regAviso} from './registro.js';
 import {velTxt} from './vel.js';
 import {VER} from './build.js';
 import {pergunta} from './dialogo.js';
@@ -39,7 +40,9 @@ async function refreshRooms() {
   try {
     ROOMS = await (await fetch('/api/rooms')).json();
     renderRooms();
-  } catch {}
+  } catch (err) {
+    regAviso('lista de salas', err);
+  }
 }
 function renderRooms() {
   try {
@@ -151,7 +154,9 @@ function renderRooms() {
                 toast('Essa sala não existe mais.');
                 return void renderRooms();
               }
-            } catch {}
+            } catch (err) {
+              regAviso('entrar na sala', err);
+            }
             join(id, false);
           }),
       );
@@ -161,7 +166,9 @@ function renderRooms() {
     $('#rooms')
       .querySelectorAll('[data-s]')
       .forEach((b) => (b.onclick = () => go(b.dataset.s, b.dataset.u, true)));
-  } catch {}
+  } catch (err) {
+    regAviso('entrar na sala', err);
+  }
 }
 // chat, tela cheia, zoom e engrenagem: no layout Padrão entram no espaço livre da barra de cima, antes de pausar/sair
 function toolsNaBarra(on) {
@@ -246,7 +253,9 @@ function savesGet() {
 function savesPut(l) {
   try {
     localStorage.setItem(SAVEK, JSON.stringify(l.slice(0, 8)));
-  } catch {}
+  } catch (err) {
+    regAviso('guardar partida', err);
+  }
 }
 function saveMark() {
   if (!cfg || !cfg.id || phase !== 'play') return;

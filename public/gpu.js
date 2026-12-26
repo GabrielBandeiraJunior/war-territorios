@@ -1,3 +1,4 @@
+import {regAviso} from './registro.js';
 // Aceleração gráfica (placa de vídeo). No .exe a opção fica na engrenagem e vem ligada; no site só dá para mostrar se está em uso.
 const LOOP = /^(localhost|127\.0\.0\.1|\[::1\])$/;
 const post = (p, body) => fetch(p, {method: 'POST', headers: {'x-war': '1'}, body}).then((r) => (r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status))));
@@ -43,7 +44,9 @@ export function initGpu({$, toast, SINFO}) {
         }
         await post('/api/prefs', JSON.stringify(o)).catch(() => {});
       }
-    } catch {}
+    } catch (err) {
+      regAviso('guardar war_gpu_run', err);
+    }
     const draw = () => {
       const pend = run !== (ck.checked ? '1' : '0');
       re.style.display = pend ? '' : 'none';

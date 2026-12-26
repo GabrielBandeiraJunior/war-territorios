@@ -1,4 +1,5 @@
 // separado do client.js
+import {regAviso} from './registro.js';
 import {clk, realTxt} from './vel.js';
 import {sfx} from './audio.js';
 import {wdx, W} from './world.js';
@@ -274,7 +275,9 @@ function openColorPick(nid) {
     delete colOv[n.name];
     try {
       localStorage.setItem('war_colov', JSON.stringify(colOv));
-    } catch {}
+    } catch (err) {
+      regAviso('guardar war_colov', err);
+    }
     refreshColors();
     close();
   };
@@ -282,7 +285,9 @@ function openColorPick(nid) {
     colOv[n.name] = hex();
     try {
       localStorage.setItem('war_colov', JSON.stringify(colOv));
-    } catch {}
+    } catch (err) {
+      regAviso('guardar war_colov', err);
+    }
     refreshColors();
     close();
   };

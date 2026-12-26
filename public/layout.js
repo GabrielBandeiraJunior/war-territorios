@@ -1,3 +1,4 @@
+import {regAviso} from './registro.js';
 // Layout livre: o jogador escolhe onde fica cada painel (arrastar), o tamanho (escala), a largura e a altura, e pode minimizá-lo.
 // Só no layout Padrão em telas largas (body.art). A barra de cima (com chat, tela cheia, zoom e engrenagem) fica sempre fixa.
 const KEY = 'war.layout.v1';
@@ -34,7 +35,9 @@ try {
 const save = () => {
   try {
     localStorage.setItem(KEY, JSON.stringify(st));
-  } catch {}
+  } catch (err) {
+    regAviso('guardar partida', err);
+  }
 };
 const el = (id) => document.getElementById(id);
 const usable = () => B.classList.contains('playing') && B.classList.contains('art') && !B.classList.contains('sheet');

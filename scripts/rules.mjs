@@ -14,9 +14,10 @@ const t = (n, c, x) => {
   }
 };
 const near = (a, b, tol = 0.02) => Math.abs(a - b) <= Math.max(1e-9, Math.abs(b) * tol);
+let jogos = 0; // cada partida do teste tem o seu sorteio (repetível), senão as amostras de batalha seriam todas iguais
 const mk = (o = {}) => {
   const ev = [];
-  const g = new Game(+o.seed || 11, {bots: false, goal: 40, ...o}, {emit: (n, m) => ev.push(m), elim: () => {}});
+  const g = new Game(+o.seed || 11, {bots: false, goal: 40, ...o}, {emit: (n, m) => ev.push(m), elim: () => {}}, ++jogos * 7919);
   g.start();
   g.ev = ev;
   return g;

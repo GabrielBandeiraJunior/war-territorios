@@ -1,4 +1,5 @@
 // Eventos mundiais no navegador: faixa do topo, avisos, véu no mapa, ícone do petróleo e linha no painel do setor.
+import {regAviso} from './registro.js';
 import {real} from './vel.js';
 import {EVT, evInfo, evClock} from './events.js';
 import {wdx} from './world.js';
@@ -17,12 +18,16 @@ export function eventsUI(dep) {
     min = false;
   try {
     min = localStorage.getItem('war_evmin') === '1';
-  } catch {}
+  } catch (err) {
+    regAviso('guardar war_evmin', err);
+  }
   const setMin = (v) => {
     min = v;
     try {
       localStorage.setItem('war_evmin', v ? '1' : '0');
-    } catch {}
+    } catch (err) {
+      regAviso('guardar war_evmin', err);
+    }
     update(true);
   };
   $('.evmin').onclick = (e) => {

@@ -110,10 +110,13 @@ const sizeF = (r) => Math.max(0.6, Math.min(1.8, Math.sqrt(r.cells.length / SZ))
 const mmss = (s) => Math.floor(Math.ceil(s) / 60) + ':' + String(Math.ceil(s) % 60).padStart(2, '0');
 
 export class Game {
-  constructor(seed, settings, hooks) {
+  // sorteio: número que alimenta os sorteios da partida (dados, bots, clima). Sem ele, sai da semente do mapa: mesma semente e mesmos passos = mesma partida.
+  // O servidor passa um número secreto, porque a semente do mapa vai para os navegadores e deixaria prever as batalhas.
+  constructor(seed, settings, hooks, sorteio) {
     this.settings = settings;
     this.hooks = hooks;
     this.seed = seed;
+    this.rs = (sorteio === undefined ? seed ^ 0x2c1b3c6d : sorteio) >>> 0; // estado do sorteio; vai no salvamento
     const w = genWorld(seed, (settings && settings.wl) || 1, (settings && settings.sc) || '');
     this.ban = scBan(settings && settings.sc);
     this.w = w;
@@ -197,10 +200,17 @@ export class Game {
       r.warned = 0;
     }
   }
+  // sorteio próprio da partida (0 a 1); use sempre este nas regras, nunca Math.random
+  rnd() {
+    let t = (this.rs = (this.rs + 0x6d2b79f5) >>> 0);
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
   emit(nats, m) {
     this.hooks.emit(nats, m);
   }
-  /* ----- eventos mundiais (opção da sala "ev"): um por vez, anunciado antes; sorteio próprio, que não toca em Math.random ----- */
+  /* ----- eventos mundiais (opção da sala "ev"): um por vez, anunciado antes; sorteio próprio, separado do sorteio geral (rnd) ----- */
   evInit() {
     this.evs = {nx: EVT.first, e: null, s: (this.seed ^ 0x5e7a11) >>> 0, last: ''};
   }
@@ -446,7 +456,7 @@ export class Game {
   }
   // bots: propõem paz quando a guerra empaca e, havendo folga, declaram guerra ao país mais fraco ao alcance (por terra ou, sem opção, pelo mar)
   aiWar(n, war = true) {
-    if (!this.settings.warRule || this.gt < WAR_GRACE || Math.random() > 0.08) return;
+    if (!this.settings.warRule || this.gt < WAR_GRACE || this.rnd() > 0.08) return;
     const R = this.regions,
       foes = this.foes(n.id);
     for (const f of foes) if (this.aiPeace(n, f)) return;
@@ -488,7 +498,7 @@ export class Game {
       .filter((x) => x[0] <= mine)
       .sort((x, y) => x[0] - y[0]);
     // em geral o mais fraco; às vezes outro ao alcance, para a guerra não girar sempre em torno dos mesmos
-    const t = w[Math.random() < 0.7 ? 0 : (Math.random() * w.length) | 0];
+    const t = w[this.rnd() < 0.7 ? 0 : (this.rnd() * w.length) | 0];
     if (t && this.declareWar(n.id, t[1].id)) n.warT = this.gt;
   }
   allied(a, b) {
@@ -522,15 +532,15 @@ export class Game {
       n.rp = 0;
       n.tech = {m: 0, r: 0, a: 0};
       n.allies.clear();
-      n.aiT = 2 + Math.random() * 4;
+      n.aiT = 2 + this.rnd() * 4;
       n.lastProp = -99;
       n.pers = this.rollPers();
     }
-    this.champTh = 0.2 + Math.random() * 0.16;
-    this.champTh2 = 0.05 + Math.random() * 0.07; // limiares do campeão (modo só bots) sorteados por partida
+    this.champTh = 0.2 + this.rnd() * 0.16;
+    this.champTh2 = 0.05 + this.rnd() * 0.07; // limiares do campeão (modo só bots) sorteados por partida
     for (const r of this.regions) {
       r.armies = 6;
-      r.acc = Math.random();
+      r.acc = this.rnd();
       r.sg = null;
       r.dam = 0;
       r.occ = 0;
@@ -694,7 +704,7 @@ export class Game {
   }
   // personalidade do bot (sorteada por partida): agressividade, foco em presas fracas, ritmo, economia e gosto por desembarques
   rollPers() {
-    const r = (a, b) => a + Math.random() * (b - a);
+    const r = (a, b) => a + this.rnd() * (b - a);
     return {agg: r(0.7, 1.6), exp: r(0.5, 1.8), tempo: r(0.8, 1.3), eco: r(0.92, 1.12), amph: r(0.4, 1.6)};
   }
   pz(n) {
@@ -1241,7 +1251,7 @@ export class Game {
     r.calm = 0;
     r.warned = 0;
     r.prev = free ? 0 : prev;
-    r.temper = 0.6 + Math.random();
+    r.temper = 0.6 + this.rnd();
     r.trT = undefined;
     r.armies = Math.max(1, b.n);
     r.acc = 0;
@@ -1351,14 +1361,14 @@ export class Game {
     const na = Math.min(3, b.n),
       nd = Math.min(3, Math.floor(r.armies)),
       bonus = (r.fort ? 1 : 0) - (this.settings.botsOnly && b.nat === this.leadId ? this.leadBonus : 0); // modo só bots: o líder ganha vantagem crescente para fechar a partida
-    const ra = Array.from({length: na}, () => 1 + ((Math.random() * 6) | 0)).sort((x, y) => y - x),
-      rd = Array.from({length: nd}, () => 1 + ((Math.random() * 6) | 0)).sort((x, y) => y - x);
+    const ra = Array.from({length: na}, () => 1 + ((this.rnd() * 6) | 0)).sort((x, y) => y - x),
+      rd = Array.from({length: nd}, () => 1 + ((this.rnd() * 6) | 0)).sort((x, y) => y - x);
     let la = 0,
       ld = 0;
     for (let i = 0; i < Math.min(na, nd); i++) {
       const x = ra[i],
         y = rd[i] + bonus;
-      x > y || (x === y && Math.random() > 0.5 + (TER[r.ter].def - 1) * 1.5) ? ld++ : la++;
+      x > y || (x === y && this.rnd() > 0.5 + (TER[r.ter].def - 1) * 1.5) ? ld++ : la++;
     } // empate no dado: 50% para cada lado (antes sempre favorecia o defensor)
     // superioridade numérica esmagadora: o atacante perde bem menos (200 contra 10 não pode custar 100). Até 3x o defensor nada muda;
     // acima disso, cada perda do atacante só acontece com chance 3·defensores/atacantes (mínimo 25%)
@@ -1366,7 +1376,7 @@ export class Game {
       const pk = Math.max(BATTLE_SUP_MIN, Math.min(1, (3 * Math.max(1, r.armies)) / b.n));
       if (pk < 1) {
         let c = 0;
-        for (let i = 0; i < la; i++) if (Math.random() < pk) c++;
+        for (let i = 0; i < la; i++) if (this.rnd() < pk) c++;
         la = c;
       }
     }
@@ -1549,7 +1559,7 @@ export class Game {
     const def = to.nat;
     this.breakPact(nat, def);
     const sh = this.shieldAt(to, def);
-    const hit = !(sh >= 0 && Math.random() < Math.min(0.95, MISS.chance + sh)),
+    const hit = !(sh >= 0 && this.rnd() < Math.min(0.95, MISS.chance + sh)),
       dur = Math.max(1, bd / MISS.spd);
     this.missiles.push({to: toId, nat, def, t: 0, dur, hit});
     this.emit(null, {t: 'ms', f: best.id, to: toId, nat, dur: +dur.toFixed(2), hit, cd: +(best.cd - this.gt).toFixed(1)});
@@ -1590,7 +1600,7 @@ export class Game {
     best.acd = this.gt + AIR.cd;
     const def = to.nat;
     const sh = this.shieldAt(to, def);
-    const hit = !(sh >= 0 && Math.random() < Math.min(0.95, AIR.chance + sh)),
+    const hit = !(sh >= 0 && this.rnd() < Math.min(0.95, AIR.chance + sh)),
       dur = Math.max(1, bd / AIR.spd);
     this.missiles.push({k, to: toId, nat, def, t: 0, dur, hit});
     this.emit(null, {t: 'ms', k, f: best.id, to: toId, nat, dur: +dur.toFixed(2), hit, cd: AIR.cd});
@@ -1630,7 +1640,7 @@ export class Game {
       }
       this.damage(r, DAMG.bomb);
       this.refugees(r, REF.bomb);
-      if ((r.fab || r.uni) && Math.random() < 0.5) {
+      if ((r.fab || r.uni) && this.rnd() < 0.5) {
         const w = r.fab ? 'fábrica estatal' : 'universidade';
         r.fab = false;
         r.uni = false;
@@ -1697,7 +1707,7 @@ export class Game {
     const nb = this.nations[bot],
       nf = this.nations[from];
     if (nb.allies.size >= BOT_ALLIES) return false;
-    return nf.cells >= nb.cells * 0.5 && Math.random() < 0.55;
+    return nf.cells >= nb.cells * 0.5 && this.rnd() < 0.55;
   }
   // ainda não pode repetir a proposta: há uma sem resposta ou uma recusa recente (avisa o jogador)
   propWait(k, from, to) {
@@ -1807,18 +1817,18 @@ export class Game {
       return;
     }
     if (k === 'nap') {
-      if (Math.random() < 0.4) this.truce(from, to, true);
+      if (this.rnd() < 0.4) this.truce(from, to, true);
       else {
         this.refused(k, from, to);
         if (F.human) this.emit([from], {t: 'lg', d: 1, x: '❌ ' + T.name + ' recusou o tratado de não agressão'});
       }
     } else if (k === 'truce') {
-      if (Math.random() < 0.5) this.truce(from, to);
+      if (this.rnd() < 0.5) this.truce(from, to);
       else {
         this.refused(k, from, to);
         if (F.human) this.emit([from], {t: 'lg', d: 1, x: '❌ ' + T.name + ' recusou o tratado de paz'});
       }
-    } else if (Math.random() < 0.7) this.aidSend(to, from);
+    } else if (this.rnd() < 0.7) this.aidSend(to, from);
     else if (F.human) this.emit([from], {t: 'lg', d: 1, x: '❌ ' + T.name + ' recusou ajudar'});
   }
   // o destinatário humano recusou: avisa quem propôs
@@ -2148,7 +2158,7 @@ export class Game {
       r.cAge = 0;
       r.calm = 0;
       r.warned = 0;
-      r.temper = 0.6 + Math.random();
+      r.temper = 0.6 + this.rnd();
       r.trT = this.gt;
     }; // setor trocado: a afinidade é recalculada para o novo dono (não herda a do antigo)
     for (const id of o.give.r) own(id, o.to);
@@ -2314,7 +2324,7 @@ export class Game {
       pool = g.length ? g : cand,
       ok = pool.filter((n) => !nb.has(n.color));
     const arr = ok.length ? ok : pool;
-    return arr.length ? arr[(Math.random() * arr.length) | 0] : null;
+    return arr.length ? arr[(this.rnd() * arr.length) | 0] : null;
   }
   independence(r) {
     const old = this.nations[r.nat],
@@ -2347,7 +2357,7 @@ export class Game {
       nn.allies.clear();
       this.dropDeals(nn.id);
       nn.lastProp = -99;
-      nn.aiT = 2 + Math.random() * 4;
+      nn.aiT = 2 + this.rnd() * 4;
       nn.human = 0;
     }
     this.setOwner(r, nn.id);
@@ -2401,10 +2411,10 @@ export class Game {
       C = ['dia', 'nia', 'ria', 'vânia', 'lândia', 'mar', 'stão', 'ívia'],
       used = new Set(this.nations.filter(Boolean).map((n) => n.name));
     for (let i = 0; i < 50; i++) {
-      const x = A[(Math.random() * A.length) | 0] + B[(Math.random() * B.length) | 0] + C[(Math.random() * C.length) | 0];
+      const x = A[(this.rnd() * A.length) | 0] + B[(this.rnd() * B.length) | 0] + C[(this.rnd() * C.length) | 0];
       if (!used.has(x)) return x;
     }
-    return 'Nova Terra ' + ((Math.random() * 999) | 0);
+    return 'Nova Terra ' + ((this.rnd() * 999) | 0);
   }
   nnList() {
     return this.nations.filter((n) => n && n.fl === -1).map((n) => [n.id, n.name]);
@@ -2432,11 +2442,11 @@ export class Game {
       secs = n.secs,
       P = this.pz(n);
     if (!secs.length) return;
-    const war = Math.random() < D.atk,
-      civ = Math.random() < D.civ;
+    const war = this.rnd() < D.atk,
+      civ = this.rnd() < D.civ;
     this.aiWar(n, war);
     if (civ && this.navyAI(n)) return;
-    if (secs.some((x) => x.rebel || x.rev >= 0.4) && Math.random() < 0.9) {
+    if (secs.some((x) => x.rebel || x.rev >= 0.4) && this.rnd() < 0.9) {
       // reage a revoltas: retoma rebeldes, pacifica e reforça a guarnição
       for (const x of secs)
         if (x.rebel) {
@@ -2453,7 +2463,7 @@ export class Game {
         if (w.armies < this.garrison(w) && this.recruit(w)) return;
       }
     }
-    if (war && this.ct && n.ctGoal >= 0 && this.gt >= CONT.ai.after && Math.random() < D.camp && this.aiCont(n)) return;
+    if (war && this.ct && n.ctGoal >= 0 && this.gt >= CONT.ai.after && this.rnd() < D.camp && this.aiCont(n)) return;
     const attack = () => {
       const c = [],
         lead = this.settings.botsOnly && n.id === this.leadId && n.share > 0.6;
@@ -2471,7 +2481,7 @@ export class Game {
             const land = a.adj.includes(d.id),
               own = d.adj.reduce((k, i) => k + (R[i].nat === n.id ? 1 : 0), 0); // bots compactos: preferem alvos encostados em vários setores seus e evitam o mar quando há alvo por terra
             c.push([
-              diff + Math.random() * 5 + (d.cap ? 3 : 0) + this.contW(n.id, d) + (fin + prey) * D.dom * P.exp + Math.min(3, own) * 2 - (land ? 0 : 4) + this.evBot(d),
+              diff + this.rnd() * 5 + (d.cap ? 3 : 0) + this.contW(n.id, d) + (fin + prey) * D.dom * P.exp + Math.min(3, own) * 2 - (land ? 0 : 4) + this.evBot(d),
               a,
               d,
               land,
@@ -2480,7 +2490,7 @@ export class Game {
         }
       }
       const hasLand = c.some((x) => x[3]),
-        cc = hasLand && Math.random() > 0.08 ? c.filter((x) => x[3]) : c;
+        cc = hasLand && this.rnd() > 0.08 ? c.filter((x) => x[3]) : c;
       cc.sort((x, y) => y[0] - x[0]);
       for (const [, a, d] of cc) if (this.sendTroops(a, d, D.ratio)) return true;
       return false;
@@ -2512,15 +2522,15 @@ export class Game {
     const builds = () => {
       if (this.gt < 180) return false;
       const bord = secs.filter((a) => a.adj.some((i) => !this.allied(R[i].nat, n.id)));
-      if (n.gold >= COST.fort && Math.random() < 0.95) {
+      if (n.gold >= COST.fort && this.rnd() < 0.95) {
         const c = bord.filter((a) => !a.fort).sort((x, y) => y.armies - x.armies)[0];
         if (c && this.build(c, 'fort')) return true;
       }
-      if (n.gold >= COST.port && Math.random() < 0.4) {
+      if (n.gold >= COST.port && this.rnd() < 0.4) {
         const c = secs.filter((a) => a.coastal && !a.port)[0];
         if (c && this.build(c, 'port')) return true;
       }
-      if (n.gold >= COST.rail + 60 && Math.random() < 0.3) {
+      if (n.gold >= COST.rail + 60 && this.rnd() < 0.3) {
         const c = secs.filter((a) => !a.rail && a.adj.some((i) => R[i].nat === n.id && R[i].rail))[0] || secs.filter((a) => !a.rail)[0];
         if (c && this.build(c, 'rail')) return true;
       }
@@ -2530,7 +2540,7 @@ export class Game {
       if (this.gt < 150) return false;
       for (const k of Object.keys(TECH)) {
         const l = this.tl(n, k);
-        if (l < 3 && (n.rp || 0) >= TECH[k].cost[l] && Math.random() < 0.5 && this.buyTech(n.id, k)) return true;
+        if (l < 3 && (n.rp || 0) >= TECH[k].cost[l] && this.rnd() < 0.5 && this.buyTech(n.id, k)) return true;
       }
       const dm = secs.filter((x) => x.dam > 0.15).sort((x, y) => y.dam - x.dam)[0];
       if (dm && this.reconstruct(dm)) return true;
@@ -2538,15 +2548,15 @@ export class Game {
         const c = secs.filter((x) => x.adj.some((i) => R[i].nat !== n.id)).sort((x, y) => y.armies - x.armies)[0];
         if (c && this.build(c, 'radar')) return true;
       }
-      if (n.gold >= COST.fab + 90 && secs.length >= 4 && !secs.some((x) => x.fab) && Math.random() < 0.5) {
+      if (n.gold >= COST.fab + 90 && secs.length >= 4 && !secs.some((x) => x.fab) && this.rnd() < 0.5) {
         const c = secs.filter((x) => !x.adj.some((i) => R[i].nat !== n.id)).sort((x, y) => y.pop - x.pop)[0] || secs[0];
         if (c && this.build(c, 'fab')) return true;
       }
-      if (n.gold >= COST.uni + 90 && secs.length >= 4 && this.uniK(n) < 2 && Math.random() < 0.35) {
+      if (n.gold >= COST.uni + 90 && secs.length >= 4 && this.uniK(n) < 2 && this.rnd() < 0.35) {
         const c = secs.filter((x) => !x.uni && !x.fab && !x.adj.some((i) => R[i].nat !== n.id)).sort((x, y) => y.pop - x.pop)[0];
         if (c && this.build(c, 'uni')) return true;
       }
-      if (this.pactCount(n.id) < PACT.max && Math.random() < 0.15) {
+      if (this.pactCount(n.id) < PACT.max && this.rnd() < 0.15) {
         const nb = new Set();
         for (const a of secs)
           for (const i of a.adj) {
@@ -2555,14 +2565,14 @@ export class Game {
           }
         const arr = [...nb];
         if (arr.length) {
-          this.dip('pact', n.id, arr[(Math.random() * arr.length) | 0]);
+          this.dip('pact', n.id, arr[(this.rnd() * arr.length) | 0]);
           return true;
         }
       }
       return false;
     };
     const diplo = () => {
-      if (this.settings.botsOnly || Math.random() > 0.1 || n.allies.size >= BOT_ALLIES) return false;
+      if (this.settings.botsOnly || this.rnd() > 0.1 || n.allies.size >= BOT_ALLIES) return false;
       const nbr = new Set();
       for (const a of secs)
         for (const i of a.adj) {
@@ -2571,21 +2581,21 @@ export class Game {
         }
       const arr = [...nbr].filter((t) => this.nations[t].cells >= n.cells * 0.6);
       if (!arr.length) return false;
-      this.propose(n.id, arr[(Math.random() * arr.length) | 0]);
+      this.propose(n.id, arr[(this.rnd() * arr.length) | 0]);
       return true;
     };
-    const acts = civ ? [reinforce, builds, diplo, econ, () => this.aiGestao(n), () => Math.random() < (this.settings.botsOnly ? 0.5 : 0.6) && this.aiRecruit(n)] : [];
+    const acts = civ ? [reinforce, builds, diplo, econ, () => this.aiGestao(n), () => this.rnd() < (this.settings.botsOnly ? 0.5 : 0.6) && this.aiRecruit(n)] : [];
     if (war)
       acts.push(
         () => this.aiMissile(n),
         () => this.aiAir(n),
-        () => Math.random() < 0.15 && this.aiPara(n),
+        () => this.rnd() < 0.15 && this.aiPara(n),
       );
     const sea = this.settings.warRule && this.gt >= WAR_GRACE && this.seaWar(n); // só tem inimigos do outro lado do mar: desembarcar vira prioridade
-    if (!this.settings.botsOnly && war) acts.push(() => Math.random() < (sea ? 0.5 : 0.12 * P.amph) && this.aiAmphibious(n)); // jogo normal: bots também tentam desembarques (menos que no modo só bots)
+    if (!this.settings.botsOnly && war) acts.push(() => this.rnd() < (sea ? 0.5 : 0.12 * P.amph) && this.aiAmphibious(n)); // jogo normal: bots também tentam desembarques (menos que no modo só bots)
     if (this.settings.botsOnly) {
       acts.push(
-        () => Math.random() < Math.min(1, (n.share > 0.5 ? 1 : 0.5) * P.amph) && this.aiAmphibious(n),
+        () => this.rnd() < Math.min(1, (n.share > 0.5 ? 1 : 0.5) * P.amph) && this.aiAmphibious(n),
         () => {
           if (n.gold < COST.port || secs.some((x) => x.port)) return false;
           const c = secs.find((x) => x.coastal);
@@ -2594,8 +2604,8 @@ export class Game {
       );
     } // modo só bots: faz tudo que um jogador faz (construir, pesquisar, recrutar, mísseis, aviões, desembarque)
     // ataque tem prioridade na maioria das vezes; o resto vem em ordem aleatória. Para na primeira ação que der certo.
-    const rest = acts.sort(() => Math.random() - 0.5),
-      order = !war ? rest : Math.random() < (this.settings.botsOnly ? 1 : 0.6) ? [attack, ...rest] : [...rest.slice(0, 2), attack, ...rest.slice(2)];
+    const rest = acts.sort(() => this.rnd() - 0.5),
+      order = !war ? rest : this.rnd() < (this.settings.botsOnly ? 1 : 0.6) ? [attack, ...rest] : [...rest.slice(0, 2), attack, ...rest.slice(2)];
     for (const f of order) if (f()) return;
   }
   // campanha no continente-alvo: recruta em lote (gasta o ouro parado) até ter força para o alvo mais fácil e ataca;
@@ -2651,7 +2661,7 @@ export class Game {
     return f.size > 0 && !n.secs.some((s) => s.adj.some((i) => f.has(this.regions[i].nat)));
   }
   aiAir(n) {
-    if (this.gt < 300 || Math.random() > 0.5 * this.D.mis) return false;
+    if (this.gt < 300 || this.rnd() > 0.5 * this.D.mis) return false;
     const R = this.regions;
     if (n.gold >= COST.air + 80 && !n.secs.some((s) => s.air)) {
       const c = n.secs.filter((s) => s.adj.some((i) => R[i].nat !== n.id)).sort((x, y) => y.armies - x.armies)[0];
@@ -2675,7 +2685,7 @@ export class Game {
     return false;
   }
   aiMissile(n) {
-    if (this.gt < 240 || Math.random() > 0.5 * this.D.mis) return false;
+    if (this.gt < 240 || this.rnd() > 0.5 * this.D.mis) return false;
     const R = this.regions;
     if (n.gold >= COST.aa + 60 && !n.secs.some((s) => s.aa)) {
       const c = n.secs.filter((s) => !s.aa).sort((x, y) => y.armies - x.armies)[0];
@@ -2734,7 +2744,7 @@ export class Game {
   }
   aiAmphibious(n) {
     const R = this.regions;
-    if (n.encN >= ENC.max && Math.random() > 0.1) return false;
+    if (n.encN >= ENC.max && this.rnd() > 0.1) return false;
     const srcs = n.secs
       .filter((a) => a.port && a.coastal && a.armies >= 14)
       .sort((x, y) => y.armies - x.armies)
@@ -2748,7 +2758,7 @@ export class Game {
         if (dist > 20 && (a.armies - 1) * 0.75 > d.armies * (d.fort ? 1.5 : 1) * TER[d.ter].def + 2) cand.push([dist, d]);
       }
       cand.sort((x, y) => x[0] - y[0]);
-      const best = cand.length ? cand[(Math.random() * Math.min(3, cand.length)) | 0][1] : null;
+      const best = cand.length ? cand[(this.rnd() * Math.min(3, cand.length)) | 0][1] : null;
       if (best && this.sendTroops(a, best, 0.75)) return true;
     }
     return false;
@@ -2994,7 +3004,7 @@ export class Game {
       if (!n || !n.ai || !n.alive) continue;
       n.aiT -= dt;
       if (n.aiT <= 0) {
-        n.aiT = (1 + Math.random() * 1.4) * this.D.iv * this.pz(n).tempo * (this.settings.botsOnly ? 0.12 : 1);
+        n.aiT = (1 + this.rnd() * 1.4) * this.D.iv * this.pz(n).tempo * (this.settings.botsOnly ? 0.12 : 1);
         this.aiAct(n);
       }
     }
@@ -3127,6 +3137,7 @@ export class Game {
     return {
       nn: this.nnList(),
       gt: this.gt,
+      rs: this.rs,
       mid: this.mid,
       tid: this.tid,
       econAcc: this.econAcc,
@@ -3260,7 +3271,7 @@ export class Game {
       n.rp = s[5] || 0;
       n.tech = s[6] || {m: 0, r: 0, a: 0};
       n.born = !!s[7];
-      n.aiT = 2 + Math.random() * 4;
+      n.aiT = 2 + this.rnd() * 4;
     });
     this.gone = new Set(d.gone || []);
     this.pacts = new Map(d.pacts || []);
@@ -3303,6 +3314,7 @@ export class Game {
     this.refreshAI();
     this.shares();
     this.extraLoad(d.x);
+    if (Number.isFinite(d.rs)) this.rs = d.rs >>> 0; // por último: o que vem acima também sorteia. Salvos antigos não têm e seguem com um sorteio novo
   }
   botList() {
     const o = [];
