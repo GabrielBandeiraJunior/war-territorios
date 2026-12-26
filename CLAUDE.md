@@ -30,3 +30,4 @@ Usamos `MAJOR.MINOR.PATCH`. **Leia `VERSIONING.md` antes de publicar** e escolha
 - Sorteio: nas regras (`src/game.js`, `econ`, `bots`, `navy`, `peace`) use sempre `this.rnd()`, nunca `Math.random`; teste: `node scripts/semente.mjs`. O servidor usa um número secreto por partida.
 - Erros no navegador: em vez de `catch {}`, use `regAviso` (falha tolerável) ou `regFalha` (erro do jogo) de `public/registro.js`.
 - Contas: `src/contas.js` (Durable Object `Contas`, só no site), `public/conta.html` (login, só em HTTPS), `public/conta.js`. Dono redefine com `node scripts/conta.mjs <usuário>`, depois de rodar `--preparar` uma vez após o primeiro deploy. Teste: `scripts/contas.mjs`.
+- Registro de batalhas: `src/batalhas.js` anota toda luta, míssil, bombardeio e ataque naval (só observa, não sorteia). O jogador baixa o .txt em ⚙ › Partida › ⚔ ou na tela final. Ataque novo no jogo precisa chamar `btlAto` ou `btlFim`. Teste: `node scripts/batalhas.mjs`.

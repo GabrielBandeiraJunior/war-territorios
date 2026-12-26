@@ -77,6 +77,7 @@ S.push(
   s('pesquisa e preparo militar', ['preparo']),
   s('guerra', ['war']),
   s('batalhas até 10 s', ['battle']),
+  s('registro de batalhas', ['batalhas']),
   s('velocidade e bots', ['velocidade']),
   s('marinha e petróleo', ['navy']),
   s('movimento de tropas', ['move']),
