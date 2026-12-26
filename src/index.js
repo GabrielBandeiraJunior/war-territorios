@@ -175,6 +175,7 @@ export class Room extends DurableObject {
   overAt = 0;
   idleAt = 0;
   nextId = 1;
+  criador = 0; // quem criou a sala: recebe o comando de volta sempre que reconecta
   res = 0; // quantas vezes esta partida foi retomada de um arquivo
   vazia = 0; // quando o último jogador saiu
   repAt = 0; // último aviso à lista de salas
@@ -206,6 +207,7 @@ export class Room extends DurableObject {
       phase: this.phase,
       selT: this.selT,
       nextId: this.nextId,
+      cr: this.criador,
       paused: !!this.paused,
       players: [...this.players.values()].map((p) => ({
         id: p.id,
@@ -218,6 +220,7 @@ export class Room extends DurableObject {
         acc: p.acc || undefined,
         prot: p.prot ? 1 : undefined,
         here: jogou(p, gt) ? 1 : 0,
+        fim: p.fim,
       })),
     };
     if (this.phase === 'play' || this.phase === 'over') o.game = this.game.dump();
@@ -238,6 +241,7 @@ export class Room extends DurableObject {
     this.cfg = s.cfg;
     this.newGame(s.seed);
     this.nextId = s.nextId || 1;
+    this.criador = s.cr || s.players.find((q) => q.host)?.id || 0;
     for (const q of s.players)
       this.players.set(q.id, {
         id: q.id,
@@ -249,6 +253,7 @@ export class Room extends DurableObject {
         played: q.played,
         acc: q.acc || '',
         prot: !!q.prot,
+        fim: q.fim,
         ws: null,
         on: false,
         n: 0,
@@ -280,6 +285,7 @@ export class Room extends DurableObject {
       return 'versao';
     }
     this.paused = false;
+    this.criador = 0; // partida reaberta de um arquivo: o comando é de quem entrar primeiro
     this.res++;
     for (const q of s.players) {
       const p = this.players.get(q.id);
@@ -417,7 +423,13 @@ export class Room extends DurableObject {
       if (acc) p.acc = acc;
       p.ws = server;
       p.on = true;
-      if (!this.hostPlayer() || !this.hostPlayer().on) this.setHost(p);
+      // o criador que volta (F5, queda) retoma o comando; sem anfitrião conectado, vale quem entrou
+      const h = this.hostPlayer();
+      if (!h || !h.on || p.id === this.criador) {
+        this.setHost(p);
+        if (h && h !== p && this.claims.size) this.send(h, {t: 'claims', l: []});
+        this.criador ||= p.id;
+      }
       server.addEventListener('message', (e) => this.onMsg(p, server, e.data));
       const gone = () => {
         if (p.ws === server) {
@@ -516,7 +528,9 @@ export class Room extends DurableObject {
           if (p) {
             p.nat = 0;
             p.spec = true;
-            if (this.res && !p.on && p.leftGt === undefined) p.played = p.spec = false; // caiu sem ter voltado à partida retomada: pode assumir outro país
+            const s = this.game.st[nid];
+            p.fim = {c: s.conq, k: s.kills}; // o ranking conta também quem foi eliminado
+            if (this.res && !p.on && p.leftGt === undefined) p.played = p.spec = p.fim = false; // caiu sem ter voltado à partida retomada: pode assumir outro país
             this.send(p, {t: 'elim', stats: this.game ? this.game.statsOut() : []});
             this.broadcastPl();
             if (this.phase === 'play') this.send(p, this.snapMsg(p));
@@ -532,6 +546,7 @@ export class Room extends DurableObject {
       p.prot = false;
       p.leftGt = undefined;
       p.played = false;
+      p.fim = undefined;
     }
   }
   /* ----- envio ----- */
@@ -731,7 +746,17 @@ export class Room extends DurableObject {
           break;
         }
         // pausar: votação — precisa de pelo menos 51% dos jogadores a favor
-        if (this.paused || this.pv || !this.canVote(p) || Date.now() < (this.pvCd || 0)) return;
+        // o anfitrião também abre a votação sem ter país (eliminado, sandbox com todos os países), mas só vota quem joga
+        if (this.paused || this.pv || this.cfg.botsOnly || !(p.host || this.canVote(p))) return;
+        if (![...this.players.values()].some((q) => this.canVote(q))) {
+          // ninguém para votar: pausa na hora
+          this.paused = true;
+          this.all({t: 'pz', v: true});
+          this.save();
+          break;
+        }
+        const falta = Math.ceil(((this.pvCd || 0) - now) / 1000);
+        if (falta > 0) return this.send(p, {t: 'lg', b: 1, x: '⏸ A pausa foi recusada há pouco: tente de novo em ' + falta + ' s'});
         this.pv = {by: p.id, name: p.name, yes: new Set([p.id]), no: new Set(), end: Date.now() + 15000};
         this.pvCheck(true);
         break;
@@ -1187,9 +1212,9 @@ export class Room extends DurableObject {
   }
   recordRank(w) {
     const g = this.game,
-      hs = [...this.players.values()].filter((p) => p.nat);
+      hs = [...this.players.values()].filter((p) => p.nat || p.fim);
     if (hs.length < 2) return; // ranking só conta partidas com 2+ jogadores
-    const rows = hs.map((p) => ({name: p.name, w: w.win.includes(p.nat), c: g.st[p.nat].conq, k: g.st[p.nat].kills}));
+    const rows = hs.map((p) => ({name: p.name, w: !!p.nat && w.win.includes(p.nat), ...(p.nat ? {c: g.st[p.nat].conq, k: g.st[p.nat].kills} : p.fim)}));
     const stub = this.env.LOBBY.get(this.env.LOBBY.idFromName('main'));
     this.ctx.waitUntil(stub.fetch('https://lobby/score', {method: 'POST', body: JSON.stringify(rows)}).catch(() => {}));
   }
@@ -1237,6 +1262,7 @@ export class Room extends DurableObject {
     if (!n) return;
     p.nat = n.id;
     p.played = true;
+    p.fim = undefined;
     p.leftAt = 0;
     g.lateJoin(n.id, p.id);
     this.all({t: 'lg', x: '👋 ' + p.name + ' entrou na partida com ' + n.name + ' (protegido por ' + g.tx(600) + ')'});

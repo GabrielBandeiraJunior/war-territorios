@@ -188,8 +188,12 @@ export function initHost({$, toast, copyText, getCfg, getPhase, VER}) {
     });
     const render = async () => {
       const s = await jget('/api/status');
+      if (!o.isConnected) return; // fechou antes de a resposta chegar
       if (!s)
-        return void ((c.innerHTML = '<p>Não consegui consultar o servidor.</p><div style="text-align:right"><button id="stx">Fechar</button></div>'), ($('#stx').onclick = close));
+        return void (
+          (c.innerHTML = '<p>Não consegui consultar o servidor.</p><div style="text-align:right"><button id="stx">Fechar</button></div>'),
+          (c.querySelector('#stx').onclick = close)
+        );
       const rooms = s.rooms.length
         ? s.rooms
             .map(
@@ -210,9 +214,9 @@ export function initHost({$, toast, copyText, getCfg, getPhase, VER}) {
         (s.lastError ? `<div style="margin-top:8px;color:#ff8a8a">Último erro: ${esc(s.lastError)}</div>` : '') +
         '<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:14px">' +
         '<button class="alt" id="stlog">Copiar log</button><button class="alt" id="strf">Atualizar</button><button id="stx">Fechar</button></div>';
-      $('#stx').onclick = close;
-      $('#strf').onclick = render;
-      $('#stlog').onclick = async () => {
+      c.querySelector('#stx').onclick = close;
+      c.querySelector('#strf').onclick = render;
+      c.querySelector('#stlog').onclick = async () => {
         const t = await fetch('/api/log?n=200')
           .then((r) => r.text())
           .catch(() => '');

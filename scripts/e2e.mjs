@@ -1632,6 +1632,7 @@ async function salvar() {
       await sleep(500);
     }
     await pg.click('#menu').catch(() => {});
+    await pg.click('#askov [data-sim]', {timeout: 3000}).catch(() => {});
     await sleep(400);
     await pg.goto(srv.url);
     await pg.waitForSelector('#contbtn', {state: 'visible', timeout: 15000});
@@ -1790,6 +1791,47 @@ async function fim() {
 }
 
 /* ---------- F5: volta sozinho para a sala; sair, link novo e aba nova continuam no menu ---------- */
+async function pausa() {
+  const G = 'pausa e Status',
+    ctx = await br.newContext({viewport: {width: 1366, height: 768}});
+  try {
+    const pg = await ctx.newPage(),
+      errs = [];
+    pageErrors(pg, errs);
+    await pg.route('**/api/status', async (r) => (await sleep(500), r.continue()));
+    await pg.goto(srv.url);
+    await pg.waitForSelector('#create', {timeout: 15000});
+    await pg.fill('#pname', 'Teste');
+    // Status fechado antes de a resposta chegar
+    const st = pg.locator('button:visible', {hasText: 'Status'}).first();
+    await st.click();
+    await pg.mouse.click(5, 400);
+    await sleep(1200);
+    t(G, 'abrir Status e fechar logo não dá erro', !errs.length, errs.join());
+    await st.click();
+    await pg.waitForSelector('#stx');
+    await pg.click('#stx');
+    t(G, 'Status abre e fecha', !(await pg.$('#stx')));
+    // sandbox com o controle de todos os países: o botão pausa e retoma
+    await pg.evaluate(() => document.querySelector('#modeSeg [data-m="2"]').click());
+    await pg.click('#create');
+    await pg.waitForFunction(() => window.__dbg.phase === 'room', null, {timeout: 20000});
+    await pg.evaluate(() => window.__dbg.send({t: 'start'}));
+    await pg.waitForFunction(() => window.__dbg.phase === 'play', null, {timeout: 20000});
+    const tag = (state) =>
+      pg
+        .waitForSelector('#pausetag', {state, timeout: 5000})
+        .then(() => true)
+        .catch(() => false);
+    await pg.click('#pausebtn');
+    t(G, 'sandbox: Pausar pausa', await tag('visible'));
+    await pg.click('#pausebtn');
+    t(G, 'sandbox: Pausar de novo retoma', await tag('hidden'));
+    t(G, 'sem erros', !errs.length, errs.join());
+  } finally {
+    await ctx.close();
+  }
+}
 async function recarrega() {
   const G = 'recarrega',
     ctx = await br.newContext({viewport: {width: 1366, height: 768}}),
@@ -1820,6 +1862,11 @@ async function recarrega() {
     t(G, 'a aba que joga não cai', await pg.evaluate(() => window.__dbg.phase === 'play'));
     await c.close();
     await pg.evaluate(() => document.querySelector('#menu').click());
+    await pg.click('#askov [data-nao]');
+    t(G, 'Sair pergunta antes: cancelar continua na partida', await pg.evaluate(() => window.__dbg.phase === 'play' && window.__dbg.humanNat > 0));
+    await pg.evaluate(() => document.querySelector('#menu').click());
+    await pg.click('#askov [data-sim]');
+    t(G, 'confirmar sai para o menu', await pg.evaluate(() => window.__dbg.phase === 'menu'));
     await pg.reload();
     t(G, 'depois de sair, F5 fica no menu', await noMenu(pg));
     // tutorial: volta no mesmo passo
@@ -2106,6 +2153,7 @@ try {
   if (!only || only === 'avisos') await avisos();
   if (!only || only === 'tutorial') await tutorial();
   if (!only || only === 'livre') await livre();
+  if (!only || only === 'pausa') await pausa();
   if (!only || only === 'tardio') await tardio();
   if (!only || only === 'salvar') await salvar();
   if (!only || only === 'velocidade') await velocidade();
