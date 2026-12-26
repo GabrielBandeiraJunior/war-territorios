@@ -19,6 +19,7 @@ import {
   gt,
   humanNat,
   isHist,
+  isReal,
   myGold,
   naps,
   nations,
@@ -131,6 +132,15 @@ function hideMenu() {
   cmenu.style.display = 'none';
 }
 const WAR_HOLD = 1000; // ms segurando o botão para declarar guerra
+// avisa, antes de declarar guerra, quais aliados reais do país entrariam para defendê-lo (mesma conta de `defensores` no game.js)
+function avisoDefesa(nid) {
+  const ds = [...nations[nid].allies]
+    .filter((m) => m !== humanNat && nations[m].secs.length && isReal(allyExp.get(akey(nid, m))) && !friendlyC(m, humanNat) && !wars.has(akey(m, humanNat)))
+    .sort((a, b) => nations[b].cells - nations[a].cells);
+  if (!ds.length) return '';
+  const nomes = ds.map((m) => nations[m].name);
+  return `<div class="defm" title="${nomes.join(', ')}">🛡 ${ds.length > 1 ? ds.length + ' aliados entram' : '1 aliado entra'} na guerra: ${nomes.slice(0, 3).join(', ')}${ds.length > 3 ? '…' : ''}</div>`;
+}
 function showNatMenu(nid, x, y) {
   const n = nations[nid];
   if (!n || !n.alive) return hideMenu();
@@ -146,7 +156,7 @@ function showNatMenu(nid, x, y) {
       ? '<div class="ci">Sua nação</div>'
       : !humanNat
         ? '<div class="ci">Entre numa nação para negociar</div>'
-        : `<button data-o="ally" ${al || wars.has(akey(nid, humanNat)) ? 'disabled' : ''}>${al ? (isHist(allyExp.get(akey(nid, humanNat))) ? 'Aliados históricos ★ · acabam em ' : 'Aliados · restam ' + clk(left)) : '🤝 Propor aliança (' + realTxt(1800) + ')'}</button><button data-o="trade" >⇄ Propor troca…</button><button data-o="pact" ${(pacts.get(akey(nid, humanNat)) || 0) > gt || !friendlyC(nid, humanNat) ? 'disabled' : ''} title="Presente: +10% de ouro para os dois por ${realTxt(360)}, na hora (sem precisar aceitar). Só com aliados ou tratado. Até 3 ao mesmo tempo.">${(pacts.get(akey(nid, humanNat)) || 0) > gt ? '🎁 Presente ativo' : '🎁 Presente (+10% ouro)'}</button>` +
+        : `<button data-o="ally" ${al || wars.has(akey(nid, humanNat)) ? 'disabled' : ''}>${al ? (isHist(allyExp.get(akey(nid, humanNat))) ? 'Aliados históricos ★ · acabam em ' + clk(left) : isReal(allyExp.get(akey(nid, humanNat))) ? 'Aliança militar ★ · acaba em ' + clk(left) : 'Aliados · restam ' + clk(left)) : '🤝 Propor aliança (' + realTxt(1800) + ')'}</button><button data-o="trade" >⇄ Propor troca…</button><button data-o="pact" ${(pacts.get(akey(nid, humanNat)) || 0) > gt || !friendlyC(nid, humanNat) ? 'disabled' : ''} title="Presente: +10% de ouro para os dois por ${realTxt(360)}, na hora (sem precisar aceitar). Só com aliados ou tratado. Até 3 ao mesmo tempo.">${(pacts.get(akey(nid, humanNat)) || 0) > gt ? '🎁 Presente ativo' : '🎁 Presente (+10% ouro)'}</button>` +
           (al
             ? '<button data-o="aid">🛡 Pedir ajuda militar</button>'
             : (() => {
@@ -162,7 +172,7 @@ function showNatMenu(nid, x, y) {
                       ? '<button data-o="truce">🕊 Enviar tratado de paz</button>'
                       : cfg?.tutorial
                         ? ''
-                        : `<div class="cwsep"></div><button data-o="war" title="Segure por 1 segundo para declarar guerra" ${wait > 0 ? 'disabled' : ''}>⚔ Declarar guerra${wait > 0 ? '' : ' <small>(segure 1 s)</small>'}${wait > 0 ? ' · libera em ' + clk(wait) : ''}</button>`;
+                        : `<div class="cwsep"></div><button data-o="war" title="Segure por 1 segundo para declarar guerra" ${wait > 0 ? 'disabled' : ''}>⚔ Declarar guerra${wait > 0 ? '' : ' <small>(segure 1 s)</small>'}${wait > 0 ? ' · libera em ' + clk(wait) : ''}</button>${avisoDefesa(nid)}`;
                 // a guerra fica por último, separada das opções pacíficas, e só vale segurando o botão
                 return `${tl > 0 || war ? '' : '<button data-o="nap" title="Tratado de não agressão: nenhum dos dois pode atacar o outro por ' + realTxt(1800) + '. Não dá passagem de tropas nem visão (isso é da aliança).">📜 Propor não agressão (' + realTxt(1800) + ')</button>'}${main}`;
               })()));

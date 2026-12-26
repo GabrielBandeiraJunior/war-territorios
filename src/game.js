@@ -1,7 +1,7 @@
 // Simulação autoritativa (roda só no servidor).
 import {scBan} from '../public/scenarios.js';
 import {TECH, TECH_KEYS, techName, noTech, startTech, saveK, recK, marchK} from '../public/techs.js';
-import {CONTS, HIST_END, genWorld, W, H, SZ, linkOk, alliedRoute, seaAccess, seaLink, seaPath, reach, wdx, pfOf, TER} from '../public/world.js';
+import {CONTS, HIST_END, REAL_END, genWorld, W, H, SZ, linkOk, alliedRoute, seaAccess, seaLink, seaPath, reach, wdx, pfOf, TER} from '../public/world.js';
 import {EVT, EVS, evInfo} from '../public/events.js';
 import {partidaMethods} from './partida.js';
 import {ecoMethods, ECO, ECO_COST, BUILD_NAMES, climOf} from './econ.js';
@@ -118,11 +118,10 @@ export class Game {
     const w = genWorld(seed, (settings && settings.wl) || 1, (settings && settings.sc) || '');
     this.ban = scBan(settings && settings.sc);
     this.w = w;
-    if (settings && settings.hb && w.blocs && w.blocs.length) {
-      // alianças históricas somam a terra do bloco inteiro: a meta sobe para acima do maior bloco (senão alguém venceria no 1º segundo)
-      const mx = Math.max(...w.blocs.map((b) => b.ids.reduce((s, i) => s + w.nations[i].cells, 0) / w.totalLand));
-      if (settings.goal0 === undefined) settings.goal0 = settings.goal;
-      settings.goal = Math.min(90, Math.max(settings.goal0, Math.ceil(mx * 100) + 10));
+    if (settings && settings.goal0 !== undefined) {
+      // salas antigas: a meta subia para o tamanho do maior bloco; aliados não somam mais, então volta a escolhida pelo anfitrião
+      settings.goal = settings.goal0;
+      delete settings.goal0;
     }
     this.regions = w.regions;
     for (const r of this.regions) r.home = r.nat;
@@ -366,6 +365,7 @@ export class Game {
     this.emit(null, {t: 'wr', a: from, b: to, v: 1});
     this.emit(null, {t: 'lg', x: '⚔ ' + F.name + ' declarou guerra a ' + T.name});
     this.emit([to], {t: 'lg', d: 1, x: '⚔ ' + F.name + ' declarou guerra a você'});
+    this.defesaMutua(from, to);
     return true;
   }
   // ataque negado por falta de guerra ou por acordo: diz ao jogador o motivo (no máximo um aviso a cada 2 s: um arrasto pode envolver vários setores)
@@ -494,8 +494,9 @@ export class Game {
         .slice(0, 4)
         .map(([i]) => this.nations[i]);
     }
+    // conta também os aliados reais do alvo que fazem fronteira: eles entrariam na guerra
     const w = c
-      .map((t) => [pow(t), t])
+      .map((t) => [pow(t) + this.defensores(n.id, t.id).reduce((s, m) => s + (near.has(m) ? pow(this.nations[m]) : 0), 0), t])
       .filter((x) => x[0] <= mine)
       .sort((x, y) => x[0] - y[0]);
     // em geral o mais fraco; às vezes outro ao alcance, para a guerra não girar sempre em torno dos mesmos
@@ -582,9 +583,10 @@ export class Game {
       n.secs.forEach((r, i) => (r.armies = START.base + base + (i < extra - base * n.secs.length ? 1 : 0)));
     }
   }
-  // alianças da época (cenários, opção hb): valem desde o início e acabam sozinhas aos 10 min de partida (HIST_END)
+  // alianças da época (cenários) ou militares reais (mundo atual), opção hb: valem desde o início e acabam sozinhas aos 10 min (HIST_END) ou 30 min (REAL_END)
   histAllies() {
     if (!this.settings.hb || !this.w.blocs) return;
+    const fim = this.w.sc ? HIST_END : REAL_END;
     for (const b of this.w.blocs)
       for (let i = 0; i < b.ids.length; i++)
         for (let j = i + 1; j < b.ids.length; j++) {
@@ -592,8 +594,46 @@ export class Game {
             c = b.ids[j];
           this.nations[a].allies.add(c);
           this.nations[c].allies.add(a);
-          this.allyExp.set(this.allyKey(a, c), HIST_END);
+          this.allyExp.set(this.allyKey(a, c), fim);
         }
+  }
+  // aliados por aliança militar real (mundo atual); os demais são alianças feitas na partida
+  reais(id) {
+    return [...this.nations[id].allies].filter((a) => this.allyExp.get(this.allyKey(id, a)) === REAL_END);
+  }
+  // aliados que vencem junto: só os das alianças feitas pelos próprios jogadores
+  socios(id) {
+    return [...this.nations[id].allies].filter((a) => {
+      const e = this.allyExp.get(this.allyKey(id, a));
+      return e !== REAL_END && e !== HIST_END;
+    });
+  }
+  // quem entraria na guerra para defender `to` de um ataque de `from`
+  defensores(from, to) {
+    return this.reais(to).filter((m) => m !== from && this.nations[m].alive && !this.friendly(m, from) && !this.atWar(m, from) && !this.shield(m) && !this.shield(from));
+  }
+  // defesa mútua: todos os membros das alianças reais do país atacado entram na guerra (a entrada deles não chama mais ninguém)
+  defesaMutua(from, to) {
+    const ds = this.defensores(from, to);
+    if (!ds.length) return;
+    const F = this.nations[from],
+      T = this.nations[to],
+      nomes = ds
+        .map((m) => this.nations[m])
+        .sort((a, b) => b.cells - a.cells)
+        .slice(0, 4)
+        .map((n) => n.name)
+        .join(', ');
+    for (const m of ds) {
+      this.wars.add(this.allyKey(from, m));
+      this.fightAt.set(this.allyKey(from, m), this.gt);
+      this.breakPact(from, m);
+      this.emit(null, {t: 'wr', a: m, b: from, v: 1});
+      this.emit([m], {t: 'lg', d: 1, x: `🛡 Defesa mútua: ${F.name} atacou ${T.name}, seu aliado, e vocês entraram em guerra`});
+    }
+    const x = `🛡 Defesa mútua: ${ds.length === 1 ? nomes + ' entrou' : (ds.length > 4 ? nomes + ' e mais ' + (ds.length - 4) : nomes) + ' entraram'} na guerra contra ${F.name}`;
+    this.emit(null, {t: 'lg', x});
+    this.emit([from, to], {t: 'lg', d: 1, x});
   }
   // ---------- recompensa por continente ----------
   contStart() {
@@ -1771,7 +1811,7 @@ export class Game {
   botAccepts(bot, from) {
     const nb = this.nations[bot],
       nf = this.nations[from];
-    if (nb.allies.size >= BOT_ALLIES) return false;
+    if (this.socios(bot).length >= BOT_ALLIES) return false; // as de bloco não ocupam vaga
     return nf.cells >= nb.cells * 0.5 && this.rnd() < 0.55;
   }
   // ainda não pode repetir a proposta: há uma sem resposta ou uma recusa recente (avisa o jogador)
@@ -2656,7 +2696,7 @@ export class Game {
       return false;
     };
     const diplo = () => {
-      if (this.settings.botsOnly || this.rnd() > 0.1 || n.allies.size >= BOT_ALLIES) return false;
+      if (this.settings.botsOnly || this.rnd() > 0.1 || this.socios(n.id).length >= BOT_ALLIES) return false;
       const nbr = new Set();
       for (const a of secs)
         for (const i of a.adj) {
@@ -2939,16 +2979,14 @@ export class Game {
         if (n.share > s.peak) s.peak = n.share;
       }
   }
-  // limite de tempo (opcional da sala): vence quem tiver a maior parte do mundo (aliados somados); empate: a maior parte própria
+  // limite de tempo (opcional da sala): vence quem tiver a maior parte do mundo (aliados não somam, mas vencem junto)
   timeWin() {
     let best = null;
     for (const n of this.nations) {
       if (!n || !n.alive || n.neutral) continue;
-      let pct = n.share;
-      for (const a of n.allies) pct += this.nations[a].share;
-      if (!best || pct > best.pct + 1e-9 || (pct > best.pct - 1e-9 && n.share > best.own)) best = {win: [n.id, ...n.allies], lead: n.id, pct, own: n.share, tempo: true};
+      if (!best || n.share > best.share) best = n;
     }
-    return best;
+    return best && {win: [best.id, ...this.socios(best.id)], lead: best.id, pct: best.share, tempo: true};
   }
   checkWin() {
     if (this.gt < 10 || this.settings.sandbox) return null;
@@ -2957,14 +2995,13 @@ export class Game {
     for (let id = 1; id <= this.NN; id++) {
       const n = this.nations[id];
       if (!n.alive || n.neutral) continue;
-      let s = n.share;
-      if (!this.settings.warRule || this.gt >= WAR_GRACE) for (const a of n.allies) s += this.nations[a].share; // aliados só somam depois da trégua inicial
-      if (s >= goal - 1e-6) return {win: [id, ...n.allies], lead: id, pct: s};
+      // cada país precisa chegar à meta sozinho: a terra dos aliados não soma
+      if (n.share >= goal - 1e-6) return {win: [id, ...this.socios(id)], lead: id, pct: n.share};
       if (this.settings.botsOnly && n.share >= 0.999) {
         if (this.nearId !== id) {
           this.nearId = id;
           this.nearT = this.gt;
-        } else if (this.gt - this.nearT >= 600) return {win: [id, ...n.allies], lead: id, pct: n.share};
+        } else if (this.gt - this.nearT >= 600) return {win: [id, ...this.socios(id)], lead: id, pct: n.share};
       } // só bots: 99,9% por 10 min (restam só ilhas inalcançáveis) já vence
     }
     if (this.nearId && !(this.nations[this.nearId] && this.nations[this.nearId].share >= 0.999)) this.nearId = 0;
@@ -3035,17 +3072,22 @@ export class Game {
       }
     // sem tropas atacando o setor, o cerco acaba na hora: o defensor segura o setor inteiro (nunca fica metade de cada lado)
     for (const r of this.regions) if (r.sg && !this.battles.some((b) => b.to === r.id && b.nat === r.sg.own)) r.sg = null;
-    let histEnd = false;
+    let histEnd = 0;
     for (const [k, e] of this.allyExp)
       if (e <= this.gt) {
         const a = Math.floor(k / 1000),
           b = k % 1000;
         this.breakAlly(a, b, true);
-        if (e === HIST_END)
-          histEnd = true; // históricas: um único aviso para todos, no fim
+        if (e === HIST_END || e === REAL_END)
+          histEnd = e; // históricas e reais: um único aviso para todos, no fim
         else this.emit([a, b], {t: 'lg', x: 'A aliança entre ' + this.nations[a].name + ' e ' + this.nations[b].name + ' expirou'});
       }
-    if (histEnd) this.emit(null, {t: 'lg', x: '🕊 As alianças históricas do cenário terminaram: todos os países estão livres para firmar novas alianças'});
+    if (histEnd)
+      this.emit(null, {
+        t: 'lg',
+        x:
+          '🕊 As alianças ' + (histEnd === REAL_END ? 'militares do mundo atual' : 'históricas do cenário') + ' terminaram: todos os países estão livres para firmar novas alianças',
+      });
     for (const [k, o] of this.trades)
       if (o.exp < this.gt) {
         this.trades.delete(k);

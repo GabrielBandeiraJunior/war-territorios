@@ -37,6 +37,7 @@ import {
   totalLand,
   truces,
   wars,
+  isReal,
   naps,
   tutEnd,
   tutShow,
@@ -329,7 +330,11 @@ function renderDip() {
     return `<div class="dr" data-n="${nid}"><i style="background:${n.color}"></i><b>${n.name}${n.pl ? ' · 👤 ' + chEsc(n.pl) : ''}</b><small>${txt}</small><button class="alt" data-m="${nid}" title="Abrir diplomacia">⚙</button></div>`;
   };
   const mine = (m) => [...m].filter(([k]) => k.split(',').map(Number).includes(me0));
-  const al = [...nations[me0].allies].map((id) => row(id, '⏳ ' + fmtT((allyExp.get(akey(id, me0)) || 0) - gt)));
+  const real1 = (id) => isReal(allyExp.get(akey(id, me0))),
+    ali = (l) => l.map((id) => row(id, '⏳ ' + fmtT((allyExp.get(akey(id, me0)) || 0) - gt))),
+    al = ali([...nations[me0].allies].filter((id) => !real1(id))),
+    // as dos blocos reais (OTAN etc.) vão no fim: podem passar de 30 linhas
+    alR = ali([...nations[me0].allies].filter(real1).sort((a, b) => nations[b].cells - nations[a].cells));
   const pc = mine(pacts).map(([k, e]) => {
     const [a, b] = k.split(',').map(Number);
     return row(other(a, b), '⏳ ' + fmtT(e - gt));
@@ -350,7 +355,13 @@ function renderDip() {
     .map((k) => k.split(',').map(Number))
     .filter((p) => p.includes(me0) && nations[other(...p)].alive)
     .map((p) => row(other(...p), 'sem prazo'));
-  const html = sec('⚔ GUERRAS', gw) + sec('🤝 ALIANÇAS', al) + sec('🎁 PRESENTES ATIVOS', pc) + sec('🕊 TRATADOS DE PAZ', tc) + sec('📜 NÃO AGRESSÃO', np),
+  const html =
+      sec('⚔ GUERRAS', gw) +
+      sec('🤝 ALIANÇAS', al) +
+      sec('🎁 PRESENTES ATIVOS', pc) +
+      sec('🕊 TRATADOS DE PAZ', tc) +
+      sec('📜 NÃO AGRESSÃO', np) +
+      (alR.length ? sec('★ ALIANÇAS MILITARES REAIS (' + alR.length + ')', alR) : ''),
     sig = html.replace(/⏳ [^<]*/g, '⏳');
   if (el._sig === sig) {
     // só os cronômetros mudaram: atualiza o texto no lugar, sem recriar os botões (recriar a cada segundo perdia cliques e foco)
