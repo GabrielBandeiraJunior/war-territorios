@@ -1,5 +1,6 @@
 // separado do client.js
 import {regAviso} from './registro.js';
+import {pergunta} from './dialogo.js';
 import {clk, realTxt} from './vel.js';
 import {sfx} from './audio.js';
 import {wdx, W} from './world.js';
@@ -158,10 +159,15 @@ function vassalMenu(nid) {
         avisoDefesa(theirs))
   );
 }
+const emGuerra = () =>
+  [...wars].some((k) => {
+    const p = k.split(',').map(Number);
+    return p.includes(humanNat) && p.every((i) => nations[i]?.alive);
+  });
 function vassalOffer(nid) {
   const me2 = nations[humanNat],
     ot = nations[nid];
-  if (!me2 || lords.get(humanNat) || lords.get(nid) || cfg?.tutorial || wars.has(akey(nid, humanNat)) || me2.cells >= ot.cells * 0.5) return '';
+  if (!me2 || lords.get(humanNat) || lords.get(nid) || cfg?.tutorial || emGuerra() || me2.cells >= ot.cells * 0.5) return '';
   return '<button data-o="vas" title="Você paga 20% do que ganhar, sem prazo, e não faz guerra nem acordos por conta própria. Em troca, ele o defende.">⛓ Oferecer-me como vassalo</button>';
 }
 // avisa, antes de declarar guerra, quais aliados reais do país entrariam para defendê-lo (mesma conta de `defensores` no game.js)
@@ -219,9 +225,24 @@ function showNatMenu(nid, x, y) {
     hideMenu();
   });
   for (const k of ['free', 'rebel', 'vas'])
-    cmenu.querySelector('[data-o=' + k + ']')?.addEventListener('click', () => {
-      send({t: 'dip', k, to: nid});
+    cmenu.querySelector('[data-o=' + k + ']')?.addEventListener('click', async () => {
       hideMenu();
+      if (k === 'vas') {
+        const na = nations[humanNat].allies.size;
+        if (
+          !(await pergunta({
+            titulo: 'Virar vassalo de ' + nations[nid].name + '?',
+            texto:
+              'Você paga 20% do que ganhar e não declara guerra nem faz acordos.' +
+              (na ? ` ${na > 1 ? 'Suas ' + na + ' alianças acabam' : 'Sua aliança acaba'} na hora.` : '') +
+              ' Seus tratados também acabam, e para sair será preciso se rebelar.',
+            sim: 'Oferecer-me',
+            perigo: true,
+          }))
+        )
+          return;
+      }
+      send({t: 'dip', k, to: nid});
     });
   cmenu.querySelector('[data-o=truce]')?.addEventListener('click', () => peaceChoice(nid));
   for (const k of ['aid', 'nap', 'pact'])
@@ -374,7 +395,9 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 function peaceSide(pre, n, v, pode) {
   const sel = v.r || [];
   return (
-    (pode ? `<label><input type="checkbox" id="p${pre}v" ${v.v ? 'checked' : ''}> ⛓ ${pre === 'e' ? 'Exigir que vire meu vassalo' : 'Virar vassalo dele'}</label>` : '') +
+    (pode
+      ? `<label><input type="checkbox" id="p${pre}v" ${v.v ? 'checked' : ''}> ⛓ ${pre === 'e' ? 'Exigir que vire meu vassalo' : 'Virar vassalo dele (acaba com suas alianças)'}</label>`
+      : '') +
     `<label>Ouro <small class="muted" data-has="${pre}g">${pre === 'v' ? '(tem ' + Math.floor(myGold) + ')' : ''}</small><input class="tx" id="p${pre}g" type="number" min="0" value="${v.g || 0}"></label>` +
     (ecoOn()
       ? `<div class="tres" style="display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;margin:4px 0">${PTR.map(

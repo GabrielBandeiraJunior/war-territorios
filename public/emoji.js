@@ -217,7 +217,7 @@ const RE = new RegExp('(' + Object.keys(MAP).join('|') + ')\\uFE0F?', 'u'),
 export const noEmoji = (s) => String(s).replace(REG, '').replace(/ {2,}/g, ' ').trim();
 const svg = (e) => {
   const [n, c] = MAP[e];
-  return `<svg class="li em" viewBox="0 0 24 24" width="1.15em" height="1.15em" aria-hidden="true"${c ? ` style="color:${c}"` : ''}>${G[n]}</svg>`;
+  return `<svg class="li em${c === '#c3cbd6' ? ' emc' : ''}" viewBox="0 0 24 24" width="1.15em" height="1.15em" aria-hidden="true"${c ? ` style="color:${c}"` : ''}>${G[n]}</svg>`;
 };
 
 /* ----- tela (DOM) ----- */

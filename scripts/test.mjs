@@ -91,6 +91,44 @@ const mk = (o = {}) => {
   g.declareWar(c, b);
   t('atacar o vassalo chama os aliados reais do suserano', g.atWar(c, d));
 }
+{
+  // vassalagem: sem fuga da guerra, trégua ao libertar, vassalo maior sai, passagem de tropas
+  const g = mk({bots: false, warRule: true});
+  const ns = g.nations.filter((n) => n && n.alive && !n.neutral && !n.allies.size).sort((x, y) => y.cells - x.cells);
+  const [L, M] = ns,
+    V = ns.find((n) => n.cells < M.cells / 2);
+  g.gt = 700;
+  t('em paz, país pequeno pode se oferecer', g.offerWhy(V.id, L.id) === '');
+  g.declareWar(M.id, V.id);
+  t('em guerra não se oferece a um terceiro', /guerra/.test(g.offerWhy(V.id, L.id)));
+  g.pend.set('vas:' + V.id + '>' + L.id, g.gt + 30);
+  g.dipAccept('vas', V.id, L.id);
+  t('proposta feita antes da guerra não vale', !V.lord && g.atWar(M.id, V.id));
+  g.endWar(M.id, V.id);
+  g.vassalize(V.id, L.id);
+  t('suserano e vassalo passam pelo território um do outro', g.passa(V.id, L.id) && g.passa(L.id, V.id) && !g.passa(V.id, M.id));
+  g.dip('free', L.id, V.id);
+  t('libertar dá trégua: suserano não ataca na hora', !V.lord && !g.declareWar(L.id, V.id) && !g.atWar(L.id, V.id));
+  g.gt += 601;
+  t('depois da trégua a guerra é possível', g.declareWar(L.id, V.id));
+  g.endWar(L.id, V.id);
+  g.vassalize(V.id, L.id);
+  g.vassalCheck();
+  t('vassalo menor continua vassalo', V.lord === L.id);
+  const fica = new Set(L.secs.slice(0, 1).map((r) => r.id));
+  for (const r of g.regions) if (r.nat > 0 && !fica.has(r.id) && r.nat !== V.id) g.setOwner(r, V.id);
+  let w = null;
+  for (let i = 0; i < 6 && !w; i++) w = g.step(0.5);
+  t('vassalo maior que o suserano fica livre e a vitória é dele', !V.lord && w && w.win && w.lead === V.id, JSON.stringify(w));
+}
+{
+  const g = mk({bots: false}),
+    h = mk({bots: false});
+  const r = g.regions.find((x) => x.nat > 0 && x.pop > 0.1);
+  r.pop = 0;
+  h.load(JSON.parse(JSON.stringify(g.dump())));
+  t('setor sem população continua assim ao carregar', h.regions[r.id].pop === 0, h.regions[r.id].pop);
+}
 const pair = (g) => {
   const R = g.regions;
   for (const a of R) for (const i of a.adj) if (R[i].nat !== a.nat) return [a, R[i]];

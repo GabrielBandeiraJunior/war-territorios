@@ -32,6 +32,7 @@ import {
   focusCore,
   friendlyC,
   vassalsOf,
+  lords,
   gt,
   humanNat,
   isHist,
@@ -194,7 +195,7 @@ function updHud() {
     $('#hinc').textContent = `(+${(myInc * vel()).toFixed(1)}/s)`;
     $('#htroops').textContent = n.secs.reduce((s, r) => s + Math.floor(r.armies), 0);
     const s = [n.id, ...vassalsOf(n.id)].reduce((t, i) => t + nations[i].cells, 0) / totalLand;
-    $('#hshare').textContent = (s * 100).toFixed(1) + '%' + (vassalsOf(n.id).length ? ' (com vassalos)' : '');
+    $('#hshare').textContent = (s * 100).toFixed(1) + '%' + (vassalsOf(n.id).length ? ' (com vassalos)' : lords.has(n.id) ? ' (vassalo)' : '');
     $('#hmeta i').style.width = Math.min(100, (s * 10000) / cfg.goal) + '%';
   } else {
     $('#hnat').innerHTML = '<b>Espectador</b>';
@@ -455,11 +456,17 @@ function updRank() {
         const left = al ? Math.max(0, Math.ceil((allyExp.get(akey(n.id, humanNat)) || 0) - gt)) : 0,
           hh = al && (isHist(allyExp.get(akey(n.id, humanNat))) || isReal(allyExp.get(akey(n.id, humanNat)))),
           mmss = clk(left);
+        const sus = lords.get(n.id),
+          eu = humanNat && lords.get(humanNat);
         const btn =
           humanNat && n.id !== humanNat
-            ? al
-              ? `<button class="alt" disabled title="Aliança não pode ser rompida">${(hh ? '★ ' : '') + mmss}</button>`
-              : `<button class="alt" data-a="${n.id}" title="Propor aliança a ${n.name}: aliados não se atacam e podem pedir ajuda militar. Dura ${realTxt(1800)} e não pode ser rompida. Bots podem recusar; jogadores recebem a proposta e decidem.">Aliar</button>`
+            ? sus || eu === n.id
+              ? `<button class="alt" disabled title="${sus ? 'Vassalo de ' + nations[sus].name : 'Você é vassalo deste país e paga 20% de tributo'}">⛓ ${sus ? 'Vassalo' : 'Suserano'}</button>`
+              : eu
+                ? '' // vassalo não faz alianças
+                : al
+                  ? `<button class="alt" disabled title="Aliança não pode ser rompida">${(hh ? '★ ' : '') + mmss}</button>`
+                  : `<button class="alt" data-a="${n.id}" title="Propor aliança a ${n.name}: aliados não se atacam e podem pedir ajuda militar. Dura ${realTxt(1800)} e não pode ser rompida. Bots podem recusar; jogadores recebem a proposta e decidem.">Aliar</button>`
             : '';
         return `<div class="rk ${n.id === humanNat ? 'me' : ''}" data-n="${n.id}">${flagImg(n.id)}<span>${n.name}${n.pl ? ` 👤${n.pl}` : ''}${al ? ' 🤝' : humanNat && n.id !== humanNat && friendlyC(n.id, humanNat) ? ' 🕊' : humanNat && wars.has(akey(n.id, humanNat)) ? ' ⚔' : ''}</span><b>${((n.cells / totalLand) * 100).toFixed(1)}%</b>${btn}</div>`;
       })

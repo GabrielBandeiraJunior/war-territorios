@@ -1997,6 +1997,65 @@ async function aliancas() {
     await ctx.close();
   }
 }
+// vassalagem na tela, janelas ao sair, dica da pesquisa, ferro no tema claro e nome do registro de batalhas
+async function vassalo() {
+  const G = 'vassalagem',
+    ctx = await br.newContext({viewport: {width: 1366, height: 768}, acceptDownloads: true, timezoneId: 'America/Sao_Paulo'});
+  try {
+    const {pg, errs} = await boot(ctx, {nat: 'oil'});
+    const vis = (s) => pg.evaluate((s) => getComputedStyle(document.querySelector(s)).display !== 'none', s);
+    const eu = await pg.evaluate(() => {
+      const d = window.__dbg,
+        g = d.nations.filter((n) => n && n.alive && n.id !== d.humanNat).sort((a, b) => b.cells - a.cells);
+      return {eu: d.humanNat, l: g[0].id, v: g[3].id, o: g[1].id, nome: g[0].name};
+    });
+    await pg.evaluate((e) => ((window.__dbg.nations[e.eu].cells = 1), window.__dbg.showNatMenu(e.l, 420, 150)), eu);
+    await pg.click('[data-o=vas]');
+    await sleep(300);
+    t(G, 'pede confirmação e explica', /paga 20%.*rebelar/s.test(await pg.evaluate(() => document.body.innerText)));
+    await pg.keyboard.press('Escape');
+    await sleep(200);
+    await pg.evaluate((e) => (window.__dbg.handle({t: 'wr', a: e.eu, b: e.o, v: 1}), window.__dbg.showNatMenu(e.l, 420, 150)), eu);
+    t(G, 'em guerra não aparece a oferta', !(await pg.locator('[data-o=vas]').count()));
+    await pg.evaluate((e) => (window.__dbg.handle({t: 'wr', a: e.eu, b: e.o, v: 0}), window.__dbg.handle({t: 'vs', a: e.eu, b: e.l})), eu);
+    await sleep(700);
+    const rk = await pg.textContent('#rankbody');
+    t(G, 'vassalo não vê "Aliar" e vê o suserano', !/Aliar/.test(rk) && /Suserano/.test(rk), rk.slice(0, 200));
+    await pg.keyboard.press('g');
+    await sleep(500);
+    t(G, 'acordos mostra o suserano', new RegExp('VASSALAGEM[^]*' + eu.nome + '[^]*seu suserano').test(await pg.textContent('#dipov')));
+    await pg.keyboard.press('Escape');
+    await pg.evaluate((e) => (window.__dbg.handle({t: 'vs', a: e.eu, b: 0}), window.__dbg.handle({t: 'vs', a: e.v, b: e.eu})), eu);
+    await sleep(700);
+    t(G, 'suserano vê o vassalo marcado', /Vassalo/.test(await pg.textContent('#rankbody')) && /Aliar/.test(await pg.textContent('#rankbody')));
+    const [dl] = await Promise.all([pg.waitForEvent('download', {timeout: 10000}), pg.evaluate(() => document.querySelector('#bbtl').click())]);
+    const hora = await pg.evaluate(() => String(new Date().getHours()).padStart(2, '0'));
+    t(G, 'registro de batalhas com a hora do jogador', dl.suggestedFilename().split('-')[5] === hora, dl.suggestedFilename());
+    await pg.evaluate(() => window.__dbg.handle({t: 'lg', d: 1, x: 'Aviso comprido para conferir se o texto fica atrás dos botões do mapa ou se cabe inteiro na tela'}));
+    await sleep(400);
+    const ov = await pg.evaluate(() => {
+      const a = document.querySelector('#toasts').getBoundingClientRect(),
+        b = document.querySelector('#bchat').getBoundingClientRect();
+      return a.width && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    });
+    t(G, 'aviso não fica atrás dos botões', !ov);
+    await pg.mouse.move(500, 300);
+    await pg.keyboard.press('q');
+    await sleep(600);
+    const tip = await pg.evaluate(() => {
+      const r = document.querySelector('#rtip').getBoundingClientRect();
+      return [r.width, r.left, r.top];
+    });
+    t(G, 'dica da pesquisa ao lado do mouse', !tip[0] || (tip[1] > 300 && tip[2] > 150), tip.join());
+    t(G, 'pesquisa aberta', await vis('#resov'));
+    await pg.evaluate(() => window.__dbg.toMenu());
+    await sleep(300);
+    t(G, 'ao sair, a pesquisa e a dica fecham', !(await vis('#resov')) && !(await vis('#rtip')));
+    t(G, 'sem erros', !errs.length, errs.join());
+  } finally {
+    await ctx.close();
+  }
+}
 async function pausa() {
   const G = 'pausa e Status',
     ctx = await br.newContext({viewport: {width: 1366, height: 768}});
@@ -2368,6 +2427,7 @@ try {
   if (!only || only === 'livre') await livre();
   if (!only || only === 'pausa') await pausa();
   if (!only || only === 'aliancas') await aliancas();
+  if (!only || only === 'vassalo') await vassalo();
   if (!only || only === 'tardio') await tardio();
   if (!only || only === 'salvar') await salvar();
   if (!only || only === 'velocidade') await velocidade();

@@ -5221,6 +5221,8 @@ function toMenu(msg) {
   document.body.classList.remove('paused');
   $('#pausetag').style.display = 'none';
   if (viewMode !== 'normal') setView('normal');
+  hideMenu();
+  for (const id of ['#resov', '#plov', '#dipov', '#helpov', '#rtip']) if ($(id)) $(id).style.display = 'none'; // janelas da partida não ficam por cima do menu
   showOverlay('menu');
   history.replaceState(null, '', '/');
   $('#menumsg').textContent = msg || '';

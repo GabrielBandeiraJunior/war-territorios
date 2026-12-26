@@ -140,7 +140,10 @@ const ownChain = (a, b) => {
 };
 const ownOk = (a, b) => a.nat === b.nat && a !== b && ((a.air && !BAN.has('para')) || ownChain(a, b));
 const linkOk = (a, b) =>
-    _linkOk(regions, a, b) || paraOk(a, b) || ownOk(a, b) || ((!allied(a.nat, b.nat) || a.nat === b.nat) && alliedRoute(regions, a, b, (x, y) => x === y || allied(x, y))),
+    _linkOk(regions, a, b) ||
+    paraOk(a, b) ||
+    ownOk(a, b) ||
+    ((!allied(a.nat, b.nat) || a.nat === b.nat) && alliedRoute(regions, a, b, (x, y) => allied(x, y) || lordOf(x) === lordOf(y))),
   reach = (a) => {
     const l = _reach(regions, a);
     if (a.air) for (const b of regions) if (paraOk(a, b)) l.push(b.id);

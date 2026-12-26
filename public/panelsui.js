@@ -38,6 +38,8 @@ import {
   truces,
   wars,
   isReal,
+  lords,
+  vassalsOf,
   naps,
   tutEnd,
   tutShow,
@@ -147,6 +149,11 @@ const resTip = (() => {
   return t;
 })();
 
+// ao lado do mouse, já ao aparecer: com a janela aberta pelo teclado o mouse pode nem se mexer
+const resTipPos = (e) => {
+  resTip.style.left = Math.min(innerWidth - 250, e.clientX + 14) + 'px';
+  resTip.style.top = e.clientY + 16 + 'px';
+};
 function resDetail(k, l) {
   const d = RDATA[k],
     lv = l | 0,
@@ -265,11 +272,9 @@ function renderRes() {
       n.onmouseenter = (e) => {
         resTip.innerHTML = resDetail(k, l);
         resTip.style.display = 'block';
+        resTipPos(e);
       };
-      n.onmousemove = (e) => {
-        resTip.style.left = Math.min(innerWidth - 250, e.clientX + 14) + 'px';
-        resTip.style.top = e.clientY + 16 + 'px';
-      };
+      n.onmousemove = resTipPos;
       n.onmouseleave = () => {
         resTip.style.display = 'none';
       };
@@ -277,14 +282,12 @@ function renderRes() {
   $('#resbody')
     .querySelectorAll('[data-tip]')
     .forEach((n) => {
-      n.onmouseenter = () => {
+      n.onmouseenter = (e) => {
         resTip.textContent = n.dataset.tip;
         resTip.style.display = 'block';
+        resTipPos(e);
       };
-      n.onmousemove = (e) => {
-        resTip.style.left = Math.min(innerWidth - 250, e.clientX + 14) + 'px';
-        resTip.style.top = e.clientY + 16 + 'px';
-      };
+      n.onmousemove = resTipPos;
       n.onmouseleave = () => {
         resTip.style.display = 'none';
       };
@@ -355,7 +358,10 @@ function renderDip() {
     .map((k) => k.split(',').map(Number))
     .filter((p) => p.includes(me0) && nations[other(...p)].alive)
     .map((p) => row(other(...p), 'sem prazo'));
+  const sus = lords.get(me0),
+    vs = [...(sus ? [row(sus, 'seu suserano · você paga 20%')] : []), ...vassalsOf(me0).map((id) => row(id, 'seu vassalo · paga 20%'))];
   const html =
+      (vs.length ? sec('⛓ VASSALAGEM', vs) : '') +
       sec('⚔ GUERRAS', gw) +
       sec('🤝 ALIANÇAS', al) +
       sec('🎁 PRESENTES ATIVOS', pc) +

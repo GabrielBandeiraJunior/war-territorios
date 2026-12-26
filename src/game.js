@@ -1194,7 +1194,7 @@ export class Game {
     if (a.adj.includes(b.id)) return 'land';
     if (a.air && !this.ban.has('para') && b.nat === a.nat) return 'air'; // ponte aérea: de um setor com aeroporto para qualquer setor do mesmo país, voando por cima de setores amigos ou inimigos (sem limite de alcance)
     if (linkOk(this.regions, a, b) && seaPath(this.regions, a, b)) return 'sea';
-    if (!this.ban.has('allypass') && alliedRoute(this.regions, a, b, (x, y) => this.allied(x, y))) return 'ally'; // passagem por país aliado
+    if (!this.ban.has('allypass') && alliedRoute(this.regions, a, b, (x, y) => this.passa(x, y))) return 'ally'; // passagem por país aliado, suserano ou vassalo
     if (a.air && !this.ban.has('para') && b.nat !== a.nat && Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy) <= PARA.R) return 'air';
     if (warn && this.nations[a.nat].human)
       this.emit([a.nat], {
@@ -1878,7 +1878,7 @@ export class Game {
       T = N[to];
     if (!F || !T || from === to || !F.alive || !T.alive || T.neutral) return;
     if (k === 'war') return void this.declareWar(from, to);
-    if (k === 'free') return void (T.lord === from && this.freeVassal(to));
+    if (k === 'free') return void (T.lord === from && this.libertar(to));
     if (k === 'rebel') return void (F.lord === to && this.rebel(from));
     if (k !== 'pact' && k !== 'vas' && (F.lord || T.lord)) {
       if (F.human) this.emit([from], {t: 'lg', d: 1, x: '⛓ ' + (F.lord ? 'Como vassalo, quem faz a diplomacia é o seu suserano' : T.name + ' é vassalo: trate com o suserano')});
@@ -3172,6 +3172,7 @@ export class Game {
     this.winAcc += dt;
     if (this.winAcc > 1) {
       this.winAcc = 0;
+      this.vassalCheck(); // antes da vitória: um vassalo maior que o suserano não conta mais para ele
       const w = this.checkWin();
       if (w) {
         this.over = true;
@@ -3312,7 +3313,7 @@ export class Game {
         (this.flags(r) & 127) | (r.fab ? 128 : 0) | (r.uni ? 256 : 0),
         +(r.dam || 0).toFixed(2),
         Math.round(r.occ || 0),
-        +r.pop.toFixed(3),
+        +r.pop.toFixed(5),
         r.home,
         r.aff,
         +r.rev.toFixed(3),
@@ -3404,7 +3405,7 @@ export class Game {
       r.occ = occ || 0;
       r.fab = !!(fl & 128);
       r.uni = !!(fl & 256);
-      r.pop = pop || r.pop0;
+      r.pop = pop ?? r.pop0; // 0 é valor válido: setor sem gente continua sem gente
       r.pf = pfOf(r.pop);
       r.popS = r.pop;
       r.nat = nat;

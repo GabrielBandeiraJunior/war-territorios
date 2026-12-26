@@ -32,6 +32,22 @@ export const vassalMethods = {
   vassalList() {
     return this.nations.filter((n) => n && n.alive && n.lord).map((n) => [n.id, n.lord]);
   },
+  // passagem livre pelo território: aliados, ou suserano e vassalos do mesmo grupo
+  passa(a, b) {
+    return this.allied(a, b) || this.lordOf(a) === this.lordOf(b);
+  },
+  // liberta sem guerra: começa um tratado de paz, para o suserano (ou o vassalo) não atacar no mesmo instante
+  libertar(v, why) {
+    const lord = this.nations[v].lord;
+    if (!this.freeVassal(v, why)) return false;
+    this.truce(v, lord);
+    return true;
+  },
+  // vassalo que passou o suserano em território fica livre
+  vassalCheck() {
+    for (const [v, l] of this.vassalList())
+      if (this.nations[v].cells > this.nations[l].cells) this.libertar(v, '⛓ ' + this.nations[v].name + ' ficou maior que ' + this.nations[l].name + ' e deixou de ser vassalo');
+  },
   // guerra entre os dois grupos
   startWar(a, b) {
     for (const x of this.group(a))
@@ -116,6 +132,7 @@ export const vassalMethods = {
     if (V.lord) return 'Você já é vassalo de ' + this.nations[V.lord].name;
     if (L.lord) return L.name + ' é vassalo de outro país';
     if (this.atWar(v, lord)) return 'Em guerra, ofereça a vassalagem pelo tratado de paz';
+    if (this.foes(v).some((f) => this.nations[f].alive)) return 'Em guerra não dá para se oferecer como vassalo: faça a paz antes';
     if (V.cells >= L.cells * VAS.offer) return 'Só um país com menos da metade do território de ' + L.name + ' pode se oferecer';
     return '';
   },
