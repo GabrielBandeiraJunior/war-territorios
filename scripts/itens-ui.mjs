@@ -76,7 +76,8 @@ try {
     if (marcado) {
       // setores marcados e ocupados (o cliente é quem decide mostrar o botão; o servidor é testado em itens.mjs)
       await pg.evaluate(() => (window.__occ = setInterval(() => window.__dbg.multi.forEach((i) => (window.__dbg.regions[i].occ = true)), 30)));
-      await sleep(1500);
+      // setor recém-tomado só pode ser integrado depois de um tempo de partida: num PC lento o relógio do jogo demora mais
+      await pg.waitForFunction(() => document.querySelector('#mvint').textContent.includes('2 de 2'), null, {timeout: 40000}).catch(() => {});
       const txt = await pg.evaluate(() => [document.querySelector('#mvint').style.display, document.querySelector('#mvint').textContent]);
       t('integrar: botão para os marcados', txt[0] !== 'none' && txt[1].includes('2 de 2'), txt);
       await pg.screenshot({path: process.env.FOTO || 'scripts/ui-out/integrar.png'}).catch(() => {});
@@ -236,7 +237,7 @@ try {
     await dano(1, 3);
     const nSel = await pg.evaluate(() => window.__dbg.multi.size); // o país sorteado pode ter só 2 setores
     await sleep(1200);
-    t('reconstruir: seleção misturada mostra só os danificados', (await txt('#bbuild [data-recall]')).includes(`1 danificado(de ${nSel} selecionados)`), await txt('#bbuild'));
+    t('reconstruir: seleção misturada mostra só os danificados', (await txt('#bbuild [data-recall]')).includes(`1 danificado(de ${nSel})`), await txt('#bbuild'));
     const caixa = await pg.evaluate(() => {
       const a = document.querySelector('#bbuild').getBoundingClientRect();
       return [a.left, a.right, innerWidth, document.querySelector('#bbuild').scrollWidth - document.querySelector('#bbuild').clientWidth];
@@ -244,18 +245,29 @@ try {
     t('reconstruir: a barra de construção cabe na tela', caixa[3] <= 2 && caixa[1] <= caixa[2], caixa);
     // país rico em tela menor: números grandes também precisam caber
     const tam = pg.viewportSize();
-    await pg.setViewportSize({width: 1100, height: 700});
-    await sleep(900);
-    const sobra = await pg.evaluate(() => {
-      const b = document.querySelector('#bbuild'),
-        tx = [...b.querySelector('[data-rc]').childNodes].find((x) => x.nodeType === 3);
-      if (tx) tx.textContent = ' +2000 · 10000 ';
-      const q = b.getBoundingClientRect();
-      return [...b.querySelectorAll('button,select')]
-        .filter((e) => e.offsetWidth)
-        .reduce((m, e) => Math.max(m, q.left - e.getBoundingClientRect().left, e.getBoundingClientRect().right - q.right), 0);
-    });
-    t('reconstruir: cabe numa tela de 1100 com números grandes', sobra <= 2, sobra);
+    for (const [larg, n, sel] of [
+      [1100, 1, 3],
+      [1280, 1, 3],
+      [1366, 1, 3],
+      [1100, 0, 1],
+      [1366, 0, 1],
+    ]) {
+      await dano(n, sel);
+      await pg.setViewportSize({width: larg, height: 700});
+      await sleep(900);
+      const sobra = await pg.evaluate(() => {
+        const b = document.querySelector('#bbuild'),
+          tx = [...b.querySelector('[data-rc]').childNodes].find((x) => x.nodeType === 3);
+        if (tx) tx.textContent = ' +2000 · 10000 ';
+        const q = b.getBoundingClientRect();
+        const sobra = [...b.querySelectorAll('button,select')]
+          .filter((e) => e.offsetWidth)
+          .reduce((m, e) => Math.max(m, q.left - e.getBoundingClientRect().left, e.getBoundingClientRect().right - q.right), 0);
+        return {sobra, alt: Math.max(...[...b.querySelectorAll('[data-rc],[data-recall]')].map((e) => e.offsetHeight))};
+      });
+      t(`barra de construção: cabe em ${larg} com números grandes${n ? ' e dano' : ''}`, sobra.sobra <= 2 && sobra.alt <= 60, sobra);
+    }
+    await dano(1, 3);
     await pg.setViewportSize(tam);
     await sleep(900);
     pg.sent.length = 0;
@@ -341,6 +353,128 @@ try {
     );
     t('janelas: todas têm ✕ no topo', !semX.length, semX);
     t('nome: nenhum erro na página', !errs.length, errs.slice(0, 4));
+    await ctx.close();
+  }
+  // destaque e conquista cobrem o setor inteiro (na Antártica sobrava uma faixa da cor antiga)
+  {
+    const errs = [],
+      ctx = await br.newContext({viewport: {width: 1366, height: 768}}),
+      pg = await ctx.newPage();
+    pg.on('pageerror', (e) => errs.push(String(e.message || e).slice(0, 160)));
+    await pg.goto(srv.url);
+    await pg.waitForSelector('#create', {timeout: 15000});
+    await pg.fill('#pname', 'Itens');
+    await pg.evaluate(() => document.querySelector('#create').click());
+    await pg.waitForFunction(() => window.__dbg?.phase === 'room' && window.__dbg.pix.fReg, null, {timeout: 20000});
+    await sleep(1500);
+    const m = await pg.evaluate(async () => {
+      const d = window.__dbg,
+        {fReg, FW, S} = d.pix,
+        g = document.createElement('canvas').getContext('2d'),
+        R = d.regions,
+        fora = {};
+      // só as linhas de contorno do setor já bastam: confere os extremos de cada linha
+      for (const r of R) d.regPaths(r);
+      for (let p = 0; p < fReg.length; p++) {
+        const r = fReg[p];
+        if (r < 0 || (fReg[p - 1] === r && fReg[p + 1] === r)) continue;
+        const y = ((p / FW) | 0) / S;
+        if (y < 300 && p % 7) continue; // Antártica inteira e uma amostra do resto
+        if (!g.isPointInPath(R[r].fill, ((p % FW) + 0.5) / S, y + 0.5 / S)) fora[r] = (fora[r] || 0) + 1;
+      }
+      const ant = R.filter((r) => r.cy > 300),
+        novo = d.nations.find((n) => n && n.name === 'Brasil').id;
+      for (const r of ant) {
+        r.nat = novo; // senão a varredura de cores devolve ao dono antigo
+        for (const c of r.cells) d.flip(c, novo);
+      }
+      const ids = new Set(ant.map((r) => r.id));
+      let velha = -1;
+      const t0 = performance.now();
+      do {
+        await new Promise((f) => setTimeout(f, 100));
+        velha = 0;
+        const D = d.pix.fDisp;
+        for (let p = 0; p < fReg.length; p++) if (ids.has(fReg[p]) && D[p] !== novo) velha++;
+      } while (velha > 0 && performance.now() - t0 < 15000);
+      return {
+        setores: ant.length,
+        fora: Object.entries(fora)
+          .map(([i, n]) => [R[i].name, n])
+          .slice(0, 8),
+        velha,
+        ms: Math.round(performance.now() - t0),
+      };
+    });
+    t('mapa: o destaque cobre o setor inteiro', m.setores > 20 && !m.fora.length, m);
+    t('mapa: Antártica conquistada não guarda a cor antiga', m.velha === 0, m);
+    if (process.env.FOTOS) console.log(JSON.stringify(m));
+    t('mapa: nenhum erro na página', !errs.length, errs.slice(0, 4));
+    await ctx.close();
+  }
+  // pesquisa com 8 ramos e preparo militar real: escolha do país, árvore no PC e no celular, opção desligada
+  for (const [w, h, cel] of [
+    [1366, 768, false],
+    [390, 844, true],
+    [844, 390, true],
+  ]) {
+    const errs = [],
+      ctx = await br.newContext({viewport: {width: w, height: h}, hasTouch: cel, isMobile: cel}),
+      pg = await ctx.newPage(),
+      nome = `pesquisa ${w}x${h}: `;
+    pg.on('pageerror', (e) => errs.push(String(e.message || e).slice(0, 160)));
+    await pg.goto(srv.url);
+    await pg.waitForSelector('#create', {timeout: 15000});
+    await pg.fill('#pname', 'Itens');
+    await pg.evaluate(() => document.querySelector('#create').click());
+    await pg.waitForFunction(() => window.__dbg?.phase === 'room', null, {timeout: 20000});
+    const escolhe = async (n) => {
+      await pg.evaluate((x) => window.__dbg.send({t: 'pick', nat: window.__dbg.nations.find((k) => k && k.name === x).id}), n);
+      await pg.waitForFunction((x) => document.querySelector('#selnat').innerText.includes(x), n, {timeout: 8000});
+      return pg.evaluate(() => document.querySelector('.selpesq')?.innerText || '');
+    };
+    const su = await escolhe('Suíça'),
+      eua = await escolhe('Estados Unidos');
+    t(nome + 'a escolha mostra o preparo do país', /Defesa 3/.test(su) && !/Infantaria/.test(su) && /Infantaria 2/.test(eua) && /Logística 3/.test(eua), [su, eua]);
+    await pg.evaluate(() => window.__dbg.send({t: 'start'}));
+    await sleep(700);
+    await pg.evaluate(() => window.__dbg.send({t: 'skip'}));
+    await pg.waitForFunction(() => window.__dbg.phase === 'play', null, {timeout: 30000});
+    await sleep(1200);
+    await pg.evaluate(() => [...document.querySelectorAll('button')].find((b) => /assim mesmo/i.test(b.innerText) && b.checkVisibility())?.click());
+    await pg.evaluate(() => document.querySelector('#bres').click());
+    await sleep(300);
+    const m = await pg.evaluate(() => {
+      const body = document.querySelector('#resbody'),
+        tree = document.querySelector('.rtree'),
+        det = document.querySelector('.rdet').getBoundingClientRect(),
+        card = document.querySelector('#resov .card').getBoundingClientRect();
+      return {
+        ramos: document.querySelectorAll('.rbr').length,
+        feitas: document.querySelectorAll('.rn.done').length,
+        lado: Math.max(body.scrollWidth - body.clientWidth, tree.scrollWidth - tree.clientWidth),
+        detalhe: det.top >= card.top && det.bottom <= card.bottom + 1,
+        cortados: [...document.querySelectorAll('.rbn b')]
+          .filter((b) => b.scrollWidth > b.clientWidth + 1 || b.getBoundingClientRect().right > b.parentElement.getBoundingClientRect().right + 1)
+          .map((b) => b.innerText),
+      };
+    });
+    t(nome + '8 ramos e as 14 pesquisas dos EUA prontas', m.ramos === 8 && m.feitas === 14, m);
+    t(nome + 'cabe sem rolar para o lado, detalhe à vista e nomes inteiros', m.lado <= 1 && m.detalhe && !m.cortados.length, m);
+    if (process.env.FOTOS) await pg.screenshot({path: `${process.env.FOTOS}/pesquisa-${w}.png`});
+    t(nome + 'nenhum erro na página', !errs.length, errs.slice(0, 4));
+    await ctx.close();
+  }
+  {
+    const errs = [],
+      {ctx, pg} = await play({viewport: {width: 1366, height: 768}}, errs, (pg) => pg.evaluate(() => document.querySelector('#milSeg [data-f="0"]').click()));
+    t(
+      'preparo desligado: ninguém começa com pesquisa',
+      await pg.evaluate(() => {
+        document.querySelector('#bres').click();
+        return !document.querySelector('.rn.done');
+      }),
+    );
     await ctx.close();
   }
   for (const [w, h] of [

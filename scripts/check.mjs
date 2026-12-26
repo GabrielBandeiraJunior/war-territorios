@@ -74,6 +74,7 @@ S.push(
   s('países sem mar', ['semmar']),
   s('lógica', ['logic']),
   s('mesma semente, mesma partida', ['semente']),
+  s('pesquisa e preparo militar', ['preparo']),
   s('guerra', ['war']),
   s('batalhas até 10 s', ['battle']),
   s('registro de batalhas', ['batalhas']),

@@ -390,6 +390,16 @@ export function initChatui() {
   $('#bzout').onclick = () => zoomAt(1 / 1.4, cw / 2, ch / 2);
 
   $('#sidebtn').onclick = () => document.body.classList.toggle('sideopen');
+  const rankCol = (on) => {
+    $('#rank').classList.toggle('col', on);
+    const b = $('#rankmin');
+    b.textContent = on ? '+' : '–';
+    b.title = on ? 'Maximizar' : 'Minimizar';
+    b.setAttribute('aria-expanded', !on);
+    localStorage.setItem('war.rankcol', on ? '1' : '');
+  };
+  rankCol(!!localStorage.getItem('war.rankcol'));
+  $('#rankmin').onclick = () => rankCol(!$('#rank').classList.contains('col'));
 
   cv.addEventListener('pointerdown', () => document.body.classList.remove('sideopen'));
 

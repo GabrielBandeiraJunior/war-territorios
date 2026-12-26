@@ -1005,8 +1005,8 @@ async function claro() {
         const c = (s) => getComputedStyle(document.querySelector(s)).backgroundColor;
         return [c('#modeSeg button.on'), c('#modeSeg button:not(.on)'), c('#menuov')];
       });
-      t(G, 'opção marcada em azul-escuro', marca[0] === 'rgb(18, 58, 102)' && marca[1] !== marca[0], marca.join(' '));
-      t(G, 'menu inicial claro', marca[2] === 'rgb(217, 229, 240)', marca[2]);
+      t(G, 'opção marcada em marrom (pergaminho)', marca[0] === 'rgb(90, 63, 34)' && marca[1] !== marca[0], marca.join(' '));
+      t(G, 'menu inicial claro', marca[2] === 'rgb(239, 230, 208)', marca[2]);
       await p0.close();
       const {pg, errs} = await boot(ctx, {eco: true});
       await ve(pg, 'partida');
@@ -2134,7 +2134,9 @@ async function tutorial() {
         );
       // ações reconhecidas: volta ao passo, age e espera avançar sozinho
       const ir = async (txt) => {
-          const n = vistos.findIndex((x) => x.startsWith(txt));
+          // sem o emoji do começo: ele pode virar ícone na tela
+          const n = vistos.findIndex((x) => x.replace(/^[^\p{L}]+/u, '').startsWith(txt));
+          if (n < 0) throw new Error('passo não encontrado: ' + txt); // senão voltaria para sempre no passo 1
           while (+(await passo()).split(' ')[1] > n + 1) await clica('#tutprev');
           return n + 1;
         },
@@ -2162,7 +2164,7 @@ async function tutorial() {
       n = await ir('Construir');
       await sleep(2200);
       t(G, 'voltar a um passo já cumprido não avança sozinho', (await passo()).startsWith('Passo ' + n + ' '), await passo());
-      n = await ir('⚖ Redistribuir');
+      n = await ir('Redistribuir');
       await pg.evaluate(() => window.__dbg.send({t: 'redist'}));
       t(G, 'redistribuir conclui o passo', await avanca(n), await passo());
       n = await ir('Vários setores');
