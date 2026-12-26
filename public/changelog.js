@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.73.1","d":"2026-12-26","t":"Setor fora de visão mostra só o que se sabe, sem interrogações, e lista de construções legível no tema claro"},
 {"v":"1.73.0","d":"2026-12-26","t":"Alianças militares reais no mundo atual: OTAN, OTSC, TIAR e outras valem por 30 minutos, e quem ataca um membro enfrenta todos os aliados dele. Território de aliado não soma mais para a vitória, em nenhum cenário"},
 {"v":"1.72.1","d":"2026-12-26","t":"Barra de recrutar e reconstruir cabe na tela mesmo com números grandes"},
 {"v":"1.72.0","d":"2026-12-26","t":"Tema claro em pergaminho: papel envelhecido nos paineis e no mapa, tons de marrom no lugar do azul"},
