@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.71.1","d":"2026-12-26","t":"Mapa arrasta abaixo do card Nações e o card pode ser minimizado"},
 {"v":"1.71.0","d":"2026-12-26","t":"Cinco pesquisas novas (8 ramos), países começam com preparo militar parecido com o da vida real (dá para desligar na sala) e destaque, ataque e conquista cobrem o setor inteiro na Antártica"},
 {"v":"1.70.1","d":"2026-12-26","t":"Card de tropas deixa claro que a contagem é de setores no limite, não de tropas"},
 {"v":"1.70.0","d":"2026-12-26","t":"Registro de todas as batalhas para baixar (engrenagem ou tela final), botão Redistribuir tropas com ícone próprio e texto sempre visível, e novos ícones na interface"},
