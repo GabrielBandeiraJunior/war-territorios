@@ -940,6 +940,12 @@ export class Room extends DurableObject {
           else g.ecoIntegrate(p.nat, R[m.r | 0]);
         }
         break;
+      case 'mot': {
+        // por que o ouro, as tropas e os recursos crescem nesta velocidade (card do mouse)
+        const x = this.phase === 'play' && n ? g.motivos(p.nat, m.r | 0) : null;
+        if (x) this.send(p, x);
+        break;
+      }
       case 'pacify':
         if (this.phase === 'play' && n && !g.over) g.pacify(p.nat, m.r | 0);
         break;
