@@ -3294,6 +3294,8 @@ let myGold = 0,
 function godFocus(n) {
   if (!n || n === humanNat) return;
   humanNat = godNat = n;
+  myGold = myInc = 0; // o ouro do novo país chega em seguida
+  send({t: 'foc', nat: n});
   selReg = null;
   inspectReg = null;
   multi.clear();
@@ -3516,6 +3518,7 @@ function handle(m) {
       if (cfg.sandbox && isHost && cfg.sb && cfg.sb.god && m.phase === 'play') {
         // todos os países: segue no país em foco (o primeiro, se ainda não há)
         humanNat = godNat || (godNat = (nations.filter((n) => n && n.alive && !n.neutral).sort((a, b) => b.cells - a.cells)[0] || {}).id || 0);
+        send({t: 'foc', nat: humanNat});
       }
       if (mine) spectOnly = !!mine.spec && !(cfg.sandbox && isHost && cfg.sb && cfg.sb.god);
       if (mine) aquiMarca(!!mine.spec);
@@ -3728,7 +3731,10 @@ function handle(m) {
       cfg.sb = m.sb;
       if (isHost && cfg.sandbox && phase === 'play') {
         humanNat = cfg.sb.god ? godNat || humanNat : cfg.sb.ctl || realNat;
-        if (cfg.sb.god) spectOnly = false;
+        if (cfg.sb.god) {
+          spectOnly = false;
+          send({t: 'foc', nat: humanNat});
+        }
       }
       if (humanNat !== was) {
         selReg = null;
@@ -4672,6 +4678,7 @@ addEventListener('pointerdown', (e) => {
 });
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && bCat) {
+    e.stopImmediatePropagation(); // só fecha a lista: o setor continua selecionado
     bPopClose();
     updSector();
   }
@@ -5350,7 +5357,8 @@ cv.addEventListener('pointerdown', (e) => {
     drag = {x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false, btn: 0, order: null, draw: drawStart(e, MV.sel || e.shiftKey)};
     return;
   }
-  if (e.button === 0 && godOn()) {
+  // com Mover ligado (celular) ou navio à espera do destino, o toque é o alvo: não troca de país
+  if (e.button === 0 && godOn() && !MV.on && !navyPicking()) {
     const g0 = regionAt(e);
     if (g0 && g0.nat > 0 && !(nations[g0.nat] && nations[g0.nat].neutral)) godFocus(g0.nat);
   }

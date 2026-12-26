@@ -57,6 +57,7 @@ async function boot(ctx, o = {}) {
     await pg.evaluate(() => window.__dbg.send({t: 'skip'}));
     await pg.waitForFunction(() => window.__dbg.phase === 'play' && window.__dbg.humanNat > 0, null, {timeout: 30000});
   }
+  if (o.eco !== false) await pg.waitForFunction(() => document.querySelector('#heco')?.offsetWidth > 0, null, {timeout: 15000}).catch(() => {}); // a barra de recursos só existe depois do 1º pacote de economia (~1,5 s, mais com o PC ocupado)
   await sleep(1500);
   if (o.sandbox) {
     const nat = await pg.evaluate(() => window.__dbg.regions.find((r) => r.nat > 0 && r.coastal && r.armies > 0).nat);
@@ -1189,7 +1190,6 @@ async function petroleo(sc) {
     ctx = await br.newContext({viewport: {width: 1300, height: 800}});
   try {
     const {pg, errs} = await boot(ctx, {sc, nat: 'oil'});
-    await pg.waitForFunction(() => document.querySelector('#heco')?.offsetWidth > 0, null, {timeout: 10000}).catch(() => {}); // o 1º pacote de economia chega ~1,5 s depois do início
     const oil = () =>
       pg.evaluate(() => {
         const m = /🛢\s*([\d.]+)/.exec(document.body.innerText);
@@ -2150,6 +2150,9 @@ async function tutorial() {
         d.send({t: 'build', r: r.id, b: 'farm'});
       });
       t(G, 'fazenda conclui o passo', await avanca(n), await passo());
+      n = await ir('Construir');
+      await sleep(2200);
+      t(G, 'voltar a um passo já cumprido não avança sozinho', (await passo()).startsWith('Passo ' + n + ' '), await passo());
       n = await ir('⚖ Redistribuir');
       await pg.evaluate(() => window.__dbg.send({t: 'redist'}));
       t(G, 'redistribuir conclui o passo', await avanca(n), await passo());

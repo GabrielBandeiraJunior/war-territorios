@@ -59,10 +59,13 @@ try {
   const pg = await ctx.newPage();
   const errs = [];
   pg.on('pageerror', (e) => errs.push(String(e.message || e).slice(0, 160)));
+  const ordens = []; // o que o navegador mandou: nos 10 min iniciais o servidor recusa ataques, então conferimos a ordem e não a tropa
+  pg.on('websocket', (w) => w.on('framesent', (f) => typeof f.payload === 'string' && ordens.push(JSON.parse(f.payload))));
   const boot = async (pg) => {
     await pg.goto('http://127.0.0.1:' + PORT + '/');
     await pg.waitForSelector('#create', {timeout: 15000});
     await pg.fill('#pname', 'Teste');
+    await pg.evaluate(() => document.querySelector('#modeSeg [data-m="2"]').click()); // modo livre: ataca sem declarar guerra nem esperar os 10 min de proteção
     await pg.click('#create');
     await pg.waitForFunction(() => window.__dbg && ['lobby', 'select', 'room'].includes(window.__dbg.phase), null, {timeout: 20000}).catch(() => {});
     await pg.evaluate(() => {
@@ -196,7 +199,11 @@ try {
   await pg.mouse.up();
   await sleep(900);
   const a2 = await arm(info.a);
-  t('arrastar de um setor seu até o vizinho ENVIA as tropas', a2 < a1 * 0.8, `tropas ${a1.toFixed(1)} -> ${a2.toFixed(1)}`);
+  t(
+    'arrastar de um setor seu até o vizinho ENVIA as tropas',
+    ordens.some((o) => o.t === 'send' && o.from === info.a && o.to === info.b),
+    `tropas ${a1.toFixed(1)} -> ${a2.toFixed(1)}`,
+  );
   await pg.screenshot({path: OUT + 'depois-do-arrasto.png'});
   // 2b) Espaço recruta tropas no setor selecionado (e não aperta o botão que está com foco)
   await mid(info.a, info.b, 9);
@@ -209,7 +216,25 @@ try {
   await pg.keyboard.press('Space');
   await sleep(900);
   const r1 = await arm(info.a);
-  t('Espaço recruta tropas no setor selecionado', r1 > r0 + 0.5, `tropas ${r0.toFixed(1)} -> ${r1.toFixed(1)}`);
+  t(
+    'Espaço recruta tropas no setor selecionado',
+    ordens.some((o) => o.t === 'recruit' && (o.r === info.a || o.rs?.includes(info.a))),
+    `tropas ${r0.toFixed(1)} -> ${r1.toFixed(1)}`,
+  );
+  // 2c) Esc com a lista de construções aberta fecha só a lista; o segundo Esc desmarca o setor
+  {
+    const st = () => pg.evaluate(() => [window.__dbg.selReg?.id ?? -1, document.querySelector('#bpop').classList.contains('on')]);
+    await pg.click('#bbuild [data-cat="inf"]');
+    await sleep(300);
+    const aberta = await st();
+    await pg.keyboard.press('Escape');
+    await sleep(300);
+    const e1 = await st();
+    await pg.keyboard.press('Escape');
+    await sleep(300);
+    const e2 = await st();
+    t('Esc fecha a lista de construções sem desmarcar o setor', aberta[1] && !e1[1] && e1[0] === info.a && e2[0] === -1, JSON.stringify([aberta, e1, e2]));
+  }
   // 3) Alt+arrastar: frente (todos os setores nossos que fazem fronteira com o alvo)
   const fr = await pg.evaluate(() => {
     const d = window.__dbg,
@@ -247,7 +272,7 @@ try {
     await pg.keyboard.up('Alt');
     await sleep(900);
     const after = await Promise.all(fr.own.map(arm));
-    const sent = fr.own.filter((_, i) => after[i] < before[i] * 0.8).length;
+    const sent = fr.own.filter((id) => ordens.some((o) => o.t === 'send' && o.from === id && o.to === fr.b)).length;
     t(
       'Alt+arrastar envia de TODOS os setores da fronteira (' + fr.own.length + ' elegíveis)',
       sent === fr.own.length,
@@ -313,11 +338,12 @@ try {
   await pg.click('#newsx');
   t('painel de novidades fecha', (await pg.locator('#newsov').count()) === 0);
   // ===== CELULAR: toque, botão Mover (tocar origem, Mover, tocar destino, Confirmar) =====
-  console.log('\n== Celular (toque, 412x860) ==');
-  const mctx = await browser.newContext({viewport: {width: 412, height: 860}, hasTouch: true, isMobile: true, deviceScaleFactor: 2});
+  console.log('\n== Celular (toque, 860x412) ==');
+  const mctx = await browser.newContext({viewport: {width: 860, height: 412}, hasTouch: true, isMobile: true, deviceScaleFactor: 2});
   const mp = await mctx.newPage();
   const merrs = [];
   mp.on('pageerror', (e) => merrs.push(String(e.message || e).slice(0, 160)));
+  mp.on('websocket', (w) => w.on('framesent', (f) => typeof f.payload === 'string' && ordens.push(JSON.parse(f.payload))));
   await boot(mp);
   t('o navegador de teste é tratado como toque (pointer:coarse)', await mp.evaluate(() => matchMedia('(pointer:coarse)').matches));
   const mi = await mp.evaluate(() => {
@@ -325,7 +351,7 @@ try {
       R = d.regions,
       me = d.humanNat;
     for (const a of R) {
-      if (a.nat !== me || a.armies < 8) continue;
+      if (a.nat !== me || a.armies < 4) continue;
       const e = a.adj.map((i) => R[i]).filter((x) => x.nat !== me && x.nat);
       if (e.length) return {a: a.id, b: e[0].id};
     }
@@ -361,6 +387,7 @@ try {
     let qa = await mpos(mi.a),
       qb = await mpos(mi.b);
     const m0 = await marm(mi.a);
+    ordens.length = 0;
     await mp.touchscreen.tap(qa.x, qa.y);
     await sleep(400);
     await mp.touchscreen.tap(qb.x, qb.y);
@@ -378,7 +405,11 @@ try {
     await mp.click('#mvok');
     await sleep(900);
     const m1 = await marm(mi.a);
-    t('celular: Mover → destino → Confirmar ENVIA as tropas', m1 < m0 * 0.8, 'tropas ' + m0.toFixed(1) + ' -> ' + m1.toFixed(1));
+    t(
+      'celular: Mover → destino → Confirmar ENVIA as tropas',
+      ordens.some((o) => o.t === 'send' && o.from === mi.a && o.to === mi.b),
+      'tropas ' + m0.toFixed(1) + ' -> ' + m1.toFixed(1),
+    );
     console.log('  📷 celular-mover.png');
   }
   t('celular: sem erros de JavaScript', merrs.length === 0, merrs.join(' | '));

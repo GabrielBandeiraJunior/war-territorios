@@ -386,7 +386,7 @@ export function initPanelsui() {
   setInterval(() => {
     if (!TUT || TUT.auto || phase !== 'play') return;
     const i = TUT.step;
-    if (i >= TUTS.length - 1 || TUT.wait) return;
+    if (i >= TUTS.length - 1 || TUT.wait || TUT.relendo === i) return;
     let ok = false;
     try {
       ok = TUTS[i][1]();
@@ -397,11 +397,12 @@ export function initPanelsui() {
       TUT.wait = 1;
       $('#tut').classList.add('ok');
       $('#tuttxt').innerHTML = '✔ Muito bem!';
+      const T = TUT;
       setTimeout(() => {
-        if (TUT) {
-          TUT.wait = 0;
-          tutShow(i + 1);
-        }
+        // quem clicou em Anterior/Próximo nesse meio-tempo fica onde está
+        if (TUT !== T || !T.wait) return;
+        T.wait = 0;
+        tutShow(i + 1);
       }, 1100);
     }
   }, 400);
@@ -461,10 +462,16 @@ export function initPanelsui() {
 
   $('#tutskip').onclick = tutEnd;
   $('#tutnext').onclick = () => {
-    if (TUT && TUT.step < TUTS.length - 1) tutShow(TUT.step + 1);
+    if (!TUT || TUT.step >= TUTS.length - 1) return;
+    TUT.wait = 0;
+    tutShow(TUT.step + 1);
   };
   $('#tutprev').onclick = () => {
-    if (TUT && TUT.step > 0) tutShow(TUT.step - 1);
+    if (!TUT || TUT.step <= 0) return;
+    TUT.wait = 0;
+    const i = TUT.step - 1;
+    TUT.relendo = TUTS[i][1]() ? i : -1; // passo já cumprido: fica na tela para reler, sem avançar sozinho
+    tutShow(i);
   };
 
   initHost({$, toast, copyText, getCfg: () => cfg, getPhase: () => phase, VER});

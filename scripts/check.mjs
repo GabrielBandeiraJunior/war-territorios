@@ -55,10 +55,18 @@ if (lvl === 'full')
     s('multiplayer pela rede', ['rede'], 'rede'),
     s('partida longa com guerra', ['longa']),
     s('ordens aleatórias e hostis', ['fuzz', '3', '12']),
+    s('salas extremas 1', ['extremo', '300', '3', '8']),
+    s('salas extremas 2', ['extremo', '310', '3', '8']),
+    s('salas extremas 3', ['extremo', '320', '3', '8']),
     s('ações de jogadores (erros comuns)', ['ux']),
   );
 if (lvl === 'ui' || lvl === 'full')
-  S.push(...e2e.map((g) => s('tela: ' + g, ['e2e', g], 'tela')), s('todos os botões (PC e celular)', ['botoes'], 'tela'), s('recursos novos na tela', ['itens-ui'], 'tela'));
+  S.push(
+    ...e2e.map((g) => s('tela: ' + g, ['e2e', g], 'tela')),
+    s('todos os botões (PC e celular)', ['botoes'], 'tela'),
+    s('recursos novos na tela', ['itens-ui'], 'tela'),
+    s('mouse, teclado e toque', ['ui'], 'tela'),
+  );
 S.push(
   s('testes rápidos', ['test', '--quick']),
   {nome: 'formatação', tipo: 'cpu', fn: () => exec('npx prettier --check "public/*.js" "local/*.mjs" "src/*.js" "scripts/*.mjs"', [], true)},
@@ -81,22 +89,30 @@ S.push(
 );
 let bad = 0;
 const t0 = Date.now();
-await pool(
-  S,
-  ({nome}, r, seg) => {
-    if (r.status === 0) return console.log(`✔ ${nome} (${seg}s)`);
-    bad++;
-    const all = r.out.trim().split('\n'),
-      txt = all.filter((l) => /✘|FALHOU|Error|erro|warn|falh|×/.test(l));
-    console.log(`✘ ${nome} (${seg}s)`);
-    console.log(
-      (txt.length ? txt : all.slice(-15))
-        .slice(0, 25)
-        .map((l) => '    ' + l)
-        .join('\n'),
-    );
-  },
-  {max: process.env.SERIE ? 1 : MAXP, lim: {tela: 2, rede: 1}},
-);
+const denovo = [];
+const mostra = (j, r, seg) => {
+  const {nome} = j;
+  if (r.status === 0) return console.log(`✔ ${nome} (${seg}s)`);
+  if (j.tipo === 'tela') denovo.push({...j, nome: nome + ' [2ª vez, sozinha]', tipo: 'de novo'});
+  bad++;
+  const all = r.out.trim().split('\n'),
+    txt = all.filter((l) => /✘|FALHOU|Error|erro|warn|falh|×/.test(l));
+  console.log(`✘ ${nome} (${seg}s)`);
+  console.log(
+    (txt.length ? txt : all.slice(-15))
+      .slice(0, 25)
+      .map((l) => '    ' + l)
+      .join('\n'),
+  );
+};
+await pool(S, mostra, {max: process.env.SERIE ? 1 : MAXP, lim: {tela: 2, rede: 1}});
+// telas que falharam repetem uma por vez: com o PC lotado o navegador passa dos prazos; se falhar de novo, é defeito
+for (const j of denovo.splice(0)) await pool([j], (k, r, seg) => (r.status === 0 && bad--, mostra(k, r, seg), r.status !== 0 && bad--), {max: 1});
+// sozinho no fim: enche o servidor de propósito e mede se ele continua respondendo
+if (lvl === 'full') {
+  const A = [s('servidor sob abuso', ['abuso'])];
+  S.push(...A);
+  await pool(A, mostra, {max: 1, lim: {}});
+}
 console.log(`\n${bad ? '✘ ' + bad + ' etapa(s) com falha' : '✔ tudo certo'} — ${S.length} etapas em ${Math.round((Date.now() - t0) / 1000)}s`);
 process.exit(bad ? 1 : 0);

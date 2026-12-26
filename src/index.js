@@ -58,6 +58,7 @@ const SB_ACT = new Set([
   'pzq',
   'pza',
   'pzn',
+  'mot',
 ]); // ordens que o anfitrião do sandbox dá em nome do país controlado
 const NOVAS_MAX = 10, // salas novas por endereço...
   NOVAS_MS = 600000, // ...a cada 10 min
@@ -329,6 +330,7 @@ export class Room extends DurableObject {
     if (u.pathname === '/init') {
       if (this.cfg) return json({ok: 1});
       const c = await req.json();
+      if (typeof c.sc !== 'string' || !Object.hasOwn(SCN, c.sc)) c.sc = ''; // '__proto__' e 'constructor' passavam por cenário e davam erro 500
       const bo = !!c.botsOnly; // modo só bots: ninguém joga, os bots lutam sozinhos até um dominar 100% do mundo
       this.cfg = {
         id: clean(c.id, 12),
@@ -560,13 +562,23 @@ export class Room extends DurableObject {
     const s = JSON.stringify(m);
     for (const p of this.players.values()) this.send(p, s);
   }
+  // país cuja economia (ouro, recursos, avisos) o jogador vê: o dele ou, no modo livre, o que o anfitrião está controlando
+  foco(p) {
+    const sb = p.host && this.cfg.sandbox && this.cfg.sb && this.phase === 'play' && this.cfg.sb,
+      c = sb ? (sb.god ? p.foc : sb.ctl) : 0,
+      n = c ? this.game.nations[c] : null;
+    return n && n.alive && !n.neutral ? c : p.nat;
+  }
   route(nats, m) {
     if (!nats) {
       this.all(m);
       return;
     }
     const s = JSON.stringify(m);
-    for (const p of this.players.values()) if (p.nat && nats.includes(p.nat)) this.send(p, s);
+    for (const p of this.players.values()) {
+      const f = this.foco(p);
+      if ((f && nats.includes(f)) || (p.nat && m.t !== 'eco' && nats.includes(p.nat))) this.send(p, s);
+    }
   }
   plMsg() {
     const g = this.game;
@@ -612,6 +624,7 @@ export class Room extends DurableObject {
   }
   snapMsg(p) {
     const g = this.game,
+      f = this.foco(p),
       fog = this.fogOn(),
       v = fog && p.nat ? g.visFor(p.nat) : null;
     let L = null;
@@ -632,13 +645,13 @@ export class Room extends DurableObject {
       wr: g.warList(),
       nb: g.newbieList(),
       mk,
-      g: p.nat ? Math.floor(g.nations[p.nat].gold) : 0,
-      inc: p.nat ? +g.income(g.nations[p.nat]).toFixed(2) : 0,
+      g: f ? Math.floor(g.nations[f].gold) : 0,
+      inc: f ? +g.income(g.nations[f]).toFixed(2) : 0,
       tr: g.pactList(),
       pp: g.regions.map((r) => (v && !v[r.id] ? 0 : Math.round(r.pop * 100))),
       pg: g.regions.map((r) => (v && !v[r.id] ? 0 : Math.round((r.pg || 0) * 10000))), // taxa de crescimento da população (por minuto, x10000)
-      rp: p.nat ? Math.floor(g.nations[p.nat].rp || 0) : 0,
-      tk: p.nat ? g.nations[p.nat].tech : null,
+      rp: f ? Math.floor(g.nations[f].rp || 0) : 0,
+      tk: f ? g.nations[f].tech : null,
       ev: g.evs.e,
       techs: g.nations.map((n) => (n && n.tech ? [n.tech.m, n.tech.r, n.tech.a] : 0)),
       ct: g.contList(),
@@ -691,12 +704,16 @@ export class Room extends DurableObject {
     }
     const cn = c ? this.game.nations[c] : null;
     if (!cn || !cn.alive || cn.neutral || p.nat === c) return this.onMsg0(p, ws, raw);
-    const real = p.nat;
+    const real = p.nat,
+      bot = !cn.human,
+      ai = cn.ai;
     p.nat = c;
+    if (bot) cn.human = -1; // só durante a ordem: os avisos ("declare guerra primeiro", "sem rota pelo mar") só saem para país de gente (-1 não é jogador nenhum)
     try {
       this.onMsg0(p, ws, raw);
     } finally {
       p.nat = real;
+      if (bot && cn.human === -1) ((cn.human = 0), (cn.ai = ai && cn.alive));
     }
   }
   onMsg0(p, ws, raw) {
@@ -725,6 +742,10 @@ export class Room extends DurableObject {
         this.send(p, {t: 'pong'});
         break;
       }
+      case 'foc': // modo livre com todos os países: qual está em foco na tela do anfitrião
+        p.foc = m.nat | 0;
+        this.game.ecoMsgT = 0; // manda a economia do novo país já no próximo passo
+        break;
       case 'vis': {
         p.c2 = true;
         const hid = !m.v;
@@ -1198,6 +1219,7 @@ export class Room extends DurableObject {
       n = this.cfg.sandbox && this.cfg.sb ? this.cfg.sb.spd || 1 : Math.ceil(vel),
       st = this.cfg.sandbox ? dt : (dt * vel) / n;
     let w = null;
+    g.foco = this.cfg.sandbox ? [...this.players.values()].map((p) => (p.on && p.host ? this.foco(p) : 0)).find(Boolean) || 0 : 0;
     for (let i = 0; i < n && !w; i++) w = g.step(st);
     this.pc++;
     if (this.pc % 300 === 0) this.save();
@@ -1332,9 +1354,9 @@ export class Room extends DurableObject {
       if (ar.length) base.ar = ar;
       if (ppp.length) base.pp = ppp;
       if (this.pc % 30 === 0) base.techs = g.nations.map((n) => (n && n.tech ? [n.tech.m, n.tech.r, n.tech.a] : 0));
-      const m = p.nat
-        ? {...base, g: Math.floor(g.nations[p.nat].gold), inc: +g.income(g.nations[p.nat]).toFixed(2), rp: Math.floor(g.nations[p.nat].rp || 0), tk: g.nations[p.nat].tech}
-        : base;
+      const f = this.foco(p),
+        n = f ? g.nations[f] : null,
+        m = n ? {...base, g: Math.floor(n.gold), inc: +g.income(n).toFixed(2), rp: Math.floor(n.rp || 0), tk: n.tech} : base;
       this.send(p, m);
     }
   }

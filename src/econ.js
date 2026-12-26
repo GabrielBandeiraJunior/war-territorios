@@ -523,7 +523,7 @@ export const ecoMethods = {
   },
   ecoSend() {
     for (const n of this.nations) {
-      if (!n || !n.human || !n.alive) continue;
+      if (!n || !n.alive || (!n.human && n.id !== this.foco)) continue; // foco: país que o anfitrião controla no modo livre
       const rs = [];
       for (const r of n.secs)
         rs.push([

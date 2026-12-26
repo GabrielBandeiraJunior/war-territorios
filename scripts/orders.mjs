@@ -405,6 +405,41 @@ sb('spd', {v: 4});
 t('sandbox: velocidade', s.cfg.sb.spd === 4);
 sb('spd', {v: 3});
 t('sandbox: velocidade inválida vira 1', s.cfg.sb.spd === 1);
+{
+  // modo livre: a ordem recusada precisa dizer por quê (antes o país controlado contava como bot e nada aparecia)
+  const a = sg.regions.find(
+      (x) =>
+        x.nat !== outro &&
+        sg.nations[x.nat].alive &&
+        !sg.nations[x.nat].human &&
+        !sg.nations[x.nat].neutral &&
+        x.adj.some((i) => sg.regions[i].nat !== x.nat && !sg.friendly(x.nat, sg.regions[i].nat)),
+    ),
+    b = sg.regions[a.adj.find((i) => sg.regions[i].nat !== a.nat && !sg.friendly(a.nat, sg.regions[i].nat))],
+    ia = sg.nations[a.nat].ai;
+  a.armies = 50;
+  H.inbox.length = 0;
+  send(s, H, {t: 'send', from: a.id, to: b.id, p: 0.5, as: a.nat});
+  t('sandbox: ataque recusado explica o motivo', /declare guerra/.test(last(H, 'lg')?.x || ''), last(H, 'lg'));
+  // e a economia do país em foco chega ao navegador (antes: ouro 0 e Recrutar apagado)
+  send(s, H, {t: 'foc', nat: a.nat});
+  sg.nations[a.nat].gold = 777;
+  H.inbox.length = 0;
+  s.pc = 2;
+  s.lastT = Date.now() - 250;
+  s.tick();
+  t('sandbox: recebe o ouro do país em foco', last(H, 'd')?.g >= 777 && last(H, 'd')?.g < 900 && last(H, 'd')?.inc > 0, last(H, 'd'));
+  for (let i = 0; i < 8; i++) {
+    s.lastT = Date.now() - 250;
+    s.tick();
+  }
+  t(
+    'sandbox: recebe os recursos do país em foco',
+    last(H, 'eco')?.r.some((x) => x[0] === a.id),
+  );
+  t('sandbox: explica o ouro do setor do país em foco', (send(s, H, {t: 'mot', r: a.id, as: a.nat}), !!last(H, 'mot')));
+  t('sandbox: o país controlado volta a ser bot depois da ordem', !sg.nations[a.nat].human && sg.nations[a.nat].ai === ia);
+}
 const n0 = H.inbox.length;
 sb('ev', {v0: 'seca'});
 sb('ev', {v0: 'nao-existe'});
