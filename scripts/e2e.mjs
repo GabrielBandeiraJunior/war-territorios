@@ -2134,7 +2134,9 @@ async function tutorial() {
         );
       // ações reconhecidas: volta ao passo, age e espera avançar sozinho
       const ir = async (txt) => {
-          const n = vistos.findIndex((x) => x.startsWith(txt));
+          // sem o emoji do começo: ele pode virar ícone na tela
+          const n = vistos.findIndex((x) => x.replace(/^[^\p{L}]+/u, '').startsWith(txt));
+          if (n < 0) throw new Error('passo não encontrado: ' + txt); // senão voltaria para sempre no passo 1
           while (+(await passo()).split(' ')[1] > n + 1) await clica('#tutprev');
           return n + 1;
         },
@@ -2162,7 +2164,7 @@ async function tutorial() {
       n = await ir('Construir');
       await sleep(2200);
       t(G, 'voltar a um passo já cumprido não avança sozinho', (await passo()).startsWith('Passo ' + n + ' '), await passo());
-      n = await ir('⚖ Redistribuir');
+      n = await ir('Redistribuir');
       await pg.evaluate(() => window.__dbg.send({t: 'redist'}));
       t(G, 'redistribuir conclui o passo', await avanca(n), await passo());
       n = await ir('Vários setores');
