@@ -225,7 +225,7 @@ export class Room extends DurableObject {
         fim: p.fim,
       })),
     };
-    if (this.phase === 'play' || this.phase === 'over') o.game = this.game.dump();
+    if (this.phase === 'play' || this.phase === 'over') o.game = this.game.dump(this.env.DEVICE ? 10000 : undefined); // no PC a gravação é em arquivo e cabem muito mais batalhas
     return o;
   }
   // a partida já passa de 125 KB em JSON puro, perto do limite de 128 KB por valor do armazenamento; comprimida fica em ~35 KB e a gravação não falha mais em silêncio
@@ -740,6 +740,16 @@ export class Room extends DurableObject {
         break;
       case 'ping': {
         this.send(p, {t: 'pong'});
+        break;
+      }
+      case 'btl': {
+        // registro das batalhas de todos os países: com outras pessoas na sala, só no fim (senão entregaria as tropas escondidas de cada um)
+        if (this.phase !== 'over' && (this.phase !== 'play' || this.connected() > 1)) return this.send(p, {t: 'btl', no: 1});
+        if (now - (p.btlT || 0) < 3000) return;
+        p.btlT = now;
+        const x = g.btlArquivo('v' + (this.env.VERSION || VER)),
+          k = Math.ceil(x.length / 200000);
+        for (let i = 0; i < k; i++) this.send(p, {t: 'btl', i, k, x: x.slice(i * 200000, (i + 1) * 200000)});
         break;
       }
       case 'foc': // modo livre com todos os países: qual está em foco na tela do anfitrião

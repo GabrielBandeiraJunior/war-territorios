@@ -1674,6 +1674,11 @@ async function salvar() {
     await pg.waitForFunction(() => document.querySelector('#toasts').textContent.includes('Partida salva'), null, {timeout: 8000});
     const nat = await pg.evaluate(() => window.__dbg.humanNat),
       id = await pg.evaluate(() => new URL(location.href).searchParams.get('r'));
+    // registro de batalhas: baixa sozinho na sala
+    await pg.click('#bgear');
+    const [dl] = await Promise.all([pg.waitForEvent('download', {timeout: 10000}), pg.click('#bbtl')]);
+    const reg = fs.readFileSync(await dl.path(), 'utf8');
+    t(G, 'baixa o registro de batalhas', /^batalhas-WAR-.*\.txt$/.test(dl.suggestedFilename()) && /REGISTRO DE BATALHAS/.test(reg) && /\tterreno\t/.test(reg), reg.slice(0, 200));
     // amigo entra, sai, e volta "em outro aparelho" (navegador sem o código)
     const url = srv.url + '?r=' + id + '&go=1&nm=Amigo',
       b = await ctxB.newPage();
@@ -1682,6 +1687,10 @@ async function salvar() {
     await b.click('#latebtn');
     await b.waitForFunction(() => window.__dbg.humanNat > 0, null, {timeout: 15000});
     const natB = await b.evaluate(() => window.__dbg.humanNat);
+    await pg.click('#bgear');
+    await pg.click('#bbtl');
+    await pg.waitForFunction(() => /só pode ser baixado no fim/.test(document.querySelector('#toasts').textContent), null, {timeout: 8000});
+    t(G, 'com amigo na sala, o registro só sai no fim', true);
     await b.close();
     await sleep(500);
     const c = await ctxC.newPage();

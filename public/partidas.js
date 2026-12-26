@@ -30,6 +30,23 @@ $('#savebtn').onclick = async () => {
   toast(j && j.ok ? '💾 Partida salva neste PC. Continue quando quiser em "Continuar partida salva".' : 'Não consegui salvar a partida. Confira o espaço no disco.');
 };
 
+/* ---------- registro de batalhas ---------- */
+let btlP = [];
+export function btlMsg(m) {
+  if (m.no) return toast('⚔ Com outras pessoas na sala, o registro de batalhas só pode ser baixado no fim da partida.');
+  if (!m.i) btlP = [];
+  btlP.push(m.x);
+  if (m.i + 1 < m.k) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + btlP.join('')], {type: 'text/plain;charset=utf-8'}));
+  a.download = 'batalhas-WAR-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.txt';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  btlP = [];
+  toast('⚔ Registro de batalhas baixado');
+}
+$('#bbtl').onclick = $('#endbtl').onclick = () => send({t: 'btl'});
+
 // o botão de modos do mapa flutua antes de Pausar/Sair: abre espaço para o Salvar
 new ResizeObserver(() => {
   const w = $('#savebtn').offsetWidth;

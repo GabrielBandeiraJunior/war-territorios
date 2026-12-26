@@ -8,6 +8,7 @@ import {navyMethods} from './navy.js';
 import {peaceMethods} from './peace.js';
 import {botMethods} from './bots.js';
 import {motivoMethods} from './motivos.js';
+import {batalhaMethods} from './batalhas.js';
 import {durTxt} from '../public/vel.js';
 // agressividade dos bots (baixa, média, alta): muda só o quanto atacam. Produção, obras, pesquisa e diplomacia são iguais nas três.
 // iv: intervalo entre decisões; atk / civ: chance de a decisão poder ser militar / de gestão (a alta decide mais vezes, mas só para lutar)
@@ -141,6 +142,8 @@ export class Game {
     this.ships = []; // marinha (navy.js)
     this.sid = 1;
     this.battles = [];
+    this.btl = []; // registro das batalhas terminadas (batalhas.js)
+    this.btlN = 0;
     this.mid = 1;
     this.mk = [];
     this.ar = [];
@@ -446,6 +449,7 @@ export class Game {
     this.battles = this.battles.filter((x) => {
       const t = this.regions[x.to];
       if (!((x.nat === a && t.nat === b) || (x.nat === b && t.nat === a))) return true;
+      this.btlFim(x, t, 'parou: paz ou aliança');
       this.sendHome(x.nat, x.n, this.regions[x.from], t);
       return false;
     });
@@ -1184,6 +1188,7 @@ export class Game {
             .filter((x) => x.nat === nat)
             .sort((x, y) => y.armies - x.armies)[0] || this.nations[nat].secs[0];
       if (!o) continue;
+      this.btlFim(b, to, 'recuou');
       o.armies += b.n;
       back += b.n;
       this.battles.splice(i, 1);
@@ -1201,6 +1206,11 @@ export class Game {
       if (sh >= 0) {
         const loss = Math.min(m.n, Math.max(1, Math.round(m.n * Math.min(PARA.max, PARA.aa + sh)))); // antiaéreo abate parte dos paraquedistas na descida
         m.n -= loss;
+        this.btlAto('antiaéreo x paraquedistas', m.nat, r.nat, r, m.n < 1 ? 'todos abatidos' : 'parte abatida', {
+          'tropas atacante': m.n + loss,
+          'perdas atacante': loss,
+          'sobrou atacante': m.n,
+        });
         this.emit([m.nat, r.nat], {
           t: 'lg',
           x: '🪂 Antiaéreo de ' + this.nations[r.nat].name + ' abateu ' + loss + ' paraquedistas de ' + this.nations[m.nat].name + ' sobre ' + rn(r),
@@ -1223,7 +1233,15 @@ export class Game {
     }
     const ex = this.battles.find((b) => b.to === r.id && b.nat === m.nat);
     if (ex) ex.n += m.n;
-    else this.battles.push({from: m.from, to: r.id, n: m.n, nat: m.nat, timer: 0});
+    else
+      this.battles.push({
+        from: m.from,
+        to: r.id,
+        n: m.n,
+        nat: m.nat,
+        timer: 0,
+        via: m.k === 'p' ? 'paraquedas' : m.sea ? 'mar' : a.adj.includes(r.id) ? 'terra' : 'por aliado ou trilho',
+      });
   }
   conquer(b, r) {
     if (r.rebel && r.nat === b.nat) {
@@ -1298,16 +1316,24 @@ export class Game {
       const b = bs[0];
       for (const x of bs)
         if (x !== b) {
+          this.btlFim(x, r, 'juntou-se a outro ataque do mesmo país');
           b.n += x.n;
           x.n = 0;
         }
+      this.btlSinc(b, r);
       b.n = Math.max(1, n - d);
       r.armies = 0;
-      this.conquer(b, r);
+      this.btlRodada(b, r);
+      this.btlConquista(b, r, 'conquistou (cerco longo demais, decidido pelo número)');
       b.n = 0;
     } else {
+      for (const x of bs) this.btlSinc(x, r);
       r.armies = Math.max(1, r.armies - n);
-      for (const x of bs) x.n = 0;
+      for (const x of bs) {
+        x.n = 0;
+        this.btlRodada(x, r);
+        this.btlFim(x, r, 'repelido (cerco longo demais, decidido pelo número)');
+      }
     }
     this.battles = this.battles.filter((x) => x.n > 0);
     if ((r.sg && r.sg.own !== r.nat) || !this.battles.some((x) => x.to === r.id)) r.sg = null;
@@ -1340,12 +1366,14 @@ export class Game {
   // k: quantas tropas cada dado representa (1 no ritmo normal)
   resolveRound(b, k = 1) {
     const r = this.regions[b.to];
+    if (b.rg && b.rg.dn !== r.nat) this.btlTroca(b, r);
     if (r.nat === b.nat && (!r.rebel || r.rarm > 0)) {
       r.armies += b.n;
       b.n = 0;
       return;
     }
     if (r.nat !== b.nat && this.peace(r.nat, b.nat)) {
+      this.btlFim(b, r, 'parou: paz ou aliança');
       this.sendHome(b.nat, b.n, this.regions[b.from], r);
       b.n = 0;
       return;
@@ -1357,6 +1385,7 @@ export class Game {
     if (b.n > L.pa) L.ra += b.n - L.pa;
     if (r.armies > L.pd) L.rd += Math.floor(r.armies - L.pd);
     L.rounds++;
+    const G = this.btlSinc(b, r);
     const bn0 = b.n,
       rd0 = r.armies;
     const na = Math.min(3, b.n),
@@ -1368,8 +1397,10 @@ export class Game {
       ld = 0;
     for (let i = 0; i < Math.min(na, nd); i++) {
       const x = ra[i],
-        y = rd[i] + bonus;
-      x > y || (x === y && this.rnd() > 0.5 + (TER[r.ter].def - 1) * 1.5) ? ld++ : la++;
+        y = rd[i] + bonus,
+        venceu = x > y || (x === y && this.rnd() > 0.5 + (TER[r.ter].def - 1) * 1.5);
+      venceu ? ld++ : la++;
+      G[(x === y ? 'e' : 'v') + (venceu ? 'a' : 'd')]++;
     } // empate no dado: 50% para cada lado (antes sempre favorecia o defensor)
     // superioridade numérica esmagadora: o atacante perde bem menos (200 contra 10 não pode custar 100). Até 3x o defensor nada muda;
     // acima disso, cada perda do atacante só acontece com chance 3·defensores/atacantes (mínimo 25%)
@@ -1378,6 +1409,7 @@ export class Game {
       if (pk < 1) {
         let c = 0;
         for (let i = 0; i < la; i++) if (this.rnd() < pk) c++;
+        G.sup += (la - c) * k;
         la = c;
       }
     }
@@ -1396,6 +1428,9 @@ export class Game {
       sa.kills += ld;
       sd.kills += la;
     }
+    G.bon = bonus;
+    G.n++;
+    this.btlRodada(b, r);
     L.la += bn0 - b.n;
     L.ld += rd0 - r.armies;
     L.pa = b.n;
@@ -1410,9 +1445,9 @@ export class Game {
         });
     }
     if (r.armies < 1) {
-      this.conquer(b, r);
+      this.btlConquista(b, r, 'conquistou');
       b.n = 0;
-    }
+    } else if (b.n < 1) this.btlFim(b, r, 'repelido');
   }
   // população real: setores populosos mobilizam rápido e comportam mais tropas; os quase desabitados (Sibéria, Saara...) são lentíssimos
   capOf(r) {
@@ -1631,14 +1666,17 @@ export class Game {
     }
     if (ms.k === 'b') {
       if (!ms.hit) {
+        this.btlAto('bombardeio', ms.nat, ms.def, r, 'abatido pelo antiaéreo');
         this.emit([ms.nat, ms.def], {t: 'lg', x: '🛡 Antiaéreo de ' + this.nations[ms.def].name + ' abateu um bombardeiro de ' + this.nations[ms.nat].name});
         return;
       }
-      const loss = Math.min(AIR.maxKill, Math.floor(r.armies * AIR.kill));
+      const loss = Math.min(AIR.maxKill, Math.floor(r.armies * AIR.kill)),
+        antes = r.armies;
       if (loss > 0 && r.armies - loss >= 1) {
         r.armies -= loss;
         this.emit([ms.nat, ms.def], {t: 'lg', x: '✈ Bombardeio de ' + this.nations[ms.nat].name + ' matou ' + loss + ' tropas de ' + this.nations[ms.def].name});
       }
+      this.btlAto('bombardeio', ms.nat, ms.def, r, 'acertou', {'tropas defensor': antes, 'perdas defensor': antes - r.armies, 'sobrou defensor': r.armies});
       this.damage(r, DAMG.bomb);
       this.refugees(r, REF.bomb);
       if ((r.fab || r.uni) && this.rnd() < 0.5) {
@@ -1650,10 +1688,12 @@ export class Game {
       return;
     }
     if (!ms.hit) {
+      this.btlAto('míssil', ms.nat, ms.def, r, 'abatido pelo antiaéreo');
       this.emit([ms.nat, ms.def], {t: 'lg', x: '🛡 Antiaéreo de ' + this.nations[ms.def].name + ' abateu um míssil de ' + this.nations[ms.nat].name});
       return;
     }
     const had = r.rail || r.fort || r.port || r.silo || r.aa || r.radar || r.air || r.fab || r.uni;
+    this.btlAto('míssil', ms.nat, ms.def, r, had ? 'destruiu as construções' : 'acertou (não havia construções)');
     r.rail = r.fort = r.port = r.silo = r.aa = r.radar = r.air = r.fab = r.uni = false; // míssil destrói tudo, inclusive o trilho (a conquista por tropas não destrói o trilho)
     this.damage(r, DAMG.missile);
     this.refugees(r, REF.missile);
@@ -2186,6 +2226,7 @@ export class Game {
         T[k] = (T[k] || 0) - d;
       }
     }
+    for (const b of this.battles) if (b.rg && b.rg.dn !== this.regions[b.to].nat) this.btlTroca(b, this.regions[b.to]);
     this.battles = this.battles.filter((b) => this.regions[b.to].nat !== b.nat);
     const desc = (s) =>
       [
@@ -2281,6 +2322,7 @@ export class Game {
     r.armies = Math.max(1, Math.floor(r.armies));
     r.acc = 0;
     r.sg = null;
+    for (const x of this.battles) if (x.to === r.id && x.nat === r.nat && x.rg) this.btlTroca(x, r);
     this.battles = this.battles.filter((x) => !(x.to === r.id && x.nat === r.nat));
     this.rvs.rev++;
     this.emit([r.nat], {
@@ -3134,7 +3176,7 @@ export class Game {
     return out;
   }
   /* ----- persistência: serializa / restaura a partida ----- */
-  dump() {
+  dump(nBtl = 600) {
     return {
       nn: this.nnList(),
       gt: this.gt,
@@ -3201,6 +3243,7 @@ export class Game {
       ex: this.ex ? [...this.ex].map(([v, m]) => [v, [...m]]) : undefined,
       ct: this.ct ? {ct: this.ct, tr: this.regions.filter((r) => r.trT !== undefined).map((r) => [r.id, r.trT])} : undefined,
       x: this.extraDump(),
+      btl: [this.btlN, this.btlCorta(nBtl)], // o site guarda só as últimas: cada valor do armazenamento tem limite de 128 KB
     };
   }
   load(d) {
@@ -3292,6 +3335,7 @@ export class Game {
     this.ships = d.ships || [];
     this.sid = d.sid || 1;
     this.battles = d.battles;
+    [this.btlN, this.btl] = d.btl || [0, []];
     this.st = d.st;
     this.ex = this.settings.ext ? new Map((d.ex || []).map(([v, m]) => [v, new Map(m)])) : null;
     this.contStart();
@@ -3323,5 +3367,5 @@ export class Game {
     return o;
   }
 }
-Object.assign(Game.prototype, ecoMethods, navyMethods, peaceMethods, partidaMethods, botMethods, motivoMethods);
+Object.assign(Game.prototype, ecoMethods, navyMethods, peaceMethods, partidaMethods, botMethods, motivoMethods, batalhaMethods);
 export {CAP_GOLD, sizeF};

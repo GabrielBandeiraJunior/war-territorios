@@ -10,7 +10,7 @@ import {sectorEco, queueCards, hudEco, ecoModal, WX_ICON, recQuote, recPlan, rec
 import {BUILD, VER} from './build.js';
 import {contaQ, contaSair} from './conta.js';
 import {pergunta} from './dialogo.js';
-import {claimsShow, saveBtnUpd} from './partidas.js';
+import {claimsShow, saveBtnUpd, btlMsg} from './partidas.js';
 import {SINFO, getSRV, getHostBase, initHost} from './host.js';
 import {showNews as showNewsImpl} from './news.js';
 import {AU, auCtx, SFX, sfx, bindAudio} from './audio.js';
@@ -2708,8 +2708,7 @@ function drawWorld(now) {
             ctx.font = `700 ${r2 * 1.05}px system-ui`;
             ctx.fillText(n, X, Y + 0.5);
             if (r2 >= 9) {
-              ctx.font = `${r2 * 0.75}px system-ui`;
-              ctx.fillText(ic, X, Y - r2 - 4);
+              drawEmoji(ctx, ic, X, Y - r2 - 4, r2 * 0.9, CT);
             }
           }
           continue;
@@ -3749,6 +3748,9 @@ function handle(m) {
     }
     case 'chat':
       chAdd(m);
+      break;
+    case 'btl':
+      btlMsg(m);
       break;
     case 'chathist':
       chat.log = chat.log.filter((x) => x.c !== 'all');
