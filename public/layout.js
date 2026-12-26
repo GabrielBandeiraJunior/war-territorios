@@ -5,7 +5,7 @@ const KEY = 'war.layout.v1';
 // id, nome, display usado quando o painel está oculto e precisa aparecer durante a edição, se pode mudar largura/altura,
 // se ganha o botão "minimizar" ao passar o mouse (os cards grandes; todos podem ser minimizados no modo de edição)
 const PANELS = [
-  ['side', 'Nações', 'flex', true, true],
+  ['side', 'Nações', 'flex', true, false], // o card Nações já tem o botão fixo no título
   ['secinfo', 'Setor', 'block', true, true],
   ['fleet', 'Frota', 'block', true, true],
   ['bbar', 'Barra de baixo', 'flex', true, true],
