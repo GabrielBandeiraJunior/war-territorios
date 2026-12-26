@@ -933,6 +933,7 @@ const semContraste = () => {
       const cs = getComputedStyle(x);
       let b = P(cs.backgroundColor);
       const g = cs.backgroundImage;
+      if (g.includes('pergaminho')) b = [224, 208, 182, 1]; // o ponto mais escuro das manchas do papel
       if (g.includes('gradient')) {
         const m = g.match(/rgba?\([^)]*\)/g);
         if (m && b[3] < 1) {
@@ -960,7 +961,8 @@ const semContraste = () => {
     if (cs.visibility === 'hidden' || parseFloat(cs.fontSize) < 1) continue;
     let op = 1;
     for (let x = e; x; x = x.parentElement) op *= +getComputedStyle(x).opacity;
-    if (e.closest('[disabled]') || op < 0.05) continue;
+    if (op < 0.05) continue;
+    const off = !!e.closest('[disabled]'); // botão desligado: pode ser mais fraco, mas tem de dar para ler
     const top = document.elementFromPoint(Math.min(innerWidth - 2, Math.max(1, r.left + r.width / 2)), Math.min(innerHeight - 2, Math.max(1, r.top + r.height / 2)));
     if (!top || !(top === e || e.contains(top) || top.contains(e))) continue;
     const bg = bgOf(e),
@@ -974,7 +976,7 @@ const semContraste = () => {
       b = L(bg),
       c = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     const big = parseFloat(cs.fontSize) >= 24 || (parseFloat(cs.fontSize) >= 18.6 && +cs.fontWeight >= 700);
-    if (c < (big ? 3 : 4.5)) {
+    if (c < (big || off ? 3 : 4.5)) {
       const path = [];
       for (let x = e; x && path.length < 4; x = x.parentElement) {
         path.unshift(x.id ? '#' + x.id : x.tagName.toLowerCase() + (x.className && typeof x.className === 'string' ? '.' + x.className.trim().split(/\s+/).join('.') : ''));
@@ -1039,11 +1041,27 @@ async function claro() {
         ['Jogadores', '#bplay', '#plclose'],
         ['Ajuda', '#bhelp', '#closehelp'],
         ['Economia', '#ecobtn', '#ecomodal button'],
+        ['Avisos', '#ntf', '#ntfx'],
+        ['Conversa', '#bchat', '#chx'],
       ]) {
         await pg.evaluate((s) => document.querySelector(s).click(), abre);
         await ve(pg, nome);
         await pg.evaluate((s) => document.querySelector(s).click(), fecha);
       }
+      t(
+        G,
+        'área de construir sem faixa por cima da barra',
+        await pg.evaluate(() => {
+          const b = getComputedStyle(document.querySelector('#bbuild'));
+          return document.querySelector('#bbar #bbuild') ? b.backgroundImage === 'none' && b.backgroundColor === 'rgba(0, 0, 0, 0)' : true;
+        }),
+      );
+      await pg.evaluate(() => {
+        const d = window.__dbg;
+        d.showNatMenu(d.nations.find((n) => n && n.alive && !n.neutral && n.id !== d.humanNat).id, 200, 100);
+      });
+      await ve(pg, 'menu do país');
+      await pg.keyboard.press('Escape');
       await pg.evaluate(() => document.querySelector('#bgear').click());
       const n = await pg.evaluate(() => document.querySelectorAll('#gtabs .gtb').length);
       for (let i = 0; i < n; i++) {
@@ -2185,6 +2203,63 @@ async function pausa() {
     await ctx.close();
   }
 }
+// um arrasto só, do interior até o outro lado do mar: as tropas vão ao porto e embarcam sozinhas
+async function porto() {
+  const G = 'porto',
+    ctx = await br.newContext({viewport: {width: 1366, height: 768}});
+  try {
+    const {pg, errs} = await boot(ctx, {sandbox: true, eco: false});
+    const c = await pg.evaluate(async () => {
+      const {seaAccess} = await import('./world.js'),
+        d = window.__dbg,
+        R = d.regions,
+        n = d.nations.find((x) => x && x.name === 'Brasil'),
+        s = (o) => d.send({t: 'sb', ...o}),
+        longe = d.nations.find((x) => x && x.name === 'Angola').secs.find((r) => r.coastal),
+        perto = R[n.id && n.secs.find((r) => r.coastal && seaAccess(R, r, longe)).id];
+      s({k: 'ctl', nat: n.id});
+      s({k: 'gold', nat: n.id, n: 9999999});
+      s({k: 'own', r: longe.id, nat: n.id});
+      const a = n.secs
+        .filter((r) => !r.coastal && !r.adj.includes(perto.id))
+        .sort((x, y) => Math.hypot(x.cx - perto.cx, x.cy - perto.cy) - Math.hypot(y.cx - perto.cx, y.cy - perto.cy))[0];
+      s({k: 'arm', r: a.id, n: 100});
+      return {a: a.id, p: perto.id, b: longe.id, nat: n.id};
+    });
+    await pg.waitForFunction((c) => window.__dbg.humanNat === c.nat && window.__dbg.regions[c.b].nat === c.nat && window.__dbg.regions[c.a].armies > 90, c, {timeout: 15000});
+    await pg.evaluate((c) => {
+      const d = window.__dbg,
+        [a, b] = [d.regions[c.a], d.regions[c.b]],
+        k = 7;
+      window.__av = [];
+      d.send({t: 'build', r: c.p, b: 'port'});
+      Object.assign(d.cam, {k, x: innerWidth / 2 - ((a.cx + b.cx) / 2) * k, y: innerHeight / 2 - ((a.cy + b.cy) / 2) * k});
+    }, c);
+    await pg.waitForFunction((c) => window.__dbg.regions[c.p].port, c, {timeout: 15000});
+    await sleep(800);
+    const pos = (id) => pg.evaluate((id) => (({cam, regions}) => [regions[id].cx * cam.k + cam.x, regions[id].cy * cam.k + cam.y])(window.__dbg), id),
+      A = await pos(c.a),
+      B = await pos(c.b);
+    await pg.mouse.move(...A);
+    await pg.mouse.down();
+    await pg.mouse.move((A[0] + B[0]) / 2, (A[1] + B[1]) / 2, {steps: 5});
+    await pg.mouse.move(...B, {steps: 5});
+    await pg.mouse.up();
+    const viu = (f) =>
+      pg
+        .waitForFunction(f, c, {timeout: 60000, polling: 100})
+        .then(() => true)
+        .catch(() => false);
+    t(G, 'um arrasto do interior põe as tropas a caminho do porto', await viu((c) => window.__dbg.marches.some((m) => m.sd === c.b)));
+    await sleep(300);
+    await pg.screenshot({path: OUT + 'porto.png'});
+    t(G, 'embarcam no porto sem nova ordem', await viu((c) => window.__dbg.marches.some((m) => m.from === c.p && m.to === c.b)));
+    t(G, 'sem erros JS', !errs.length, errs[0]);
+  } catch (e) {
+    t(G, 'fluxo', false, e.message.slice(0, 160));
+  }
+  await ctx.close();
+}
 async function recarrega() {
   const G = 'recarrega',
     ctx = await br.newContext({viewport: {width: 1366, height: 768}}),
@@ -2521,6 +2596,7 @@ try {
   if (!only || only === 'salvar') await salvar();
   if (!only || only === 'velocidade') await velocidade();
   if (!only || only === 'recarrega') await recarrega();
+  if (!only || only === 'porto') await porto();
   if (!only || only === 'fim') await fim();
   if (!only || only === 'site') await site();
   if (!only || only === 'navio') await Promise.all(SCS.map(navio));

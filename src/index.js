@@ -1,5 +1,5 @@
 import {DurableObject} from 'cloudflare:workers';
-import {Game} from './game.js';
+import {Game, mkFim} from './game.js';
 import {NAMES} from '../public/data.js';
 import {SCN} from '../public/scenarios.js';
 import {packTech} from '../public/techs.js';
@@ -639,7 +639,7 @@ export class Room extends DurableObject {
       p.last = new Int32Array(g.regions.length * 7).fill(-9);
       L = p.last;
     }
-    let mk = g.marches.map((m) => [m.id, m.from, m.to, m.n, m.nat, +(m.dur - m.t).toFixed(2), m.k === 'p' ? 'p' : m.aid ? 'a' : 0, ...(m.rest ? [m.rest] : [])]);
+    let mk = g.marches.map((m) => [m.id, m.from, m.to, m.n, m.nat, +(m.dur - m.t).toFixed(2), m.k === 'p' ? 'p' : m.aid ? 'a' : 0, ...mkFim(m)]);
     mk = this.semRota(mk, this.foco(p));
     if (v) mk = mk.filter((e) => v[e[1]] || v[e[2]]);
     return {
