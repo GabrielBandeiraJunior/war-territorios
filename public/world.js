@@ -1274,7 +1274,7 @@ export const linkOk = (regions, a, b) => {
 }; // pelo mar SÓ saindo de um porto (sem porto não há travessia) e só se houver água ligando os dois litorais
 // Passagem por país aliado: de a até b por terra atravessando setores de aliados (pelo menos um). Vale para atacar um setor inimigo que
 // encosta no corredor, ou para ligar dois setores seus separados por um aliado. allied(natA, natB) diz se são do mesmo país ou aliados.
-export const ALLY_HOPS = 7;
+export const ALLY_HOPS = 80; // na prática, sem limite: atravessa países grandes como o Canadá e a Rússia
 export function alliedRoute(regions, a, b, allied) {
   if (!a || !b || a.id === b.id || a.adj.includes(b.id)) return false;
   const seen = new Set([a.id * 2]);

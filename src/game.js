@@ -388,12 +388,14 @@ export class Game {
     this.emit([from], {
       t: 'lg',
       d: 1,
-      x: this.friendly(from, to)
-        ? '🕊 Não dá para atacar ' + T.name + ': há aliança, tratado de paz ou não agressão entre vocês'
-        : '⚔ Para atacar ' +
-          T.name +
-          ', declare guerra primeiro' +
-          (w > 0 ? ' (liberado em ' + Math.floor(w / 60) + ':' + String(w % 60).padStart(2, '0') + ')' : ' (botão direito no país)'),
+      x: this.passa(from, to)
+        ? '🤝 ' + T.name + ' está do seu lado: suas tropas atravessam o território dele, mas não param lá. Arraste até um setor seu ou inimigo do outro lado'
+        : this.friendly(from, to)
+          ? '🕊 Não dá para atacar ' + T.name + ': há aliança, tratado de paz ou não agressão entre vocês'
+          : '⚔ Para atacar ' +
+            T.name +
+            ', declare guerra primeiro' +
+            (w > 0 ? ' (liberado em ' + Math.floor(w / 60) + ':' + String(w % 60).padStart(2, '0') + ')' : ' (botão direito no país)'),
     });
   }
   // país eliminado (ou vaga reaproveitada por um país novo): acaba com guerras, tratados, presentes e propostas dele
@@ -865,7 +867,7 @@ export class Game {
     };
     if (m.rest.length > 1) nm.rest = m.rest.slice(1);
     this.marches.push(nm);
-    this.mk.push([nm.id, nm.from, nm.to, nm.n, nm.nat, +nm.dur.toFixed(2), 0]);
+    this.mk.push([nm.id, nm.from, nm.to, nm.n, nm.nat, +nm.dur.toFixed(2), 0, ...(nm.rest ? [nm.rest] : [])]);
     return true;
   }
   // caminho pelo território do país que usa o máximo de trilho (trecho entre dois setores com trilho custa 0, o resto 1); devolve o último setor
@@ -1186,7 +1188,7 @@ export class Game {
     if (rest) m.rest = rest;
     if (sp) m.sea = 1; // travessia real pela água (só estas podem ser atingidas por navios)
     this.marches.push(m);
-    this.mk.push([m.id, m.from, m.to, m.n, m.nat, +m.dur.toFixed(2), air ? 'p' : 0]);
+    this.mk.push([m.id, m.from, m.to, m.n, m.nat, +m.dur.toFixed(2), air ? 'p' : 0, ...(rest ? [rest] : [])]);
     return true;
   }
   // como as tropas chegam de a até b: 'land' (vizinhos), 'sea' (SÓ de um porto, por rota real na água), 'air' (paraquedistas: aeroporto -> setor INTERIOR inimigo ao alcance) ou null. warn: explica ao jogador por que não dá

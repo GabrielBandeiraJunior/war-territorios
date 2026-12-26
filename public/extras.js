@@ -260,8 +260,7 @@ function themedCursor(r) {
   let c = '';
   if (GOV.cursor && phase === 'play' && humanNat) {
     if (ord) c = r && r !== ord.src ? (r.nat === humanNat ? CUR_REI : CUR_ATK) : CUR_ATK;
-    else if (selReg && selReg.nat === humanNat && r && r !== selReg && linkOk(selReg, r))
-      c = r.nat === humanNat || allied(r.nat, humanNat) ? CUR_REI : peaceC(r.nat, humanNat) ? 'not-allowed' : CUR_ATK;
+    else if (selReg && selReg.nat === humanNat && r && r !== selReg && linkOk(selReg, r)) c = r.nat === humanNat ? CUR_REI : peaceC(r.nat, humanNat) ? 'not-allowed' : CUR_ATK;
   }
   if (themedCursor.c !== c) {
     themedCursor.c = c;

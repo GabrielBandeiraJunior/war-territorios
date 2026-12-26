@@ -767,6 +767,7 @@ function buildStatic() {
 /* ---------- modo Pixels: mapa em pixels finos (1/S de célula), partição exata sem vãos ----------
    Cada pixel pertence a exatamente uma província (voto ponderado das 4 células vizinhas) e a uma nação (idem, pelo dono exibido).
    Bordas = pixels cujo vizinho pertence a outra província/nação/mar; o que se vê é exatamente o que se clica. */
+const noMapa = {nomes: new Set(), band: new Set(), num: new Set()}; // países com nome, bandeira e número de tropas desenhados no último quadro (testes)
 let focusNat = 0,
   focusCont = -1; // foco num continente (quadro Continentes): o resto do mapa fica cinza
 const outF = (r) => (focusNat ? r.nat !== focusNat : focusCont >= 0 && r.cont !== focusCont);
@@ -1891,8 +1892,8 @@ function draw(now) {
     gr.addColorStop(0, '#d0d4ca');
     gr.addColorStop(1, '#a5c3d8');
   } else {
-    gr.addColorStop(0, light ? '#d0d4ca' : '#272b25');
-    gr.addColorStop(1, light ? '#a8cbe8' : '#0b0f0a');
+    gr.addColorStop(0, light ? '#bee0f2' : '#272b25');
+    gr.addColorStop(1, light ? '#96c2e4' : '#0b0f0a');
   }
   ctx.fillStyle = gr;
   ctx.fillRect(0, 0, cw, ch);
@@ -2303,6 +2304,7 @@ function drawWorld(now) {
   if (phase !== 'select' || true) {
     // marchas
     for (const m of marches) {
+      if (focusNat && m.nat !== focusNat && regions[m.to].nat !== focusNat) continue; // país em foco: só as tropas dele e as que vão contra ele
       const a = regions[m.from],
         b = regions[m.to],
         f = Math.min(1, m.t / m.dur),
@@ -2323,6 +2325,31 @@ function drawWorld(now) {
             return [ax + (bx - ax) * ff, ay + (by - ay) * ff, Math.atan2(by - ay, bx - ax)];
           },
           [x, y, ang] = at(f);
+        if (m.rest && m.nat === humanNat) {
+          // marcha por etapas: pontilhado dos setores que ainda faltam, até o destino (com um anel nele)
+          let X = bx,
+            Y = by,
+            o = b;
+          ctx.beginPath();
+          ctx.moveTo(X, Y);
+          for (const i of m.rest) {
+            const q = regions[i];
+            X += wdx(o.cx, q.cx) * k;
+            Y = q.cy * k + cam.y;
+            ctx.lineTo(X, Y);
+            o = q;
+          }
+          ctx.strokeStyle = 'rgba(255,216,74,.75)';
+          ctx.lineWidth = 2.5;
+          ctx.setLineDash([6, 5]);
+          ctx.lineDashOffset = -now / 45;
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.lineDashOffset = 0;
+          ctx.beginPath();
+          ctx.arc(X, Y, 16, 0, 7);
+          ctx.stroke();
+        }
         if (x < -20 || y < -20 || x > cw + 20 || y > ch + 20) continue;
         const mine = m.nat === humanNat,
           rr = Math.max(mine ? 7 : 4, Math.min(mine ? 13 : 10, k * (mine ? 1.5 : 1.1)));
@@ -2616,6 +2643,8 @@ function drawWorld(now) {
       ctx.stroke();
       ctx.restore();
     }
+    noMapa.band.clear();
+    noMapa.num.clear();
     const flagR = [],
       anch = flagAnchors();
     for (const r of regions) {
@@ -2626,8 +2655,9 @@ function drawWorld(now) {
           y0 = r.cy * k + cam.y;
         if (x0 < -mg || y0 < -mg || x0 > cw + mg || y0 > ch + mg) continue;
       } // fora da tela: nem calcula
-      let star = GOV.stars && r.cap && k >= 1.5 ? Math.max(10, Math.min(20, k * 1.7)) : 0; // tamanho da estrela da capital (0 = não desenha)
-      if (GOV.flags && anch.has(r.id) && k >= 3.5 && nations[r.nat] && !nations[r.nat].neutral && viewMode !== 'dip') {
+      const outro = focusNat && r.nat !== focusNat; // país em foco: sem bandeira nem estrela dos outros
+      let star = !outro && GOV.stars && r.cap && k >= 1.5 ? Math.max(10, Math.min(20, k * 1.7)) : 0; // tamanho da estrela da capital (0 = não desenha)
+      if (!outro && GOV.flags && anch.has(r.id) && k >= 3.5 && nations[r.nat] && !nations[r.nat].neutral && viewMode !== 'dip') {
         const fi = capFlag(r.nat);
         if (fi && fi.complete && fi.naturalWidth) {
           const fw = Math.max(22, Math.min(46, k * 3.4)),
@@ -2636,6 +2666,7 @@ function drawWorld(now) {
             y = r.cy * k + cam.y - Math.min(14, k * Math.sqrt(r.cells.length) * 0.32) - fh * 0.5;
           if (!flagR.some((o) => Math.abs(o[0] - x) < (o[2] + fw) / 2 + 2 && Math.abs(o[1] - y) < (o[3] + fh) / 2 + 2)) {
             flagR.push([x, y, fw, fh]);
+            noMapa.band.add(r.nat);
             ctx.save();
             ctx.strokeStyle = '#e8e2d0';
             ctx.lineWidth = 2;
@@ -2664,6 +2695,7 @@ function drawWorld(now) {
           y = r.cy * k + cam.y - Math.min(14, k * Math.sqrt(r.cells.length) * 0.32) - star * 0.45;
         ctx.drawImage(starImg(), x - star * 0.7, y - star * 0.7, star * 1.4, star * 1.4);
       }
+      if (outro) continue; // país em foco: sem tropas nem construções dos outros
       if (r.armies < 0) continue;
       if (viewMode === 'build') {
         drawBuildIcons(r, k, CF);
@@ -2682,6 +2714,7 @@ function drawWorld(now) {
         !(humanNat && r.adj.some((i) => regions[i].nat === humanNat))
       )
         continue; // Baixo: sem números nos setores distantes
+      noMapa.num.add(r.nat);
       const x = r.cx * k + cam.x,
         y = r.cy * k + cam.y;
       {
@@ -2914,6 +2947,7 @@ function drawWorld(now) {
     ctx.globalAlpha = 1;
   }
   if (GOV.geo) drawGeo(k);
+  noMapa.nomes.clear();
   if (k < 10 && GOV.labels) {
     // só os maiores países aparecem com o mapa afastado; quanto mais zoom, mais nomes. Rótulos que colidem são omitidos.
     const minSz = k < 2 ? 15 : k < 3 ? 12 : k < 5 ? 10 : 9,
@@ -2922,7 +2956,7 @@ function drawWorld(now) {
     _lfBudget = 3;
     for (let id = 1; id <= NN; id++) {
       const n = nations[id];
-      if (!n.secs.length) continue;
+      if (!n.secs.length || (focusNat && id !== focusNat)) continue; // país em foco: só o nome dele
       if (Math.sqrt(n.cells) * k * 1.3 < minSz) continue; // pequeno demais para este zoom
       const lf = labelFit(n);
       if (!lf) continue;
@@ -2943,6 +2977,7 @@ function drawWorld(now) {
         h = (lf.hh * k) / 2;
       if (placed.some((r) => Math.abs(r[0] - x) < r[2] + w && Math.abs(r[1] - y) < r[3] + h)) continue;
       placed.push([x, y, w, h]);
+      noMapa.nomes.add(n.id);
       const top = y - (lf.hh * k) / 2,
         lh = 1.05 * sz;
       lf.lines.forEach((ln, i) => {
@@ -3645,7 +3680,7 @@ function handle(m) {
         nations[b].allies.add(a);
         allyExp.set(akey(a, b), e);
       }
-      marches = m.mk.map(([id, from, to, n, nat, left, k]) => ({id, from, to, n, nat, t: 0, dur: left, k}));
+      marches = m.mk.map(([id, from, to, n, nat, left, k, rest]) => ({id, from, to, n, nat, t: 0, dur: left, k, rest}));
       wars.clear();
       for (const [a, b] of m.wr || []) wars.add(akey(a, b));
       newbies = new Map(m.nb || []);
@@ -3684,8 +3719,8 @@ function handle(m) {
       lateUpd();
       if (m.r) for (const e of m.r) applyReg(e, false);
       if (m.mk)
-        for (const [id, from, to, n, nat, dur, k] of m.mk) {
-          marches.push({id, from, to, n, nat, t: 0, dur, k});
+        for (const [id, from, to, n, nat, dur, k, rest] of m.mk) {
+          marches.push({id, from, to, n, nat, t: 0, dur, k, rest});
           if (k === 'p' && humanNat && (nat === humanNat || (regions[to] && regions[to].nat === humanNat))) sfx('para');
           if (humanNat && nat !== humanNat && regions[to] && regions[to].nat === humanNat && !allied(nat, humanNat)) {
             const t = performance.now();
@@ -3944,7 +3979,7 @@ function handle(m) {
     }
     case 'prop': {
       const f = nations[m.from];
-      addProp('al' + m.from, m.from, `${f.name} propõe aliança`, 30, [
+      addProp('al' + m.from, m.from, `${f.name} propõe aliança de ${realTxt(1800)}`, 30, [
         ['Aceitar', () => send({t: 'acc', from: m.from})],
         ['Recusar', () => send({t: 'pdn', from: m.from})],
       ]);
@@ -5304,7 +5339,7 @@ function drawMini(now) {
     bg.putImageData(im, 0, 0);
   }
   mg.clearRect(0, 0, 360, 174);
-  mg.fillStyle = light ? '#d0d4ca' : '#11140f';
+  mg.fillStyle = light ? '#aad2ec' : '#11140f';
   mg.fillRect(0, 0, 360, 174);
   mg.drawImage(miniBase, 0, 0);
   const x0 = (-cam.x / cam.k / W) * 360,
@@ -6598,6 +6633,7 @@ window.__dbg = {
   get marches() {
     return marches;
   },
+  noMapa,
   get selReg() {
     return selReg;
   },

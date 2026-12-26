@@ -1009,7 +1009,26 @@ async function claro() {
       t(G, 'opção marcada em marrom (pergaminho)', marca[0] === 'rgb(90, 63, 34)' && marca[1] !== marca[0], marca.join(' '));
       t(G, 'menu inicial claro', marca[2] === 'rgb(239, 230, 208)', marca[2]);
       await p0.close();
+      // escolha do país: o pergaminho fica só nos cartões e o mapa aparece
+      const p1 = await ctx.newPage();
+      await p1.goto(srv.url);
+      await p1.waitForSelector('#create');
+      await p1.fill('#pname', 'Teste');
+      await p1.evaluate(() => document.querySelector('#create').click());
+      await p1.waitForFunction(() => ['room', 'select'].includes(window.__dbg.phase), null, {timeout: 60000});
+      await sleep(500);
+      const fundo = await p1.evaluate(() => {
+        const c = getComputedStyle(document.querySelector('#selbar'));
+        return [c.display !== 'none', c.backgroundImage, c.backgroundColor].join(' ');
+      });
+      t(G, 'escolha do país mostra o mapa', fundo === 'true none rgba(0, 0, 0, 0)', fundo);
+      await p1.close();
       const {pg, errs} = await boot(ctx, {eco: true});
+      t(
+        G,
+        'mapa sem textura por cima (setores com a cor cheia)',
+        await pg.evaluate(() => ['none', 'normal'].includes(getComputedStyle(document.querySelector('#stage'), '::after').content)),
+      );
       await ve(pg, 'partida');
       for (const [nome, abre, fecha] of [
         ['Pesquisa', '#bres', '#resclose'],
@@ -1998,6 +2017,72 @@ async function aliancas() {
   }
 }
 // vassalagem na tela, janelas ao sair, dica da pesquisa, ferro no tema claro e nome do registro de batalhas
+// foco num país (só o nome e a bandeira dele) e pontilhado até o destino de uma marcha por etapas
+async function foco() {
+  const G = 'foco e caminho',
+    ctx = await br.newContext({viewport: {width: 1366, height: 768}});
+  try {
+    await ctx.addInitScript(() => {
+      const W = window.WebSocket;
+      window.WebSocket = class extends W {
+        constructor(...a) {
+          super(...a);
+          window.__ws = this;
+        }
+      };
+    });
+    const {pg, errs} = await boot(ctx, {nat: 'oil'});
+    const eu = await pg.evaluate(() => window.__dbg.humanNat);
+    const ver = () => pg.evaluate(() => ({nomes: [...window.__dbg.noMapa.nomes], band: [...window.__dbg.noMapa.band], num: [...window.__dbg.noMapa.num]}));
+    await pg.mouse.move(600, 380);
+    for (let i = 0; i < 12 && (await ver()).band.length < 3; i++) {
+      await pg.mouse.wheel(0, i % 2 ? -100 : -200);
+      await sleep(400);
+    }
+    const antes = await ver();
+    t(G, 'sem foco: nomes ou bandeiras de vários países', antes.nomes.length > 1 && antes.band.length > 1, JSON.stringify(antes));
+    await pg.evaluate(
+      (n) => window.__dbg.showNatMenu(n, 420, 150),
+      antes.band.find((n) => n !== eu),
+    );
+    await pg.click('[data-o=focus]');
+    await sleep(600);
+    const dep = await ver(),
+      alvo = antes.band.find((n) => n !== eu);
+    t(G, 'com foco: só o país escolhido', [...dep.nomes, ...dep.band, ...dep.num].every((n) => n === alvo) && dep.band.length === 1 && antes.num.length > 1, JSON.stringify(dep));
+    await pg.keyboard.press('Escape');
+    await sleep(500);
+    t(G, 'sem foco de novo: os outros voltam', (await ver()).band.length > 1);
+    // proposta de aliança recebida: diz quanto tempo ela dura
+    await pg.evaluate((n) => window.__ws.onmessage({data: JSON.stringify({t: 'prop', from: n})}), alvo);
+    await sleep(300);
+    t(G, 'proposta de aliança mostra a duração', /propõe aliança de 30 ?min/.test(await pg.evaluate(() => document.body.innerText)));
+    // manda tropas para um setor a 3 ou mais passos, só por terra própria
+    const ok = await pg.evaluate(() => {
+      const d = window.__dbg,
+        R = d.regions;
+      for (const a of R.filter((r) => r.nat === d.humanNat && r.armies > 3)) {
+        const dist = new Map([[a.id, 0]]),
+          q = [a.id];
+        for (const i of q) for (const j of R[i].adj) if (!dist.has(j) && R[j].nat === d.humanNat) (dist.set(j, dist.get(i) + 1), q.push(j));
+        const b = q.find((i) => dist.get(i) === 3);
+        if (b !== undefined) return (d.send({t: 'send', from: a.id, to: b, p: 0.5}), b);
+      }
+      return -1;
+    });
+    await pg.waitForFunction((b) => window.__dbg.marches.some((m) => m.rest && m.rest.at(-1) === b), ok, {timeout: 8000}).catch(() => {});
+    t(G, 'a marcha conhece o caminho inteiro até o destino', await pg.evaluate((b) => window.__dbg.marches.some((m) => m.rest && m.rest.at(-1) === b), ok), 'destino ' + ok);
+    if (process.env.PRINT) {
+      await pg.evaluate((b) => (window.__dbg.cam.x = 683 - window.__dbg.regions[b].cx * window.__dbg.cam.k), ok);
+      await pg.evaluate((b) => (window.__dbg.cam.y = 384 - window.__dbg.regions[b].cy * window.__dbg.cam.k), ok);
+      await sleep(300);
+      await pg.screenshot({path: process.env.PRINT});
+    }
+    t(G, 'sem erros no navegador', !errs.length, errs.slice(0, 2).join(' | '));
+  } finally {
+    await ctx.close();
+  }
+}
 async function vassalo() {
   const G = 'vassalagem',
     ctx = await br.newContext({viewport: {width: 1366, height: 768}, acceptDownloads: true, timezoneId: 'America/Sao_Paulo'});
@@ -2428,6 +2513,7 @@ try {
   if (!only || only === 'pausa') await pausa();
   if (!only || only === 'aliancas') await aliancas();
   if (!only || only === 'vassalo') await vassalo();
+  if (!only || only === 'foco') await foco();
   if (!only || only === 'tardio') await tardio();
   if (!only || only === 'salvar') await salvar();
   if (!only || only === 'velocidade') await velocidade();

@@ -129,6 +129,37 @@ const mk = (o = {}) => {
   h.load(JSON.parse(JSON.stringify(g.dump())));
   t('setor sem população continua assim ao carregar', h.regions[r.id].pop === 0, h.regions[r.id].pop);
 }
+{
+  // passagem por aliados: atravessa um país grande e, ao soltar no aliado, explica em vez de falar em ataque
+  const ev = [],
+    g = new Game(5, {bots: false, warRule: true, hb: true, wl: 4, goal: 40}, {emit: (n, m) => ev.push(m), elim() {}});
+  g.start();
+  const us = g.nations.find((n) => n && n.name === 'Estados Unidos'),
+    ca = g.nations.find((n) => n && n.name === 'Canadá'),
+    fr = us.secs.filter((r) => !/Alaska/.test(r.name) && r.adj.some((i) => g.regions[i].nat === ca.id)),
+    al = us.secs.filter((r) => /Alaska/.test(r.name) && r.adj.some((i) => g.regions[i].nat === ca.id));
+  us.human = 1;
+  t('do sul dos EUA ao Alasca pelo Canadá aliado', fr.length > 3 && al.length && fr.every((a) => al.every((b) => g.route(a, b, 0))));
+  const [a, b] = [fr[0], al[0]];
+  a.armies = 40;
+  b.armies = 5;
+  g.sendTroops(a, b, 0.5);
+  for (let i = 0; i < 400 && b.armies < 20; i++) g.step(0.5);
+  t('as tropas chegam ao outro lado', b.armies >= 20, b.armies);
+  // o resto do caminho vai junto com a marcha, para o cliente desenhar o pontilhado até o destino
+  let longe = null;
+  for (const x of us.secs) for (const y of us.secs) if (!longe && x.armies > 3 && (g.ownPath(x, y) || []).length > 3) longe = [x, y];
+  g.mk = [];
+  g.sendTroops(longe[0], longe[1], 0.5);
+  const ult = g.mk.at(-1);
+  t('marcha por etapas leva o caminho até o destino', ult && ult[7] && ult[7].at(-1) === longe[1].id, JSON.stringify(ult));
+  ev.length = 0;
+  g.sendTroops(a, g.regions[a.adj.find((i) => g.regions[i].nat === ca.id)], 0.5);
+  t(
+    'soltar no aliado explica a passagem',
+    ev.some((m) => /atravessam o território/.test(m.x)),
+  );
+}
 const pair = (g) => {
   const R = g.regions;
   for (const a of R) for (const i of a.adj) if (R[i].nat !== a.nat) return [a, R[i]];

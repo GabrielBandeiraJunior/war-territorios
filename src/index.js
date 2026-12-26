@@ -565,6 +565,10 @@ export class Room extends DurableObject {
     for (const p of this.players.values()) this.send(p, s);
   }
   // país cuja economia (ouro, recursos, avisos) o jogador vê: o dele ou, no modo livre, o que o anfitrião está controlando
+  // o resto do caminho de uma marcha (8º campo) só vai para o dono dela: os outros não ficam sabendo do destino
+  semRota(mk, nat) {
+    return mk.some((e) => e[7] && e[4] !== nat) ? mk.map((e) => (e[7] && e[4] !== nat ? e.slice(0, 7) : e)) : mk;
+  }
   foco(p) {
     const sb = p.host && this.cfg.sandbox && this.cfg.sb && this.phase === 'play' && this.cfg.sb,
       c = sb ? (sb.god ? p.foc : sb.ctl) : 0,
@@ -635,7 +639,8 @@ export class Room extends DurableObject {
       p.last = new Int32Array(g.regions.length * 7).fill(-9);
       L = p.last;
     }
-    let mk = g.marches.map((m) => [m.id, m.from, m.to, m.n, m.nat, +(m.dur - m.t).toFixed(2), m.k === 'p' ? 'p' : m.aid ? 'a' : 0]);
+    let mk = g.marches.map((m) => [m.id, m.from, m.to, m.n, m.nat, +(m.dur - m.t).toFixed(2), m.k === 'p' ? 'p' : m.aid ? 'a' : 0, ...(m.rest ? [m.rest] : [])]);
+    mk = this.semRota(mk, this.foco(p));
     if (v) mk = mk.filter((e) => v[e[1]] || v[e[2]]);
     return {
       t: 'snap',
@@ -1363,7 +1368,7 @@ export class Room extends DurableObject {
       }
       const base = {t: 'd', gt: +g.gt.toFixed(1)};
       if (regs.length) base.r = p.c2 ? regs.c : regs;
-      if (mkp.length) base.mk = mkp;
+      if (mkp.length) base.mk = this.semRota(mkp, this.foco(p));
       if (ar.length) base.ar = ar;
       if (ppp.length) base.pp = ppp;
       if (this.pc % 30 === 0) base.techs = g.nations.map((n) => (n && n.tech ? packTech(n.tech) : 0));
