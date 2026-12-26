@@ -4467,9 +4467,9 @@ function updSector() {
       `<span class="st" class="muted" style="font-size:var(--fs2)">${li('pin', 14)} ${rn(rb)}</span><div class="row"><select id="rcsel" title="Quantas tropas recrutar por clique"><option value="0">Auto</option>${RECRUIT.opts.map((o) => `<option value="${o}" ${o === recSel ? 'selected' : ''}>+${o}</option>`).join('')}</select><button data-rc ${RP.n ? '' : 'disabled'} title="Recrutar ${RP.n} tropas por ${Math.ceil(RP.cost)} de ouro${RP.n < RP.w ? ` (pedido: ${RP.w}; ${RP.why})` : ''}. ${RQ ? recTip(RQ) : RECRUIT.gold + ' de ouro cada, sem limite por setor'}. Auto = depende da população do setor; ou escolha +10 a +2000 (limitado por reservistas, civis, ouro e comida).">${li('swords', 15)}<span class="n"> Recrutar</span> +${RP.n} · ${EVUI.recMul() < 1 ? `<b style="color:#6ee787" title="Corrida armamentista">${Math.ceil(RP.cost)} ▼30%</b>` : Math.ceil(RP.cost)} ${li('coin', 14)}</button></div>${RQ ? recLine(RQ) : ''}${(() => {
         const dm = (mOn ? mSel : [rb]).filter((x) => x.dam),
           qt = mOn ? ` ${dm.length} danificado${dm.length > 1 ? 's' : ''}` : '',
-          de = mOn && dm.length < mSel.length ? `(de ${mSel.length} selecionados) · ` : '';
+          de = mOn && dm.length < mSel.length ? `(de ${mSel.length}) · ` : '';
         return dm.length
-          ? `<div class="row"><button class="alt" data-recall style="white-space:nowrap" title="Reconstrói só os setores danificados; os inteiros são ignorados e não custam nada. O custo é aproximado.">🛠 Reconstruir${qt}<br>${de}~${reconEst(dm)} ${li('coin', 14)}</button></div>`
+          ? `<div class="row"><button class="alt" data-recall style="white-space:nowrap" title="${mOn ? `${dm.length} de ${mSel.length} setores selecionados estão danificados. ` : ''}Reconstrói só os setores danificados; os inteiros são ignorados e não custam nada. O custo é aproximado.">🛠 Reconstruir${qt}<br>${de}~${reconEst(dm)} ${li('coin', 14)}</button></div>`
           : '';
       })()}` +
       (() => {
