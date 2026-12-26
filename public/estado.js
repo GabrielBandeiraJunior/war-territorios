@@ -2,7 +2,7 @@
 import {$} from './dom.js';
 import {vibra} from './conforto.js';
 import {recK, unpackTech} from './techs.js';
-import {wdx, linkOk as _linkOk, alliedRoute, reach as _reach, W, H, HIST_END} from './world.js';
+import {wdx, linkOk as _linkOk, alliedRoute, reach as _reach, W, H, HIST_END, REAL_END} from './world.js';
 import {
   AIR,
   BAN,
@@ -267,6 +267,7 @@ const truces = new Map(),
   },
   peaceC = (a, b) => friendlyC(a, b) || (!cfg?.tutorial && !nations[a]?.neutral && !nations[b]?.neutral && !wars.has(akey(a, b)));
 const isHist = (e) => e === HIST_END; // aliança histórica do cenário: acaba sozinha aos 10 min (world.js)
+const isReal = (e) => e === REAL_END; // aliança militar real do mundo atual: acaba sozinha aos 30 min
 const allyExp = new Map(); // par "a,b" -> tempo de jogo em que a aliança expira
 const akey = (a, b) => (a < b ? a + ',' + b : b + ',' + a);
 
@@ -279,6 +280,7 @@ export {
   finishSiege,
   friendlyC,
   isHist,
+  isReal,
   linkOk,
   log,
   lordOf,

@@ -346,7 +346,7 @@ export class Room extends DurableObject {
         tl: !c.sandbox && !c.tutorial && TIMES.includes(+c.tl) ? +c.tl : 0, // limite de tempo em minutos (0 = sem limite)
         ext: !!c.ext,
         cont: !bo && !!c.cont,
-        hb: !!SCN[c.sc] && c.hb !== false, // alianças históricas do cenário (ligadas por padrão)
+        hb: !c.tutorial && c.hb !== false, // alianças históricas do cenário ou militares reais do mundo atual (ligadas por padrão)
         mil: !c.tutorial && c.mil !== false, // preparo militar real: países começam com pesquisas prontas (ligado por padrão; ver public/techs.js)
         eco: c.eco !== false, // economia avançada (reserva, filas, comida, clima): ligada por padrão, inclusive no só bots e no sandbox
         ev: !!c.ev, // eventos mundiais (PLANO-EVENTOS.md), desligados por padrão

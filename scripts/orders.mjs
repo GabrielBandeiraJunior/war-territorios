@@ -47,7 +47,7 @@ const env = {LOBBY: {idFromName: () => 1, get: () => ({fetch: async () => new Re
 async function room(cfg) {
   const r = new M.Room(ctx(), env);
   r.startTimer = () => {};
-  await r.fetch(new Request('https://room/init', {method: 'POST', body: JSON.stringify({id: 'abc', name: 'T', bots: true, goal: 80, ...cfg})}));
+  await r.fetch(new Request('https://room/init', {method: 'POST', body: JSON.stringify({id: 'abc', name: 'T', bots: true, goal: 80, hb: false, ...cfg})}));
   return r;
 }
 async function join(r, name) {

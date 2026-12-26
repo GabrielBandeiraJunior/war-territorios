@@ -928,3 +928,30 @@ SCN.ww2.neutral = ['Antártica'];
 for (const s of Object.values(SCN)) if (s.neutral) s.nat[NEUTRAL_KEY] = {name: 'Terras sem dono', host: 'Antártica', fl: 'Antártica'};
 export const SCN_LIST = [['', 'Mundo atual (sem cenário)'], ...Object.entries(SCN).map(([k, v]) => [k, v.name + ' (' + v.short.split(' ').pop() + ')'])];
 export const scBan = (sc) => new Set(SCN[sc] ? SCN[sc].ban : []);
+
+// alianças militares reais do mundo atual (conferidas em dez/2026), só com os países que existem no mapa; valem com a opção da sala (settings.hb)
+// ficam de fora: blocos econômicos com cláusula de defesa (UE, CEDEAO, SADC, Liga Árabe), acordos sem defesa mútua (AUKUS, Quad, FPDA, BRICS, OCX),
+// a Armênia (participação congelada na OTSC) e Cuba (no TIAR só no papel desde 1962)
+export const REAIS = [
+  [
+    'OTAN',
+    'Estados Unidos|Canadá|Reino Unido|França|Alemanha|Itália|Espanha|Portugal|Países Baixos|Noruega|Dinamarca|Gronelândia|Islândia|Suécia|Finlândia|Polônia|Tchéquia|Eslováquia|Hungria|Romênia|Bulgária|Croácia|Grécia|Turquia|Estônia|Letônia|Lituânia|Bélgica|Luxemburgo|Albânia|Montenegro|Macedônia do Norte|Eslovênia',
+  ],
+  ['OTSC', 'Rússia|Bielorrússia|Cazaquistão|Quirguistão|Tajiquistão'],
+  [
+    'TIAR (Tratado do Rio)',
+    'Estados Unidos|Argentina|Brasil|Chile|Colômbia|Rep. Dominicana|Guatemala|Honduras|Panamá|Paraguai|Peru|Uruguai|Venezuela|Haiti|El Salvador|Costa Rica|Bahamas|Trinidad e Tobago',
+  ],
+  ['ANZUS', 'Estados Unidos|Austrália|Nova Zelândia'],
+  ['Conselho do Golfo', 'Arábia Saudita|Emirados Árabes Unidos|Kuwait|Omã|Catar|Bahrein'],
+  ['Estados do Sahel', 'Mali|Níger|Burkina Faso'],
+  ['Pacto de Meca', 'Arábia Saudita|Turquia|Paquistão'],
+  ['EUA–Japão', 'Estados Unidos|Japão'],
+  ['EUA–Coreia do Sul', 'Estados Unidos|Coreia do Sul'],
+  ['EUA–Filipinas', 'Estados Unidos|Filipinas'],
+  ['EUA–Tailândia', 'Estados Unidos|Tailândia'],
+  ['China–Coreia do Norte', 'China|Coreia do Norte'],
+  ['Rússia–Coreia do Norte', 'Rússia|Coreia do Norte'],
+  ['Turquia–Azerbaijão', 'Turquia|Azerbaijão'],
+  ['Austrália–Papua Nova Guiné', 'Austrália|Papua Nova Guiné'],
+].map(([n, l]) => [n, l.split('|')]);

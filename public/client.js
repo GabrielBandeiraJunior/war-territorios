@@ -53,7 +53,7 @@ import {navyInit, navyLoad, navySet, navyShot, navyDraw, navyPanel, navyPicking,
 }
 watchEmojis(); // emojis dos textos viram ícones de linha (depois dos botões acima, para não duplicar)
 
-import {SCN, SCN_LIST, scBan} from './scenarios.js';
+import {SCN, SCN_LIST, REAIS, scBan} from './scenarios.js';
 import {TECH, TECH_KEYS, noTech, startTech, techName, techTxt, unpackTech} from './techs.js';
 import {W, H, HIST_END, CONTS, genWorld, fbm, fineNations, linkOk as _linkOk, alliedRoute, seaLink, seaPath, seaPos, reach as _reach, wdx, pfOf, TER, fixPieces} from './world.js';
 import {blurWin, buildChains, contour, labelPath, upWin} from './mapgeom.js';
@@ -154,6 +154,7 @@ import {
   lords,
   vassalsOf,
   isHist,
+  isReal,
   linkOk,
   log,
   naps,
@@ -3972,13 +3973,15 @@ function handle(m) {
       endWin = m.win.length > 1 ? m.win : [];
       const fimTempo = m.tempo ? '⏱ Tempo esgotado. ' : '';
       if (m.win.length > 1) {
-        // vitória em aliança: mostra quem são os aliados e a soma das porcentagens
+        // quem chegou à meta e os aliados (de alianças feitas na partida) que vencem junto; as porcentagens não se somam
         const sh = m.shares || m.win.map((i) => nations[i].cells / totalLand);
         $('#endsub').innerHTML =
           fimTempo +
-          `<b>🤝 Vitória em aliança:</b> as porcentagens dos aliados se somam${m.tempo ? '' : ` para a meta de ${cfg.goal}%`}.<br>` +
-          m.win.map((i, k) => `${chEsc(m.names[k])} <b>${(sh[k] * 100).toFixed(1)}%</b>`).join(' + ') +
-          ` = <b>${(m.pct * 100).toFixed(1)}%</b> do mundo`;
+          `${chEsc(m.names[0])} dominou <b>${(m.pct * 100).toFixed(1)}%</b> do mundo.<br><b>🤝 Aliados que vencem junto:</b> ` +
+          m.win
+            .slice(1)
+            .map((i, k) => `${chEsc(m.names[k + 1])} <b>${(sh[k + 1] * 100).toFixed(1)}%</b>`)
+            .join(', ');
       } else $('#endsub').textContent = `${fimTempo}${m.names[0]} dominou ${(m.pct * 100).toFixed(0)}% do mundo.`;
       showStats(m.stats || []);
       podium();
@@ -4393,9 +4396,9 @@ function updSector() {
       : ''
   }<span class="dot" style="background:${n.color}"></span>${n.name} · ${rn(r)}${n.pl ? ` · 👤 ${n.pl}` : n.bot ? ' · 🤖' : ''}${(newbies.get(r.nat) || 0) > gt ? ' · 🛡' : ''}</div>
   ${lateOk && phase === 'play' && !n.pl && !n.neutral ? `<button data-take="${r.nat}">Entrar na partida com ${n.name}</button>` : ''}
-  <div class="sectiles${mine ? ' t3' : ''}"><div${mine ? ' data-mot="s-tropas"' : ''}><small>Tropas${mine && noLimite(r) ? ' <em class="lim">no limite</em>' : ''}</small><b>${r.fg ? '?' : Math.floor(r.armies)}</b></div><div><small>População</small><b>${r.fg ? '?' : r.pop >= 1 ? r.pop.toFixed(r.pop < 10 ? 1 : 0) + ' mi' : r.pop >= 0.01 ? Math.round(r.pop * 1000) + ' mil' : '~0'}</b></div>${mine ? ouroTile(r) : ''}</div>
+  ${r.fg ? '' : `<div class="sectiles${mine ? ' t3' : ''}"><div${mine ? ' data-mot="s-tropas"' : ''}><small>Tropas${mine && noLimite(r) ? ' <em class="lim">no limite</em>' : ''}</small><b>${Math.floor(r.armies)}</b></div><div><small>População</small><b>${r.pop >= 1 ? r.pop.toFixed(r.pop < 10 ? 1 : 0) + ' mi' : r.pop >= 0.01 ? Math.round(r.pop * 1000) + ' mil' : '~0'}</b></div>${mine ? ouroTile(r) : ''}</div>`}
   ${r.cap ? `<div style="color:#ffd84a">★ Capital${r.capName ? ' · ' + r.capName : ''} <small class="muted">(+ouro, +tropas; perdê-la custa 25% das tropas e metade do ouro)</small></div>` : ''}
-  </div><div class="scard sc2${secCol ? ' col' : ''}"><div class="sch"><span>Terreno &amp; Mão de Obra</span><button class="alt sct" aria-label="Recolher ou expandir" title="Recolher ou expandir">${secCol ? '▸' : '▾'}</button></div><div class="scb"><div><span class="poptxt">👥 ~${r.pop >= 1 ? r.pop.toFixed(r.pop < 10 ? 1 : 0) : r.pop >= 0.01 ? Math.round(r.pop * 1000) + ' mil' : 'quase desabitado'}${r.pop >= 1 ? ' mi' : ''} · </span>mobilização ${r.pf < 0.3 ? 'muito lenta' : r.pf < 0.7 ? 'lenta' : r.pf < 1.3 ? 'normal' : 'rápida'}${r.pg && !r.fg ? ` · população ${r.pg > 0 ? '+' : '−'}${Math.abs(r.pg * vel() * 100).toFixed(1)}%/min` : ''}${r.lake ? ' · margem de lago' : r.coastal ? ' · litoral' : ''}${r.fg ? ' · 🌫 fora de visão' : ''}</div>
+  </div><div class="scard sc2${secCol ? ' col' : ''}"><div class="sch"><span>Terreno &amp; Mão de Obra</span><button class="alt sct" aria-label="Recolher ou expandir" title="Recolher ou expandir">${secCol ? '▸' : '▾'}</button></div><div class="scb"><div>${r.fg ? '🌫 fora de visão' : `<span class="poptxt">👥 ~${r.pop >= 1 ? r.pop.toFixed(r.pop < 10 ? 1 : 0) : r.pop >= 0.01 ? Math.round(r.pop * 1000) + ' mil' : 'quase desabitado'}${r.pop >= 1 ? ' mi' : ''} · </span>mobilização ${r.pf < 0.3 ? 'muito lenta' : r.pf < 0.7 ? 'lenta' : r.pf < 1.3 ? 'normal' : 'rápida'}${r.pg ? ` · população ${r.pg > 0 ? '+' : '−'}${Math.abs(r.pg * vel() * 100).toFixed(1)}%/min` : ''}`}${r.lake ? ' · margem de lago' : r.coastal ? ' · litoral' : ''}</div>
   ${
     mine && !r.rebel && r.revp > 0
       ? (() => {
@@ -4406,7 +4409,7 @@ function updSector() {
         })()
       : ''
   }
-  <div class="muted" style="font-size:var(--fs2)">${r.rail ? iconImg('rail', 14) + ' Trilho ' : ''}${r.fort ? iconImg('fort', 14) + ' Fortaleza ' : ''}${r.port ? iconImg('port', 14) + ' Porto ' : ''}${r.silo ? iconImg('silo', 14) + ' Silo ' : ''}${r.aa ? iconImg('aa', 14) + ' Antiaéreo ' : ''}${r.radar ? iconImg('radar', 14) + ' Radar ' : ''}${r.air ? iconImg('air', 14) + ' Aeroporto ' : ''}${r.fab ? iconImg('fab', 14) + ' Fábrica estatal ' : ''}${r.uni ? iconImg('uni', 14) + ' Universidade ' : ''}${r.farm ? iconImg('farm', 14) + ' Fazenda ' : ''}${['mfe', 'mca', 'poc', 'ser'].map((k) => (r[k] ? iconImg(k, 14) + ' ' + MINE_NM[k] + ' ' : '')).join('')}${!r.farm && !r.mine && !r.rail && !r.fort && !r.port && !r.silo && !r.aa && !r.radar && !r.air && !r.fab && !r.uni ? 'Sem construções' : ''}</div>
+  <div class="muted" style="font-size:var(--fs2)">${r.rail ? iconImg('rail', 14) + ' Trilho ' : ''}${r.fort ? iconImg('fort', 14) + ' Fortaleza ' : ''}${r.port ? iconImg('port', 14) + ' Porto ' : ''}${r.silo ? iconImg('silo', 14) + ' Silo ' : ''}${r.aa ? iconImg('aa', 14) + ' Antiaéreo ' : ''}${r.radar ? iconImg('radar', 14) + ' Radar ' : ''}${r.air ? iconImg('air', 14) + ' Aeroporto ' : ''}${r.fab ? iconImg('fab', 14) + ' Fábrica estatal ' : ''}${r.uni ? iconImg('uni', 14) + ' Universidade ' : ''}${r.farm ? iconImg('farm', 14) + ' Fazenda ' : ''}${['mfe', 'mca', 'poc', 'ser'].map((k) => (r[k] ? iconImg(k, 14) + ' ' + MINE_NM[k] + ' ' : '')).join('')}${!r.fg && !r.farm && !r.mine && !r.rail && !r.fort && !r.port && !r.silo && !r.aa && !r.radar && !r.air && !r.fab && !r.uni ? 'Sem construções' : ''}</div>
   <div class="muted" style="font-size:var(--fs2)">${terTxt(r)}</div>
   ${EVUI.sectorLine(r)}
   ${r.cerco ? `<div style="font-size:var(--fs2);color:#ffb03a">⛓ <b>Cercado</b>: sem litoral, sem aeroporto e rodeado por inimigos — rende metade e as tropas se esgotam aos poucos.</div>` : ''}
@@ -4715,7 +4718,7 @@ function updSector() {
       const noDep = ecoOn() && MINE_RES[b.dataset.b] && (mOn ? mSel : [rb]).every((x) => !mineOkC(x, b.dataset.b)),
         ft = b.querySelector('.bdone') ? '' : fitTxt(b.dataset.b);
       b.classList.toggle('can', !!ft && ft[2] > 0);
-      b.style.opacity = noDep || (ft && ft[0].startsWith('Nenhum')) ? 0.45 : '';
+      b.style.opacity = noDep || (ft && ft[0].startsWith('Nenhum')) ? 0.75 : '';
       if (poor) {
         b.style.setProperty('--p', Math.max(0, Math.min(100, (gg / c) * 100)) + '%');
         b.title = (b.dataset.t0 || '') + ` — faltam ${c - gg} de ouro`;
@@ -5543,7 +5546,7 @@ cv.addEventListener('pointermove', (e) => {
     t.style.top = e.clientY + 14 + 'px';
     t.innerHTML = picking()
       ? `<b>${nations[r.nat].name}</b>${nations[r.nat].pl ? ' · 👤 ' + nations[r.nat].pl : ''}${r.cap ? ' · ★ ' + (r.capName || 'capital') : ''}${cfg?.mil && !nations[r.nat].neutral ? '<br>🎓 ' + (techLinha(r.nat) || 'começa sem pesquisas') : ''}`
-      : `<b>${nations[r.nat].name}</b> · ${rn(r)}${r.cap ? ' ★' : ''} · ${r.armies < 0 ? '?' : Math.floor(r.armies)} tropas`;
+      : `<b>${nations[r.nat].name}</b> · ${rn(r)}${r.cap ? ' ★' : ''}${r.armies < 0 ? '' : ` · ${Math.floor(r.armies)} tropas`}`;
   } else t.style.display = 'none';
 });
 cv.addEventListener('pointerup', (e) => {
@@ -5993,16 +5996,16 @@ document.querySelectorAll('#hbSeg button').forEach((b) => {
     halDesc();
   };
 });
-// alianças históricas: explica quem é aliado de quem no cenário escolhido
+// alianças históricas ou do mundo atual: explica quem é aliado de quem
 function halDesc() {
   const el = $('#halDesc'),
     s = SCN[$('#scSel').value];
   if (!el) return;
   const on = document.querySelector('#hbSeg .on').dataset.f === '1';
   el.innerHTML =
-    s && s.blocs && on
-      ? s.blocs.map(([n, ks]) => `<div style="margin-top:3px"><b>🤝 ${n}:</b> ${ks.map((k) => (s.nat[k] && s.nat[k].name) || k).join(', ')}</div>`).join('') +
-        '<div style="margin-top:3px">Os membros começam aliados e a meta de vitória sobe para o bloco maior não vencer de cara.</div>'
+    on && (!s || s.blocs)
+      ? `<div style="margin-top:3px">${s ? 'Os membros começam aliados. As alianças acabam aos 10 min.' : 'Os membros começam aliados por 30 min. <b>Defesa mútua:</b> quem declara guerra a um país entra em guerra com todos os aliados dele nesta lista.'}</div>` +
+        (s ? s.blocs : REAIS).map(([n, ks]) => `<div style="margin-top:3px"><b>🤝 ${n}:</b> ${ks.map((k) => (s && s.nat[k] && s.nat[k].name) || k).join(', ')}</div>`).join('')
       : '';
 }
 document.querySelectorAll('#tlSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#tlSeg button').forEach((x) => x.classList.toggle('on', x === b))));
@@ -6097,7 +6100,7 @@ const advSum = () => {
     on('#milSeg').dataset.f === '1' ? 'Preparo militar real' : 'Todos começam sem pesquisa',
     on('#evSeg').dataset.f === '1' ? 'Com eventos' : 'Sem eventos',
     on('#ecoSeg').dataset.f === '1' ? 'Economia avançada' : 'Economia clássica',
-    ...($('#scSel').value && on('#hbSeg').dataset.f === '1' ? ['Alianças históricas'] : []),
+    ...(on('#hbSeg').dataset.f !== '1' ? [] : !$('#scSel').value ? ['Alianças reais'] : SCN[$('#scSel').value].blocs ? ['Alianças históricas'] : []),
     on('#botSeg').dataset.b === '1' ? 'Com bots' : 'Nações neutras',
     'Bots: agressividade ' + on('#diffSeg').textContent.toLowerCase(),
     $('#scSel').selectedOptions[0]?.textContent || '',
@@ -6479,7 +6482,7 @@ const TUTS = [
     '<b>Seu jeito de jogar</b>: na engrenagem ⚙ você <b>troca ou desliga os atalhos</b>, ajusta o volume, o tamanho das letras, o tema, os gráficos e o <b>lugar dos painéis</b>, e desliga o mapa que anda pela borda. A aba <b>Versões</b> conta o que mudou em cada atualização. <b>V</b> esconde os painéis, <b>H</b> abre a ajuda completa e <b>Esc</b> fecha qualquer janela.',
     () => false,
   ],
-  ['Pronto! 🎉 Você vence ao dominar <b>40% do mundo</b> (somando aliados). Boa sorte, comandante!', () => false],
+  ['Pronto! 🎉 Você vence ao dominar <b>40% do mundo</b> (a terra dos aliados não soma). Boa sorte, comandante!', () => false],
 ];
 function tutStart() {
   TUT = {auto: 1, step: 0, did: {}};
@@ -6692,6 +6695,7 @@ export {
   setFocus,
   allied,
   isHist,
+  isReal,
   friendlyC,
   lords,
   vassalsOf,

@@ -240,7 +240,7 @@ function showNatCard(nid, x, y) {
   const hr = hoverReg >= 0 ? regions[hoverReg] : null,
     secLine =
       hr && hr.nat === nid && !nt
-        ? `<div class="ncl" style="border-bottom:1px solid #4a4e46;padding-bottom:4px;margin-bottom:4px"><span>${rn(hr)}${hr.cap ? ' ★' : ''}</span><b>${hr.armies < 0 ? '?' : Math.floor(hr.armies)} tropas</b></div>`
+        ? `<div class="ncl" style="border-bottom:1px solid #4a4e46;padding-bottom:4px;margin-bottom:4px"><span>${rn(hr)}${hr.cap ? ' ★' : ''}</span>${hr.armies < 0 ? '' : `<b>${Math.floor(hr.armies)} tropas</b>`}</div>`
         : '';
   natCard.innerHTML =
     secLine +

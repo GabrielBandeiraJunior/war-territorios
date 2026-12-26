@@ -2,12 +2,14 @@
 import {NAMES, FRASTER, RREG, RNAT, RNAME, RCAP, RCN, RREG1, RNAME1, RCAP1, RREG3, RNAT3, RNAME3, RCUT3, RSPLIT3} from './data.js';
 import {terrainGrid} from './terrain.js';
 import {CITIES} from './cities.js';
-import {SCN, NEUTRAL_KEY} from './scenarios.js';
+import {SCN, NEUTRAL_KEY, REAIS} from './scenarios.js';
 import {POP_FIX, POP_SC, ARMY} from './efetivos.js';
 import {SEM_MAR} from './semmar.js';
 import {LAKES} from './waters.js';
 // alianças históricas dos cenários: acabam sozinhas aos 10 min de partida (tempo de jogo); o .05 as distingue das alianças dos jogadores
 export const HIST_END = 600.05;
+// alianças militares reais do mundo atual: duram 30 min
+export const REAL_END = 1800.05;
 export const W = 720,
   H = 348,
   SZ = 30,
@@ -1220,9 +1222,10 @@ export function genWorld(seed, wl = 3, sc = '') {
   for (const g of regions) cs = (cs * 31 + g.cells.length * 7 + g.adj.length + g.nat) % 1000000007;
   regions.wg = {reg}; // grade de água (reg<0) usada nas rotas marítimas
   const blocs = [];
-  if (SCd && SCd.blocs)
-    for (const [bn, keys] of SCd.blocs) {
-      const ids = keys.map((k) => idOf.get((SCd.nat[k] && SCd.nat[k].host) || k)).filter((sl) => sl && nations[sl] && nations[sl].alive);
+  const lista = SCd ? SCd.blocs : REAIS;
+  if (lista)
+    for (const [bn, keys] of lista) {
+      const ids = keys.map((k) => idOf.get((SCd && SCd.nat[k] && SCd.nat[k].host) || k)).filter((sl) => sl && nations[sl] && nations[sl].alive);
       if (ids.length > 1) blocs.push({n: bn, ids});
     }
   return {NN, NAMES, LAND, reg, disp, regions, nations, natBox, totalLand, cs, blocs, sc: SCd ? sc : ''};
