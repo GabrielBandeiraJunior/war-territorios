@@ -76,7 +76,8 @@ try {
     if (marcado) {
       // setores marcados e ocupados (o cliente é quem decide mostrar o botão; o servidor é testado em itens.mjs)
       await pg.evaluate(() => (window.__occ = setInterval(() => window.__dbg.multi.forEach((i) => (window.__dbg.regions[i].occ = true)), 30)));
-      await sleep(1500);
+      // setor recém-tomado só pode ser integrado depois de um tempo de partida: num PC lento o relógio do jogo demora mais
+      await pg.waitForFunction(() => document.querySelector('#mvint').textContent.includes('2 de 2'), null, {timeout: 40000}).catch(() => {});
       const txt = await pg.evaluate(() => [document.querySelector('#mvint').style.display, document.querySelector('#mvint').textContent]);
       t('integrar: botão para os marcados', txt[0] !== 'none' && txt[1].includes('2 de 2'), txt);
       await pg.screenshot({path: process.env.FOTO || 'scripts/ui-out/integrar.png'}).catch(() => {});
@@ -236,7 +237,7 @@ try {
     await dano(1, 3);
     const nSel = await pg.evaluate(() => window.__dbg.multi.size); // o país sorteado pode ter só 2 setores
     await sleep(1200);
-    t('reconstruir: seleção misturada mostra só os danificados', (await txt('#bbuild [data-recall]')).includes(`1 danificado(de ${nSel} selecionados)`), await txt('#bbuild'));
+    t('reconstruir: seleção misturada mostra só os danificados', (await txt('#bbuild [data-recall]')).includes(`1 danificado(de ${nSel})`), await txt('#bbuild'));
     const caixa = await pg.evaluate(() => {
       const a = document.querySelector('#bbuild').getBoundingClientRect();
       return [a.left, a.right, innerWidth, document.querySelector('#bbuild').scrollWidth - document.querySelector('#bbuild').clientWidth];
@@ -244,18 +245,29 @@ try {
     t('reconstruir: a barra de construção cabe na tela', caixa[3] <= 2 && caixa[1] <= caixa[2], caixa);
     // país rico em tela menor: números grandes também precisam caber
     const tam = pg.viewportSize();
-    await pg.setViewportSize({width: 1100, height: 700});
-    await sleep(900);
-    const sobra = await pg.evaluate(() => {
-      const b = document.querySelector('#bbuild'),
-        tx = [...b.querySelector('[data-rc]').childNodes].find((x) => x.nodeType === 3);
-      if (tx) tx.textContent = ' +2000 · 10000 ';
-      const q = b.getBoundingClientRect();
-      return [...b.querySelectorAll('button,select')]
-        .filter((e) => e.offsetWidth)
-        .reduce((m, e) => Math.max(m, q.left - e.getBoundingClientRect().left, e.getBoundingClientRect().right - q.right), 0);
-    });
-    t('reconstruir: cabe numa tela de 1100 com números grandes', sobra <= 2, sobra);
+    for (const [larg, n, sel] of [
+      [1100, 1, 3],
+      [1280, 1, 3],
+      [1366, 1, 3],
+      [1100, 0, 1],
+      [1366, 0, 1],
+    ]) {
+      await dano(n, sel);
+      await pg.setViewportSize({width: larg, height: 700});
+      await sleep(900);
+      const sobra = await pg.evaluate(() => {
+        const b = document.querySelector('#bbuild'),
+          tx = [...b.querySelector('[data-rc]').childNodes].find((x) => x.nodeType === 3);
+        if (tx) tx.textContent = ' +2000 · 10000 ';
+        const q = b.getBoundingClientRect();
+        const sobra = [...b.querySelectorAll('button,select')]
+          .filter((e) => e.offsetWidth)
+          .reduce((m, e) => Math.max(m, q.left - e.getBoundingClientRect().left, e.getBoundingClientRect().right - q.right), 0);
+        return {sobra, alt: Math.max(...[...b.querySelectorAll('[data-rc],[data-recall]')].map((e) => e.offsetHeight))};
+      });
+      t(`barra de construção: cabe em ${larg} com números grandes${n ? ' e dano' : ''}`, sobra.sobra <= 2 && sobra.alt <= 60, sobra);
+    }
+    await dano(1, 3);
     await pg.setViewportSize(tam);
     await sleep(900);
     pg.sent.length = 0;

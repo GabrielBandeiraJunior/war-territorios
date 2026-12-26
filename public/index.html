@@ -1224,11 +1224,13 @@ small{font-size:max(var(--fs1),.8333em)}
 }
 /* barra de baixo numa linha só: custo em duas linhas curtas, nome do setor com reticências; a dica some quando já há setor selecionado */
 .rcost{line-height:1.25}
-body.playing.art:not(.tmv) #bbar #bbuild{flex-wrap:nowrap}body.playing.art:not(.tmv) #bbar #bbuild:has([data-recall]) .hint{display:none}body.playing.art:not(.tmv) #bbar #bbuild:has([data-recall]){gap:3px}body.playing.art:not(.tmv) #bbar #bbuild:has([data-recall]) select#rcsel{flex-shrink:1!important;min-width:62px;padding:5px 4px}
-body.playing.art:not(.tmv) #bbar #bbuild>.st{flex:0 1 auto;min-width:48px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
-body.playing.art:not(.tmv) #bbar #bbuild .rcost{flex:0 1 auto;min-width:70px;max-width:210px;white-space:normal}
+body.playing.art:not(.tmv) #bbar #bbuild{flex-wrap:nowrap}body.playing.art:not(.tmv) #bbar #bbuild:has([data-recall]) .hint{display:none}body.playing.art:not(.tmv) #bbar #bbuild:has([data-recall]){gap:3px}body.playing.art:not(.tmv) #bbar #bbuild select#rcsel{flex-shrink:30!important;min-width:62px;padding:5px 4px}
+body.playing.art:not(.tmv) #bbar #bbuild>.st{flex:0 2000 auto;min-width:48px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+body.playing.art:not(.tmv) #bbar #bbuild .rcost{flex:0 2000 auto;min-width:70px;max-width:210px;white-space:normal}
 body.playing.art:not(.tmv) #bbar #bbuild .rcost b{display:block}
 body.playing.art:not(.tmv) #bbar #bbuild button{flex:none}
+/* números grandes: Recrutar e Reconstruir quebram o texto em vez de empurrar os outros botões para fora da barra */
+body.playing.art:not(.tmv) #bbar #bbuild [data-rc]{flex:0 1 auto;min-width:min-content}body.playing.art:not(.tmv) #bbar #bbuild [data-recall]{flex:0 3 auto;min-width:130px;display:block;text-align:center;white-space:normal!important;line-height:1.15;padding:3px 5px}body.playing.art:not(.tmv) #bbar #bbuild [data-recall]>.li{display:inline-block!important;vertical-align:-2px;margin:0}
 @media (max-width:1500px){body.playing.art:not(.tmv) #bbar:has(#rcsel) #arthint{display:none}}
 @media (max-width:1300px){body.playing.art:not(.tmv) #bbar{gap:8px;padding:8px 10px}body.playing.art:not(.tmv) #bbar #bbuild .rcost{max-width:150px}body.playing.art:not(.tmv) #bbar:has(#rcsel) #hinc{display:none}}
 /* janela estreita sem o layout largo: a barra de cima quebra em duas linhas em vez de empurrar Sair para fora */
