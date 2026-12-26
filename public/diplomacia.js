@@ -337,7 +337,7 @@ function peaceSide(pre, n, v) {
       .sort((a, b) => a.idx - b.idx)
       .map(
         (r) =>
-          `<label><input type="checkbox" data-s${pre}="${r.id}" ${sel.includes(r.id) ? 'checked' : ''}> ${rn(r)}${r.cap ? ' ★' : ''} · ${r.armies < 0 ? '?' : Math.floor(r.armies)} tropas</label>`,
+          `<label><input type="checkbox" data-s${pre}="${r.id}" ${sel.includes(r.id) ? 'checked' : ''}> ${rn(r)}${r.cap ? ' ★' : ''}${r.armies < 0 ? '' : ` · ${Math.floor(r.armies)} tropas`}</label>`,
       )
       .join('')}</div>`
   );
@@ -539,7 +539,7 @@ function openTrade(other, keep) {
       .sort((a, b) => a.idx - b.idx)
       .map(
         (r) =>
-          `<label><input type="checkbox" data-${pre}="${r.id}" ${sel.includes(r.id) ? 'checked' : ''}> ${rn(r)}${r.cap ? ' ★' : ''} · ${r.armies < 0 ? '?' : Math.floor(r.armies)} tropas${r.fort ? ' 🛡' : ''}${r.port ? ' ⚓' : ''}${r.rail ? ' 🚆' : ''}${
+          `<label><input type="checkbox" data-${pre}="${r.id}" ${sel.includes(r.id) ? 'checked' : ''}> ${rn(r)}${r.cap ? ' ★' : ''}${r.armies < 0 ? '' : ` · ${Math.floor(r.armies)} tropas`}${r.fort ? ' 🛡' : ''}${r.port ? ' ⚓' : ''}${r.rail ? ' 🚆' : ''}${
             troops
               ? ` <input class="tx" type="number" min="0" max="${Math.max(0, Math.floor(r.armies - 1))}" data-tt="${r.id}" value="${troops[r.id] || ''}" placeholder="🪖 dar" title="Tropas que saem deste setor para ${ot.name} (fica pelo menos 1)" style="width:74px;margin-left:4px">`
               : ''

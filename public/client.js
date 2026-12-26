@@ -4322,9 +4322,9 @@ function updSector() {
       : ''
   }<span class="dot" style="background:${n.color}"></span>${n.name} · ${rn(r)}${n.pl ? ` · 👤 ${n.pl}` : n.bot ? ' · 🤖' : ''}${(newbies.get(r.nat) || 0) > gt ? ' · 🛡' : ''}</div>
   ${lateOk && phase === 'play' && !n.pl && !n.neutral ? `<button data-take="${r.nat}">Entrar na partida com ${n.name}</button>` : ''}
-  <div class="sectiles${mine ? ' t3' : ''}"><div${mine ? ' data-mot="s-tropas"' : ''}><small>Tropas${mine && noLimite(r) ? ' <em class="lim">no limite</em>' : ''}</small><b>${r.fg ? '?' : Math.floor(r.armies)}</b></div><div><small>População</small><b>${r.fg ? '?' : r.pop >= 1 ? r.pop.toFixed(r.pop < 10 ? 1 : 0) + ' mi' : r.pop >= 0.01 ? Math.round(r.pop * 1000) + ' mil' : '~0'}</b></div>${mine ? ouroTile(r) : ''}</div>
+  ${r.fg ? '' : `<div class="sectiles${mine ? ' t3' : ''}"><div${mine ? ' data-mot="s-tropas"' : ''}><small>Tropas${mine && noLimite(r) ? ' <em class="lim">no limite</em>' : ''}</small><b>${Math.floor(r.armies)}</b></div><div><small>População</small><b>${r.pop >= 1 ? r.pop.toFixed(r.pop < 10 ? 1 : 0) + ' mi' : r.pop >= 0.01 ? Math.round(r.pop * 1000) + ' mil' : '~0'}</b></div>${mine ? ouroTile(r) : ''}</div>`}
   ${r.cap ? `<div style="color:#ffd84a">★ Capital${r.capName ? ' · ' + r.capName : ''} <small class="muted">(+ouro, +tropas; perdê-la custa 25% das tropas e metade do ouro)</small></div>` : ''}
-  </div><div class="scard sc2${secCol ? ' col' : ''}"><div class="sch"><span>Terreno &amp; Mão de Obra</span><button class="alt sct" aria-label="Recolher ou expandir" title="Recolher ou expandir">${secCol ? '▸' : '▾'}</button></div><div class="scb"><div><span class="poptxt">👥 ~${r.pop >= 1 ? r.pop.toFixed(r.pop < 10 ? 1 : 0) : r.pop >= 0.01 ? Math.round(r.pop * 1000) + ' mil' : 'quase desabitado'}${r.pop >= 1 ? ' mi' : ''} · </span>mobilização ${r.pf < 0.3 ? 'muito lenta' : r.pf < 0.7 ? 'lenta' : r.pf < 1.3 ? 'normal' : 'rápida'}${r.pg && !r.fg ? ` · população ${r.pg > 0 ? '+' : '−'}${Math.abs(r.pg * vel() * 100).toFixed(1)}%/min` : ''}${r.lake ? ' · margem de lago' : r.coastal ? ' · litoral' : ''}${r.fg ? ' · 🌫 fora de visão' : ''}</div>
+  </div><div class="scard sc2${secCol ? ' col' : ''}"><div class="sch"><span>Terreno &amp; Mão de Obra</span><button class="alt sct" aria-label="Recolher ou expandir" title="Recolher ou expandir">${secCol ? '▸' : '▾'}</button></div><div class="scb"><div>${r.fg ? '🌫 fora de visão' : `<span class="poptxt">👥 ~${r.pop >= 1 ? r.pop.toFixed(r.pop < 10 ? 1 : 0) : r.pop >= 0.01 ? Math.round(r.pop * 1000) + ' mil' : 'quase desabitado'}${r.pop >= 1 ? ' mi' : ''} · </span>mobilização ${r.pf < 0.3 ? 'muito lenta' : r.pf < 0.7 ? 'lenta' : r.pf < 1.3 ? 'normal' : 'rápida'}${r.pg ? ` · população ${r.pg > 0 ? '+' : '−'}${Math.abs(r.pg * vel() * 100).toFixed(1)}%/min` : ''}`}${r.lake ? ' · margem de lago' : r.coastal ? ' · litoral' : ''}</div>
   ${
     mine && !r.rebel && r.revp > 0
       ? (() => {
@@ -4335,7 +4335,7 @@ function updSector() {
         })()
       : ''
   }
-  <div class="muted" style="font-size:var(--fs2)">${r.rail ? iconImg('rail', 14) + ' Trilho ' : ''}${r.fort ? iconImg('fort', 14) + ' Fortaleza ' : ''}${r.port ? iconImg('port', 14) + ' Porto ' : ''}${r.silo ? iconImg('silo', 14) + ' Silo ' : ''}${r.aa ? iconImg('aa', 14) + ' Antiaéreo ' : ''}${r.radar ? iconImg('radar', 14) + ' Radar ' : ''}${r.air ? iconImg('air', 14) + ' Aeroporto ' : ''}${r.fab ? iconImg('fab', 14) + ' Fábrica estatal ' : ''}${r.uni ? iconImg('uni', 14) + ' Universidade ' : ''}${r.farm ? iconImg('farm', 14) + ' Fazenda ' : ''}${['mfe', 'mca', 'poc', 'ser'].map((k) => (r[k] ? iconImg(k, 14) + ' ' + MINE_NM[k] + ' ' : '')).join('')}${!r.farm && !r.mine && !r.rail && !r.fort && !r.port && !r.silo && !r.aa && !r.radar && !r.air && !r.fab && !r.uni ? 'Sem construções' : ''}</div>
+  <div class="muted" style="font-size:var(--fs2)">${r.rail ? iconImg('rail', 14) + ' Trilho ' : ''}${r.fort ? iconImg('fort', 14) + ' Fortaleza ' : ''}${r.port ? iconImg('port', 14) + ' Porto ' : ''}${r.silo ? iconImg('silo', 14) + ' Silo ' : ''}${r.aa ? iconImg('aa', 14) + ' Antiaéreo ' : ''}${r.radar ? iconImg('radar', 14) + ' Radar ' : ''}${r.air ? iconImg('air', 14) + ' Aeroporto ' : ''}${r.fab ? iconImg('fab', 14) + ' Fábrica estatal ' : ''}${r.uni ? iconImg('uni', 14) + ' Universidade ' : ''}${r.farm ? iconImg('farm', 14) + ' Fazenda ' : ''}${['mfe', 'mca', 'poc', 'ser'].map((k) => (r[k] ? iconImg(k, 14) + ' ' + MINE_NM[k] + ' ' : '')).join('')}${!r.fg && !r.farm && !r.mine && !r.rail && !r.fort && !r.port && !r.silo && !r.aa && !r.radar && !r.air && !r.fab && !r.uni ? 'Sem construções' : ''}</div>
   <div class="muted" style="font-size:var(--fs2)">${terTxt(r)}</div>
   ${EVUI.sectorLine(r)}
   ${r.cerco ? `<div style="font-size:var(--fs2);color:#ffb03a">⛓ <b>Cercado</b>: sem litoral, sem aeroporto e rodeado por inimigos — rende metade e as tropas se esgotam aos poucos.</div>` : ''}
@@ -4644,7 +4644,7 @@ function updSector() {
       const noDep = ecoOn() && MINE_RES[b.dataset.b] && (mOn ? mSel : [rb]).every((x) => !mineOkC(x, b.dataset.b)),
         ft = b.querySelector('.bdone') ? '' : fitTxt(b.dataset.b);
       b.classList.toggle('can', !!ft && ft[2] > 0);
-      b.style.opacity = noDep || (ft && ft[0].startsWith('Nenhum')) ? 0.45 : '';
+      b.style.opacity = noDep || (ft && ft[0].startsWith('Nenhum')) ? 0.75 : '';
       if (poor) {
         b.style.setProperty('--p', Math.max(0, Math.min(100, (gg / c) * 100)) + '%');
         b.title = (b.dataset.t0 || '') + ` — faltam ${c - gg} de ouro`;
@@ -5472,7 +5472,7 @@ cv.addEventListener('pointermove', (e) => {
     t.style.top = e.clientY + 14 + 'px';
     t.innerHTML = picking()
       ? `<b>${nations[r.nat].name}</b>${nations[r.nat].pl ? ' · 👤 ' + nations[r.nat].pl : ''}${r.cap ? ' · ★ ' + (r.capName || 'capital') : ''}`
-      : `<b>${nations[r.nat].name}</b> · ${rn(r)}${r.cap ? ' ★' : ''} · ${r.armies < 0 ? '?' : Math.floor(r.armies)} tropas`;
+      : `<b>${nations[r.nat].name}</b> · ${rn(r)}${r.cap ? ' ★' : ''}${r.armies < 0 ? '' : ` · ${Math.floor(r.armies)} tropas`}`;
   } else t.style.display = 'none';
 });
 cv.addEventListener('pointerup', (e) => {

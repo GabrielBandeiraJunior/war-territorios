@@ -26,6 +26,7 @@ async function boot(ctx, o = {}) {
   await pg.fill('#pname', 'Teste');
   if (o.sc) await pg.selectOption('#scSel', o.sc);
   if (o.eco === false) await pg.evaluate(() => document.querySelector('#ecoSeg [data-f="0"]').click());
+  if (o.nevoa) await pg.evaluate(() => document.querySelector('#fogSeg [data-f="1"]').click());
   if (o.vel) await pg.evaluate((v) => document.querySelector(`#velSeg [data-v="${v}"]`).click(), o.vel);
   if (o.sandbox) await pg.evaluate(() => document.querySelector('#modeSeg [data-m="2"]').click());
   await pg.evaluate(() => document.querySelector('#create').click());
@@ -1034,6 +1035,83 @@ async function claro() {
     await ctx.close();
   };
   await Promise.all([um(1440, 860, false), um(390, 844, true), um(844, 390, true)]);
+}
+
+// setor fora de visão: mostra só o que se sabe (sem "?"); menu de construir legível nos temas claro e escuro
+async function nevoa() {
+  const um = async (tema) => {
+    const G = 'névoa ' + tema,
+      ctx = await br.newContext({viewport: {width: 1440, height: 860}});
+    try {
+      await ctx.addInitScript((v) => localStorage.setItem('war_theme', v), tema);
+      const {pg, errs} = await boot(ctx, {eco: true, nevoa: true});
+      const id = await pg.evaluate(() => {
+        const d = window.__dbg,
+          L = d.regions.filter((r) => r.fg && r.nat > 0 && r.nat !== d.humanNat).sort((a, b) => b.cells.length - a.cells.length);
+        return L.length ? L[0].id : -1;
+      });
+      t(G, 'há setor fora de visão', id >= 0);
+      await focus(pg, id);
+      await sleep(400);
+      await pg.mouse.move(700, 420);
+      await pg.mouse.click(720, 430);
+      await sleep(600);
+      const p = await pg.evaluate(() => ({
+        s: document.querySelector('#secbody').textContent,
+        dica: document.querySelector('#tip').textContent,
+        tiles: document.querySelector('#secbody .sectiles')?.textContent || '',
+      }));
+      t(G, 'painel abriu num setor oculto', /fora de visão/.test(p.s), p.s.slice(0, 90));
+      t(G, 'painel sem interrogação', !p.s.includes('?'), p.s.slice(0, 90));
+      t(G, 'tropas desconhecidas não aparecem', !/Tropas/.test(p.tiles), p.tiles);
+      t(G, 'população desconhecida não aparece como zero', !/População|desabitado|mobilização/.test(p.s), p.s.slice(0, 160));
+      t(G, 'não afirma que falta construção', !/Sem construções/.test(p.s));
+      t(G, 'dica do mouse sem interrogação', !p.dica.includes('?'), p.dica);
+      // vários setores seus selecionados e a lista Recursos aberta
+      const menu = await pg.evaluate(async () => {
+        const d = window.__dbg,
+          eu = d.nations[d.humanNat].secs;
+        d.multi.clear();
+        eu.slice(0, 6).forEach((r) => d.multi.add(r.id));
+        const c = d.cam,
+          r = eu[0];
+        c.k = 6;
+        c.x = innerWidth / 2 - r.cx * 6;
+        c.y = innerHeight / 2 - r.cy * 6;
+        await new Promise((f) => setTimeout(f, 700));
+        return !!document.querySelector('#bbuild [data-cat="rec"]');
+      });
+      if (!menu) {
+        await pg.keyboard.press('Escape');
+        await pg.mouse.click(720, 430);
+        await sleep(500);
+      }
+      await pg.evaluate(() => document.querySelector('#bbuild [data-cat="rec"]').click());
+      await sleep(600);
+      t(G, 'lista Recursos aberta', await pg.evaluate(() => document.querySelectorAll('#bpop.on [data-b]').length === 5));
+      const ruins = await pg.evaluate(semContraste);
+      t(G, 'lista Recursos legível', !ruins.length, ruins.slice(0, 5).join(' | '));
+      // os mesmos botões como ficam quando há ouro (disponíveis)
+      const livres = await pg.evaluate((fn) => {
+        for (const b of document.querySelectorAll('#bpop [data-b]')) {
+          b.disabled = false;
+          b.classList.remove('poor');
+          b.classList.add('can');
+          b.style.transition = 'none';
+          b.style.opacity = '';
+          b.querySelectorAll('.bqt').forEach((x) => x.classList.remove('no'));
+        }
+        return new Function('return (' + fn + ')()')();
+      }, semContraste.toString());
+      t(G, 'construções disponíveis legíveis', !livres.length, livres.slice(0, 5).join(' | '));
+      if (process.env.FOTO) await pg.screenshot({path: process.env.FOTO + '/nevoa-' + tema + '.png'});
+      t(G, 'sem erros JS', !errs.length, errs[0]);
+    } catch (e) {
+      t(G, 'fluxo', false, e.message.slice(0, 160));
+    }
+    await ctx.close();
+  };
+  for (const tema of ['light', 'dark']) await um(tema); // um por vez: com o PC cheio, dois mapas juntos passam do prazo
 }
 
 /* ---------- 2) marinha: por cenário, sandbox controlando um país ---------- */
@@ -2244,6 +2322,7 @@ try {
   if (!only || only === 'desenho') await desenho();
   if (!only || only === 'janelas') await janelas();
   if (!only || only === 'claro') await claro();
+  if (!only || only === 'nevoa') await nevoa();
   if (!only || only === 'teclas') await teclas();
   if (!only || only === 'avisos') await avisos();
   if (!only || only === 'tutorial') await tutorial();
