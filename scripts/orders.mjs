@@ -616,6 +616,108 @@ t('websocket sem upgrade', (await http('/ws/' + cj.id)).status >= 400);
   t('site recusa sala acima do limite', (await M.default.fetch(rq(), cheio)).status === 429);
   t('servidor de casa não tem esse limite', (await M.default.fetch(rq(), {...cheio, LOCAL: true})).status === 200);
 
+  /* ---------- eliminado, ranking, pausa e comando da sala ---------- */
+  {
+    const linhas = [],
+      cai = (w, p) => {
+        p.on = false;
+        p.ws = null;
+        w.onLeave(p);
+      },
+      volta = async (w, p) => {
+        await w.fetch({url: 'https://room/ws?name=' + p.name + '&tok=' + p.tok, headers: new Headers({Upgrade: 'websocket'})});
+        p.inbox = [];
+        p.ws = {send: (s) => p.inbox.push(JSON.parse(s)), close() {}};
+      },
+      dois = async () => {
+        const w = await room({goal: 25}),
+          A = await join(w, 'Ana'),
+          B = await join(w, 'Beto'),
+          N = w.game.nations.filter((n) => n && !n.neutral && n.secs.length > 4);
+        w.env = {LOBBY: {idFromName: () => 1, get: () => ({fetch: async (u, o) => (u.endsWith('/score') && linhas.push(JSON.parse(o.body)), new Response('{}'))})}};
+        send(w, A, {t: 'pick', nat: N[0].id});
+        send(w, B, {t: 'pick', nat: N[1].id});
+        return {w, A, B};
+      },
+      comeca = (w, p) => {
+        send(w, p, {t: 'start'});
+        send(w, p, {t: 'skip'});
+        w.tick();
+      },
+      toma = (w, de, para) => {
+        for (const r of [...w.game.nations[de].secs]) w.game.setOwner(r, para);
+      };
+
+    // ranking: vitória por eliminação conta para os dois
+    const {w, A, B} = await dois();
+    comeca(w, A);
+    w.game.st[B.nat].conq = 3;
+    toma(w, B.nat, A.nat);
+    t('eliminado perde o país', !B.nat && B.spec);
+    const w2 = new M.Room(ctx(), w.env);
+    w2.restore(JSON.parse(JSON.stringify(w.foto())));
+    t('eliminado continua contando depois de reinício', w2.players.get(B.id).fim?.c === 3);
+    w.recordRank({win: [A.nat]});
+    t(
+      'ranking conta vitória por eliminação',
+      linhas.length === 1 && linhas[0].length === 2 && linhas[0].find((x) => x.name === 'Ana').w && !linhas[0].find((x) => x.name === 'Beto').w,
+      linhas,
+    );
+    t('ranking guarda as conquistas do eliminado', linhas[0]?.find((x) => x.name === 'Beto').c === 3);
+    w.newGame();
+    w.recordRank({win: []});
+    t('partida nova não herda o eliminado', linhas.length === 1);
+
+    // anfitrião eliminado: abre a votação, não vota, e só ele retoma
+    const p2 = await dois();
+    comeca(p2.w, p2.A);
+    toma(p2.w, p2.A.nat, p2.B.nat);
+    send(p2.w, p2.A, {t: 'pause', v: 1});
+    t('anfitrião eliminado abre a votação e não decide sozinho', !!p2.w.pv && !p2.w.paused);
+    send(p2.w, p2.B, {t: 'pvote', v: 1});
+    t('quem joga aprova a pausa', p2.w.paused);
+    send(p2.w, p2.B, {t: 'pause', v: 0});
+    t('só o anfitrião retoma, mesmo eliminado', p2.w.paused);
+    send(p2.w, p2.A, {t: 'pause', v: 0});
+    t('anfitrião eliminado retoma', !p2.w.paused);
+    send(p2.w, p2.A, {t: 'pause', v: 1});
+    send(p2.w, p2.B, {t: 'pvote', v: 0});
+    send(p2.w, p2.A, {t: 'pause', v: 1});
+    t('pausa recusada há pouco: avisa quanto falta', /tente de novo/.test(last(p2.A, 'lg')?.x) && !p2.w.pv);
+
+    // sandbox com todos os países: não há quem votar, pausa na hora
+    const s = await room({sandbox: true}),
+      H = await join(s, 'Ana');
+    send(s, H, {t: 'start'});
+    send(s, H, {t: 'pause', v: 1});
+    t('sandbox com todos os países pausa na hora', s.phase === 'play' && s.paused);
+    const gt = s.game.gt;
+    s.tick();
+    send(s, H, {t: 'pause', v: 0});
+    t('sandbox: parou e retoma', s.game.gt === gt && !s.paused);
+
+    // comando da sala: F5 do criador
+    for (const fase of ['espera', 'partida']) {
+      const {w, A, B} = await dois();
+      if (fase === 'partida') comeca(w, A);
+      cai(w, A);
+      t(fase + ': sem o criador, outro assume', w.hostPlayer() === B);
+      await volta(w, A);
+      t(fase + ': criador que volta retoma o comando', w.hostPlayer() === A && !B.host);
+      cai(w, B);
+      await volta(w, B);
+      t(fase + ': F5 de outro jogador não mexe no comando', w.hostPlayer() === A);
+      cai(w, A);
+      const w3 = new M.Room(ctx(), env);
+      w3.startTimer = () => {};
+      w3.restore(JSON.parse(JSON.stringify(w.foto())));
+      const q = (p) => w3.players.get(p.id);
+      await volta(w3, q(B));
+      await volta(w3, q(A));
+      t(fase + ': vale também depois de o servidor reiniciar', w3.hostPlayer() === q(A));
+    }
+  }
+
   // a lista: sala vazia sai em 30 min mesmo se o servidor da lista reiniciar no meio
   const cx = ctx();
   await cx.storage.put('rooms', [
