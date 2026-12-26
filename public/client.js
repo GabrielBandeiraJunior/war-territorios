@@ -4966,7 +4966,10 @@ addEventListener('keydown', (e) => {
   e.preventDefault();
   csVoteCast(k === 'y' ? 1 : 0);
 });
-$('#pausebtn').onclick = () => send({t: 'pause', v: !paused});
+$('#pausebtn').onclick = () => {
+  if (paused && !isHost) return toast('Só o anfitrião pode retomar a partida.');
+  send({t: 'pause', v: !paused});
+};
 setInterval(() => {
   if (phase === 'play') saveMark();
 }, 30000);
@@ -5986,7 +5989,22 @@ $('#lostleave').onclick = () => {
   $('#lost').style.display = 'none';
   toMenu();
 };
-$('#menu').onclick = () => toMenu();
+// sair no meio da partida pede confirmação; quem só assiste não perde nada e sai direto
+$('#menu').onclick = async () => {
+  if (
+    phase === 'play' &&
+    !spectOnly &&
+    !(await pergunta({
+      titulo: 'Sair da partida?',
+      texto: 'Seu país fica sem o seu comando. Enquanto a sala existir, dá para voltar por "Entrar em sala já existente".',
+      sim: 'Sair',
+      nao: 'Continuar jogando',
+      perigo: true,
+    }))
+  )
+    return;
+  if (phase === 'play' || phase === 'over') toMenu();
+};
 $('#leave').onclick = () => toMenu();
 $('#endmenu').onclick = () => toMenu();
 $('#again').onclick = () => send({t: 'again'});
