@@ -2,7 +2,7 @@
 import {$} from './dom.js';
 import {vibra} from './conforto.js';
 import {recK, unpackTech} from './techs.js';
-import {wdx, linkOk as _linkOk, alliedRoute, reach as _reach, W, H, HIST_END, REAL_END} from './world.js';
+import {wdx, seaAccess, linkOk as _linkOk, alliedRoute, reach as _reach, W, H, HIST_END, REAL_END} from './world.js';
 import {
   AIR,
   BAN,
@@ -121,9 +121,10 @@ function toast(msg, btns, key, rid) {
 }
 const paraOk = (a, b) => !!(a.air && !BAN.has('para') && b.nat !== a.nat && !a.adj.includes(b.id) && Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy) <= AIR.R); // paraquedistas: do aeroporto a setor INTERIOR inimigo ao alcance
 // setores do mesmo país: ponte aérea (base aérea ao alcance) ou marcha setor por setor pelo território (sem ferrovia nem aeroporto)
-let _ownC = null;
-const ownChain = (a, b) => {
-  if (!_ownC || _ownC.id !== a.id || performance.now() - _ownC.t > 700) {
+const _ownC = new Map();
+const ligados = (a) => {
+  let c = _ownC.get(a.id);
+  if (!c || performance.now() - c.t > 700) {
     const seen = new Set([a.id]),
       q = [a];
     for (let i = 0; i < q.length; i++)
@@ -134,15 +135,29 @@ const ownChain = (a, b) => {
           q.push(r);
         }
       }
-    _ownC = {id: a.id, t: performance.now(), s: seen};
+    if (_ownC.size > 400) _ownC.clear();
+    _ownC.set(a.id, (c = {t: performance.now(), s: seen}));
   }
-  return _ownC.s.has(b.id);
+  return c.s;
+};
+const ownChain = (a, b) => ligados(a).has(b.id);
+// pelo mar, de um porto do país ligado por terra a "a": o servidor leva as tropas até o porto e embarca sozinho
+const portoOk = (a, b) => {
+  if (a.nat !== humanNat || a === b) return false;
+  const fim = b.coastal ? [b] : a.nat === b.nat ? [...ligados(b)].map((i) => regions[i]).filter((r) => r.coastal) : [];
+  if (!fim.length) return false;
+  for (const i of ligados(a)) {
+    const p = regions[i];
+    if (p.port && p.coastal && fim.some((r) => r !== p && seaAccess(regions, p, r))) return true;
+  }
+  return false;
 };
 const ownOk = (a, b) => a.nat === b.nat && a !== b && ((a.air && !BAN.has('para')) || ownChain(a, b));
 const linkOk = (a, b) =>
     _linkOk(regions, a, b) ||
     paraOk(a, b) ||
     ownOk(a, b) ||
+    portoOk(a, b) ||
     ((!allied(a.nat, b.nat) || a.nat === b.nat) && alliedRoute(regions, a, b, (x, y) => allied(x, y) || lordOf(x) === lordOf(y))),
   reach = (a) => {
     const l = _reach(regions, a);

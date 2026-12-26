@@ -81,6 +81,7 @@ S.push(
   s('velocidade e bots', ['velocidade']),
   s('marinha e petróleo', ['navy']),
   s('movimento de tropas', ['move']),
+  s('travessia automática por porto', ['porto']),
   s('ordens do servidor e rotas', ['orders'], 'rede'),
   s('regras do jogo', ['rules']),
   s('névoa, limite de tempo e erros', ['itens']),

@@ -2325,19 +2325,31 @@ function drawWorld(now) {
             return [ax + (bx - ax) * ff, ay + (by - ay) * ff, Math.atan2(by - ay, bx - ax)];
           },
           [x, y, ang] = at(f);
-        if (m.rest && m.nat === humanNat) {
+        const fim = m.sd !== undefined && m.sd !== m.to && !(m.rest && m.rest.includes(m.sd)) ? regions[m.sd] : null; // ainda vai embarcar num porto
+        if ((m.rest || fim) && m.nat === humanNat) {
           // marcha por etapas: pontilhado dos setores que ainda faltam, até o destino (com um anel nele)
           let X = bx,
             Y = by,
             o = b;
           ctx.beginPath();
           ctx.moveTo(X, Y);
-          for (const i of m.rest) {
+          for (const i of m.rest || []) {
             const q = regions[i];
             X += wdx(o.cx, q.cx) * k;
             Y = q.cy * k + cam.y;
             ctx.lineTo(X, Y);
             o = q;
+          }
+          if (fim) {
+            // trecho pela água, do porto até o destino
+            const s2 = seaPath(regions, o, fim);
+            if (s2) {
+              const so = Math.round((o.cx - s2.p[0]) / W) * W - o.cx;
+              for (let i = 0; i < s2.p.length; i += 2) ctx.lineTo(X + (s2.p[i] + so) * k, s2.p[i + 1] * k + cam.y);
+            }
+            X += wdx(o.cx, fim.cx) * k;
+            Y = fim.cy * k + cam.y;
+            ctx.lineTo(X, Y);
           }
           ctx.strokeStyle = 'rgba(255,216,74,.75)';
           ctx.lineWidth = 2.5;
@@ -3680,7 +3692,7 @@ function handle(m) {
         nations[b].allies.add(a);
         allyExp.set(akey(a, b), e);
       }
-      marches = m.mk.map(([id, from, to, n, nat, left, k, rest]) => ({id, from, to, n, nat, t: 0, dur: left, k, rest}));
+      marches = m.mk.map(([id, from, to, n, nat, left, k, rest, sd]) => ({id, from, to, n, nat, t: 0, dur: left, k, rest, sd}));
       wars.clear();
       for (const [a, b] of m.wr || []) wars.add(akey(a, b));
       newbies = new Map(m.nb || []);
@@ -3719,8 +3731,8 @@ function handle(m) {
       lateUpd();
       if (m.r) for (const e of m.r) applyReg(e, false);
       if (m.mk)
-        for (const [id, from, to, n, nat, dur, k, rest] of m.mk) {
-          marches.push({id, from, to, n, nat, t: 0, dur, k, rest});
+        for (const [id, from, to, n, nat, dur, k, rest, sd] of m.mk) {
+          marches.push({id, from, to, n, nat, t: 0, dur, k, rest, sd});
           if (k === 'p' && humanNat && (nat === humanNat || (regions[to] && regions[to].nat === humanNat))) sfx('para');
           if (humanNat && nat !== humanNat && regions[to] && regions[to].nat === humanNat && !allied(nat, humanNat)) {
             const t = performance.now();

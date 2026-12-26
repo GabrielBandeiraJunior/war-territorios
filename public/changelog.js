@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.76.0","d":"2026-12-26","t":"Tropas vão ao porto mais rápido e embarcam sozinhas para atravessar o mar; tema claro com manchas mais suaves, textos mais legíveis e barra de baixo sem faixa sobreposta"},
 {"v":"1.75.0","d":"2026-12-26","t":"Caminho das tropas até o destino, foco só no país escolhido, passagem por aliados sem limite, mapa claro sem mancha e correções na vassalagem"},
 {"v":"1.74.0","d":"2026-12-26","t":"Vassalagem: exigir ou oferecer na paz, tributo de 20%, guerras do suserano, rebelião e setores contando para a meta"},
 {"v":"1.73.1","d":"2026-12-26","t":"Setor fora de visão mostra só o que se sabe, sem interrogações, e lista de construções legível no tema claro"},
