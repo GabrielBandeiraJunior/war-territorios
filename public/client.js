@@ -10,7 +10,7 @@ import {sectorEco, queueCards, hudEco, ecoModal, WX_ICON, recQuote, recPlan, rec
 import {BUILD, VER} from './build.js';
 import {contaQ, contaSair} from './conta.js';
 import {pergunta} from './dialogo.js';
-import {claimsShow, saveBtnUpd} from './partidas.js';
+import {claimsShow, saveBtnUpd, btlMsg} from './partidas.js';
 import {SINFO, getSRV, getHostBase, initHost} from './host.js';
 import {showNews as showNewsImpl} from './news.js';
 import {AU, auCtx, SFX, sfx, bindAudio} from './audio.js';
@@ -54,6 +54,7 @@ import {navyInit, navyLoad, navySet, navyShot, navyDraw, navyPanel, navyPicking,
 watchEmojis(); // emojis dos textos viram ícones de linha (depois dos botões acima, para não duplicar)
 
 import {SCN, SCN_LIST, scBan} from './scenarios.js';
+import {TECH, TECH_KEYS, noTech, startTech, techName, techTxt, unpackTech} from './techs.js';
 import {W, H, HIST_END, CONTS, genWorld, fbm, fineNations, linkOk as _linkOk, alliedRoute, seaLink, seaPath, seaPos, reach as _reach, wdx, pfOf, TER, fixPieces} from './world.js';
 import {blurWin, buildChains, contour, labelPath, upWin} from './mapgeom.js';
 import {initKeys, keyOf} from './keys.js';
@@ -344,17 +345,6 @@ let S = 4,
   NF = FW * FH;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const COST = {rail: 40, fort: 90, port: 70, silo: 120, aa: 100, radar: 80, air: 110, fab: 130, uni: 150},
-  TECH = {
-    m: {
-      name: 'Mísseis',
-      ico: '🚀',
-      cost: [60, 140, 260],
-      R: [60, 72, 86, 100],
-      info: ['alcance 60', 'alcance 72 · recarga menor', 'alcance 86 · recarga menor', 'alcance 100 · recarga mínima'],
-    },
-    r: {name: 'Radar', ico: '📻', cost: [60, 140, 260], R: [35, 45, 58, 72]},
-    a: {name: 'Antiaéreo', ico: '📡', cost: [60, 140, 260], R: [45, 57, 69, 83], chance: [0, 0.075, 0.15, 0.225]},
-  },
   AIR = {R: 55, cost: {b: 60, s: 25}, max: 6},
   MISS = {cost: 40, R: 60, AAR: 30, radarR: 35, max: 4},
   missiles = [],
@@ -982,14 +972,19 @@ const vIds = [0, 0, 0, 0],
   vDs = [0, 0, 0, 0],
   vWs = [0, 0, 0, 0];
 let vr = -1,
-  vd = 0;
+  vd = 0,
+  vc = -1; // célula que decidiu o voto quando ele veio de longe (-1: das vizinhas)
+// pixels finos que dependem de uma célula afastada (muitos na Antártica): célula -> pixels. Quando a célula troca de dono, eles são repintados junto
+const pixLonge = new Map();
 const pixFix = new Map(); // pixel fino -> setor, onde o voto cairia no pedaço do outro lado da água (setores partidos, ver fixPieces)
 function votePix(u, v) {
+  vc = -1;
   if (pixFix.size) {
     const s = pixFix.get(v * FW + u);
     if (s !== undefined) {
       vr = s;
-      vd = disp[regions[s].cells[0]];
+      vc = regions[s].cells[0];
+      vd = disp[vc];
       return;
     }
   }
@@ -1028,6 +1023,7 @@ function votePix(u, v) {
           vIds[0] = reg[cc];
           vDs[0] = disp[cc];
           vWs[0] = 1;
+          vc = cc;
           n = 1;
         }
       }
@@ -1150,6 +1146,18 @@ function buildPix() {
   fReg = new Int16Array(NF).fill(-1);
   fDisp = new Int16Array(NF);
   pixFix.clear();
+  pixLonge.clear();
+  const H2 = Math.ceil(S / 2);
+  const longe = (p, c) => {
+    const u = p % FW,
+      v = (p / FW) | 0,
+      x = (c % W) * S,
+      y = ((c / W) | 0) * S;
+    if (u >= x - H2 && u < x + S + H2 && v >= y - H2 && v < y + S + H2) return; // já entra na repintura normal da célula
+    const L = pixLonge.get(c);
+    if (L) L.push(p);
+    else pixLonge.set(c, [p]);
+  };
   for (let v = 0; v < FH; v++)
     for (let u = 0; u < FW; u++) {
       const p = v * FW + u;
@@ -1162,13 +1170,26 @@ function buildPix() {
         }
         fReg[p] = vr;
         fDisp[p] = vd;
+        if (vc >= 0) longe(p, vc);
       }
     }
   for (const [p, s] of fixPieces(fReg, FW, regions)) {
     pixFix.set(p, s);
     fReg[p] = s;
     fDisp[p] = disp[regions[s].cells[0]];
+    longe(p, regions[s].cells[0]);
   }
+  // caixa de cada setor no raster fino: o desenho passa da caixa das células
+  for (const r of regions) r.fb = null;
+  for (let v = 0, p = 0; v < FH; v++)
+    for (let u = 0; u < FW; u++, p++) {
+      if (fReg[p] < 0) continue;
+      const r = regions[fReg[p]],
+        b = r.fb || (r.fb = [u, v, u, v]);
+      if (u < b[0]) b[0] = u;
+      if (u > b[2]) b[2] = u;
+      if (v > b[3]) b[3] = v;
+    }
   natRGB = nations.map((n) => (n ? packColor(n.color) : 0));
   fineC = document.createElement('canvas');
   fineC.width = FW;
@@ -1243,10 +1264,11 @@ function pixUpdate() {
     pixDirty.delete(c);
     const x = c % W,
       y = (c / W) | 0,
-      u0 = x * S - 2,
-      v0 = y * S - 2,
-      u1 = x * S + S + 1,
-      v1 = y * S + S + 1;
+      m = Math.ceil(S / 2), // o voto alcança meia célula para cada lado
+      u0 = x * S - m,
+      v0 = y * S - m,
+      u1 = x * S + S - 1 + m,
+      v1 = y * S + S - 1 + m;
     for (let v = Math.max(0, v0); v <= Math.min(FH - 1, v1); v++)
       for (let u = Math.max(0, u0); u <= Math.min(FW - 1, u1); u++) {
         const p = v * FW + u;
@@ -1257,6 +1279,26 @@ function pixUpdate() {
       }
     glCell(u0, v0, u1, v1);
     paintPix(u0 - 1, v0 - 1, u1 + 1, v1 + 1);
+    const L = pixLonge.get(c);
+    if (L) {
+      let a0 = FW,
+        b0 = FH,
+        a1 = -1,
+        b1 = -1;
+      for (const p of L) {
+        const u = p % FW,
+          v = (p / FW) | 0;
+        votePix(u, v);
+        fDisp[p] = vd;
+        if (u < a0) a0 = u;
+        if (u > a1) a1 = u;
+        if (v < b0) b0 = v;
+        if (v > b1) b1 = v;
+        if (hiOk || hiRow >= 0) hiDirty.add(((v / S) | 0) * W + ((u / S) | 0));
+      }
+      glCell(a0 - 1, b0 - 1, a1 + 1, b1 + 1);
+      paintPix(a0 - 2, b0 - 2, a1 + 2, b1 + 2);
+    }
     if (hiOk || hiRow >= 0) hiDirty.add(c); // a camada em alta resolução lê fDisp: se ela já foi pintada (ou está sendo) com o valor antigo, refaz esta célula
     if (performance.now() - t0 > 10) break;
   }
@@ -1908,8 +1950,13 @@ function stripeUpdate(now) {
     const want = !!(GOV.stripes && r.siege && !r.siege.conq && r.att > 0 && r.siege.idx > 0 && r.siege.idx < r.siege.order.length);
     if (want !== !!r.stripe) {
       r.stripe = want;
-      if (hiOk) for (const c of r.cells) hiDirty.add(c);
-      paintPix((r.box[0] - 1) * S, (r.box[1] - 1) * S, (r.box[2] + 2) * S, (r.box[3] + 2) * S);
+      if (hiOk)
+        for (const c of r.cells) {
+          hiDirty.add(c);
+          for (const p of pixLonge.get(c) || []) hiDirty.add(((((p / FW) | 0) / S) | 0) * W + (((p % FW) / S) | 0));
+        }
+      const b = r.fb || [r.box[0] * S, r.box[1] * S, r.box[2] * S + S, r.box[3] * S + S];
+      paintPix(b[0] - 2, b[1] - 2, b[2] + 2, b[3] + 2);
       mapDirty = true;
     }
   }
@@ -2708,8 +2755,7 @@ function drawWorld(now) {
             ctx.font = `700 ${r2 * 1.05}px system-ui`;
             ctx.fillText(n, X, Y + 0.5);
             if (r2 >= 9) {
-              ctx.font = `${r2 * 0.75}px system-ui`;
-              ctx.fillText(ic, X, Y - r2 - 4);
+              drawEmoji(ctx, ic, X, Y - r2 - 4, r2 * 0.9, CT);
             }
           }
           continue;
@@ -3289,8 +3335,17 @@ let myGold = 0,
   myInc = 0,
   lastProp = 0,
   myRp = 0,
-  myTk = {m: 0, r: 0, a: 0},
+  myTk = noTech(),
   techs = [];
+// pesquisas de um país: na partida, as atuais; na escolha do país, as que ele vai ter ao começar
+const techOf = (nid) => {
+  if (nid === humanNat && phase === 'play') return myTk;
+  if (phase === 'play' && techs[nid]) return unpackTech(techs[nid]);
+  const t = cfg && cfg.mil && nations[nid] ? startTech(nations[nid].name, cfg.sc) : noTech();
+  for (const k of TECH_KEYS) if (BAN.has('tech') || BAN.has('tech:' + k)) t[k] = 0;
+  return t;
+};
+const techLinha = (nid) => techTxt(techOf(nid), cfg && cfg.sc);
 function godFocus(n) {
   if (!n || n === humanNat) return;
   humanNat = godNat = n;
@@ -3749,6 +3804,9 @@ function handle(m) {
     }
     case 'chat':
       chAdd(m);
+      break;
+    case 'btl':
+      btlMsg(m);
       break;
     case 'chathist':
       chat.log = chat.log.filter((x) => x.c !== 'all');
@@ -5471,7 +5529,7 @@ cv.addEventListener('pointermove', (e) => {
     t.style.left = e.clientX + 14 + 'px';
     t.style.top = e.clientY + 14 + 'px';
     t.innerHTML = picking()
-      ? `<b>${nations[r.nat].name}</b>${nations[r.nat].pl ? ' · 👤 ' + nations[r.nat].pl : ''}${r.cap ? ' · ★ ' + (r.capName || 'capital') : ''}`
+      ? `<b>${nations[r.nat].name}</b>${nations[r.nat].pl ? ' · 👤 ' + nations[r.nat].pl : ''}${r.cap ? ' · ★ ' + (r.capName || 'capital') : ''}${cfg?.mil && !nations[r.nat].neutral ? '<br>🎓 ' + (techLinha(r.nat) || 'começa sem pesquisas') : ''}`
       : `<b>${nations[r.nat].name}</b> · ${rn(r)}${r.cap ? ' ★' : ''}${r.armies < 0 ? '' : ` · ${Math.floor(r.armies)} tropas`}`;
   } else t.style.display = 'none';
 });
@@ -5910,6 +5968,7 @@ document.querySelectorAll('#pcts button').forEach(
 );
 document.querySelectorAll('#contSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#contSeg button').forEach((x) => x.classList.toggle('on', x === b))));
 document.querySelectorAll('#fogSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#fogSeg button').forEach((x) => x.classList.toggle('on', x === b))));
+document.querySelectorAll('#milSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#milSeg button').forEach((x) => x.classList.toggle('on', x === b))));
 document.querySelectorAll('#hbSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#hbSeg button').forEach((x) => x.classList.toggle('on', x === b))));
 document.querySelectorAll('#extSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#extSeg button').forEach((x) => x.classList.toggle('on', x === b))));
 document.querySelectorAll('#ecoSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#ecoSeg button').forEach((x) => x.classList.toggle('on', x === b))));
@@ -6022,6 +6081,7 @@ const advSum = () => {
     ...(on('#tlSeg').dataset.t !== '0' ? ['Limite de ' + on('#tlSeg').textContent] : []),
     ...(on('#extSeg').dataset.f === '1' ? ['Recompensa de extinção'] : []),
     ...(on('#contSeg').dataset.f === '1' ? ['Recompensa por continente'] : []),
+    on('#milSeg').dataset.f === '1' ? 'Preparo militar real' : 'Todos começam sem pesquisa',
     on('#evSeg').dataset.f === '1' ? 'Com eventos' : 'Sem eventos',
     on('#ecoSeg').dataset.f === '1' ? 'Economia avançada' : 'Economia clássica',
     ...($('#scSel').value && on('#hbSeg').dataset.f === '1' ? ['Alianças históricas'] : []),
@@ -6375,7 +6435,7 @@ const TUTS = [
     () => false,
   ],
   [
-    '<b>Pesquisa</b>: aperte <b>Q</b> (ou o botão <b>Pesquisa</b>). Mísseis, Radar e Antiaéreo têm níveis 1 a 3, pagos com <b>pontos</b> das universidades (até 4 contam). O nível 1 libera a construção de radar e antiaéreo.',
+    '<b>Pesquisa</b>: aperte <b>Q</b> (ou o botão <b>Pesquisa</b>). São 8 ramos com níveis 1 a 3, pagos com <b>pontos</b> das universidades (até 4 contam): <b>Infantaria, Blindados e Defesa</b> reduzem suas baixas, <b>Logística</b> acelera as tropas e <b>Indústria</b> barateia o recrutamento. O nível 1 de Radar e Antiaéreo libera essas construções.',
     () => $('#resov').style.display === 'flex' || TUT.did.res,
   ],
   [
@@ -6458,6 +6518,8 @@ window.__dbg = {
   allied,
   setGt: (v) => (gt = v), // só para os testes de tela
   navyDbg,
+  flip,
+  regPaths,
   get pix() {
     return {fReg, fDisp, fLand, fNat, LAND, disp, reg, FW, FH, S, W, H, pixFix};
   },
@@ -6643,6 +6705,8 @@ export {
   IND,
   S,
   TECH,
+  techLinha,
+  techName,
   TOUCH,
   TUT,
   TUTS,

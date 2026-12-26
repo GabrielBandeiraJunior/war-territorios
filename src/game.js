@@ -1,5 +1,6 @@
 // Simulação autoritativa (roda só no servidor).
 import {scBan} from '../public/scenarios.js';
+import {TECH, TECH_KEYS, techName, noTech, startTech, saveK, recK, marchK} from '../public/techs.js';
 import {CONTS, HIST_END, genWorld, W, H, SZ, linkOk, alliedRoute, seaAccess, seaLink, seaPath, reach, wdx, pfOf, TER} from '../public/world.js';
 import {EVT, EVS, evInfo} from '../public/events.js';
 import {partidaMethods} from './partida.js';
@@ -8,6 +9,7 @@ import {navyMethods} from './navy.js';
 import {peaceMethods} from './peace.js';
 import {botMethods} from './bots.js';
 import {motivoMethods} from './motivos.js';
+import {batalhaMethods} from './batalhas.js';
 import {durTxt} from '../public/vel.js';
 // agressividade dos bots (baixa, média, alta): muda só o quanto atacam. Produção, obras, pesquisa e diplomacia são iguais nas três.
 // iv: intervalo entre decisões; atk / civ: chance de a decisão poder ser militar / de gestão (a alta decide mais vezes, mas só para lutar)
@@ -24,12 +26,7 @@ export const EXT = {per: 15};
 export const OCC = {t: 240, mul: 0.35, loot: 40, takeGold: 0.1}; // ocupação: saque ao conquistar; setor ocupado rende só 35% e volta ao normal em 4 min
 export const FAB = {max: 3, recruit: 0.15, weapon: 0.12}; // fábricas estatais (até 3 contam): -15% no custo de recrutar e -12% no de mísseis/aviões cada
 export const UNI = {rp: 0.6, max: 4}; // universidades: pontos de pesquisa por segundo (até 4 contam)
-export const TECH = {
-  // árvore de tecnologia (3 níveis por ramo): custo em pontos de pesquisa e efeito
-  m: {name: 'Mísseis', cost: [60, 140, 260], R: [60, 72, 86, 100], cd: [25, 21, 17, 13]},
-  r: {name: 'Radar', cost: [60, 140, 260], R: [35, 45, 58, 72]},
-  a: {name: 'Antiaéreo', cost: [60, 140, 260], R: [45, 57, 69, 83], chance: [0, 0.075, 0.15, 0.225]},
-}; // antiaéreo +50% (v1.19): alcance e bônus de abate por nível
+export {TECH}; // árvore de pesquisa: ver public/techs.js
 export const DAMG = {bomb: 0.35, missile: 0.55, recover: 0.1, mul: 0.7, cost: 60}; // dano por bombardeio: produção cai até -70%; recupera 10%/min sozinho; reconstruir custa ouro
 export const REF = {round: 0.012, bomb: 0.03, missile: 0.08, conq: 0.1, keep: 0.6, flee: 0.7, min: 0.15, max: 1.5}; // refugiados: fração da população que foge, mínimo/máximo em relação à população original
 export const REV = {
@@ -141,6 +138,8 @@ export class Game {
     this.ships = []; // marinha (navy.js)
     this.sid = 1;
     this.battles = [];
+    this.btl = []; // registro das batalhas terminadas (batalhas.js)
+    this.btlN = 0;
     this.mid = 1;
     this.mk = [];
     this.ar = [];
@@ -446,6 +445,7 @@ export class Game {
     this.battles = this.battles.filter((x) => {
       const t = this.regions[x.to];
       if (!((x.nat === a && t.nat === b) || (x.nat === b && t.nat === a))) return true;
+      this.btlFim(x, t, 'parou: paz ou aliança');
       this.sendHome(x.nat, x.n, this.regions[x.from], t);
       return false;
     });
@@ -531,7 +531,7 @@ export class Game {
       if (!n) continue;
       n.gold = 0;
       n.rp = 0;
-      n.tech = {m: 0, r: 0, a: 0};
+      n.tech = this.iniTech(n);
       n.allies.clear();
       n.aiT = 2 + this.rnd() * 4;
       n.lastProp = -99;
@@ -564,6 +564,12 @@ export class Game {
     this.contStart();
     this.refreshAI();
     this.shares();
+  }
+  // preparo militar real (opção da sala): cada país começa com as pesquisas da tabela de public/techs.js, menos as que não existiam na época
+  iniTech(n) {
+    const t = this.settings.mil && !n.neutral ? startTech(n.name, this.settings.sc) : noTech();
+    for (const k of TECH_KEYS) if (this.ban.has('tech') || this.ban.has('tech:' + k)) t[k] = 0;
+    return t;
   }
   // tropas iniciais: metade fixa (3 por setor) + metade repartida entre os países na proporção do efetivo militar real (ver public/efetivos.js)
   startTroops() {
@@ -813,7 +819,10 @@ export class Game {
       n: m.n,
       nat: m.nat,
       t: 0,
-      dur: Math.max(0.5, Math.hypot(wdx(r.cx, next.cx), r.cy - next.cy) / (14 * TER[next.ter].mv * (this.settings.eco ? this.ecoMove(next) : 1))),
+      dur: Math.max(
+        0.5,
+        Math.hypot(wdx(r.cx, next.cx), r.cy - next.cy) / (14 * marchK(this.nations[m.nat].tech) * TER[next.ter].mv * (this.settings.eco ? this.ecoMove(next) : 1)),
+      ),
     };
     if (m.rest.length > 1) nm.rest = m.rest.slice(1);
     this.marches.push(nm);
@@ -885,7 +894,7 @@ export class Game {
   } // custo de armas (mísseis/aviões) com fábricas
   recGold(n) {
     const e = this.evOn();
-    return RECRUIT.gold * (1 - FAB.recruit * this.fabK(n)) * (e && e.k === 'arms' ? EVT.arms : 1);
+    return RECRUIT.gold * (1 - FAB.recruit * this.fabK(n)) * recK(n.tech) * (e && e.k === 'arms' ? EVT.arms : 1);
   }
   missR(n) {
     return TECH.m.R[this.tl(n, 'm')];
@@ -905,7 +914,7 @@ export class Game {
     }
     n.rp -= c;
     n.tech[k] = l + 1;
-    this.emit([nat], {t: 'lg', x: '🎓 Pesquisa concluída: ' + TECH[k].name + ' nível ' + (l + 1)});
+    this.emit([nat], {t: 'lg', x: '🎓 Pesquisa concluída: ' + techName(k, this.settings.sc) + ' nível ' + (l + 1)});
     return true;
   }
   pactKey(a, b) {
@@ -1132,7 +1141,7 @@ export class Game {
       n,
       nat: a.nat,
       t: 0,
-      dur: Math.max(0.5, air ? dd / PARA.spd : dd / ((sp ? 9 : 14) * TER[b.ter].mv * (this.settings.eco && !air ? this.ecoMove(b) : 1))),
+      dur: Math.max(0.5, air ? dd / PARA.spd : dd / ((sp ? 9 : 14) * marchK(this.nations[a.nat].tech) * TER[b.ter].mv * (this.settings.eco && !air ? this.ecoMove(b) : 1))),
     };
     if (air) m.k = 'p';
     if (rest) m.rest = rest;
@@ -1184,6 +1193,7 @@ export class Game {
             .filter((x) => x.nat === nat)
             .sort((x, y) => y.armies - x.armies)[0] || this.nations[nat].secs[0];
       if (!o) continue;
+      this.btlFim(b, to, 'recuou');
       o.armies += b.n;
       back += b.n;
       this.battles.splice(i, 1);
@@ -1201,6 +1211,11 @@ export class Game {
       if (sh >= 0) {
         const loss = Math.min(m.n, Math.max(1, Math.round(m.n * Math.min(PARA.max, PARA.aa + sh)))); // antiaéreo abate parte dos paraquedistas na descida
         m.n -= loss;
+        this.btlAto('antiaéreo x paraquedistas', m.nat, r.nat, r, m.n < 1 ? 'todos abatidos' : 'parte abatida', {
+          'tropas atacante': m.n + loss,
+          'perdas atacante': loss,
+          'sobrou atacante': m.n,
+        });
         this.emit([m.nat, r.nat], {
           t: 'lg',
           x: '🪂 Antiaéreo de ' + this.nations[r.nat].name + ' abateu ' + loss + ' paraquedistas de ' + this.nations[m.nat].name + ' sobre ' + rn(r),
@@ -1223,7 +1238,15 @@ export class Game {
     }
     const ex = this.battles.find((b) => b.to === r.id && b.nat === m.nat);
     if (ex) ex.n += m.n;
-    else this.battles.push({from: m.from, to: r.id, n: m.n, nat: m.nat, timer: 0});
+    else
+      this.battles.push({
+        from: m.from,
+        to: r.id,
+        n: m.n,
+        nat: m.nat,
+        timer: 0,
+        via: m.k === 'p' ? 'paraquedas' : m.sea ? 'mar' : a.adj.includes(r.id) ? 'terra' : 'por aliado ou trilho',
+      });
   }
   conquer(b, r) {
     if (r.rebel && r.nat === b.nat) {
@@ -1298,16 +1321,24 @@ export class Game {
       const b = bs[0];
       for (const x of bs)
         if (x !== b) {
+          this.btlFim(x, r, 'juntou-se a outro ataque do mesmo país');
           b.n += x.n;
           x.n = 0;
         }
+      this.btlSinc(b, r);
       b.n = Math.max(1, n - d);
       r.armies = 0;
-      this.conquer(b, r);
+      this.btlRodada(b, r);
+      this.btlConquista(b, r, 'conquistou (cerco longo demais, decidido pelo número)');
       b.n = 0;
     } else {
+      for (const x of bs) this.btlSinc(x, r);
       r.armies = Math.max(1, r.armies - n);
-      for (const x of bs) x.n = 0;
+      for (const x of bs) {
+        x.n = 0;
+        this.btlRodada(x, r);
+        this.btlFim(x, r, 'repelido (cerco longo demais, decidido pelo número)');
+      }
     }
     this.battles = this.battles.filter((x) => x.n > 0);
     if ((r.sg && r.sg.own !== r.nat) || !this.battles.some((x) => x.to === r.id)) r.sg = null;
@@ -1337,15 +1368,34 @@ export class Game {
     if (el >= 1 - 1e-6 || r.nat === b.nat) return false;
     return Math.min(b.n, r.armies) - 3 * k < (b.s0 || 0) * (1 - el);
   }
+  // pesquisa militar: das n baixas de um lado, quantas acontecem mesmo (s = fração evitada por Infantaria, Blindados e Defesa)
+  hurt(n, s) {
+    if (!(s > 0) || n < 1) return n;
+    if (n > 30) return Math.floor(n * (1 - s) + this.rnd()); // exércitos enormes: direto pela média
+    let c = 0;
+    for (let i = 0; i < n; i++) if (this.rnd() >= s) c++;
+    return c;
+  }
+  // rebeldes não herdam a pesquisa do país
+  techSave(r, nat, atk) {
+    const n = this.nations[nat];
+    return n && !(r.rebel && !atk) ? saveK(n.tech, atk) : 0;
+  }
+  // bots: quanto cada tropa do defensor vale, já com a pesquisa dos dois lados (1 = iguais)
+  techEdge(nat, d) {
+    return (1 - this.techSave(d, nat, true)) / (1 - this.techSave(d, d.nat, false));
+  }
   // k: quantas tropas cada dado representa (1 no ritmo normal)
   resolveRound(b, k = 1) {
     const r = this.regions[b.to];
+    if (b.rg && b.rg.dn !== r.nat) this.btlTroca(b, r);
     if (r.nat === b.nat && (!r.rebel || r.rarm > 0)) {
       r.armies += b.n;
       b.n = 0;
       return;
     }
     if (r.nat !== b.nat && this.peace(r.nat, b.nat)) {
+      this.btlFim(b, r, 'parou: paz ou aliança');
       this.sendHome(b.nat, b.n, this.regions[b.from], r);
       b.n = 0;
       return;
@@ -1357,6 +1407,7 @@ export class Game {
     if (b.n > L.pa) L.ra += b.n - L.pa;
     if (r.armies > L.pd) L.rd += Math.floor(r.armies - L.pd);
     L.rounds++;
+    const G = this.btlSinc(b, r);
     const bn0 = b.n,
       rd0 = r.armies;
     const na = Math.min(3, b.n),
@@ -1368,8 +1419,10 @@ export class Game {
       ld = 0;
     for (let i = 0; i < Math.min(na, nd); i++) {
       const x = ra[i],
-        y = rd[i] + bonus;
-      x > y || (x === y && this.rnd() > 0.5 + (TER[r.ter].def - 1) * 1.5) ? ld++ : la++;
+        y = rd[i] + bonus,
+        venceu = x > y || (x === y && this.rnd() > 0.5 + (TER[r.ter].def - 1) * 1.5);
+      venceu ? ld++ : la++;
+      G[(x === y ? 'e' : 'v') + (venceu ? 'a' : 'd')]++;
     } // empate no dado: 50% para cada lado (antes sempre favorecia o defensor)
     // superioridade numérica esmagadora: o atacante perde bem menos (200 contra 10 não pode custar 100). Até 3x o defensor nada muda;
     // acima disso, cada perda do atacante só acontece com chance 3·defensores/atacantes (mínimo 25%)
@@ -1378,6 +1431,7 @@ export class Game {
       if (pk < 1) {
         let c = 0;
         for (let i = 0; i < la; i++) if (this.rnd() < pk) c++;
+        G.sup += (la - c) * k;
         la = c;
       }
     }
@@ -1385,6 +1439,8 @@ export class Game {
       la = Math.min(la * k, b.n);
       ld = Math.min(ld * k, Math.floor(r.armies));
     }
+    la = this.hurt(la, this.techSave(r, b.nat, true));
+    ld = this.hurt(ld, this.techSave(r, r.nat, false));
     if (ld + la > 0) this.refugees(r, REF.round);
     b.n -= la;
     r.armies -= ld;
@@ -1396,6 +1452,9 @@ export class Game {
       sa.kills += ld;
       sd.kills += la;
     }
+    G.bon = bonus;
+    G.n++;
+    this.btlRodada(b, r);
     L.la += bn0 - b.n;
     L.ld += rd0 - r.armies;
     L.pa = b.n;
@@ -1410,9 +1469,9 @@ export class Game {
         });
     }
     if (r.armies < 1) {
-      this.conquer(b, r);
+      this.btlConquista(b, r, 'conquistou');
       b.n = 0;
-    }
+    } else if (b.n < 1) this.btlFim(b, r, 'repelido');
   }
   // população real: setores populosos mobilizam rápido e comportam mais tropas; os quase desabitados (Sibéria, Saara...) são lentíssimos
   capOf(r) {
@@ -1631,14 +1690,17 @@ export class Game {
     }
     if (ms.k === 'b') {
       if (!ms.hit) {
+        this.btlAto('bombardeio', ms.nat, ms.def, r, 'abatido pelo antiaéreo');
         this.emit([ms.nat, ms.def], {t: 'lg', x: '🛡 Antiaéreo de ' + this.nations[ms.def].name + ' abateu um bombardeiro de ' + this.nations[ms.nat].name});
         return;
       }
-      const loss = Math.min(AIR.maxKill, Math.floor(r.armies * AIR.kill));
+      const loss = Math.min(AIR.maxKill, Math.floor(r.armies * AIR.kill)),
+        antes = r.armies;
       if (loss > 0 && r.armies - loss >= 1) {
         r.armies -= loss;
         this.emit([ms.nat, ms.def], {t: 'lg', x: '✈ Bombardeio de ' + this.nations[ms.nat].name + ' matou ' + loss + ' tropas de ' + this.nations[ms.def].name});
       }
+      this.btlAto('bombardeio', ms.nat, ms.def, r, 'acertou', {'tropas defensor': antes, 'perdas defensor': antes - r.armies, 'sobrou defensor': r.armies});
       this.damage(r, DAMG.bomb);
       this.refugees(r, REF.bomb);
       if ((r.fab || r.uni) && this.rnd() < 0.5) {
@@ -1650,10 +1712,12 @@ export class Game {
       return;
     }
     if (!ms.hit) {
+      this.btlAto('míssil', ms.nat, ms.def, r, 'abatido pelo antiaéreo');
       this.emit([ms.nat, ms.def], {t: 'lg', x: '🛡 Antiaéreo de ' + this.nations[ms.def].name + ' abateu um míssil de ' + this.nations[ms.nat].name});
       return;
     }
     const had = r.rail || r.fort || r.port || r.silo || r.aa || r.radar || r.air || r.fab || r.uni;
+    this.btlAto('míssil', ms.nat, ms.def, r, had ? 'destruiu as construções' : 'acertou (não havia construções)');
     r.rail = r.fort = r.port = r.silo = r.aa = r.radar = r.air = r.fab = r.uni = false; // míssil destrói tudo, inclusive o trilho (a conquista por tropas não destrói o trilho)
     this.damage(r, DAMG.missile);
     this.refugees(r, REF.missile);
@@ -2186,6 +2250,7 @@ export class Game {
         T[k] = (T[k] || 0) - d;
       }
     }
+    for (const b of this.battles) if (b.rg && b.rg.dn !== this.regions[b.to].nat) this.btlTroca(b, this.regions[b.to]);
     this.battles = this.battles.filter((b) => this.regions[b.to].nat !== b.nat);
     const desc = (s) =>
       [
@@ -2281,6 +2346,7 @@ export class Game {
     r.armies = Math.max(1, Math.floor(r.armies));
     r.acc = 0;
     r.sg = null;
+    for (const x of this.battles) if (x.to === r.id && x.nat === r.nat && x.rg) this.btlTroca(x, r);
     this.battles = this.battles.filter((x) => !(x.to === r.id && x.nat === r.nat));
     this.rvs.rev++;
     this.emit([r.nat], {
@@ -2354,7 +2420,7 @@ export class Game {
       nn.born = true;
       nn.gold = 40;
       nn.rp = 0;
-      nn.tech = {m: 0, r: 0, a: 0};
+      nn.tech = noTech();
       nn.allies.clear();
       this.dropDeals(nn.id);
       nn.lastProp = -99;
@@ -2437,6 +2503,23 @@ export class Game {
     return DIFF[this.settings.diff] || DIFF.med;
   } // agressividade dos bots
   // Como um jogador: a cada "decisão" o bot faz UMA única ação (um ataque, uma movimentação, uma construção, um míssil...), nunca várias ao mesmo tempo.
+  // próxima pesquisa do bot: a mais útil para ele por ponto gasto; se ainda não dá para pagar, guarda os pontos
+  aiTech(n) {
+    const P = this.pz(n),
+      w = {i: 3, b: 2 * P.agg, d: 2.4 / P.agg, l: 1, f: 1.6, m: n.secs.some((x) => x.silo) ? 3 : 0.9, r: 0.8, a: n.secs.some((x) => x.aa) ? 1.6 : 1};
+    let best = null,
+      bs = 0;
+    for (const k of TECH_KEYS) {
+      const l = this.tl(n, k);
+      if (l >= 3 || this.ban.has('tech') || this.ban.has('tech:' + k)) continue;
+      const s = w[k] / TECH[k].cost[l];
+      if (s > bs) {
+        bs = s;
+        best = k;
+      }
+    }
+    return best;
+  }
   aiAct(n) {
     const D = this.D,
       R = this.regions,
@@ -2474,7 +2557,7 @@ export class Game {
           const d = R[id];
           if (this.peace(d.nat, n.id)) continue;
           const sendN = Math.floor((a.armies - 1) * D.ratio),
-            diff = sendN - d.armies * (d.fort ? 1.5 : 1) * TER[d.ter].def;
+            diff = sendN - d.armies * (d.fort ? 1.5 : 1) * TER[d.ter].def * this.techEdge(n.id, d);
           if (diff >= D.minDiff / P.agg || (d.armies <= 2 && sendN >= 3) || (lead && sendN >= Math.ceil(d.armies * 0.35) + 4)) {
             const T = this.nations[d.nat],
               fin = T && T.secs.length <= 3 ? 6 : 0,
@@ -2539,9 +2622,9 @@ export class Game {
     };
     const econ = () => {
       if (this.gt < 150) return false;
-      for (const k of Object.keys(TECH)) {
-        const l = this.tl(n, k);
-        if (l < 3 && (n.rp || 0) >= TECH[k].cost[l] && this.rnd() < 0.5 && this.buyTech(n.id, k)) return true;
+      if (n.rp >= 60 && this.rnd() < 0.5) {
+        const k = this.aiTech(n);
+        if (k && this.buyTech(n.id, k)) return true;
       }
       const dm = secs.filter((x) => x.dam > 0.15).sort((x, y) => y.dam - x.dam)[0];
       if (dm && this.reconstruct(dm)) return true;
@@ -2616,7 +2699,7 @@ export class Game {
       D = this.D,
       todo = this.ctReq[n.ctGoal].map((id) => R[id]).filter((d) => d.nat !== n.id && !this.peace(d.nat, n.id));
     if (!todo.length) return false;
-    const need = (d) => Math.ceil(((d.armies * (d.fort ? 1.5 : 1) * TER[d.ter].def + 4) * CONT.ai.margin) / D.ratio) + 1;
+    const need = (d) => Math.ceil(((d.armies * (d.fort ? 1.5 : 1) * TER[d.ter].def * this.techEdge(n.id, d) + 4) * CONT.ai.margin) / D.ratio) + 1;
     let from = null,
       to = null,
       bs = Infinity;
@@ -2732,7 +2815,7 @@ export class Game {
         bs = -1e9; // paraquedistas: alvo inimigo ao alcance que ainda seja vencível depois da perda no antiaéreo
       for (const d of R) {
         if (d.nat === n.id || this.peace(d.nat, n.id) || a.adj.includes(d.id) || Math.hypot(wdx(a.cx, d.cx), a.cy - d.cy) > PARA.R) continue;
-        if ((a.armies - 1) * 0.7 * (1 - PARA.aa) <= d.armies * (d.fort ? 1.5 : 1) * TER[d.ter].def + 2) continue;
+        if ((a.armies - 1) * 0.7 * (1 - PARA.aa) <= d.armies * (d.fort ? 1.5 : 1) * TER[d.ter].def * this.techEdge(n.id, d) + 2) continue;
         const sc = (d.cap ? 60 : 0) + (d.fab ? 40 : 0) + (d.uni ? 25 : 0) - d.armies;
         if (sc > bs) {
           bs = sc;
@@ -2756,7 +2839,7 @@ export class Game {
       for (const d of R) {
         if (!d.coastal || d.nat === n.id || this.peace(d.nat, n.id)) continue;
         const dist = Math.hypot(wdx(a.cx, d.cx), a.cy - d.cy);
-        if (dist > 20 && (a.armies - 1) * 0.75 > d.armies * (d.fort ? 1.5 : 1) * TER[d.ter].def + 2) cand.push([dist, d]);
+        if (dist > 20 && (a.armies - 1) * 0.75 > d.armies * (d.fort ? 1.5 : 1) * TER[d.ter].def * this.techEdge(n.id, d) + 2) cand.push([dist, d]);
       }
       cand.sort((x, y) => x[0] - y[0]);
       const best = cand.length ? cand[(this.rnd() * Math.min(3, cand.length)) | 0][1] : null;
@@ -3134,7 +3217,7 @@ export class Game {
     return out;
   }
   /* ----- persistência: serializa / restaura a partida ----- */
-  dump() {
+  dump(nBtl = 600) {
     return {
       nn: this.nnList(),
       gt: this.gt,
@@ -3171,16 +3254,7 @@ export class Game {
       popBase: 0,
       nat: this.nations.map((n) =>
         n
-          ? [
-              n.alive ? 1 : 0,
-              Math.round(n.gold * 10) / 10,
-              [...n.allies],
-              n.human || 0,
-              n.lastProp || 0,
-              Math.round((n.rp || 0) * 10) / 10,
-              n.tech || {m: 0, r: 0, a: 0},
-              n.born ? 1 : 0,
-            ]
+          ? [n.alive ? 1 : 0, Math.round(n.gold * 10) / 10, [...n.allies], n.human || 0, n.lastProp || 0, Math.round((n.rp || 0) * 10) / 10, n.tech || noTech(), n.born ? 1 : 0]
           : 0,
       ),
       eco: this.settings.eco ? this.ecoDump() : undefined,
@@ -3201,6 +3275,7 @@ export class Game {
       ex: this.ex ? [...this.ex].map(([v, m]) => [v, [...m]]) : undefined,
       ct: this.ct ? {ct: this.ct, tr: this.regions.filter((r) => r.trT !== undefined).map((r) => [r.id, r.trT])} : undefined,
       x: this.extraDump(),
+      btl: [this.btlN, this.btlCorta(nBtl)], // o site guarda só as últimas: cada valor do armazenamento tem limite de 128 KB
     };
   }
   load(d) {
@@ -3270,7 +3345,7 @@ export class Game {
       n.human = s[3];
       n.lastProp = s[4];
       n.rp = s[5] || 0;
-      n.tech = s[6] || {m: 0, r: 0, a: 0};
+      n.tech = {...noTech(), ...s[6]}; // salvos antigos só têm mísseis, radar e antiaéreo
       n.born = !!s[7];
       n.aiT = 2 + this.rnd() * 4;
     });
@@ -3292,6 +3367,7 @@ export class Game {
     this.ships = d.ships || [];
     this.sid = d.sid || 1;
     this.battles = d.battles;
+    [this.btlN, this.btl] = d.btl || [0, []];
     this.st = d.st;
     this.ex = this.settings.ext ? new Map((d.ex || []).map(([v, m]) => [v, new Map(m)])) : null;
     this.contStart();
@@ -3323,5 +3399,5 @@ export class Game {
     return o;
   }
 }
-Object.assign(Game.prototype, ecoMethods, navyMethods, peaceMethods, partidaMethods, botMethods, motivoMethods);
+Object.assign(Game.prototype, ecoMethods, navyMethods, peaceMethods, partidaMethods, botMethods, motivoMethods, batalhaMethods);
 export {CAP_GOLD, sizeF};

@@ -2,6 +2,7 @@ import {DurableObject} from 'cloudflare:workers';
 import {Game} from './game.js';
 import {NAMES} from '../public/data.js';
 import {SCN} from '../public/scenarios.js';
+import {packTech} from '../public/techs.js';
 import {VER} from '../public/build.js';
 import {BUILD} from '../public/build.js';
 import {velOk} from '../public/vel.js';
@@ -225,7 +226,7 @@ export class Room extends DurableObject {
         fim: p.fim,
       })),
     };
-    if (this.phase === 'play' || this.phase === 'over') o.game = this.game.dump();
+    if (this.phase === 'play' || this.phase === 'over') o.game = this.game.dump(this.env.DEVICE ? 10000 : undefined); // no PC a gravação é em arquivo e cabem muito mais batalhas
     return o;
   }
   // a partida já passa de 125 KB em JSON puro, perto do limite de 128 KB por valor do armazenamento; comprimida fica em ~35 KB e a gravação não falha mais em silêncio
@@ -346,6 +347,7 @@ export class Room extends DurableObject {
         ext: !!c.ext,
         cont: !bo && !!c.cont,
         hb: !!SCN[c.sc] && c.hb !== false, // alianças históricas do cenário (ligadas por padrão)
+        mil: !c.tutorial && c.mil !== false, // preparo militar real: países começam com pesquisas prontas (ligado por padrão; ver public/techs.js)
         eco: c.eco !== false, // economia avançada (reserva, filas, comida, clima): ligada por padrão, inclusive no só bots e no sandbox
         ev: !!c.ev, // eventos mundiais (PLANO-EVENTOS.md), desligados por padrão
 
@@ -653,7 +655,7 @@ export class Room extends DurableObject {
       rp: f ? Math.floor(g.nations[f].rp || 0) : 0,
       tk: f ? g.nations[f].tech : null,
       ev: g.evs.e,
-      techs: g.nations.map((n) => (n && n.tech ? [n.tech.m, n.tech.r, n.tech.a] : 0)),
+      techs: g.nations.map((n) => (n && n.tech ? packTech(n.tech) : 0)),
       ct: g.contList(),
       sh: g.shipList(),
     };
@@ -740,6 +742,16 @@ export class Room extends DurableObject {
         break;
       case 'ping': {
         this.send(p, {t: 'pong'});
+        break;
+      }
+      case 'btl': {
+        // registro das batalhas de todos os países: com outras pessoas na sala, só no fim (senão entregaria as tropas escondidas de cada um)
+        if (this.phase !== 'over' && (this.phase !== 'play' || this.connected() > 1)) return this.send(p, {t: 'btl', no: 1});
+        if (now - (p.btlT || 0) < 3000) return;
+        p.btlT = now;
+        const x = g.btlArquivo('v' + (this.env.VERSION || VER)),
+          k = Math.ceil(x.length / 200000);
+        for (let i = 0; i < k; i++) this.send(p, {t: 'btl', i, k, x: x.slice(i * 200000, (i + 1) * 200000)});
         break;
       }
       case 'foc': // modo livre com todos os países: qual está em foco na tela do anfitrião
@@ -1353,7 +1365,7 @@ export class Room extends DurableObject {
       if (mkp.length) base.mk = mkp;
       if (ar.length) base.ar = ar;
       if (ppp.length) base.pp = ppp;
-      if (this.pc % 30 === 0) base.techs = g.nations.map((n) => (n && n.tech ? [n.tech.m, n.tech.r, n.tech.a] : 0));
+      if (this.pc % 30 === 0) base.techs = g.nations.map((n) => (n && n.tech ? packTech(n.tech) : 0));
       const f = this.foco(p),
         n = f ? g.nations[f] : null,
         m = n ? {...base, g: Math.floor(n.gold), inc: +g.income(n).toFixed(2), rp: Math.floor(n.rp || 0), tk: n.tech} : base;

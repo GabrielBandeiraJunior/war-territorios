@@ -1,6 +1,7 @@
 // separado do client.js
 import {$} from './dom.js';
 import {vibra} from './conforto.js';
+import {recK, unpackTech} from './techs.js';
 import {wdx, linkOk as _linkOk, alliedRoute, reach as _reach, W, H, HIST_END} from './world.js';
 import {
   AIR,
@@ -247,11 +248,11 @@ function stepSieges(dt) {
 }
 const pacts = new Map();
 const tkR = (nat, k) => {
-  const t = nat === humanNat ? myTk : techs[nat] ? {m: techs[nat][0], r: techs[nat][1], a: techs[nat][2]} : {m: 0, r: 0, a: 0};
+  const t = nat === humanNat ? myTk : unpackTech(techs[nat]);
   return TECH[k].R[t[k] | 0];
 };
 const fabK = () => (humanNat ? Math.min(3, nations[humanNat].secs.filter((s) => s.fab).length) : 0),
-  recG = () => RECRUIT.gold * (1 - 0.15 * fabK()) * EVUI.recMul();
+  recG = () => RECRUIT.gold * (1 - 0.15 * fabK()) * recK(myTk) * EVUI.recMul();
 const truces = new Map(),
   wars = new Set(), // pares "a,b" em guerra
   naps = new Set(), // chaves de truces que são tratados de não agressão (30 min)

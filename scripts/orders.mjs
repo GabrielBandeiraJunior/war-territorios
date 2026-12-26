@@ -344,6 +344,8 @@ t('chat privado', last(B, 'chat')?.c === 'pm');
 A.ct = 0;
 send(r, A, {t: 'chat', x: 'aliados', c: 'ally'});
 t('chat de aliados não vaza', last(B, 'chat')?.x !== 'aliados' || g.allied(na, nb));
+send(r, B, {t: 'btl'});
+t('registro de batalhas: negado com mais gente na sala', last(B, 'btl')?.no === 1);
 send(r, B, {t: 'vis', v: 0});
 t('aba escondida', B.hid === true);
 const inbox = B.inbox.length;
