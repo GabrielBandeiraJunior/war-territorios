@@ -9,6 +9,7 @@ import {BUILD_RES} from './climate.js';
 import {setFocusCont} from './diplomacia.js';
 import {renderPlayers} from './panelsui.js';
 import {specUpd} from './worldfx.js';
+import {REAIS} from './scenarios.js';
 import {
   BAN,
   COST,
@@ -33,6 +34,7 @@ import {
   gt,
   humanNat,
   isHist,
+  isReal,
   isHost,
   mineOkC,
   myGold,
@@ -190,10 +192,8 @@ function updHud() {
     }
     $('#hinc').textContent = `(+${(myInc * vel()).toFixed(1)}/s)`;
     $('#htroops').textContent = n.secs.reduce((s, r) => s + Math.floor(r.armies), 0);
-    let s = n.cells / totalLand;
-    for (const a of n.allies) s += nations[a].cells / totalLand;
-    $('#hshare').textContent = ((n.cells / totalLand) * 100).toFixed(1) + '%' + (n.allies.size ? ` + aliados = ${(s * 100).toFixed(1)}%` : '');
-    $('#hworld').title = n.allies.size ? 'Você e seus aliados somam as porcentagens para a meta de vitória' : '';
+    const s = n.cells / totalLand;
+    $('#hshare').textContent = (s * 100).toFixed(1) + '%';
     $('#hmeta i').style.width = Math.min(100, (s * 10000) / cfg.goal) + '%';
   } else {
     $('#hnat').innerHTML = '<b>Espectador</b>';
@@ -386,6 +386,24 @@ function updConts() {
     b.querySelectorAll('.rk').forEach((d) => (d.onclick = () => (focusCont === +d.dataset.c ? setFocus(0) : setFocusCont(+d.dataset.c))));
   }
 }
+// alianças militares reais do jogador: uma linha por bloco (a OTAN sozinha encheria o painel com 26)
+function blocosReais(L) {
+  if (!L.length) return [];
+  const eu = nations[humanNat].name,
+    left = Math.max(0, Math.ceil(allyExp.get(akey(L[0].id, humanNat)) - gt)),
+    nomes = new Set(L.map((n) => n.name));
+  if (real(left) < 60 && !allyWarn.has('reais')) {
+    allyWarn.add('reais');
+    toast('⏳ As alianças militares do mundo atual terminam em menos de 1 minuto');
+  } else if (real(left) >= 60) allyWarn.delete('reais');
+  return REAIS.filter(([, ks]) => ks.includes(eu))
+    .map(([n, ks]) => [n, ks.filter((k) => nomes.has(k))])
+    .filter(([, ks]) => ks.length)
+    .map(
+      ([n, ks]) =>
+        `<div class="rk al ${real(left) < 60 ? 'low' : ''}" title="Aliança militar real. Defesa mútua: quem ataca um membro entra em guerra com todos. Aliados: ${ks.join(', ')}"><span>★ ${n}</span><b>${ks.length} ${ks.length > 1 ? 'aliados' : 'aliado'}</b><small>${clk(left)}</small><u style="width:${Math.min(100, (left / 1800) * 100)}%"></u></div>`,
+    );
+}
 function updRank() {
   sampleHist();
   updConts();
@@ -394,8 +412,10 @@ function updRank() {
   specUpd();
   {
     const me = humanNat ? nations[humanNat] : null,
-      al = me ? nations.filter((n) => n && n.id !== humanNat && allied(n.id, humanNat) && n.secs.length).sort((x, y) => y.cells - x.cells) : [];
-    $('#allies').style.display = al.length ? '' : 'none';
+      todos = me ? nations.filter((n) => n && n.id !== humanNat && allied(n.id, humanNat) && n.secs.length).sort((x, y) => y.cells - x.cells) : [],
+      real1 = (n) => isReal(allyExp.get(akey(n.id, humanNat))),
+      al = todos.filter((n) => !real1(n));
+    $('#allies').style.display = todos.length ? '' : 'none';
     const alH = al
       .map((n) => {
         const left = Math.max(0, Math.ceil((allyExp.get(akey(n.id, humanNat)) || 0) - gt));
@@ -409,12 +429,13 @@ function updRank() {
         if (!low) allyWarn.delete(n.id);
         return `<div class="rk al ${low ? 'low' : ''}" data-n="${n.id}"><i style="background:${n.color}"></i><span>${n.name}${n.pl ? ` 👤${n.pl}` : ''} 🤝</span><b>${((n.cells / totalLand) * 100).toFixed(1)}%</b><small>${hist ? '★ ' : ''}${clk(left)}</small><u style="width:${pc}%"></u></div>`;
       })
+      .concat(blocosReais(todos.filter(real1)))
       .join('');
     const alB = $('#allybody');
     if (alB._h !== alH) {
       alB._h = alH;
       alB.innerHTML = alH;
-      alB.querySelectorAll('.rk').forEach(
+      alB.querySelectorAll('.rk[data-n]').forEach(
         (d) =>
           (d.onclick = () => {
             const n = nations[+d.dataset.n];
@@ -431,7 +452,7 @@ function updRank() {
       .map((n) => {
         const al = humanNat && allied(n.id, humanNat) && n.id !== humanNat;
         const left = al ? Math.max(0, Math.ceil((allyExp.get(akey(n.id, humanNat)) || 0) - gt)) : 0,
-          hh = al && isHist(allyExp.get(akey(n.id, humanNat))),
+          hh = al && (isHist(allyExp.get(akey(n.id, humanNat))) || isReal(allyExp.get(akey(n.id, humanNat)))),
           mmss = clk(left);
         const btn =
           humanNat && n.id !== humanNat

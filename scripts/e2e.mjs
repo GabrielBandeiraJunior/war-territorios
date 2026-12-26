@@ -30,7 +30,7 @@ async function boot(ctx, o = {}) {
   if (o.vel) await pg.evaluate((v) => document.querySelector(`#velSeg [data-v="${v}"]`).click(), o.vel);
   if (o.sandbox) await pg.evaluate(() => document.querySelector('#modeSeg [data-m="2"]').click());
   await pg.evaluate(() => document.querySelector('#create').click());
-  await pg.waitForFunction(() => window.__dbg && ['lobby', 'select', 'room'].includes(window.__dbg.phase), null, {timeout: 20000}).catch(() => {});
+  await pg.waitForFunction(() => window.__dbg && ['lobby', 'select', 'room'].includes(window.__dbg.phase), null, {timeout: 60000}).catch(() => {}); // com o PC ocupado a sala demora
   if (o.nat === 'oil') {
     const best = await pg.evaluate(async () => {
       const {depOf} = await import('./climate.js'),
@@ -1270,9 +1270,9 @@ async function petroleo(sc) {
     const {pg, errs} = await boot(ctx, {sc, nat: 'oil'});
     const oil = () =>
       pg.evaluate(() => {
-        // pelo campo, não pelo emoji: ele pode virar ícone na tela
-        const m = /[\d.]+/.exec(document.querySelector(`[data-mot="oil"] b`)?.textContent || '');
-        return m ? +m[0] : null;
+        // pelo item da barra, não pelo emoji: ele é trocado por um ícone na tela
+        const m = /([\d.]+)/.exec([...document.querySelectorAll('#heco [data-mot="oil"]')].find((x) => x.offsetWidth > 0)?.innerText || '');
+        return m ? +m[1] : null;
       });
     const S = await pg.evaluate(async () => {
       const {depOf} = await import('./climate.js'),
@@ -1970,6 +1970,33 @@ async function fim() {
 }
 
 /* ---------- F5: volta sozinho para a sala; sair, link novo e aba nova continuam no menu ---------- */
+async function aliancas() {
+  const G = 'alianças reais',
+    ctx = await br.newContext({viewport: {width: 1366, height: 768}});
+  try {
+    const pg = await ctx.newPage(),
+      errs = [];
+    pageErrors(pg, errs);
+    await pg.goto(srv.url);
+    await pg.waitForSelector('#create', {timeout: 15000});
+    await pg.fill('#pname', 'Teste');
+    t(G, 'criar sala: lista os blocos do mundo atual', /OTAN.*Bélgica.*OTSC.*Rússia/s.test(await pg.evaluate(() => document.querySelector('#halDesc').textContent)));
+    await pg.click('#create');
+    await pg.waitForFunction(() => window.__dbg.phase === 'room', null, {timeout: 30000});
+    await pg.evaluate(() => window.__dbg.send({t: 'start'}));
+    await pg.waitForFunction(() => window.__dbg.nations.some((n) => n && n.name === 'Turquia'), null, {timeout: 30000});
+    await sleep(1000);
+    await pg.evaluate(() => (window.__dbg.send({t: 'pick', nat: window.__dbg.nations.find((n) => n && n.name === 'Turquia').id}), window.__dbg.send({t: 'skip'})));
+    await pg.waitForFunction(() => window.__dbg.phase === 'play' && /OTAN/.test(document.querySelector('#allybody').textContent), null, {timeout: 30000});
+    t(G, 'painel: uma linha por bloco', (await pg.locator('#allybody .rk').count()) === 3);
+    t(G, 'barra de cima: só a terra do próprio país', !/aliados/.test(await pg.textContent('#hshare')));
+    await pg.evaluate(() => window.__dbg.showNatMenu(window.__dbg.nations.find((n) => n && n.name === 'Rússia').id, 500, 150));
+    t(G, 'menu de guerra avisa quem defende o país', /5 aliados entram na guerra/.test(await pg.textContent('.defm')));
+    t(G, 'sem erros', !errs.length, errs.join());
+  } finally {
+    await ctx.close();
+  }
+}
 async function pausa() {
   const G = 'pausa e Status',
     ctx = await br.newContext({viewport: {width: 1366, height: 768}});
@@ -2340,6 +2367,7 @@ try {
   if (!only || only === 'tutorial') await tutorial();
   if (!only || only === 'livre') await livre();
   if (!only || only === 'pausa') await pausa();
+  if (!only || only === 'aliancas') await aliancas();
   if (!only || only === 'tardio') await tardio();
   if (!only || only === 'salvar') await salvar();
   if (!only || only === 'velocidade') await velocidade();

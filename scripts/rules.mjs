@@ -1349,8 +1349,16 @@ sec('VITÓRIA, ELIMINAÇÃO, ESTATÍSTICAS');
     g2.setOwner(r, x.id);
     g2.shares();
   }
+  g2.gt = 700;
+  t('aliados não somam % para a vitória', x.share < 0.4 && x.share + y.share >= 0.4 && !g2.checkWin(), [x.share, y.share]);
+  for (const r of g2.regions) {
+    if (x.share >= 0.4) break;
+    if (r.nat === x.id || r.nat === y.id) continue;
+    g2.setOwner(r, x.id);
+    g2.shares();
+  }
   const w2 = g2.checkWin();
-  t('aliados somam % para a vitória e vencem juntos', !!w2 && w2.win.includes(x.id) && w2.win.includes(y.id), w2);
+  t('quem chega sozinho à meta vence, com os aliados que fez na partida', !!w2 && w2.lead === x.id && w2.win.includes(y.id) && Math.abs(w2.pct - x.share) < 1e-9, w2);
   const g3 = mk({goal: 40});
   g3.gt = 20;
   const p = g3.nations.find((n) => n && n.alive && n.share > 0.05),
@@ -1515,6 +1523,60 @@ for (const sc of ['nap', 'ww1', 'ww2']) {
   const g = mk({sc: 'nap'});
   const best = Math.max(...g.nations.filter(Boolean).map((n) => n.share));
   t('cenário napoleônico: ninguém começa já vencendo (maior < meta)', best < 0.55, best);
+}
+
+sec('ALIANÇAS REAIS: mundo atual');
+{
+  const REAIS_ = (await import('../public/scenarios.js')).REAIS;
+  const S4 = {wl: 4, warRule: true}; // mesmo mapa das salas de verdade
+  const g = mk({...S4, hb: true, goal: 40}),
+    id = (n) => g.nations.find((x) => x && x.name === n)?.id,
+    US = id('Estados Unidos'),
+    RU = id('Rússia'),
+    EE = id('Estônia'),
+    BR = id('Brasil'),
+    IN = id('Índia');
+  const faltam = REAIS_.flatMap(([, l]) => l).filter((n) => !id(n));
+  t('todos os países dos blocos existem no mapa', !faltam.length, faltam);
+  t('membros começam aliados', g.allied(US, EE) && g.allied(US, BR) && g.allied(RU, id('Coreia do Norte')) && !g.allied(EE, BR) && !g.allied(US, RU));
+  t('sem a opção, ninguém começa aliado', !mk({...S4, goal: 40}).allyPairs().length);
+  t('a meta não muda com os blocos', g.settings.goal === 40);
+  t('sala antiga com a meta aumentada volta à escolhida', mk({sc: 'ww1', hb: true, goal: 81, goal0: 70}).settings.goal === 70);
+  g.gt = 620;
+  g.shares();
+  t('EUA não vencem com a terra dos aliados', !g.checkWin());
+  t('vencedor não leva os aliados de bloco', !g.socios(US).length && g.reais(US).length > 30);
+  const n0 = g.wars.size;
+  t('aliado real não pode ser atacado', !g.declareWar(US, EE) && g.wars.size === n0);
+  g.nations[BR].human = 1;
+  t('guerra a um membro sem disputa com os outros blocos', g.declareWar(RU, EE));
+  const otan = REAIS_[0][1].map(id).filter((x) => g.nations[x].alive);
+  t(
+    'defesa mútua: todos os membros da OTAN entram',
+    otan.every((x) => g.atWar(x, RU)),
+    otan.length,
+  );
+  t('não puxa os aliados dos aliados nem os do atacante', !g.atWar(BR, RU) && !g.atWar(EE, id('Bielorrússia')) && !g.atWar(EE, id('Coreia do Norte')));
+  t('atacar país sem bloco não chama ninguém', g.declareWar(id('China'), IN) && g.foes(IN).length === 1);
+  g.declareWar(IN, BR);
+  t('quem tem tratado com o atacante fica de fora', g.atWar(US, IN));
+  const g5 = mk({...S4, hb: true, goal: 40});
+  g5.gt = 620;
+  g5.truces.set(g5.allyKey(US, RU), 5000);
+  g5.declareWar(RU, EE);
+  t('tratado de paz com o atacante: o membro não entra', !g5.atWar(US, RU) && g5.atWar(id('França'), RU));
+  t('aliança de bloco não ocupa a vaga de aliados do bot', g5.socios(id('França')).length === 0);
+  // salvar no meio e acabar aos 30 min, com um aviso só
+  const g6 = mk({...S4, hb: true, goal: 40});
+  g6.load(JSON.parse(JSON.stringify(g.dump())));
+  t('salvar e carregar mantém as alianças reais', g6.reais(US).length === g.reais(US).length && g6.atWar(EE, RU));
+  const g7 = mk({...S4, hb: true, goal: 40, bots: false}),
+    ms = [];
+  g7.hooks.emit = (_, m) => m.t === 'lg' && /militares do mundo atual/.test(m.x) && ms.push(m);
+  g7.gt = 1795;
+  t('valem até os 30 min', g7.reais(US).length > 30);
+  for (let i = 0; i < 40; i++) g7.step(0.25);
+  t('acabam aos 30 min com um aviso só', !g7.nations[US].allies.size && ms.length === 1, ms.length);
 }
 
 sec('PERSISTÊNCIA: salvar e restaurar a partida');
