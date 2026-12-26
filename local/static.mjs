@@ -7,6 +7,7 @@ const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
   '.webp': 'image/webp',
   '.ico': 'image/x-icon',
   '.webmanifest': 'application/manifest+json',
@@ -14,7 +15,7 @@ const TYPES = {
   '.ogg': 'audio/ogg',
   '.mp3': 'audio/mpeg',
 };
-export const STATIC_NAME = /^[\w.-]+\.(html|js|png|webp|ico|webmanifest|woff2|ogg|mp3)$/;
+export const STATIC_NAME = /^[\w.-]+\.(html|js|png|jpg|webp|ico|webmanifest|woff2|ogg|mp3)$/;
 
 function asset(name) {
   try {

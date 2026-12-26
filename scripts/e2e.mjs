@@ -1005,8 +1005,8 @@ async function claro() {
         const c = (s) => getComputedStyle(document.querySelector(s)).backgroundColor;
         return [c('#modeSeg button.on'), c('#modeSeg button:not(.on)'), c('#menuov')];
       });
-      t(G, 'opção marcada em azul-escuro', marca[0] === 'rgb(18, 58, 102)' && marca[1] !== marca[0], marca.join(' '));
-      t(G, 'menu inicial claro', marca[2] === 'rgb(217, 229, 240)', marca[2]);
+      t(G, 'opção marcada em marrom (pergaminho)', marca[0] === 'rgb(90, 63, 34)' && marca[1] !== marca[0], marca.join(' '));
+      t(G, 'menu inicial claro', marca[2] === 'rgb(239, 230, 208)', marca[2]);
       await p0.close();
       const {pg, errs} = await boot(ctx, {eco: true});
       await ve(pg, 'partida');
