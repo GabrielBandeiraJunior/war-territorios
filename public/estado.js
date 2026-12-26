@@ -256,7 +256,14 @@ const truces = new Map(),
   wars = new Set(), // pares "a,b" em guerra
   naps = new Set(), // chaves de truces que são tratados de não agressão (30 min)
   rn = (r) => r.name || 'setor ' + r.idx,
-  friendlyC = (a, b) => allied(a, b) || (truces.get(akey(a, b)) || 0) > gt,
+  lords = new Map(), // vassalo -> suserano
+  lordOf = (id) => lords.get(id) || id,
+  vassalsOf = (id) => [...lords].filter(([, l]) => l === id).map(([v]) => v),
+  friendlyC = (a, b) => {
+    const x = lordOf(a),
+      y = lordOf(b); // o vassalo segue os acordos do suserano
+    return x === y || allied(x, y) || (truces.get(akey(x, y)) || 0) > gt;
+  },
   peaceC = (a, b) => friendlyC(a, b) || (!cfg?.tutorial && !nations[a]?.neutral && !nations[b]?.neutral && !wars.has(akey(a, b)));
 const isHist = (e) => e === HIST_END; // aliança histórica do cenário: acaba sozinha aos 10 min (world.js)
 const allyExp = new Map(); // par "a,b" -> tempo de jogo em que a aliança expira
@@ -273,6 +280,8 @@ export {
   isHist,
   linkOk,
   log,
+  lordOf,
+  lords,
   naps,
   ntfHold,
   ntfRender,
@@ -289,5 +298,6 @@ export {
   tkR,
   toast,
   truces,
+  vassalsOf,
   wars,
 };

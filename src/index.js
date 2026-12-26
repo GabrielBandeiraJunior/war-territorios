@@ -643,6 +643,7 @@ export class Room extends DurableObject {
       al: g.allyPairs(),
       tc: g.truceList(),
       wr: g.warList(),
+      vs: g.vassalList(),
       nb: g.newbieList(),
       mk,
       g: f ? Math.floor(g.nations[f].gold) : 0,
@@ -1078,13 +1079,13 @@ export class Room extends DurableObject {
         if (this.phase === 'play' && n && !g.over) g.answerTrade(m.id | 0, p.nat, true, Array.isArray(m.dst) ? m.dst.slice(0, 400) : null);
         break;
       case 'dip':
-        if (this.phase === 'play' && n && !g.over && ['war', 'truce', 'nap', 'aid', 'pact'].includes(m.k)) {
+        if (this.phase === 'play' && n && !g.over && ['war', 'truce', 'nap', 'aid', 'pact', 'vas', 'free', 'rebel'].includes(m.k)) {
           const to = m.to | 0;
           if (to !== p.nat) g.dip(m.k, p.nat, to);
         }
         break;
       case 'dpa':
-        if (this.phase === 'play' && n && ['truce', 'nap', 'aid', 'pact'].includes(m.k)) g.dipAccept(m.k, m.from | 0, p.nat);
+        if (this.phase === 'play' && n && ['truce', 'nap', 'aid', 'pact', 'vas'].includes(m.k)) g.dipAccept(m.k, m.from | 0, p.nat);
         break;
       case 'pz':
         if (this.phase === 'play' && n && !g.over) g.proposePeace(p.nat, m.to | 0, m);
@@ -1235,7 +1236,7 @@ export class Room extends DurableObject {
         pct: +w.pct.toFixed(3),
         tempo: !!w.tempo,
         names: w.win.map((i) => g.nations[i].name),
-        shares: w.win.map((i) => +g.nations[i].share.toFixed(4)),
+        shares: w.win.map((i) => +g.ownShare(i).toFixed(4)),
         stats: g.statsOut(),
       });
       this.recordRank(w);

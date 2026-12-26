@@ -150,6 +150,8 @@ import {
   buildSiege,
   finishSiege,
   friendlyC,
+  lords,
+  vassalsOf,
   isHist,
   linkOk,
   log,
@@ -3448,6 +3450,7 @@ async function onInit(m) {
   style = 'pixels';
   fogOn = !!cfg.fog;
   truces.clear();
+  lords.clear();
   me.id = m.you;
   if (m.tok) {
     me.tok = m.tok;
@@ -3592,6 +3595,8 @@ function handle(m) {
       newbies = new Map(m.nb || []);
       truces.clear();
       naps.clear();
+      lords.clear();
+      for (const [v, l] of m.vs || []) lords.set(v, l);
       for (const [a, b, e, np] of m.tc || []) {
         truces.set(akey(a, b), e);
         if (np) naps.add(akey(a, b));
@@ -3823,6 +3828,12 @@ function handle(m) {
     case 'ct':
       ctApply(m.c, m);
       break;
+    case 'vs': {
+      if (m.b) lords.set(m.a, m.b);
+      else lords.delete(m.a);
+      updRank();
+      break;
+    }
     case 'wr': {
       if (m.v) wars.add(akey(m.a, m.b));
       else wars.delete(akey(m.a, m.b));
@@ -3857,11 +3868,13 @@ function handle(m) {
         m.from,
         m.k === 'aid'
           ? `${f.name} pede ajuda militar`
-          : m.k === 'pact'
-            ? `${f.name} enviou um presente (+10% de ouro, ${realTxt(360)})`
-            : m.k === 'nap'
-              ? `${f.name} propõe um tratado de não agressão (${realTxt(1800)})`
-              : `${f.name} propõe um tratado de paz (${realTxt(600)} sem guerra)`,
+          : m.k === 'vas'
+            ? `${f.name} quer ser seu vassalo (paga 20% de tributo e você o defende)`
+            : m.k === 'pact'
+              ? `${f.name} enviou um presente (+10% de ouro, ${realTxt(360)})`
+              : m.k === 'nap'
+                ? `${f.name} propõe um tratado de não agressão (${realTxt(1800)})`
+                : `${f.name} propõe um tratado de paz (${realTxt(600)} sem guerra)`,
         30,
         [
           ['Aceitar', () => send({t: 'dpa', k: m.k, from: m.from})],
@@ -6618,6 +6631,8 @@ export {
   allied,
   isHist,
   friendlyC,
+  lords,
+  vassalsOf,
   colOv,
   cssRGB,
   refreshColors,

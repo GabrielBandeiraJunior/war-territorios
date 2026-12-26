@@ -30,6 +30,7 @@ import {
   focusCont,
   focusCore,
   friendlyC,
+  vassalsOf,
   gt,
   humanNat,
   isHist,
@@ -189,9 +190,12 @@ function updHud() {
     }
     $('#hinc').textContent = `(+${(myInc * vel()).toFixed(1)}/s)`;
     $('#htroops').textContent = n.secs.reduce((s, r) => s + Math.floor(r.armies), 0);
-    let s = n.cells / totalLand;
-    for (const a of n.allies) s += nations[a].cells / totalLand;
-    $('#hshare').textContent = ((n.cells / totalLand) * 100).toFixed(1) + '%' + (n.allies.size ? ` + aliados = ${(s * 100).toFixed(1)}%` : '');
+    const soma = (id) => [id, ...vassalsOf(id)].reduce((t, i) => t + nations[i].cells, 0) / totalLand,
+      meu = soma(n.id),
+      nv = vassalsOf(n.id).length;
+    let s = meu;
+    for (const a of n.allies) s += soma(a);
+    $('#hshare').textContent = (meu * 100).toFixed(1) + '%' + (nv ? ' (com vassalos)' : '') + (n.allies.size ? ` + aliados = ${(s * 100).toFixed(1)}%` : '');
     $('#hworld').title = n.allies.size ? 'Você e seus aliados somam as porcentagens para a meta de vitória' : '';
     $('#hmeta i').style.width = Math.min(100, (s * 10000) / cfg.goal) + '%';
   } else {

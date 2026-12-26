@@ -27,6 +27,7 @@ export const peaceMethods = {
         if (!c.x[k]) delete c.x[k];
       }
       c.pct = PEACE.pcts.includes(s && s.pct) ? s.pct : 0;
+      c.v = s && s.v ? 1 : 0; // get.v: o outro vira meu vassalo; give.v: eu viro vassalo dele
       return c;
     };
     // get: o que quem propõe exige (sai do outro); give: o que oferece
@@ -38,6 +39,8 @@ export const peaceMethods = {
       dur: PEACE.durs.includes(m && m.dur) ? m.dur : PEACE.durs[0],
       tmin: PEACE.tmins.includes(m && m.tmin) ? m.tmin : PEACE.tmins[0],
     };
+    if (o.get.v) o.give.v = o.get.pct = 0; // a vassalagem já traz o tributo
+    if (o.give.v) o.give.pct = 0;
     if (o.get.pct && o.give.pct) o.give.pct = 0;
     return o;
   },
@@ -46,6 +49,9 @@ export const peaceMethods = {
       T = this.nations[o.to];
     if (!F || !T || o.from === o.to || !F.alive || !T.alive || T.neutral) return 'nação inválida';
     if (!this.atWar(o.from, o.to)) return 'exigências só durante uma guerra';
+    if (F.lord || T.lord) return 'vassalos não negociam: trate com o suserano';
+    if (o.get.v && T.cells >= F.cells) return 'só um país menor que o seu pode virar seu vassalo';
+    if (o.give.v && F.cells >= T.cells) return 'só dá para virar vassalo de um país maior que o seu';
     for (const [sd, who] of [
       [o.give, o.from],
       [o.get, o.to],
@@ -53,7 +59,7 @@ export const peaceMethods = {
       if (sd.r.some((id) => this.regions[id].nat !== who)) return 'um dos setores já mudou de dono';
       if (sd.r.length > this.peaceMax(who)) return 'no máximo metade dos setores de ' + this.nations[who].name + ' (' + this.peaceMax(who) + ')';
     }
-    const has = (s) => s.r.length || s.g || s.pct || Object.keys(s.x).length;
+    const has = (s) => s.r.length || s.g || s.pct || s.v || Object.keys(s.x).length;
     if (!has(o.get) && !has(o.give)) return 'escolha ao menos uma exigência ou oferta';
     return null;
   },
@@ -62,6 +68,7 @@ export const peaceMethods = {
     for (const k of TRADE_RES) v += (side.x[k] || 0) * TRADE_RES_VAL[k];
     for (const id of side.r) v += this.regValue(this.regions[id]);
     v += (side.pct / 100) * tmin * 40 * this.nations[payer].secs.length;
+    if (side.v) v += 0.6 * this.nations[payer].secs.reduce((s, r) => s + this.regValue(r), 0);
     return v;
   },
   // vantagem de `a` sobre `b` na guerra (-0,1 a 0,6): força militar e terras natais tomadas
@@ -166,8 +173,11 @@ export const peaceMethods = {
     };
     pay(o.get.pct, o.to, o.from);
     pay(o.give.pct, o.from, o.to);
+    if (o.get.v) this.vassalize(o.to, o.from);
+    else if (o.give.v) this.vassalize(o.from, o.to);
     const desc = (s) =>
       [
+        s.v ? 'vassalagem' : '',
         s.r.length ? s.r.length + ' setor(es)' : '',
         s.g ? s.g + ' de ouro' : '',
         Object.keys(s.x).length ? 'recursos' : '',
@@ -223,9 +233,10 @@ export const peaceMethods = {
       border = H.secs.filter((r) => r.adj.some((i) => R[i].nat === n.id)).sort((a, b) => a.armies - b.armies),
       r = border.slice(0, Math.min(2, this.peaceMax(foe))).map((s) => s.id),
       g = Math.floor(H.gold * 0.3);
-    if ((!r.length && !g) || !this.askOk(H)) return false;
+    const v = this.peaceEdge(n.id, foe) >= 0.45 && H.cells < n.cells * 0.5; // muito mais forte: exige vassalagem
+    if ((!r.length && !g && !v) || !this.askOk(H)) return false;
     this.propCd.set(key, this.gt + PEACE.botCd);
-    this.proposePeaceBot(n.id, foe, {get: {r, g}});
+    this.proposePeaceBot(n.id, foe, {get: v ? {v: 1, g} : {r, g}});
     return true;
   },
   proposePeaceBot(from, to, m) {

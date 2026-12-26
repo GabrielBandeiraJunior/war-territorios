@@ -45,6 +45,41 @@ const mk = (o = {}) => {
   g.ev = ev;
   return g;
 };
+
+// vassalagem
+{
+  const g = mk({bots: false, warRule: true});
+  const live = g.nations.filter((n) => n && n.alive && !n.neutral).map((n) => n.id);
+  const [a, b, c] = live;
+  g.gt = 700;
+  g.declareWar(a, c);
+  t('vira vassalo', g.vassalize(b, a) && g.nations[b].lord === a);
+  t('vassalo entra na guerra do suserano', g.atWar(b, c));
+  t('vassalo e suserano não se atacam', g.friendly(a, b) && !g.atWar(a, b));
+  t('vassalo não declara guerra', !g.declareWar(b, live[3]));
+  t('setores do vassalo contam para o suserano', Math.abs(g.ownShare(a) - (g.nations[a].cells + g.nations[b].cells) / g.totalLand) < 1e-9);
+  t(
+    'paga tributo sem prazo',
+    g.tribs.some((x) => x.from === b && x.to === a && x.pct === 20),
+  );
+  g.truce(a, c);
+  t('paz do suserano vale para o vassalo', !g.atWar(a, c) && !g.atWar(b, c) && g.friendly(b, c));
+  g.truces.clear();
+  g.declareWar(c, b);
+  t('atacar o vassalo é guerra com o suserano', g.atWar(c, a) && g.atWar(c, b));
+  g.gt += 60;
+  t('não se rebela cedo nem fraco', !g.rebel(b));
+  g.gt += 600;
+  for (const r of g.nations[b].secs) r.armies = 1e4;
+  t('rebelião liberta e começa guerra', g.rebel(b) && !g.nations[b].lord && g.atWar(a, b) && !g.tribs.some((x) => x.from === b));
+  g.vassalize(b, a);
+  const d = g.dump();
+  g.nations[b].lord = 0;
+  g.load(JSON.parse(JSON.stringify(d)));
+  t('vassalagem é salva', g.nations[b].lord === a);
+  g.dropDeals(a);
+  t('suserano eliminado liberta', !g.nations[b].lord);
+}
 const pair = (g) => {
   const R = g.regions;
   for (const a of R) for (const i of a.adj) if (R[i].nat !== a.nat) return [a, R[i]];
