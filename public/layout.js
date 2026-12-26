@@ -192,8 +192,8 @@ function hoverButton() {
     const r = e.getBoundingClientRect();
     b.title = 'Minimizar ' + panel(id)[1];
     b.style.display = 'block';
-    b.style.left = Math.round(clamp(r.right - 14, 0, innerWidth - 22)) + 'px';
-    b.style.top = Math.round(clamp(r.top - 8, 0, innerHeight - 22)) + 'px';
+    b.style.left = Math.round(clamp(r.right - 14, 0, innerWidth - 34)) + 'px';
+    b.style.top = Math.round(clamp(r.top - 8, 0, innerHeight - 34)) + 'px';
   });
 }
 

@@ -176,7 +176,7 @@ function updHud() {
         eb.id = 'ecobtn';
         eb.className = 'alt';
         eb.title = 'Economia do país: recursos, reservas, filas de construção e recrutamento';
-        eb.textContent = '🏛 Economia';
+        eb.innerHTML = '🏛 <span class="el">Economia</span>';
         eb.onclick = () => toggleEcoModal();
         he.after(eb);
       }

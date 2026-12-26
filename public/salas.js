@@ -89,6 +89,7 @@ function renderRooms() {
             .join(''),
       );
     const go = (id, u, spec) => {
+      if (semNome(() => go(id, u, spec))) return;
       if (u && /^http:\/\/\d{1,3}(\.\d{1,3}){3}:\d{2,5}$/.test(u)) {
         let nm = '';
         try {
@@ -147,6 +148,7 @@ function renderRooms() {
         (b) =>
           (b.onclick = async () => {
             const id = b.dataset.sv;
+            if (semNome(() => b.click())) return;
             try {
               const nm = ($('#pname').value || 'Jogador').trim().slice(0, 16);
               if ((await fetch('/api/check/' + id + '?name=' + encodeURIComponent(nm), {signal: AbortSignal.timeout(6000)})).status === 404) {
@@ -266,7 +268,36 @@ function saveMark() {
 function saveDrop(id) {
   savesPut(savesGet().filter((x) => x.id !== id));
 }
+// nome obrigatório para jogar: sem ele, nada começa; mostra o erro no campo e continua a ação quando a pessoa digitar e apertar Enter
+let aposNome = null;
+function semNome(seguir) {
+  const i = $('#pname');
+  if (i.value.trim()) {
+    aposNome = null;
+    return false;
+  }
+  aposNome = seguir;
+  $('#roomsov').style.display = 'none';
+  i.classList.add('erro');
+  $('#pnameerr').hidden = false;
+  i.focus();
+  i.scrollIntoView({block: 'center'});
+  return true;
+}
+$('#pname').addEventListener('input', () => {
+  if (!$('#pname').value.trim()) return;
+  $('#pname').classList.remove('erro');
+  $('#pnameerr').hidden = true;
+});
+$('#pname').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || !aposNome || !$('#pname').value.trim()) return;
+  const f = aposNome;
+  aposNome = null;
+  f();
+});
+
 async function createRoom(pre) {
+  if (!pre && semNome(() => createRoom())) return;
   const body = pre
     ? {style: 'pixels', ...pre}
     : {
@@ -303,4 +334,4 @@ async function createRoom(pre) {
   }
 }
 
-export {RF, VOTE, createRoom, csVoteCast, csVoteShow, pauseBtnUpd, refreshRooms, renderRooms, saveDrop, saveMark, toolsNaBarra, vmSync};
+export {RF, VOTE, createRoom, csVoteCast, csVoteShow, pauseBtnUpd, refreshRooms, renderRooms, saveDrop, saveMark, semNome, toolsNaBarra, vmSync};

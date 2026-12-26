@@ -1296,6 +1296,39 @@ body.inmenu :is(#bchat,#bzout,#bzin){display:none!important}
 #keylist.off{opacity:.5}
 #keymsg{min-height:20px;font-size:var(--fs2);margin-bottom:6px}
 @media (pointer:coarse){#gearbox #keytab{display:none!important}}
+/* ---------- QA de design (dez/2026) ---------- */
+#pname.erro{border-color:#ff8a75!important;box-shadow:0 0 0 2px #ff8a7555!important}
+#pnameerr{color:#ff9d8a;font-size:var(--fs2);font-weight:600}body.light #pnameerr{color:#a3200c}#mname #pnameerr{flex:1 0 100%;grid-column:1/-1}
+::placeholder{color:#a9aca4!important;opacity:1!important}body.light ::placeholder{color:#4d6076!important}
+body:not(.light):not(.tt-atlas):not(.ui-mil):not(.ui-car):not(#_):not(#_):not(#_) :is(input.tx,select.tx,textarea.tx,#selq,#chin,#rcsel):not(:focus):not(.erro){border-color:#7d8278!important}
+.overlay .card h2.temx{position:relative;padding-right:60px!important}
+.overlay .card h2.temx .ovx{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:44px;height:44px;min-width:0;min-height:0;margin:0;padding:0;font:700 16px var(--ox);letter-spacing:0}
+body:not(.light) #resbody#resbody .rn.lock{opacity:.8}
+#mcreate{overflow:clip;overflow-clip-margin:1px}
+#lminbtn{width:32px;height:32px;line-height:28px}
+body.playing #hud #hnat{display:flex;align-items:center;gap:8px}
+/* celular deitado: o nome do setor termina antes do ✕; aberto, mostra tudo em mais linhas */
+body.playing.art.tmv #secbody :is(.sc1,.t){min-width:0;max-width:100%;box-sizing:border-box}
+body.playing.art.tmv #secbody .sc1{width:100%}
+body.playing.art.tmv #secbody .t{padding-right:38px!important}
+/* celular deitado: os recursos do topo aparecem inteiros; quem cede espaço são os rótulos e o nome do país */
+body.playing.art.tmv:not(.sheet) #hud .st:not(#heco):not(#hworld):not(#hnat){font-size:0!important}
+body.playing.art.tmv:not(.sheet) #hud .st b{font-size:14px}
+body.playing.art.tmv:not(.sheet) #hud#hud #heco{flex:0 0 auto!important;overflow:visible!important}
+body.playing.art.tmv:not(.sheet) #hud#hud #hnat{flex:0 1 auto;min-width:36px!important}
+body.playing.art.tmv:not(.sheet) #hud #heco b{font-size:14px!important}
+@media (max-width:760px){body.playing.art.tmv:not(.sheet) #hud#hud #ecobtn .el{display:none}body.playing.art.tmv:not(.sheet) #hud#hud #ecobtn{min-width:40px;padding:4px 8px!important}body.playing.art.tmv:not(.sheet) #hud#hud{gap:6px!important}body.playing.art.tmv:not(.sheet) #hud#hud #hworld{width:58px!important;min-width:0!important;max-width:58px!important;overflow:hidden}body.playing.art.tmv:not(.sheet) #hud#hud #heco{gap:4px!important}}
+@media (max-width:700px){body.playing.art.tmv:not(.sheet) #hud#hud #hnat b{display:none}body.playing.art.tmv:not(.sheet) #hud#hud #hnat{flex:none}}
+/* celular em pé: a barra de baixo inteira cabe na tela (ouro em cima das tropas, ícone em cima do nome) */
+body.playing.sheet:not(.botsonly) #bbar#bbar#bbar:not([style*="none"]){display:grid!important;grid-template-rows:auto auto;grid-template-columns:minmax(0,1fr);grid-auto-columns:auto;grid-auto-flow:column;align-items:center;gap:0 5px;padding-left:8px!important;padding-right:6px!important}
+body.playing.sheet #bbar#bbar#bbar>*{grid-row:1/3}
+body.playing.sheet #bbar#bbar#bbar>.st:empty{display:none}
+body.playing.sheet #bbar#bbar#bbar>.st{grid-column:1;grid-row:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+body.playing.sheet #bbar#bbar#bbar>.st~.st{grid-row:2}
+body.playing.sheet #bbar#bbar#bbar>:is(#bsep,#arthint){display:none!important}
+body.playing.sheet #bbar#bbar#bbar>button:not([style*="none"]){display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:48px;min-width:44px;padding:2px 4px!important;line-height:1.1}
+body.playing.sheet #bbar#bbar#bbar>button,body.playing.sheet #bbar#bbar#bbar>button .rl{font-size:12px!important;margin:0!important;letter-spacing:0}
+@media (max-width:379px){body.playing.sheet #bbar#bbar#bbar #hinc{display:none}}
 </style>
 </head>
 <body class="inmenu">
@@ -1358,7 +1391,7 @@ body.inmenu :is(#bchat,#bzout,#bzin){display:none!important}
     <div id="menumsg" style="text-align:center;color:#f0bf5c;font-size:13px"></div>
     <div id="hostinfo" style="display:none"></div>
   <div class="mgrid"><div class="mleft">
-  <div id="mname"><span class="mnic" data-ic="user"></span><div class="mntx"><b>SEU NOME</b><small>Aparece para os outros jogadores na sala e no ranking.</small></div><span class="mnreq">Obrigatório</span><input id="pname" class="tx" maxlength="16" placeholder="Jogador"><div id="contabox"></div></div>
+  <div id="mname"><span class="mnic" data-ic="user"></span><div class="mntx"><b>SEU NOME</b><small>Aparece para os outros jogadores na sala e no ranking.</small></div><span class="mnreq">Obrigatório</span><input id="pname" class="tx" maxlength="16" placeholder="Como quer ser chamado?" aria-label="Seu nome"><small id="pnameerr" hidden>Digite seu nome para jogar.</small><div id="contabox"></div></div>
 <div class="mcol" id="mplay"><div class="mhrow"><h3 class="mh">Jogar</h3><small class="mhs">Entrar em partida</small></div>
     <p class="mdesc muted">Conecte-se a uma sala aberta na rede ou informe o código de convite recebido do anfitrião.</p>
     <button id="showrooms" style="padding:11px">Entrar em sala já existente</button>

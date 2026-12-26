@@ -41,6 +41,7 @@ import {
   tutShow,
   tutStart,
 } from './client.js';
+import {semNome} from './salas.js';
 import {chEsc, gearShow, qr} from './chatui.js';
 
 /* servidor hospedado num PC (WAR-Servidor.exe): mostra IP e porta para os amigos conectarem, por exemplo pelo Radmin VPN */
@@ -213,7 +214,7 @@ function renderRes() {
     '<div class="rdet"><div id="rdtxt">' +
     resDetail(sel.k, sel.l) +
     '</div><button id="rbuy" class="rbuy">Pesquisar</button></div>' +
-    '<div class="rleg"><span class="lg d"></span>pesquisado <span class="lg n"></span>disponível <span class="lg l"></span>bloqueado — passe o mouse nos itens para ver o que cada um faz; clique para selecionar e pesquisar.</div>';
+    '<div class="rleg"><span class="lg d"></span>pesquisado <span class="lg n"></span>disponível <span class="lg l"></span>bloqueado — selecione um item para ver o que ele faz e pesquisar.</div>';
   const rb = $('#rbuy'),
     cur = myTk[sel.k] | 0,
     cost = sel.l ? TECH[sel.k].cost[sel.l - 1] : 0,
@@ -495,6 +496,19 @@ export function initPanelsui() {
     o.style.display = 'flex';
   };
 
+  // ✕ no topo de todas as janelas, como na engrenagem: faz o mesmo que o botão do rodapé
+  for (const b of document.querySelectorAll('#plclose,#dipclose,#resclose,#closerooms,#contclose,#closerank,#instclose,#closehelp')) {
+    const h = b.closest('.card')?.querySelector('h2');
+    if (!h) continue;
+    const x = document.createElement('button');
+    x.type = 'button';
+    x.className = 'alt ovx';
+    x.title = 'Fechar (Esc)';
+    x.textContent = '✕';
+    x.onclick = () => b.click();
+    h.classList.add('temx');
+    h.append(x);
+  }
   $('#resclose').onclick = () => {
     $('#resov').style.display = 'none';
   };
@@ -549,7 +563,8 @@ export function initPanelsui() {
       const nm = (Q2.get('nm') || '').slice(0, 16);
       if (nm && !$('#pname').value) $('#pname').value = nm;
       history.replaceState(null, '', location.pathname + '?r=' + encodeURIComponent(qr));
-      setTimeout(() => join(qr, Q2.get('spec') === '1'), 50);
+      const entra = () => join(qr, Q2.get('spec') === '1');
+      setTimeout(() => semNome(entra) || entra(), 50);
     } else if (qr) setTimeout(() => aquiVolta(qr), 50);
   }
 }
