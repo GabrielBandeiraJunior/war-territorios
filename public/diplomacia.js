@@ -133,7 +133,6 @@ function hideMenu() {
   cmenu.style.display = 'none';
 }
 const WAR_HOLD = 1000; // ms segurando o botão para declarar guerra
-<<<<<<< HEAD
 // vínculos de vassalagem: o que aparece no lugar da diplomacia normal (null = diplomacia normal)
 function vassalMenu(nid) {
   const mine = lords.get(humanNat),
@@ -155,7 +154,8 @@ function vassalMenu(nid) {
     ': trate com o suserano</div>' +
     (war || friendlyC(nid, humanNat) || cfg?.tutorial || gt < 600
       ? ''
-      : '<div class="cwsep"></div><button data-o="war" title="Segure por 1 segundo para declarar guerra (inclui o suserano)">⚔ Declarar guerra <small>(segure 1 s)</small></button>')
+      : '<div class="cwsep"></div><button data-o="war" title="Segure por 1 segundo para declarar guerra (inclui o suserano)">⚔ Declarar guerra <small>(segure 1 s)</small></button>' +
+        avisoDefesa(theirs))
   );
 }
 function vassalOffer(nid) {
@@ -163,7 +163,7 @@ function vassalOffer(nid) {
     ot = nations[nid];
   if (!me2 || lords.get(humanNat) || lords.get(nid) || cfg?.tutorial || wars.has(akey(nid, humanNat)) || me2.cells >= ot.cells * 0.5) return '';
   return '<button data-o="vas" title="Você paga 20% do que ganhar, sem prazo, e não faz guerra nem acordos por conta própria. Em troca, ele o defende.">⛓ Oferecer-me como vassalo</button>';
-=======
+}
 // avisa, antes de declarar guerra, quais aliados reais do país entrariam para defendê-lo (mesma conta de `defensores` no game.js)
 function avisoDefesa(nid) {
   const ds = [...nations[nid].allies]
@@ -172,7 +172,6 @@ function avisoDefesa(nid) {
   if (!ds.length) return '';
   const nomes = ds.map((m) => nations[m].name);
   return `<div class="defm" title="${nomes.join(', ')}">🛡 ${ds.length > 1 ? ds.length + ' aliados entram' : '1 aliado entra'} na guerra: ${nomes.slice(0, 3).join(', ')}${ds.length > 3 ? '…' : ''}</div>`;
->>>>>>> origin/main
 }
 function showNatMenu(nid, x, y) {
   const n = nations[nid];
@@ -189,9 +188,8 @@ function showNatMenu(nid, x, y) {
       ? '<div class="ci">Sua nação</div>'
       : !humanNat
         ? '<div class="ci">Entre numa nação para negociar</div>'
-<<<<<<< HEAD
         : (vassalMenu(nid) ??
-          `<button data-o="ally" ${al || wars.has(akey(nid, humanNat)) ? 'disabled' : ''}>${al ? (isHist(allyExp.get(akey(nid, humanNat))) ? 'Aliados históricos ★ · acabam em ' : 'Aliados · restam ' + clk(left)) : '🤝 Propor aliança (' + realTxt(1800) + ')'}</button><button data-o="trade" >⇄ Propor troca…</button><button data-o="pact" ${(pacts.get(akey(nid, humanNat)) || 0) > gt || !friendlyC(nid, humanNat) ? 'disabled' : ''} title="Presente: +10% de ouro para os dois por ${realTxt(360)}, na hora (sem precisar aceitar). Só com aliados ou tratado. Até 3 ao mesmo tempo.">${(pacts.get(akey(nid, humanNat)) || 0) > gt ? '🎁 Presente ativo' : '🎁 Presente (+10% ouro)'}</button>` +
+          `<button data-o="ally" ${al || wars.has(akey(nid, humanNat)) ? 'disabled' : ''}>${al ? (isHist(allyExp.get(akey(nid, humanNat))) ? 'Aliados históricos ★ · acabam em ' + clk(left) : isReal(allyExp.get(akey(nid, humanNat))) ? 'Aliança militar ★ · acaba em ' + clk(left) : 'Aliados · restam ' + clk(left)) : '🤝 Propor aliança (' + realTxt(1800) + ')'}</button><button data-o="trade" >⇄ Propor troca…</button><button data-o="pact" ${(pacts.get(akey(nid, humanNat)) || 0) > gt || !friendlyC(nid, humanNat) ? 'disabled' : ''} title="Presente: +10% de ouro para os dois por ${realTxt(360)}, na hora (sem precisar aceitar). Só com aliados ou tratado. Até 3 ao mesmo tempo.">${(pacts.get(akey(nid, humanNat)) || 0) > gt ? '🎁 Presente ativo' : '🎁 Presente (+10% ouro)'}</button>` +
             (al
               ? '<button data-o="aid">🛡 Pedir ajuda militar</button>' + vassalOffer(nid)
               : (() => {
@@ -207,32 +205,10 @@ function showNatMenu(nid, x, y) {
                         ? '<button data-o="truce">🕊 Enviar tratado de paz</button>'
                         : cfg?.tutorial
                           ? ''
-                          : `<div class="cwsep"></div><button data-o="war" title="Segure por 1 segundo para declarar guerra" ${wait > 0 ? 'disabled' : ''}>⚔ Declarar guerra${wait > 0 ? '' : ' <small>(segure 1 s)</small>'}${wait > 0 ? ' · libera em ' + clk(wait) : ''}</button>`;
+                          : `<div class="cwsep"></div><button data-o="war" title="Segure por 1 segundo para declarar guerra" ${wait > 0 ? 'disabled' : ''}>⚔ Declarar guerra${wait > 0 ? '' : ' <small>(segure 1 s)</small>'}${wait > 0 ? ' · libera em ' + clk(wait) : ''}</button>${avisoDefesa(nid)}`;
                   // a guerra fica por último, separada das opções pacíficas, e só vale segurando o botão
                   return `${tl > 0 || war ? '' : '<button data-o="nap" title="Tratado de não agressão: nenhum dos dois pode atacar o outro por ' + realTxt(1800) + '. Não dá passagem de tropas nem visão (isso é da aliança).">📜 Propor não agressão (' + realTxt(1800) + ')</button>'}${vassalOffer(nid)}${main}`;
                 })())));
-=======
-        : `<button data-o="ally" ${al || wars.has(akey(nid, humanNat)) ? 'disabled' : ''}>${al ? (isHist(allyExp.get(akey(nid, humanNat))) ? 'Aliados históricos ★ · acabam em ' + clk(left) : isReal(allyExp.get(akey(nid, humanNat))) ? 'Aliança militar ★ · acaba em ' + clk(left) : 'Aliados · restam ' + clk(left)) : '🤝 Propor aliança (' + realTxt(1800) + ')'}</button><button data-o="trade" >⇄ Propor troca…</button><button data-o="pact" ${(pacts.get(akey(nid, humanNat)) || 0) > gt || !friendlyC(nid, humanNat) ? 'disabled' : ''} title="Presente: +10% de ouro para os dois por ${realTxt(360)}, na hora (sem precisar aceitar). Só com aliados ou tratado. Até 3 ao mesmo tempo.">${(pacts.get(akey(nid, humanNat)) || 0) > gt ? '🎁 Presente ativo' : '🎁 Presente (+10% ouro)'}</button>` +
-          (al
-            ? '<button data-o="aid">🛡 Pedir ajuda militar</button>'
-            : (() => {
-                const tl = Math.ceil((truces.get(akey(nid, humanNat)) || 0) - gt);
-                const np = naps.has(akey(nid, humanNat)),
-                  ts = clk(tl);
-                const war = wars.has(akey(nid, humanNat)),
-                  wait = Math.max(0, Math.ceil(600 - gt));
-                const main =
-                  tl > 0
-                    ? `<button disabled>${(np ? '📜 Não agressão · restam ' : '🕊 Tratado de paz · restam ') + ts}</button>`
-                    : war
-                      ? '<button data-o="truce">🕊 Enviar tratado de paz</button>'
-                      : cfg?.tutorial
-                        ? ''
-                        : `<div class="cwsep"></div><button data-o="war" title="Segure por 1 segundo para declarar guerra" ${wait > 0 ? 'disabled' : ''}>⚔ Declarar guerra${wait > 0 ? '' : ' <small>(segure 1 s)</small>'}${wait > 0 ? ' · libera em ' + clk(wait) : ''}</button>${avisoDefesa(nid)}`;
-                // a guerra fica por último, separada das opções pacíficas, e só vale segurando o botão
-                return `${tl > 0 || war ? '' : '<button data-o="nap" title="Tratado de não agressão: nenhum dos dois pode atacar o outro por ' + realTxt(1800) + '. Não dá passagem de tropas nem visão (isso é da aliança).">📜 Propor não agressão (' + realTxt(1800) + ')</button>'}${main}`;
-              })()));
->>>>>>> origin/main
   cmenu.style.display = 'block';
   const w = cmenu.offsetWidth,
     h = cmenu.offsetHeight;

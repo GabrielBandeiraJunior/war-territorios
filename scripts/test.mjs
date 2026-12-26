@@ -5,7 +5,7 @@ import {ECO, MINES, mineOk} from '../src/econ.js';
 import {seaLos} from '../src/navy.js';
 import {NAVY} from '../public/navydata.js';
 import {REC, recQuote, recPlan} from '../public/ecoui.js';
-import {genWorld, HIST_END, wdx, TER, linkOk, seaPath, canalSector, alliedRoute, pfOf} from '../public/world.js';
+import {genWorld, HIST_END, REAL_END, wdx, TER, linkOk, seaPath, canalSector, alliedRoute, pfOf} from '../public/world.js';
 import {ARMY, POP_SC} from '../public/efetivos.js';
 // --quick: pula as simulações longas de bots (o resto roda igual); as longas usam sorteio com semente fixa (resultado repetível)
 // --longa=1 ou 2: só uma das simulações longas (rápido + longa 1 + longa 2 = completo; o check roda as três ao mesmo tempo)
@@ -79,6 +79,17 @@ const mk = (o = {}) => {
   t('vassalagem é salva', g.nations[b].lord === a);
   g.dropDeals(a);
   t('suserano eliminado liberta', !g.nations[b].lord);
+}
+{
+  const g = mk({bots: false, warRule: true});
+  const [a, b, c, d] = g.nations.filter((n) => n && n.alive && !n.neutral && !n.allies.size).map((n) => n.id);
+  g.gt = 700;
+  g.vassalize(b, a);
+  g.nations[a].allies.add(d);
+  g.nations[d].allies.add(a);
+  g.allyExp.set(g.allyKey(a, d), REAL_END);
+  g.declareWar(c, b);
+  t('atacar o vassalo chama os aliados reais do suserano', g.atWar(c, d));
 }
 const pair = (g) => {
   const R = g.regions;
