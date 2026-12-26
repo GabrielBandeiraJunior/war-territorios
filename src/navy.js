@@ -255,6 +255,7 @@ export const navyMethods = {
       tgt.hp -= cfg.sd * (0.8 + this.rnd() * 0.4);
       this.emit(null, {t: 'sf', n: s.nat, a: [s.x, s.y], b: [tgt.x, tgt.y], k: 1});
       if (tgt.hp <= 0) {
+        this.btlAto('batalha naval', s.nat, tgt.nat, null, cfg.name + ' afundou um navio');
         this.ships = this.ships.filter((x) => x !== tgt);
         this.emit([s.nat, tgt.nat], {t: 'lg', x: `💥 ${cfg.name} de ${nm} afundou um navio de ${this.nations[tgt.nat].name}`});
         this.emit(null, {t: 'sf', n: s.nat, a: [tgt.x, tgt.y], b: [tgt.x, tgt.y], k: 2});
@@ -274,6 +275,11 @@ export const navyMethods = {
       for (const [mb, mx, my] of hit) {
         const loss = Math.min(mb.n, NAVYC.troops); // cada salva mata 50 tropas do transporte (ou ele todo, se tiver menos)
         mb.n -= loss;
+        this.btlAto('navio x tropas no mar', s.nat, mb.nat, null, mb.n < 1 ? 'transporte destruído' : 'transporte atingido', {
+          'tropas defensor': mb.n + loss,
+          'perdas defensor': loss,
+          'sobrou defensor': mb.n,
+        });
         this.st[s.nat].kills += loss;
         this.st[mb.nat].dead += loss;
         this.breakPact(s.nat, mb.nat);

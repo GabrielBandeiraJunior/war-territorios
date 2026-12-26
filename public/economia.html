@@ -5,6 +5,14 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>WAR — Como funciona a economia avançada</title>
     <style>
+      .li {
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        vertical-align: -0.2em;
+      }
       html,
       body {
         margin: 0;
@@ -198,5 +206,30 @@
       </svg>
       <footer>Versão futura do WAR (ainda não publicada).</footer>
     </main>
+    <script type="module">
+      import {watchEmojis, MAP, G} from './emoji.js';
+      watchEmojis();
+      // textos do SVG: o emoji vira um espaço e o ícone é posto no mesmo lugar
+      const NS = 'http://www.w3.org/2000/svg';
+      const RE = new RegExp('(' + Object.keys(MAP).join('|') + ')\\uFE0F?', 'u');
+      for (const t of document.querySelectorAll('svg text')) {
+        const node = t.firstChild;
+        if (!node || node.nodeType !== 3) continue;
+        const size = parseFloat(getComputedStyle(t).fontSize);
+        let m;
+        while ((m = RE.exec(node.nodeValue))) {
+          node.nodeValue = node.nodeValue.slice(0, m.index) + '\u2003' + node.nodeValue.slice(m.index + m[0].length);
+          const p = t.getStartPositionOfChar(m.index);
+          const [name, color] = MAP[m[1]];
+          const i = document.createElementNS(NS, 'svg');
+          for (const [k, v] of Object.entries({x: p.x, y: p.y - size * 0.85, width: size, height: size, viewBox: '0 0 24 24'}))
+            i.setAttribute(k, v);
+          i.setAttribute('class', 'li');
+          i.style.color = color || getComputedStyle(t).fill;
+          i.innerHTML = G[name];
+          t.after(i);
+        }
+      }
+    </script>
   </body>
 </html>

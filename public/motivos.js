@@ -82,10 +82,10 @@ export function cardTropas(m, x = {}) {
   if (m.r < 0) {
     const c = a.cheios;
     return card(
-      'Tropas',
+      'Tropas do país',
       num(v * 60, 0) + '/min',
-      rows + (c ? neutra('Parados no limite', c + ' de ' + a.secs) : ''),
-      c ? 'No limite, o setor só ganha tropas recrutando.' : 'Ferrovia faz as tropas crescerem 50% mais rápido.',
+      rows + (c ? neutra('Setores com tropas no limite', c + ' de ' + a.secs) : ''),
+      c ? 'Um setor no limite só ganha tropas recrutando.' : 'Ferrovia faz as tropas crescerem 50% mais rápido.',
       v < 0,
     );
   }

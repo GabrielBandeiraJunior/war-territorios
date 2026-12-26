@@ -3,6 +3,7 @@ import {regAviso} from './registro.js';
 import {real} from './vel.js';
 import {EVT, evInfo, evClock} from './events.js';
 import {wdx} from './world.js';
+import {drawEmoji} from './emoji.js';
 
 // dep: {toast, regions(), regPaths(r), center(x, y), gt()}
 export function eventsUI(dep) {
@@ -187,7 +188,6 @@ export function eventsUI(dep) {
     if (!cur || cur.k !== 'oil') return;
     const R = dep.regions(),
       s = Math.max(14, Math.min(30, cam.k * 3.2));
-    ctx.font = `${s}px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif`;
     for (const id of cur.ids) {
       const r = R[id],
         x = r.cx * cam.k + cam.x,
@@ -200,8 +200,7 @@ export function eventsUI(dep) {
       ctx.strokeStyle = '#ffd84a';
       ctx.lineWidth = 2;
       ctx.stroke();
-      ctx.fillStyle = '#fff';
-      ctx.fillText('🛢', x, y + 1);
+      drawEmoji(ctx, '🛢', x, y, s);
     }
   }
   // linha do painel do setor

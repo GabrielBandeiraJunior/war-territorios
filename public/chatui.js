@@ -246,7 +246,7 @@ export function initChatui() {
 
   // os botões que abrem outra tela (ou mudam o mapa todo) fecham as configurações
   document.querySelector('#gearbox .gtab[data-tab=map]').addEventListener('click', (e) => {
-    if (e.target.closest('#bvm,#bhud,#bplay,#bdip,#bhelp,#sbbtn')) gearShow(false);
+    if (e.target.closest('#bvm,#bhud,#bplay,#bbtl,#bdip,#bhelp,#sbbtn')) gearShow(false);
   });
 
   $('#bgear').onclick = () => gearShow($('#gearbox').style.display === 'none');
