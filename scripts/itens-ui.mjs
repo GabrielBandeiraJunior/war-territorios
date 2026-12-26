@@ -343,6 +343,63 @@ try {
     t('nome: nenhum erro na página', !errs.length, errs.slice(0, 4));
     await ctx.close();
   }
+  // destaque e conquista cobrem o setor inteiro (na Antártica sobrava uma faixa da cor antiga)
+  {
+    const errs = [],
+      ctx = await br.newContext({viewport: {width: 1366, height: 768}}),
+      pg = await ctx.newPage();
+    pg.on('pageerror', (e) => errs.push(String(e.message || e).slice(0, 160)));
+    await pg.goto(srv.url);
+    await pg.waitForSelector('#create', {timeout: 15000});
+    await pg.fill('#pname', 'Itens');
+    await pg.evaluate(() => document.querySelector('#create').click());
+    await pg.waitForFunction(() => window.__dbg?.phase === 'room' && window.__dbg.pix.fReg, null, {timeout: 20000});
+    await sleep(1500);
+    const m = await pg.evaluate(async () => {
+      const d = window.__dbg,
+        {fReg, FW, S} = d.pix,
+        g = document.createElement('canvas').getContext('2d'),
+        R = d.regions,
+        fora = {};
+      // só as linhas de contorno do setor já bastam: confere os extremos de cada linha
+      for (const r of R) d.regPaths(r);
+      for (let p = 0; p < fReg.length; p++) {
+        const r = fReg[p];
+        if (r < 0 || (fReg[p - 1] === r && fReg[p + 1] === r)) continue;
+        const y = ((p / FW) | 0) / S;
+        if (y < 300 && p % 7) continue; // Antártica inteira e uma amostra do resto
+        if (!g.isPointInPath(R[r].fill, ((p % FW) + 0.5) / S, y + 0.5 / S)) fora[r] = (fora[r] || 0) + 1;
+      }
+      const ant = R.filter((r) => r.cy > 300),
+        novo = d.nations.find((n) => n && n.name === 'Brasil').id;
+      for (const r of ant) {
+        r.nat = novo; // senão a varredura de cores devolve ao dono antigo
+        for (const c of r.cells) d.flip(c, novo);
+      }
+      const ids = new Set(ant.map((r) => r.id));
+      let velha = -1;
+      const t0 = performance.now();
+      do {
+        await new Promise((f) => setTimeout(f, 100));
+        velha = 0;
+        const D = d.pix.fDisp;
+        for (let p = 0; p < fReg.length; p++) if (ids.has(fReg[p]) && D[p] !== novo) velha++;
+      } while (velha > 0 && performance.now() - t0 < 15000);
+      return {
+        setores: ant.length,
+        fora: Object.entries(fora)
+          .map(([i, n]) => [R[i].name, n])
+          .slice(0, 8),
+        velha,
+        ms: Math.round(performance.now() - t0),
+      };
+    });
+    t('mapa: o destaque cobre o setor inteiro', m.setores > 20 && !m.fora.length, m);
+    t('mapa: Antártica conquistada não guarda a cor antiga', m.velha === 0, m);
+    if (process.env.FOTOS) console.log(JSON.stringify(m));
+    t('mapa: nenhum erro na página', !errs.length, errs.slice(0, 4));
+    await ctx.close();
+  }
   // pesquisa com 8 ramos e preparo militar real: escolha do país, árvore no PC e no celular, opção desligada
   for (const [w, h, cel] of [
     [1366, 768, false],

@@ -972,14 +972,19 @@ const vIds = [0, 0, 0, 0],
   vDs = [0, 0, 0, 0],
   vWs = [0, 0, 0, 0];
 let vr = -1,
-  vd = 0;
+  vd = 0,
+  vc = -1; // célula que decidiu o voto quando ele veio de longe (-1: das vizinhas)
+// pixels finos que dependem de uma célula afastada (muitos na Antártica): célula -> pixels. Quando a célula troca de dono, eles são repintados junto
+const pixLonge = new Map();
 const pixFix = new Map(); // pixel fino -> setor, onde o voto cairia no pedaço do outro lado da água (setores partidos, ver fixPieces)
 function votePix(u, v) {
+  vc = -1;
   if (pixFix.size) {
     const s = pixFix.get(v * FW + u);
     if (s !== undefined) {
       vr = s;
-      vd = disp[regions[s].cells[0]];
+      vc = regions[s].cells[0];
+      vd = disp[vc];
       return;
     }
   }
@@ -1018,6 +1023,7 @@ function votePix(u, v) {
           vIds[0] = reg[cc];
           vDs[0] = disp[cc];
           vWs[0] = 1;
+          vc = cc;
           n = 1;
         }
       }
@@ -1140,6 +1146,18 @@ function buildPix() {
   fReg = new Int16Array(NF).fill(-1);
   fDisp = new Int16Array(NF);
   pixFix.clear();
+  pixLonge.clear();
+  const H2 = Math.ceil(S / 2);
+  const longe = (p, c) => {
+    const u = p % FW,
+      v = (p / FW) | 0,
+      x = (c % W) * S,
+      y = ((c / W) | 0) * S;
+    if (u >= x - H2 && u < x + S + H2 && v >= y - H2 && v < y + S + H2) return; // já entra na repintura normal da célula
+    const L = pixLonge.get(c);
+    if (L) L.push(p);
+    else pixLonge.set(c, [p]);
+  };
   for (let v = 0; v < FH; v++)
     for (let u = 0; u < FW; u++) {
       const p = v * FW + u;
@@ -1152,13 +1170,26 @@ function buildPix() {
         }
         fReg[p] = vr;
         fDisp[p] = vd;
+        if (vc >= 0) longe(p, vc);
       }
     }
   for (const [p, s] of fixPieces(fReg, FW, regions)) {
     pixFix.set(p, s);
     fReg[p] = s;
     fDisp[p] = disp[regions[s].cells[0]];
+    longe(p, regions[s].cells[0]);
   }
+  // caixa de cada setor no raster fino: o desenho passa da caixa das células
+  for (const r of regions) r.fb = null;
+  for (let v = 0, p = 0; v < FH; v++)
+    for (let u = 0; u < FW; u++, p++) {
+      if (fReg[p] < 0) continue;
+      const r = regions[fReg[p]],
+        b = r.fb || (r.fb = [u, v, u, v]);
+      if (u < b[0]) b[0] = u;
+      if (u > b[2]) b[2] = u;
+      if (v > b[3]) b[3] = v;
+    }
   natRGB = nations.map((n) => (n ? packColor(n.color) : 0));
   fineC = document.createElement('canvas');
   fineC.width = FW;
@@ -1233,10 +1264,11 @@ function pixUpdate() {
     pixDirty.delete(c);
     const x = c % W,
       y = (c / W) | 0,
-      u0 = x * S - 2,
-      v0 = y * S - 2,
-      u1 = x * S + S + 1,
-      v1 = y * S + S + 1;
+      m = Math.ceil(S / 2), // o voto alcança meia célula para cada lado
+      u0 = x * S - m,
+      v0 = y * S - m,
+      u1 = x * S + S - 1 + m,
+      v1 = y * S + S - 1 + m;
     for (let v = Math.max(0, v0); v <= Math.min(FH - 1, v1); v++)
       for (let u = Math.max(0, u0); u <= Math.min(FW - 1, u1); u++) {
         const p = v * FW + u;
@@ -1247,6 +1279,26 @@ function pixUpdate() {
       }
     glCell(u0, v0, u1, v1);
     paintPix(u0 - 1, v0 - 1, u1 + 1, v1 + 1);
+    const L = pixLonge.get(c);
+    if (L) {
+      let a0 = FW,
+        b0 = FH,
+        a1 = -1,
+        b1 = -1;
+      for (const p of L) {
+        const u = p % FW,
+          v = (p / FW) | 0;
+        votePix(u, v);
+        fDisp[p] = vd;
+        if (u < a0) a0 = u;
+        if (u > a1) a1 = u;
+        if (v < b0) b0 = v;
+        if (v > b1) b1 = v;
+        if (hiOk || hiRow >= 0) hiDirty.add(((v / S) | 0) * W + ((u / S) | 0));
+      }
+      glCell(a0 - 1, b0 - 1, a1 + 1, b1 + 1);
+      paintPix(a0 - 2, b0 - 2, a1 + 2, b1 + 2);
+    }
     if (hiOk || hiRow >= 0) hiDirty.add(c); // a camada em alta resolução lê fDisp: se ela já foi pintada (ou está sendo) com o valor antigo, refaz esta célula
     if (performance.now() - t0 > 10) break;
   }
@@ -1898,8 +1950,13 @@ function stripeUpdate(now) {
     const want = !!(GOV.stripes && r.siege && !r.siege.conq && r.att > 0 && r.siege.idx > 0 && r.siege.idx < r.siege.order.length);
     if (want !== !!r.stripe) {
       r.stripe = want;
-      if (hiOk) for (const c of r.cells) hiDirty.add(c);
-      paintPix((r.box[0] - 1) * S, (r.box[1] - 1) * S, (r.box[2] + 2) * S, (r.box[3] + 2) * S);
+      if (hiOk)
+        for (const c of r.cells) {
+          hiDirty.add(c);
+          for (const p of pixLonge.get(c) || []) hiDirty.add(((((p / FW) | 0) / S) | 0) * W + (((p % FW) / S) | 0));
+        }
+      const b = r.fb || [r.box[0] * S, r.box[1] * S, r.box[2] * S + S, r.box[3] * S + S];
+      paintPix(b[0] - 2, b[1] - 2, b[2] + 2, b[3] + 2);
       mapDirty = true;
     }
   }
@@ -6459,6 +6516,8 @@ window.__dbg = {
   allied,
   setGt: (v) => (gt = v), // só para os testes de tela
   navyDbg,
+  flip,
+  regPaths,
   get pix() {
     return {fReg, fDisp, fLand, fNat, LAND, disp, reg, FW, FH, S, W, H, pixFix};
   },

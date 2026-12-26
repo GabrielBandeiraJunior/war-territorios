@@ -344,10 +344,7 @@ function regPaths(r) {
   const f = new Path2D(),
     l = new Path2D(),
     q = 1 / S,
-    u0 = Math.max(0, (r.box[0] - 1) * S),
-    u1 = Math.min(FW - 1, (r.box[2] + 2) * S),
-    v0 = Math.max(0, (r.box[1] - 1) * S),
-    v1 = Math.min(FH - 1, (r.box[3] + 2) * S),
+    [u0, v0, u1, v1] = r.fb || [0, 0, -1, -1], // caixa no raster fino (buildPix): a das células deixava uma faixa de fora, sobretudo na Antártica
     id = r.id;
   const inR = (u, v) => u >= 0 && v >= 0 && u < FW && v < FH && fReg[v * FW + u] === id;
   for (let v = v0; v <= v1; v++) {
