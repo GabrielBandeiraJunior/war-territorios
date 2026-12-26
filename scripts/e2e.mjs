@@ -1270,8 +1270,9 @@ async function petroleo(sc) {
     const {pg, errs} = await boot(ctx, {sc, nat: 'oil'});
     const oil = () =>
       pg.evaluate(() => {
-        const m = /🛢\s*([\d.]+)/.exec(document.body.innerText);
-        return m ? +m[1] : null;
+        // pelo campo, não pelo emoji: ele pode virar ícone na tela
+        const m = /[\d.]+/.exec(document.querySelector(`[data-mot="oil"] b`)?.textContent || '');
+        return m ? +m[0] : null;
       });
     const S = await pg.evaluate(async () => {
       const {depOf} = await import('./climate.js'),
