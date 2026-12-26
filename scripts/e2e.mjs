@@ -311,6 +311,96 @@ async function celular() {
 }
 
 /* ---------- celular: botão Construir (segurar, arrastar até a categoria e a construção, soltar) ---------- */
+// card "por que cresce": ouro, tropas, recursos, painel do setor e número no mapa, nos dois modos e nos temas
+async function motivos() {
+  for (const [eco, tema] of [
+    [true, ''],
+    [false, 'light'],
+  ]) {
+    const G = `motivos ${eco ? 'eco' : 'simples'}${tema}`,
+      ctx = await br.newContext({viewport: {width: 1400, height: 860}});
+    try {
+      const {pg, errs} = await boot(ctx, {eco}),
+        txt = () => pg.evaluate(() => (document.querySelector('#motcard').style.display === 'block' ? document.querySelector('#motcard').innerText : '')),
+        em = async (s) => {
+          const p = await pg.evaluate((s) => {
+            const b = document.querySelector(s).getBoundingClientRect();
+            return [b.left + b.width / 2, b.top + b.height / 2];
+          }, s);
+          await pg.mouse.move(p[0], p[1]);
+          await sleep(700);
+          return txt();
+        },
+        print = (n) => pg.screenshot({path: OUT + `motivos-${eco ? 'eco' : 'simples'}-${n}.png`});
+      if (tema) await pg.evaluate((c) => document.body.classList.add(c), tema);
+      const id = await pg.evaluate(() => {
+        const d = window.__dbg,
+          r = d.regions.filter((r) => r.nat === d.humanNat).sort((a, b) => b.cells.length - a.cells.length)[0];
+        d.selReg = d.inspectReg = r;
+        return r.id;
+      });
+      await focus(pg, id, await pg.evaluate((id) => Math.max(9, 9 / (0.32 * Math.sqrt(window.__dbg.regions[id].cells.length))), id)); // país minúsculo: aproxima até o número aparecer
+      await sleep(300);
+      const ouro = await em('#hinc');
+      await print('ouro');
+      t(G, 'card do ouro', /^Ouro/.test(ouro) && /setor/.test(ouro), ouro);
+      const iguais = await pg.evaluate(() => {
+        const n = (s) => parseFloat(s.replace(',', '.').replace(/[^\d.]/g, ''));
+        return Math.abs(n(document.querySelector('#motcard .mh2 b').textContent) - n(document.querySelector('#hinc').textContent)) < 0.35;
+      });
+      t(G, 'ouro do card = ouro da barra', iguais);
+      t(
+        G,
+        'card não cobre a barra',
+        await pg.evaluate(() => document.querySelector('#motcard').getBoundingClientRect().bottom <= document.querySelector('#bbar').getBoundingClientRect().top),
+      );
+      const tp = await em('#htroops');
+      t(G, 'card das tropas do país', /^Tropas/.test(tp) && /Crescendo em/.test(tp), tp);
+      if (eco)
+        for (const [k, n] of Object.entries({food: 'Alimentos', iron: 'Ferro', coal: 'Carvão', oil: 'Petróleo', wood: 'Madeira'})) {
+          const x = await em(`#heco [data-mot="${k}"]`);
+          if (k === 'food') await print('comida');
+          t(G, 'card de ' + n, x.startsWith(n) && /Estoque/.test(x), x);
+        }
+      // número no mapa: só depois de um instante, e some ao sair
+      const c = await pg.evaluate((id) => {
+        const d = window.__dbg,
+          r = d.regions[id];
+        return [d.cam.x + r.cx * d.cam.k, d.cam.y + r.cy * d.cam.k];
+      }, id);
+      await pg.mouse.move(c[0] + 1, c[1] + 1);
+      await sleep(120);
+      t(G, 'mapa: espera um pouco antes de abrir', !(await txt()));
+      await sleep(900);
+      const mp = await txt();
+      await print('mapa');
+      t(G, 'mapa: card das tropas do setor', /tropas/.test(mp) && /(Cresce sozinho até|limite)/.test(mp), mp);
+      await pg.mouse.move(c[0] + 70, c[1] + 50);
+      await sleep(80);
+      t(G, 'mapa: some ao sair do número', !(await txt()));
+      // painel do setor
+      await pg.mouse.click(c[0], c[1]);
+      await sleep(900);
+      const tem = await pg.evaluate(() => !!document.querySelector('[data-mot="s-ouro"]')?.offsetWidth);
+      t(G, 'painel do setor tem o bloco Ouro', tem);
+      if (tem) {
+        const so = await em('[data-mot="s-ouro"]');
+        await print('setor');
+        t(G, 'card do ouro do setor', /^Ouro do setor/.test(so), so);
+        const st = await em('[data-mot="s-tropas"]');
+        t(G, 'card das tropas do setor', /^Tropas/.test(st), st);
+        // no limite: o painel e o card avisam
+        await pg.evaluate((id) => window.__dbg.handle({t: 'mot', r: id, ev: '', g: {t: 0.4, l: [['tam', 0.4, 1]]}, a: {t: 0, l: [], lim: 22, cheio: 1}, occ: 0}), id);
+        t(G, 'card avisa o limite', /limite/.test(await txt()), await txt());
+      }
+      await pg.mouse.move(700, 300);
+      t(G, 'sem erros de JavaScript', !errs.length, errs.join(' | '));
+    } catch (e) {
+      t(G, 'executou', false, String(e.message).slice(0, 200));
+    }
+    await ctx.close();
+  }
+}
 async function construir() {
   const um = async (w, h) => {
     const G = `construir ${w}x${h}`,
@@ -1115,8 +1205,8 @@ async function petroleo(sc) {
     const o0 = await oil();
     t(G, 'HUD mostra petróleo', o0 !== null, String(o0));
     const hud = await pg.evaluate(() =>
-      ['Alimentos', 'Ferro', 'Carvão', 'Petróleo', 'Madeira'].map((k) => {
-        const e = [...document.querySelectorAll('[title^="' + k + ':"]')].find((x) => x.offsetWidth > 0);
+      ['food', 'iron', 'coal', 'oil', 'wood'].map((k) => {
+        const e = [...document.querySelectorAll('#heco [data-mot="' + k + '"]')].find((x) => x.offsetWidth > 0);
         return e ? 1 : 0;
       }),
     );
@@ -1632,6 +1722,7 @@ async function salvar() {
       await sleep(500);
     }
     await pg.click('#menu').catch(() => {});
+    await pg.click('#askov [data-sim]', {timeout: 3000}).catch(() => {});
     await sleep(400);
     await pg.goto(srv.url);
     await pg.waitForSelector('#contbtn', {state: 'visible', timeout: 15000});
@@ -1790,6 +1881,47 @@ async function fim() {
 }
 
 /* ---------- F5: volta sozinho para a sala; sair, link novo e aba nova continuam no menu ---------- */
+async function pausa() {
+  const G = 'pausa e Status',
+    ctx = await br.newContext({viewport: {width: 1366, height: 768}});
+  try {
+    const pg = await ctx.newPage(),
+      errs = [];
+    pageErrors(pg, errs);
+    await pg.route('**/api/status', async (r) => (await sleep(500), r.continue()));
+    await pg.goto(srv.url);
+    await pg.waitForSelector('#create', {timeout: 15000});
+    await pg.fill('#pname', 'Teste');
+    // Status fechado antes de a resposta chegar
+    const st = pg.locator('button:visible', {hasText: 'Status'}).first();
+    await st.click();
+    await pg.mouse.click(5, 400);
+    await sleep(1200);
+    t(G, 'abrir Status e fechar logo não dá erro', !errs.length, errs.join());
+    await st.click();
+    await pg.waitForSelector('#stx');
+    await pg.click('#stx');
+    t(G, 'Status abre e fecha', !(await pg.$('#stx')));
+    // sandbox com o controle de todos os países: o botão pausa e retoma
+    await pg.evaluate(() => document.querySelector('#modeSeg [data-m="2"]').click());
+    await pg.click('#create');
+    await pg.waitForFunction(() => window.__dbg.phase === 'room', null, {timeout: 20000});
+    await pg.evaluate(() => window.__dbg.send({t: 'start'}));
+    await pg.waitForFunction(() => window.__dbg.phase === 'play', null, {timeout: 20000});
+    const tag = (state) =>
+      pg
+        .waitForSelector('#pausetag', {state, timeout: 5000})
+        .then(() => true)
+        .catch(() => false);
+    await pg.click('#pausebtn');
+    t(G, 'sandbox: Pausar pausa', await tag('visible'));
+    await pg.click('#pausebtn');
+    t(G, 'sandbox: Pausar de novo retoma', await tag('hidden'));
+    t(G, 'sem erros', !errs.length, errs.join());
+  } finally {
+    await ctx.close();
+  }
+}
 async function recarrega() {
   const G = 'recarrega',
     ctx = await br.newContext({viewport: {width: 1366, height: 768}}),
@@ -1820,6 +1952,11 @@ async function recarrega() {
     t(G, 'a aba que joga não cai', await pg.evaluate(() => window.__dbg.phase === 'play'));
     await c.close();
     await pg.evaluate(() => document.querySelector('#menu').click());
+    await pg.click('#askov [data-nao]');
+    t(G, 'Sair pergunta antes: cancelar continua na partida', await pg.evaluate(() => window.__dbg.phase === 'play' && window.__dbg.humanNat > 0));
+    await pg.evaluate(() => document.querySelector('#menu').click());
+    await pg.click('#askov [data-sim]');
+    t(G, 'confirmar sai para o menu', await pg.evaluate(() => window.__dbg.phase === 'menu'));
     await pg.reload();
     t(G, 'depois de sair, F5 fica no menu', await noMenu(pg));
     // tutorial: volta no mesmo passo
@@ -2097,6 +2234,7 @@ try {
   if (!only || only === 'layout' || only === 'cards') await cards();
   if (!only || only === 'barra') await barra();
   if (!only || only === 'celular') await celular();
+  if (!only || only === 'motivos') await motivos();
   if (!only || only === 'construir') await construir();
   if (!only || only === 'lote') await lote();
   if (!only || only === 'desenho') await desenho();
@@ -2106,6 +2244,7 @@ try {
   if (!only || only === 'avisos') await avisos();
   if (!only || only === 'tutorial') await tutorial();
   if (!only || only === 'livre') await livre();
+  if (!only || only === 'pausa') await pausa();
   if (!only || only === 'tardio') await tardio();
   if (!only || only === 'salvar') await salvar();
   if (!only || only === 'velocidade') await velocidade();

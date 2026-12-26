@@ -5,6 +5,7 @@ import {holdPress, $, cv} from './dom.js';
 import {initA11y} from './a11y.js';
 import {initModal} from './modal.js';
 import {makeWaterLayer} from './waterlayer.js';
+import {cardOuro, cardRec, cardTropas, initMot, motAlvo, motDe, motLimpa, motMapa, motMsg, motSai, pedeMot} from './motivos.js';
 import {sectorEco, queueCards, hudEco, ecoModal, WX_ICON, recQuote, recPlan, recTip, recLine, integTxt, integWait} from './ecoui.js';
 import {BUILD, VER} from './build.js';
 import {contaQ, contaSair} from './conta.js';
@@ -3568,6 +3569,7 @@ function handle(m) {
       startPlayUI();
       break;
     case 'snap': {
+      motLimpa();
       ctState = null;
       if (m.ct) m.ct.forEach((e, k) => ctApply(k, e, true));
       for (const [i, nm] of m.nn || []) renameNat(i, nm);
@@ -3660,6 +3662,9 @@ function handle(m) {
       }
       break;
     }
+    case 'mot':
+      motMsg(m);
+      break;
     case 'eco': {
       ECOS = m;
       for (const r of regions) r.wxk = 0;
@@ -4256,6 +4261,34 @@ const seldmBtn = () => {
 };
 document.addEventListener('click', (e) => e.target.closest?.('[data-seldm]') && selDamaged());
 $('#mvrec').onclick = () => reconAll(selReg);
+// ouro do setor e aviso de limite: chegam do servidor junto com os motivos (motivos.js)
+const ouroTile = (r) => {
+  const m = motDe(r.id);
+  pedeMot(r.id);
+  return `<div data-mot="s-ouro"><small>Ouro</small><b>${m ? '+' + (m.g.t * vel()).toFixed(2).replace('.', ',') + '/s' : '…'}</b></div>`;
+};
+const noLimite = (r) => !!motDe(r.id)?.a.cheio;
+initMot({
+  send,
+  on: () => phase === 'play' && !!humanNat && !drag && !ord,
+  reg: (id) => (regions[id] && regions[id].nat === humanNat ? regions[id] : null),
+  sel: () => (inspectReg && inspectReg.nat === humanNat ? inspectReg : null),
+  html: (k, m, id) => {
+    const r = id >= 0 ? regions[id] : null,
+      livre = (x) => x.coastal && !x.port && !x.rebel;
+    if (k === 'ouro') return cardOuro(m, {eco: ecoOn(), porto: !BAN.has('port') && (r ? livre(r) : nations[humanNat].secs.some(livre))});
+    if (k === 'tropas') return cardTropas(m, r ? {nome: motMapa() ? rn(r) : '', rail: r.rail, fort: r.fort} : {});
+    return cardRec(m, k);
+  },
+});
+// o mouse está em cima do número de tropas de um setor do jogador?
+function noNumero(r, e) {
+  if (!r || r.nat !== humanNat || r.armies < 0 || spectOnly || ['build', 'terrain', 'dip'].includes(viewMode)) return false;
+  const raio = Math.min(14, cam.k * Math.sqrt(r.cells.length) * 0.32),
+    vol = W * cam.k,
+    dx = (((e.clientX - r.cx * cam.k - cam.x) % vol) + vol * 1.5) % vol;
+  return raio >= 6 && Math.hypot(dx - vol / 2, e.clientY - r.cy * cam.k - cam.y) <= raio + 3;
+}
 let secCol = false; // cartão "Terreno & Mão de Obra" recolhido
 function updSector() {
   if (document.activeElement && document.activeElement.id === 'rcsel') return; // não recria a barra com a lista aberta
@@ -4283,7 +4316,7 @@ function updSector() {
       : ''
   }<span class="dot" style="background:${n.color}"></span>${n.name} · ${rn(r)}${n.pl ? ` · 👤 ${n.pl}` : n.bot ? ' · 🤖' : ''}${(newbies.get(r.nat) || 0) > gt ? ' · 🛡' : ''}</div>
   ${lateOk && phase === 'play' && !n.pl && !n.neutral ? `<button data-take="${r.nat}">Entrar na partida com ${n.name}</button>` : ''}
-  <div class="sectiles"><div><small>Tropas</small><b>${r.fg ? '?' : Math.floor(r.armies)}</b></div><div><small>População</small><b>${r.fg ? '?' : r.pop >= 1 ? r.pop.toFixed(r.pop < 10 ? 1 : 0) + ' mi' : r.pop >= 0.01 ? Math.round(r.pop * 1000) + ' mil' : '~0'}</b></div></div>
+  <div class="sectiles${mine ? ' t3' : ''}"><div${mine ? ' data-mot="s-tropas"' : ''}><small>Tropas${mine && noLimite(r) ? ' <em class="lim">no limite</em>' : ''}</small><b>${r.fg ? '?' : Math.floor(r.armies)}</b></div><div><small>População</small><b>${r.fg ? '?' : r.pop >= 1 ? r.pop.toFixed(r.pop < 10 ? 1 : 0) + ' mi' : r.pop >= 0.01 ? Math.round(r.pop * 1000) + ' mil' : '~0'}</b></div>${mine ? ouroTile(r) : ''}</div>
   ${r.cap ? `<div style="color:#ffd84a">★ Capital${r.capName ? ' · ' + r.capName : ''} <small class="muted">(+ouro, +tropas; perdê-la custa 25% das tropas e metade do ouro)</small></div>` : ''}
   </div><div class="scard sc2${secCol ? ' col' : ''}"><div class="sch"><span>Terreno &amp; Mão de Obra</span><button class="alt sct" aria-label="Recolher ou expandir" title="Recolher ou expandir">${secCol ? '▸' : '▾'}</button></div><div class="scb"><div><span class="poptxt">👥 ~${r.pop >= 1 ? r.pop.toFixed(r.pop < 10 ? 1 : 0) : r.pop >= 0.01 ? Math.round(r.pop * 1000) + ' mil' : 'quase desabitado'}${r.pop >= 1 ? ' mi' : ''} · </span>mobilização ${r.pf < 0.3 ? 'muito lenta' : r.pf < 0.7 ? 'lenta' : r.pf < 1.3 ? 'normal' : 'rápida'}${r.pg && !r.fg ? ` · população ${r.pg > 0 ? '+' : '−'}${Math.abs(r.pg * vel() * 100).toFixed(1)}%/min` : ''}${r.lake ? ' · margem de lago' : r.coastal ? ' · litoral' : ''}${r.fg ? ' · 🌫 fora de visão' : ''}</div>
   ${
@@ -4974,7 +5007,10 @@ addEventListener('keydown', (e) => {
   e.preventDefault();
   csVoteCast(k === 'y' ? 1 : 0);
 });
-$('#pausebtn').onclick = () => send({t: 'pause', v: !paused});
+$('#pausebtn').onclick = () => {
+  if (paused && !isHost) return toast('Só o anfitrião pode retomar a partida.');
+  send({t: 'pause', v: !paused});
+};
 setInterval(() => {
   if (phase === 'play') saveMark();
 }, 30000);
@@ -5616,6 +5652,13 @@ cv.addEventListener('pointermove', (e) => {
   navyHover(e, cam);
   const r = regionAt(e);
   themedCursor(r);
+  if (phase === 'play' && !picking() && !drag && !ord && noNumero(r, e)) {
+    hideNatCard();
+    $('#tip').style.display = 'none';
+    motAlvo('tropas', r.id, e.clientX, e.clientY, 350, 0, true);
+    return;
+  }
+  if (motMapa()) motSai();
   if (!GOV.card || phase === 'menu' || picking() || drag || ord) {
     hideNatCard();
     return;
@@ -5634,7 +5677,10 @@ cv.addEventListener('pointermove', (e) => {
 // celular: soltar o dedo em movimento contava como "arremesso" da página, e o navegador engolia o próximo toque em qualquer botão por ~1 s
 cv.addEventListener('touchmove', (e) => e.cancelable && e.preventDefault(), {passive: false});
 cv.addEventListener('pointerdown', hideNatCard);
-cv.addEventListener('pointerleave', hideNatCard);
+cv.addEventListener('pointerleave', () => {
+  hideNatCard();
+  if (motMapa()) motSai();
+});
 cv.addEventListener(
   'wheel',
   (e) => {
@@ -5994,7 +6040,22 @@ $('#lostleave').onclick = () => {
   $('#lost').style.display = 'none';
   toMenu();
 };
-$('#menu').onclick = () => toMenu();
+// sair no meio da partida pede confirmação; quem só assiste não perde nada e sai direto
+$('#menu').onclick = async () => {
+  if (
+    phase === 'play' &&
+    !spectOnly &&
+    !(await pergunta({
+      titulo: 'Sair da partida?',
+      texto: 'Seu país fica sem o seu comando. Enquanto a sala existir, dá para voltar por "Entrar em sala já existente".',
+      sim: 'Sair',
+      nao: 'Continuar jogando',
+      perigo: true,
+    }))
+  )
+    return;
+  if (phase === 'play' || phase === 'over') toMenu();
+};
 $('#leave').onclick = () => toMenu();
 $('#endmenu').onclick = () => toMenu();
 $('#again').onclick = () => send({t: 'again'});
