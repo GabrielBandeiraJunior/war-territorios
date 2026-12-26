@@ -7,6 +7,7 @@ import {ecoMethods, ECO, ECO_COST, BUILD_NAMES, climOf} from './econ.js';
 import {navyMethods} from './navy.js';
 import {peaceMethods} from './peace.js';
 import {botMethods} from './bots.js';
+import {motivoMethods} from './motivos.js';
 import {durTxt} from '../public/vel.js';
 // agressividade dos bots (baixa, média, alta): muda só o quanto atacam. Produção, obras, pesquisa e diplomacia são iguais nas três.
 // iv: intervalo entre decisões; atk / civ: chance de a decisão poder ser militar / de gestão (a alta decide mais vezes, mas só para lutar)
@@ -3310,4 +3311,5 @@ export class Game {
     return o;
   }
 }
-Object.assign(Game.prototype, ecoMethods, navyMethods, peaceMethods, partidaMethods, botMethods);
+Object.assign(Game.prototype, ecoMethods, navyMethods, peaceMethods, partidaMethods, botMethods, motivoMethods);
+export {CAP_GOLD, sizeF};

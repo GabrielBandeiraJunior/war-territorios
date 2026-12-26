@@ -22,7 +22,7 @@ export const ECO_BN = {
   uni: ['🎓 Construindo Universidade', 'Gera pesquisa para melhorar as tecnologias.'],
 };
 export const fmtQ = (t, s = Math.ceil(real(t))) => (s >= 60 ? Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : s + 's');
-const sg = (v) => (v >= 0 ? '+' : '') + v.toFixed(v % 1 ? 1 : 0);
+const sg = (v) => (v >= 0 ? '+' : '') + (+v.toFixed(1)).toFixed(+v.toFixed(1) % 1 ? 1 : 0);
 // [nome, explicação] de um item da fila: ['b', tipo] construção · ['r', n] reserva · ['c', n] civis
 export const queueName = (x) =>
   x[0] === 'b'
@@ -72,31 +72,14 @@ const RATES = [4, 7, 8, 9, 10, 11, 13]; // produção por minuto de jogo -> por 
 const rates = (f) => (vel() === 1 ? f : f.map((x, i) => (RATES.includes(i) ? Math.round(x * vel() * 1000) / 1000 : x)));
 export function hudEco(E) {
   const f = rates(E.f),
-    item = (ic, st, rate, tip, bad) => `<span title="${tip}" style="white-space:nowrap;${bad ? 'color:#ff6a5a' : ''}">${ic} <b>${st}</b> <small>${rate}/min</small></span>`;
+    item = (ic, st, rate, k, bad) => `<span data-mot="${k}" style="white-space:nowrap;${bad ? 'color:#ff6a5a' : ''}">${ic} <b>${st}</b> <small>${rate}/min</small></span>`;
+  // a explicação de cada número é o card do mouse (motivos.js)
   return (
-    item(
-      '🌾',
-      f[0],
-      sg(f[4] * 60),
-      `Alimentos: estoque ${f[0]} de ${f[5]}. Produção ${f[10]}/min (setores e fazendas) − consumo das tropas ${f[11]}/min = saldo ${sg(f[4] * 60)}/min. Sem estoque as tropas passam fome.`,
-      f[6],
-    ) +
-    item(
-      '🔩',
-      f[1],
-      sg(f[7]),
-      `Ferro: estoque ${f[1]}, produção ${sg(f[7])}/min. Vem de minas em setores com depósito; usado em fortes, silos, bases aéreas, fábricas e na integração de setores.`,
-    ) +
-    item('⚫', f[2], sg(f[8]), `Carvão: estoque ${f[2]}, produção ${sg(f[8])}/min. Vem de minas em setores com depósito; usado em silos, bases aéreas e fábricas.`) +
-    (f[12] === undefined
-      ? ''
-      : item(
-          '🛢',
-          f[12],
-          sg(f[13]),
-          `Petróleo: estoque ${f[12]}, produção ${sg(f[13])}/min. Vem de minas/poços em setores com petróleo (modo de mapa Recursos, laranja) e de jorros do evento Petróleo. Gasto: navios (construção e combustível ao navegar), mísseis, silos e bases aéreas. Sem petróleo os navios andam à metade da velocidade.`,
-        )) +
-    item('🪵', f[3], sg(f[9]), `Madeira: estoque ${f[3]}, produção ${sg(f[9])}/min. Vem das florestas; usada em ferrovia, porto, universidade, fazenda e mina.`)
+    item('🌾', f[0], sg(f[10] - f[11]), 'food', f[6]) +
+    item('🔩', f[1], sg(f[7]), 'iron') +
+    item('⚫', f[2], sg(f[8]), 'coal') +
+    (f[12] === undefined ? '' : item('🛢', f[12], sg(f[13]), 'oil')) +
+    item('🪵', f[3], sg(f[9]), 'wood')
   );
 }
 // painel do país: totais, setores e todas as filas (regionOf(id) -> região do cliente, para nome e clique)
@@ -118,7 +101,7 @@ export function ecoModal(E, regionOf) {
       .map(([id, i, x]) => `<div style="margin:2px 0"><small class="muted">${(regionOf(id) || {}).name || '#' + id}</small>${queueRow(x, `data-qc2="${id}:${i}"`)}</div>`)
       .join('');
   return `<div style="font-size:13px"><h3 style="margin:0 0 6px">🏛 Economia do país</h3>
-<div class="muted" style="font-size:var(--fs2);line-height:1.5">🌾 Alimentos <b>${f[0]}</b>/${f[5]} (${sg(f[4] * 60)}/min${c[7] ? ' · <span style="color:#ff6a5a">estoque baixo: recrutar custa +50%</span>' : ''}) · 🔩 Ferro <b>${f[1]}</b> (${sg(f[7])}/min) · ⚫ Carvão <b>${f[2]}</b> (${sg(f[8])}/min) · 🪵 Madeira <b>${f[3]}</b> (${sg(f[9])}/min)<br>🪖 Reserva <b>${c[0]}</b>/${c[1]} · 👷 Civis <b>${c[2]}</b>/${c[3]} · 🌾 ${c[4]} fazendas · ⛏ ${c[5]} minas · ${c[6]} itens na fila</div>
+<div class="muted" style="font-size:var(--fs2);line-height:1.5">🌾 Alimentos <b>${f[0]}</b>/${f[5]} (${sg(f[10] - f[11])}/min${c[7] ? ' · <span style="color:#ff6a5a">estoque baixo: recrutar custa +50%</span>' : ''}) · 🔩 Ferro <b>${f[1]}</b> (${sg(f[7])}/min) · ⚫ Carvão <b>${f[2]}</b> (${sg(f[8])}/min) · 🪵 Madeira <b>${f[3]}</b> (${sg(f[9])}/min)<br>🪖 Reserva <b>${c[0]}</b>/${c[1]} · 👷 Civis <b>${c[2]}</b>/${c[3]} · 🌾 ${c[4]} fazendas · ⛏ ${c[5]} minas · ${c[6]} itens na fila</div>
 <h4 style="margin:10px 0 4px">Filas (construção e recrutamento)</h4>${qs || '<div class="muted" style="font-size:var(--fs2)">Nada na fila.</div>'}
 <h4 style="margin:10px 0 4px">Setores <small class="muted">(clique para ir ao setor)</small></h4>
 <table style="width:100%;font-size:var(--fs2);border-collapse:collapse"><tr class="muted"><th align="left">Setor</th><th align="left">Estado</th><th align="left">Reserva</th><th align="left">Civis</th><th></th><th>Fila</th></tr>${sec}</table></div>`;

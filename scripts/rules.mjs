@@ -56,6 +56,49 @@ for (const seed of [3, 11, 29]) {
   const real = (n.gold - g0) / 20;
   t('renda mostrada (income) = ouro real por segundo (seed ' + seed + ')', near(real, inc, 0.01), [inc.toFixed(3), real.toFixed(3)]);
 }
+// card do mouse: as parcelas somam exatamente o que o jogo paga, inclusive com setores com problema
+for (const k of ['', 'crisis', 'drought', 'winter', 'oil']) {
+  const g = mk({eco: true, ev: true}),
+    n = g.nations.filter((n) => n && n.alive).sort((a, b) => b.secs.length - a.secs.length)[0],
+    S = n.secs,
+    soma = (m) => m.l.reduce((a, x) => a + x[1], 0);
+  S[0].occ = 120;
+  S[1].dam = 0.5;
+  S[2].enc = true;
+  S[3].cerco = true;
+  S[4].rebel = true;
+  S[5].port = S[6].rail = S[7].farm = true;
+  S[8].armies = 500;
+  S[9].armies = 1;
+  if (k) {
+    g.evStart(k, g.gt);
+    g.evs.e.t0 = g.gt - 1;
+  }
+  const m = g.motivos(n.id, -1),
+    nome = 'motivos' + (k ? ' (' + k + ')' : '');
+  t(nome + ': ouro bate com a renda', near(soma(m.g), g.income(n), 0.002) && near(m.g.t, g.income(n), 0.002), [soma(m.g), g.income(n)]);
+  // tropas: avança só a economia e compara o que nasceu num setor abaixo do limite
+  const r = S[9],
+    v = g.motivos(n.id, r.id);
+  r.acc = 0;
+  t(nome + ': tropas somam as parcelas', near(soma(v.a), v.a.t, 0.002) && !v.a.cheio && v.a.lim === g.capOf(r), v.a);
+  const taxa = v.a.t,
+    p0 = r.armies;
+  g.calcCerco = g.calcEnc = () => {};
+  g.ecoStep(0.5);
+  for (const [rec, f] of [
+    ['food', n._f.prod - n._f.cons],
+    ['iron', n._f.iron],
+    ['coal', n._f.coal],
+    ['oil', n._f.oil],
+    ['wood', n._f.wood],
+  ])
+    t(nome + ': ' + rec + ' bate com a economia', near(m.e[rec].t, f, 0.01), [m.e[rec].t, f]);
+  g.stepEcon(1);
+  t(nome + ': tropas batem com o que nasce', near(r.armies + r.acc - p0, taxa, 0.02), [r.armies + r.acc - p0, taxa]);
+  t(nome + ': setor cheio não cresce', g.motivos(n.id, S[8].id).a.cheio === 1);
+  t(nome + ': setor de outro país não é informado', g.motivos(n.id, g.regions.find((x) => x.nat !== n.id).id) === null && g.motivos(n.id, 99999) === null);
+}
 {
   const g = mk(),
     n = g.nations.find((n) => n && n.alive && n.secs.length >= 4),

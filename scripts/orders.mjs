@@ -245,6 +245,21 @@ const tec = JSON.stringify(me.tech);
 for (const k of ['m', 'r', 'a']) send(r, A, {t: 'tech', k});
 t('pesquisar', JSON.stringify(me.tech) !== tec, me.tech);
 inner.rev = 0.5;
+{
+  // card do mouse: só responde sobre o próprio país
+  const got = [],
+    env = r.send;
+  r.send = (p, m) => got.push(m);
+  try {
+    send(r, A, {t: 'mot', r: -1});
+    send(r, A, {t: 'mot', r: inner.id});
+    send(r, A, {t: 'mot', r: r.game.regions.find((x) => x.nat !== A.nat).id});
+  } finally {
+    r.send = env;
+  }
+  const L = got.filter((m) => m && m.t === 'mot');
+  t('motivos: país e setor próprios respondem, setor alheio não', L.length === 2 && L[0].r === -1 && L[1].r === inner.id && L[0].g.l.length > 0, L.length);
+}
 send(r, A, {t: 'pacify', r: inner.id});
 t('pacificar', inner.rev < 0.5);
 inner.dam = 0.5;
