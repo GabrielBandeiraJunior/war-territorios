@@ -33,6 +33,7 @@ let todos = null;
 // etapas que abrem o servidor, o navegador, outro processo ou leem arquivos dependem de tudo; as outras, só do que importam
 function arquivos(j) {
   const f = 'scripts/' + j.args[0] + '.mjs';
+  if (j.args[0] === 'extremo') return [...new Set([...importados(f), ...importados('src/index.js')])]; // empacota só o servidor
   if (j.tipo !== 'cpu' || /child_process|readFile|readdir|srv\.mjs|import\([^'"]/.test(fs.readFileSync(f, 'utf8')))
     return (todos ??= [...['public', 'src', 'local', 'scripts'].flatMap(pasta), 'package.json']);
   return [...importados(f)];
