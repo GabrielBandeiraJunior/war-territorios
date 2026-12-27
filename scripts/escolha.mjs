@@ -17,6 +17,7 @@ function doServidor() {
 // telas que qualquer mudança no cliente roda, e as que dependem do arquivo
 const BASE = ['barra', 'janelas', 'claro', 'teclas', 'aliancas', 'vassalo', 'foco'];
 const TELAS = [
+  [/cerca/, ['guerra']],
   [/partidas|estado|rede\.js/, ['salvar', 'recarrega', 'pausa']],
   [/navy/, ['navio']],
   [/eco|build(bar|fab)|recruit|motivos|climate/, ['construir', 'lote', 'petroleo', 'motivos']],

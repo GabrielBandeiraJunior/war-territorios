@@ -39,4 +39,5 @@ Somente o que o jogo usa hoje. A aba **Créditos** (⚙ → Créditos) mostra a 
 
 ## Origem não registrada
 
+- `cerca.png` (arame farpado nas fronteiras em guerra): imagem enviada pelo dono do projeto; autor e licença a preencher.
 - `musica-menu.mp3` (música do menu): autor e licença não estão anotados no projeto. Preencher e acrescentar à lista acima.

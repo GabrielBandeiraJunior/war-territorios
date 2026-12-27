@@ -1,5 +1,6 @@
 import {Game, COST, TECH, OCC, PACT, PARA} from '../src/game.js';
 import {searchLog} from '../public/versoes.js';
+import {tracar} from '../public/cerca.js';
 import {isStrait, seaPath, seaAccess, seaPos, wdx, W, H} from '../public/world.js';
 let bad = 0;
 const t = (n, c, x = '') => {
@@ -417,5 +418,16 @@ for (const sc of ['nap', 'ww1', 'ww2']) {
   t('versões: número não mistura 1.5 com 1.51', vs('1.5') === '1.5.0' && vs('v1.51') === '1.51.1');
   t('versões: data e texto sem acento', vs('23/12') === '1.51.1' && vs('botao') === '1.5.0');
   t('versões: busca sem resultado', vs('xyz') === '');
+}
+// cerca de guerra: só na divisa de terra com o inimigo (mar = -1 não conta)
+{
+  const grid = [0, 0, 1, 1, 0, 0, 1, 1, 0, 0, -1, -1],
+    regions = [
+      {id: 0, nat: 1},
+      {id: 1, nat: 2},
+    ];
+  const linhas = (inimigo) => tracar({grid, w: 4, h: 3, regions, mine: [regions[0]], inimigo, caixa: () => [0, 0, 3, 2]});
+  t('cerca: segue a divisa de terra', JSON.stringify(linhas((r) => r.nat === 2)) === '[[[2,0],[2,2]]]');
+  t('cerca: sem guerra não há cerca', linhas(() => false).length === 0);
 }
 console.log(bad ? `✘ ${bad}` : '✔ lógica ok');

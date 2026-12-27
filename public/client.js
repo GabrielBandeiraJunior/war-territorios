@@ -57,6 +57,7 @@ import {SCN, SCN_LIST, REAIS, VAS_REAIS, scBan} from './scenarios.js';
 import {TECH, TECH_KEYS, noTech, startTech, techName, techTxt, unpackTech} from './techs.js';
 import {W, H, HIST_END, CONTS, genWorld, fbm, fineNations, linkOk as _linkOk, alliedRoute, seaLink, seaPath, seaPos, reach as _reach, wdx, pfOf, TER, fixPieces} from './world.js';
 import {blurWin, buildChains, contour, labelPath, upWin} from './mapgeom.js';
+import {drawCerca} from './cerca.js';
 import {initKeys, keyOf} from './keys.js';
 import {initLayout, layoutEdit, layoutResetAll} from './layout.js';
 import {copyText, renderPlayers, renderRes, showNews, toggleDip, togglePlayers, initPanelsui} from './panelsui.js';
@@ -2304,9 +2305,25 @@ function drawWorld(now) {
   if (phase === 'play' || phase === 'over' || phase === 'select') drawWaters();
   // textos / marcadores em tela
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // em guerra, no Mundo atual: arame farpado nas divisas de terra com o inimigo
+  if ((phase === 'play' || phase === 'over') && !cfg.sc && humanNat && !picking())
+    drawCerca(ctx, {
+      now,
+      grid: style === 'pixels' && fReg ? fReg : reg,
+      w: style === 'pixels' && fReg ? FW : W,
+      h: style === 'pixels' && fReg ? FH : H,
+      escala: style === 'pixels' && fReg ? S : 1,
+      regions,
+      eu: humanNat,
+      guerra: (n) => wars.has(akey(humanNat, n)),
+      cam,
+      cw,
+      ch,
+    });
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const k = cam.k;
+  const numeros = []; // desenhados no fim do quadro
   if (phase !== 'select' || true) {
     // marchas
     for (const m of marches) {
@@ -2678,10 +2695,12 @@ function drawWorld(now) {
       if (!outro && GOV.flags && anch.has(r.id) && k >= 3.5 && nations[r.nat] && !nations[r.nat].neutral && viewMode !== 'dip') {
         const fi = capFlag(r.nat);
         if (fi && fi.complete && fi.naturalWidth) {
+          // o pé do mastro fica preso no centro do setor em qualquer zoom; o pano sobe o bastante para o número de tropas não cobri-lo
           const fw = Math.max(22, Math.min(46, k * 3.4)),
             fh = fw * 0.66,
-            x = r.cx * k + cam.x,
-            y = r.cy * k + cam.y - Math.min(14, k * Math.sqrt(r.cells.length) * 0.32) - fh * 0.5;
+            pe = r.cy * k + cam.y,
+            x = r.cx * k + cam.x + fw / 2,
+            y = pe - Math.min(14, k * Math.sqrt(r.cells.length) * 0.32) - fh * 0.5 - 2;
           if (!flagR.some((o) => Math.abs(o[0] - x) < (o[2] + fw) / 2 + 2 && Math.abs(o[1] - y) < (o[3] + fh) / 2 + 2)) {
             flagR.push([x, y, fw, fh]);
             noMapa.band.add(r.nat);
@@ -2689,7 +2708,7 @@ function drawWorld(now) {
             ctx.strokeStyle = '#e8e2d0';
             ctx.lineWidth = 2;
             ctx.beginPath();
-            ctx.moveTo(x - fw / 2, y + fh * 0.9);
+            ctx.moveTo(x - fw / 2, pe);
             ctx.lineTo(x - fw / 2, y - fh * 0.5);
             ctx.stroke();
             ctx.shadowColor = 'rgba(0,0,0,.6)';
@@ -2733,144 +2752,146 @@ function drawWorld(now) {
       )
         continue; // Baixo: sem números nos setores distantes
       noMapa.num.add(r.nat);
-      const x = r.cx * k + cam.x,
-        y = r.cy * k + cam.y;
-      {
-        const s = r.siege;
-        if (s && !s.conq && r.att > 0 && s.idx > 0 && s.idx < s.order.length) {
-          // impasse: atacantes no lado dominado, defensores no lado que resiste
-          const tn = performance.now();
-          if (!s.cc || tn - s.cc.t > 450) {
-            let ax = 0,
-              ay = 0,
-              dx = 0,
-              dy = 0,
-              na = 0,
-              nd = 0;
-            const st = Math.max(1, Math.floor(s.order.length / 300));
-            for (let i = 0; i < s.order.length; i += st) {
-              const c = s.order[i],
-                cx = (c % W) + 0.5,
-                cy = ((c / W) | 0) + 0.5;
-              if (i < s.idx) {
-                ax += cx;
-                ay += cy;
-                na++;
-              } else {
-                dx += cx;
-                dy += cy;
-                nd++;
+      numeros.push(() => {
+        const x = r.cx * k + cam.x,
+          y = r.cy * k + cam.y;
+        {
+          const s = r.siege;
+          if (s && !s.conq && r.att > 0 && s.idx > 0 && s.idx < s.order.length) {
+            // impasse: atacantes no lado dominado, defensores no lado que resiste
+            const tn = performance.now();
+            if (!s.cc || tn - s.cc.t > 450) {
+              let ax = 0,
+                ay = 0,
+                dx = 0,
+                dy = 0,
+                na = 0,
+                nd = 0;
+              const st = Math.max(1, Math.floor(s.order.length / 300));
+              for (let i = 0; i < s.order.length; i += st) {
+                const c = s.order[i],
+                  cx = (c % W) + 0.5,
+                  cy = ((c / W) | 0) + 0.5;
+                if (i < s.idx) {
+                  ax += cx;
+                  ay += cy;
+                  na++;
+                } else {
+                  dx += cx;
+                  dy += cy;
+                  nd++;
+                }
+              }
+              s.cc = {t: tn, ax: na ? ax / na : r.cx, ay: na ? ay / na : r.cy, dx: nd ? dx / nd : r.cx, dy: nd ? dy / nd : r.cy};
+            }
+            const r2 = Math.max(7, rr * 0.85),
+              pts = [
+                [s.cc.ax, s.cc.ay, Math.floor(r.att), nations[s.own].color, '⚔'],
+                [s.cc.dx, s.cc.dy, Math.floor(r.armies), nations[r.nat].color, '🛡'],
+              ];
+            {
+              const pr = Math.min(1, s.idx / s.order.length),
+                bw = Math.max(34, r2 * 3),
+                bx0 = x - bw / 2,
+                by0 = y + Math.max(r2, rr) + 6 + r2 * 0.3;
+              ctx.fillStyle = 'rgba(11,15,10,.85)';
+              ctx.fillRect(bx0 - 1, by0 - 1, bw + 2, 7);
+              ctx.fillStyle = nations[s.own].color;
+              ctx.fillRect(bx0, by0, bw * pr, 5);
+              const fl2 = 0.5 + 0.5 * Math.sin(now / 120);
+              ctx.fillStyle = `rgba(255,255,255,${0.35 + 0.4 * fl2})`;
+              ctx.fillRect(bx0 + bw * pr - 2, by0 - 1, 3, 7);
+            } // barra do cerco: quanto o atacante já avançou
+            {
+              const bw2 = Math.max(34, r2 * 3),
+                bx2 = x - bw2 / 2,
+                by2 = y + Math.max(r2, rr) + 6 + r2 * 0.3 + 9,
+                tt = Math.max(1, r.att + r.armies),
+                fa = Math.max(0, Math.min(1, r.att / tt));
+              ctx.fillStyle = 'rgba(11,15,10,.85)';
+              ctx.fillRect(bx2 - 1, by2 - 1, bw2 + 2, 7);
+              ctx.fillStyle = nations[s.own].color;
+              ctx.fillRect(bx2, by2, bw2 * fa, 5);
+              ctx.fillStyle = nations[r.nat].color;
+              ctx.fillRect(bx2 + bw2 * fa, by2, bw2 * (1 - fa), 5);
+            }
+            for (const [px, py, n, col, ic] of pts) {
+              const X = px * k + cam.x,
+                Y = py * k + cam.y;
+              ctx.beginPath();
+              ctx.arc(X, Y, r2, 0, 7);
+              ctx.fillStyle = CF2;
+              ctx.fill();
+              ctx.lineWidth = 3;
+              ctx.strokeStyle = col;
+              ctx.stroke();
+              ctx.fillStyle = CT;
+              ctx.font = `700 ${r2 * 1.05}px system-ui`;
+              ctx.fillText(n, X, Y + 0.5);
+              if (r2 >= 9) {
+                drawEmoji(ctx, ic, X, Y - r2 - 4, r2 * 0.9, CT);
               }
             }
-            s.cc = {t: tn, ax: na ? ax / na : r.cx, ay: na ? ay / na : r.cy, dx: nd ? dx / nd : r.cx, dy: nd ? dy / nd : r.cy};
+            return;
           }
-          const r2 = Math.max(7, rr * 0.85),
-            pts = [
-              [s.cc.ax, s.cc.ay, Math.floor(r.att), nations[s.own].color, '⚔'],
-              [s.cc.dx, s.cc.dy, Math.floor(r.armies), nations[r.nat].color, '🛡'],
-            ];
-          {
-            const pr = Math.min(1, s.idx / s.order.length),
-              bw = Math.max(34, r2 * 3),
-              bx0 = x - bw / 2,
-              by0 = y + Math.max(r2, rr) + 6 + r2 * 0.3;
-            ctx.fillStyle = 'rgba(11,15,10,.85)';
-            ctx.fillRect(bx0 - 1, by0 - 1, bw + 2, 7);
-            ctx.fillStyle = nations[s.own].color;
-            ctx.fillRect(bx0, by0, bw * pr, 5);
-            const fl2 = 0.5 + 0.5 * Math.sin(now / 120);
-            ctx.fillStyle = `rgba(255,255,255,${0.35 + 0.4 * fl2})`;
-            ctx.fillRect(bx0 + bw * pr - 2, by0 - 1, 3, 7);
-          } // barra do cerco: quanto o atacante já avançou
-          {
-            const bw2 = Math.max(34, r2 * 3),
-              bx2 = x - bw2 / 2,
-              by2 = y + Math.max(r2, rr) + 6 + r2 * 0.3 + 9,
-              tt = Math.max(1, r.att + r.armies),
-              fa = Math.max(0, Math.min(1, r.att / tt));
-            ctx.fillStyle = 'rgba(11,15,10,.85)';
-            ctx.fillRect(bx2 - 1, by2 - 1, bw2 + 2, 7);
-            ctx.fillStyle = nations[s.own].color;
-            ctx.fillRect(bx2, by2, bw2 * fa, 5);
-            ctx.fillStyle = nations[r.nat].color;
-            ctx.fillRect(bx2 + bw2 * fa, by2, bw2 * (1 - fa), 5);
-          }
-          for (const [px, py, n, col, ic] of pts) {
-            const X = px * k + cam.x,
-              Y = py * k + cam.y;
-            ctx.beginPath();
-            ctx.arc(X, Y, r2, 0, 7);
-            ctx.fillStyle = CF2;
-            ctx.fill();
-            ctx.lineWidth = 3;
-            ctx.strokeStyle = col;
-            ctx.stroke();
-            ctx.fillStyle = CT;
-            ctx.font = `700 ${r2 * 1.05}px system-ui`;
-            ctx.fillText(n, X, Y + 0.5);
-            if (r2 >= 9) {
-              drawEmoji(ctx, ic, X, Y - r2 - 4, r2 * 0.9, CT);
-            }
-          }
-          continue;
         }
-      }
-      const hot = r.nat === humanNat || r === selReg || multi.has(r.id) || fightAt.has(r.id),
-        rb = hot ? rr : rr * 0.8;
-      ctx.globalAlpha = hot ? 1 : 0.8;
-      ctx.beginPath();
-      ctx.arc(x, y, rb, 0, 7);
-      ctx.fillStyle = CF;
-      ctx.fill();
-      ctx.lineWidth = hot ? 2 : 1.4;
-      ctx.strokeStyle = outF(r) ? '#a9aca4' : r.nat === humanNat ? (atl ? '#b8860b' : '#ffd84a') : nations[r.nat].color;
-      ctx.stroke();
-      {
-        const sp = numSprite(String(Math.floor(r.armies)), rb * 1.05, CT);
-        ctx.drawImage(sp.c, x - sp.w / 2, y - sp.h / 2, sp.w, sp.h);
-      }
-      ctx.fillStyle = CT;
-      ctx.globalAlpha = 1;
-      if (viewMode === 'troops' && rr >= 8 && Math.abs(r.gr || 0) >= 0.05) {
-        const g = r.gr;
-        ctx.font = `700 ${Math.max(9, rr * 0.7)}px system-ui`;
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = 'rgba(0,0,0,.75)';
-        const tx = (g > 0 ? '▲' : '▼') + Math.abs(g).toFixed(1);
-        ctx.strokeText(tx, x, y - rr - 6);
-        ctx.fillStyle = g > 0 ? '#6dff9a' : '#ff7a6e';
-        ctx.fillText(tx, x, y - rr - 6);
-        ctx.fillStyle = CT;
-      }
-      if ((viewMode === 'popgr' || viewMode === 'pop') && rr >= 8) {
-        const tx = viewMode === 'pop' ? popTxt(r.pop) : ((r.pg || 0) >= 0 ? '+' : '−') + Math.abs((r.pg || 0) * 100).toFixed(1) + '%';
-        ctx.font = `700 ${Math.max(9, rr * 0.7)}px system-ui`;
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = 'rgba(0,0,0,.75)';
-        ctx.strokeText(tx, x, y - rr - 6);
-        ctx.fillStyle = viewMode === 'pop' ? '#ffd9a0' : (r.pg || 0) >= 0 ? '#6dff9a' : '#ff7a6e';
-        ctx.fillText(tx, x, y - rr - 6);
-        ctx.fillStyle = CT;
-      }
-      if (
-        GOV.bicons &&
-        rr >= 9 &&
-        (r.wxk || r.farm || r.mine || r.rail || r.fort || r.port || r.silo || r.aa || r.radar || r.air || r.fab || r.uni || r.dam || r.occ || r.rebel || r.revw || r.cerco)
-      ) {
-        const ks = BLD.filter((b) => r[b[0]]),
-          isz = Math.max(rr * 0.95, 13),
-          fl = [r.cerco ? '⛓' : '', r.rebel ? '🔥' : r.reva ? '❗' : r.revw ? '⚠' : '', r.occ ? '🏴' : '', r.dam ? '💥' : '', r.wxk ? WX_ICON[r.wxk] : ''].filter(Boolean),
-          gf = outF(r);
-        // a fileira inteira de ícones (estados + construções) é uma imagem pronta, reaproveitada por todos os setores com o mesmo conjunto
-        const o = stripSprite(fl, ks, isz, gf),
-          sk = isz / o.S;
-        // fundo escuro atrás da fileira: os ícones ficam legíveis mesmo sobre cores fortes ou marcadores vizinhos
-        ctx.fillStyle = 'rgba(11,15,10,.62)';
+        const hot = r.nat === humanNat || r === selReg || multi.has(r.id) || fightAt.has(r.id),
+          rb = hot ? rr : rr * 0.8;
+        ctx.globalAlpha = hot ? 1 : 0.8;
         ctx.beginPath();
-        ctx.roundRect(x - (o.n * isz) / 2 - 2, y + rr + 7 - isz / 2 - 2, o.n * isz + 4, isz + 4, 4);
+        ctx.arc(x, y, rb, 0, 7);
+        ctx.fillStyle = CF;
         ctx.fill();
-        ctx.drawImage(o.c, x - (o.n * isz) / 2 - o.P * sk, y + rr + 7 - isz / 2 - o.P * sk, (o.n * o.S + 2 * o.P) * sk, (o.S + 2 * o.P) * sk);
-      }
+        ctx.lineWidth = hot ? 2 : 1.4;
+        ctx.strokeStyle = outF(r) ? '#a9aca4' : r.nat === humanNat ? (atl ? '#b8860b' : '#ffd84a') : nations[r.nat].color;
+        ctx.stroke();
+        {
+          const sp = numSprite(String(Math.floor(r.armies)), rb * 1.05, CT);
+          ctx.drawImage(sp.c, x - sp.w / 2, y - sp.h / 2, sp.w, sp.h);
+        }
+        ctx.fillStyle = CT;
+        ctx.globalAlpha = 1;
+        if (viewMode === 'troops' && rr >= 8 && Math.abs(r.gr || 0) >= 0.05) {
+          const g = r.gr;
+          ctx.font = `700 ${Math.max(9, rr * 0.7)}px system-ui`;
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = 'rgba(0,0,0,.75)';
+          const tx = (g > 0 ? '▲' : '▼') + Math.abs(g).toFixed(1);
+          ctx.strokeText(tx, x, y - rr - 6);
+          ctx.fillStyle = g > 0 ? '#6dff9a' : '#ff7a6e';
+          ctx.fillText(tx, x, y - rr - 6);
+          ctx.fillStyle = CT;
+        }
+        if ((viewMode === 'popgr' || viewMode === 'pop') && rr >= 8) {
+          const tx = viewMode === 'pop' ? popTxt(r.pop) : ((r.pg || 0) >= 0 ? '+' : '−') + Math.abs((r.pg || 0) * 100).toFixed(1) + '%';
+          ctx.font = `700 ${Math.max(9, rr * 0.7)}px system-ui`;
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = 'rgba(0,0,0,.75)';
+          ctx.strokeText(tx, x, y - rr - 6);
+          ctx.fillStyle = viewMode === 'pop' ? '#ffd9a0' : (r.pg || 0) >= 0 ? '#6dff9a' : '#ff7a6e';
+          ctx.fillText(tx, x, y - rr - 6);
+          ctx.fillStyle = CT;
+        }
+        if (
+          GOV.bicons &&
+          rr >= 9 &&
+          (r.wxk || r.farm || r.mine || r.rail || r.fort || r.port || r.silo || r.aa || r.radar || r.air || r.fab || r.uni || r.dam || r.occ || r.rebel || r.revw || r.cerco)
+        ) {
+          const ks = BLD.filter((b) => r[b[0]]),
+            isz = Math.max(rr * 0.95, 13),
+            fl = [r.cerco ? '⛓' : '', r.rebel ? '🔥' : r.reva ? '❗' : r.revw ? '⚠' : '', r.occ ? '🏴' : '', r.dam ? '💥' : '', r.wxk ? WX_ICON[r.wxk] : ''].filter(Boolean),
+            gf = outF(r);
+          // a fileira inteira de ícones (estados + construções) é uma imagem pronta, reaproveitada por todos os setores com o mesmo conjunto
+          const o = stripSprite(fl, ks, isz, gf),
+            sk = isz / o.S;
+          // fundo escuro atrás da fileira: os ícones ficam legíveis mesmo sobre cores fortes ou marcadores vizinhos
+          ctx.fillStyle = 'rgba(11,15,10,.62)';
+          ctx.beginPath();
+          ctx.roundRect(x - (o.n * isz) / 2 - 2, y + rr + 7 - isz / 2 - 2, o.n * isz + 4, isz + 4, 4);
+          ctx.fill();
+          ctx.drawImage(o.c, x - (o.n * isz) / 2 - o.P * sk, y + rr + 7 - isz / 2 - o.P * sk, (o.n * o.S + 2 * o.P) * sk, (o.S + 2 * o.P) * sk);
+        }
+      });
     }
   }
   if (phase === 'play') EVUI.icons(ctx, cam, cw, ch);
@@ -3019,6 +3040,10 @@ function drawWorld(now) {
       }
     }
   }
+  // números de tropas por último: bandeiras, estrelas e nomes de países nunca os cobrem
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const numero of numeros) numero();
 }
 /* ---------- rótulos dos países: o maior texto que cabe DENTRO do território (1 ou 2 linhas) ---------- */
 let _lfS = null;
