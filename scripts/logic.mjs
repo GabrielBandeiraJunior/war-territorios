@@ -430,4 +430,52 @@ for (const sc of ['nap', 'ww1', 'ww2']) {
   t('cerca: segue a divisa de terra', JSON.stringify(linhas((r) => r.nat === 2)) === '[[[2,0],[2,2]]]');
   t('cerca: sem guerra não há cerca', linhas(() => false).length === 0);
 }
+// ultimato sem guerra e vassalo criado em país dominado
+{
+  const g = mk(),
+    [a, b] = pair(g),
+    eu = a.nat,
+    ele = b.nat,
+    E = g.nations[ele];
+  g.gt = 700;
+  g.settings.warRule = true;
+  for (const r of g.nations[eu].secs) r.armies = 500;
+  for (const r of E.secs) r.armies = 1;
+  g.nations[eu].cells = E.cells * 3;
+  g.dip('ult', eu, ele);
+  t('ultimato: país fraco vira vassalo sem guerra', E.lord === eu && !g.atWar(eu, ele));
+  g.freeVassal(ele);
+  for (const r of E.secs) r.armies = 9999;
+  g.dip('ult', eu, ele);
+  t('ultimato: recusa começa a guerra', !E.lord && g.atWar(eu, ele));
+  const terra = g.regions.filter((r) => r.home === ele);
+  for (const r of terra.slice(1)) g.setOwner(r, eu);
+  g.shares();
+  t('criar vassalo: não com o país ainda de pé', !g.criaveis(eu).some(([v]) => v === ele));
+  g.setOwner(terra[0], eu);
+  E.alive = false;
+  g.shares();
+  t(
+    'criar vassalo: toda a terra dele é minha',
+    g.criaveis(eu).some(([v, ids]) => v === ele && ids.length === terra.length),
+  );
+  g.dip('crv', eu, ele);
+  t('criar vassalo: o país volta como vassalo', E.alive && E.lord === eu && E.secs.length === terra.length);
+}
+// vassalagem exigida na paz a um país maior
+{
+  const g = mk(),
+    [a, b] = pair(g),
+    eu = a.nat,
+    ele = b.nat;
+  g.gt = 700;
+  g.settings.warRule = true;
+  g.declareWar(eu, ele);
+  g.nations[ele].cells = g.nations[eu].cells * 3;
+  const o = g.peaceClean(eu, ele, {get: {v: 1}});
+  t('paz: dá para exigir vassalagem de um país maior', !g.peaceError(o));
+  g.peaceExecute(o);
+  g.vassalCheck();
+  t('paz: o vassalo maior continua vassalo', g.nations[ele].lord === eu);
+}
 console.log(bad ? `✘ ${bad}` : '✔ lógica ok');

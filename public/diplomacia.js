@@ -225,7 +225,7 @@ function showNatMenu(nid, x, y) {
                         ? '<button data-o="truce">🕊 Enviar tratado de paz</button>'
                         : cfg?.tutorial
                           ? ''
-                          : `<div class="cwsep"></div><button data-o="war" title="Segure por 1 segundo para declarar guerra" ${wait > 0 ? 'disabled' : ''}>⚔ Declarar guerra${wait > 0 ? '' : ' <small>(segure 1 s)</small>'}${wait > 0 ? ' · libera em ' + clk(wait) : ''}</button>${avisoDefesa(nid)}`;
+                          : `<button data-o="ult" title="Exige que ele seja seu vassalo. Se recusar, começa a guerra." ${wait > 0 ? 'disabled' : ''}>📜 Ultimato: seja meu vassalo</button><div class="cwsep"></div><button data-o="war" title="Segure por 1 segundo para declarar guerra" ${wait > 0 ? 'disabled' : ''}>⚔ Declarar guerra${wait > 0 ? '' : ' <small>(segure 1 s)</small>'}${wait > 0 ? ' · libera em ' + clk(wait) : ''}</button>${avisoDefesa(nid)}`;
                   // a guerra fica por último, separada das opções pacíficas, e só vale segurando o botão
                   return `${tl > 0 || war ? '' : '<button data-o="nap" title="Tratado de não agressão: nenhum dos dois pode atacar o outro por ' + realTxt(1800) + '. Não dá passagem de tropas nem visão (isso é da aliança).">📜 Propor não agressão (' + realTxt(1800) + ')</button>'}${vassalOffer(nid)}${main}`;
                 })())));
@@ -237,6 +237,18 @@ function showNatMenu(nid, x, y) {
   cmenu.querySelector('[data-o=ally]')?.addEventListener('click', () => {
     send({t: 'prop', to: nid});
     hideMenu();
+  });
+  cmenu.querySelector('[data-o=ult]')?.addEventListener('click', async () => {
+    hideMenu();
+    if (
+      await pergunta({
+        titulo: 'Enviar ultimato a ' + nations[nid].name + '?',
+        texto: 'Você exige que ele vire seu vassalo. Se recusar ou não responder, a guerra começa na hora, com os aliados dele.',
+        sim: 'Enviar ultimato',
+        perigo: true,
+      })
+    )
+      send({t: 'dip', k: 'ult', to: nid});
   });
   for (const k of ['free', 'ind', 'anq', 'fund', 'vas'])
     cmenu.querySelector('[data-o=' + k + ']')?.addEventListener('click', async () => {
@@ -527,7 +539,7 @@ function openPeace(other, draft) {
   peaceRef = {other, cid: d.cid};
   const opt = (list, v) => list.map((n) => `<option value="${n}" ${v === n ? 'selected' : ''}>${realTxt(n * 60)}</option>`).join('');
   tdlg.innerHTML = `<div class="card tcard"><h2>${d.cid ? 'Contraproposta para ' : 'Exigências de paz a '}${esc(ot.name)}</h2>
-  <div class="tcols"><div><h4>EU EXIJO</h4>${mapBtn('tmapr', 'Marcar no mapa o que ' + esc(ot.name) + ' cede')}${peaceSide('e', ot, d.get, ot.cells < me2.cells)}</div><div><h4>EU OFEREÇO</h4>${mapBtn('tmapg', 'Marcar no mapa o que eu cedo')}${peaceSide('v', me2, d.give, me2.cells < ot.cells)}</div></div>
+  <div class="tcols"><div><h4>EU EXIJO</h4>${mapBtn('tmapr', 'Marcar no mapa o que ' + esc(ot.name) + ' cede')}${peaceSide('e', ot, d.get, true)}</div><div><h4>EU OFEREÇO</h4>${mapBtn('tmapg', 'Marcar no mapa o que eu cedo')}${peaceSide('v', me2, d.give, me2.cells < ot.cells)}</div></div>
   <div style="display:flex;gap:12px;flex-wrap:wrap"><label>Sem guerra por <select class="tx" id="pdur">${opt([10, 20, 30], d.dur)}</select></label><label>Tributo por <select class="tx" id="ptmin">${opt([5, 10], d.tmin)}</select></label></div>
   <small class="muted" id="pmax"></small><div id="pchance" class="muted"></div>
   <div class="tbtn" style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button id="tno" class="alt">Cancelar</button><button id="tok">Enviar exigências</button></div></div>`;

@@ -50,7 +50,6 @@ export const peaceMethods = {
     if (!F || !T || o.from === o.to || !F.alive || !T.alive || T.neutral) return 'nação inválida';
     if (!this.atWar(o.from, o.to)) return 'exigências só durante uma guerra';
     if (F.lord || T.lord) return 'vassalos não negociam: trate com o suserano';
-    if (o.get.v && T.cells >= F.cells) return 'só um país menor que o seu pode virar seu vassalo';
     if (o.give.v && F.cells >= T.cells) return 'só dá para virar vassalo de um país maior que o seu';
     for (const [sd, who] of [
       [o.give, o.from],
@@ -173,7 +172,8 @@ export const peaceMethods = {
     };
     pay(o.get.pct, o.to, o.from);
     pay(o.give.pct, o.from, o.to);
-    if (o.get.v) this.vassalize(o.to, o.from);
+    // imposto a um país maior (tipo 3): não se solta só por ser maior
+    if (o.get.v) this.vassalize(o.to, o.from, this.nations[o.to].cells > this.nations[o.from].cells ? 3 : 0);
     else if (o.give.v) this.vassalize(o.from, o.to);
     const desc = (s) =>
       [

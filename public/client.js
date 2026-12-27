@@ -58,6 +58,7 @@ import {TECH, TECH_KEYS, noTech, startTech, techName, techTxt, unpackTech} from 
 import {W, H, HIST_END, CONTS, genWorld, fbm, fineNations, linkOk as _linkOk, alliedRoute, seaLink, seaPath, seaPos, reach as _reach, wdx, pfOf, TER, fixPieces} from './world.js';
 import {blurWin, buildChains, contour, labelPath, upWin} from './mapgeom.js';
 import {drawCerca} from './cerca.js';
+import {ligaPreset} from './preset.js';
 import {initKeys, keyOf} from './keys.js';
 import {initLayout, layoutEdit, layoutResetAll} from './layout.js';
 import {copyText, renderPlayers, renderRes, showNews, toggleDip, togglePlayers, initPanelsui} from './panelsui.js';
@@ -3732,6 +3733,7 @@ function handle(m) {
       }
       marches = m.mk.map(([id, from, to, n, nat, left, k, rest, sd]) => ({id, from, to, n, nat, t: 0, dur: left, k, rest, sd}));
       wars.clear();
+      podeCriar.clear();
       for (const [a, b] of m.wr || []) wars.add(akey(a, b));
       newbies = new Map(m.nb || []);
       truces.clear();
@@ -3977,6 +3979,10 @@ function handle(m) {
     case 'ct':
       ctApply(m.c, m);
       break;
+    case 'rst': // países eliminados cuja terra é toda sua
+      podeCriar.clear();
+      for (const [v, ids] of m.l) for (const id of ids) podeCriar.set(id, v);
+      break;
     case 'vs': {
       if (m.b) lords.set(m.a, m.b);
       else lords.delete(m.a);
@@ -4025,15 +4031,17 @@ function handle(m) {
       addProp(
         m.k + m.from,
         m.from,
-        m.k === 'aid'
-          ? `${f.name} pede ajuda militar`
-          : m.k === 'vas'
-            ? `${f.name} quer ser seu vassalo (paga 20% de tributo e você o defende)`
-            : m.k === 'pact'
-              ? `${f.name} enviou um presente (+10% de ouro, ${realTxt(360)})`
-              : m.k === 'nap'
-                ? `${f.name} propõe um tratado de não agressão (${realTxt(1800)})`
-                : `${f.name} propõe um tratado de paz (${realTxt(600)} sem guerra)`,
+        m.k === 'ult'
+          ? `${f.name} exige que você vire vassalo. Recusar ou não responder é guerra`
+          : m.k === 'aid'
+            ? `${f.name} pede ajuda militar`
+            : m.k === 'vas'
+              ? `${f.name} quer ser seu vassalo (paga 20% de tributo e você o defende)`
+              : m.k === 'pact'
+                ? `${f.name} enviou um presente (+10% de ouro, ${realTxt(360)})`
+                : m.k === 'nap'
+                  ? `${f.name} propõe um tratado de não agressão (${realTxt(1800)})`
+                  : `${f.name} propõe um tratado de paz (${realTxt(600)} sem guerra)`,
         30,
         [
           ['Aceitar', () => send({t: 'dpa', k: m.k, from: m.from})],
@@ -4470,6 +4478,7 @@ function noNumero(r, e) {
   return raio >= 6 && Math.hypot(dx - vol / 2, e.clientY - r.cy * cam.k - cam.y) <= raio + 3;
 }
 let secCol = false; // cartão "Terreno & Mão de Obra" recolhido
+const podeCriar = new Map(); // setor -> país que dá para recriar como vassalo
 function updSector() {
   if (document.activeElement && document.activeElement.id === 'rcsel') return; // não recria a barra com a lista aberta
   const r = inspectReg,
@@ -4512,6 +4521,7 @@ function updSector() {
   <div class="muted" style="font-size:var(--fs2)">${r.rail ? iconImg('rail', 14) + ' Trilho ' : ''}${r.fort ? iconImg('fort', 14) + ' Fortaleza ' : ''}${r.port ? iconImg('port', 14) + ' Porto ' : ''}${r.silo ? iconImg('silo', 14) + ' Silo ' : ''}${r.aa ? iconImg('aa', 14) + ' Antiaéreo ' : ''}${r.radar ? iconImg('radar', 14) + ' Radar ' : ''}${r.air ? iconImg('air', 14) + ' Aeroporto ' : ''}${r.fab ? iconImg('fab', 14) + ' Fábrica estatal ' : ''}${r.uni ? iconImg('uni', 14) + ' Universidade ' : ''}${r.farm ? iconImg('farm', 14) + ' Fazenda ' : ''}${['mfe', 'mca', 'poc', 'ser'].map((k) => (r[k] ? iconImg(k, 14) + ' ' + MINE_NM[k] + ' ' : '')).join('')}${!r.fg && !r.farm && !r.mine && !r.rail && !r.fort && !r.port && !r.silo && !r.aa && !r.radar && !r.air && !r.fab && !r.uni ? 'Sem construções' : ''}</div>
   <div class="muted" style="font-size:var(--fs2)">${terTxt(r)}</div>
   ${EVUI.sectorLine(r)}
+  ${mine && !spectOnly && podeCriar.has(r.id) ? `<div class="row"><button class="alt" data-crv="${podeCriar.get(r.id)}" title="Devolve o território a ${nations[podeCriar.get(r.id)].name} como seu vassalo, que paga 20% de tributo">⛓ Criar vassalo: ${nations[podeCriar.get(r.id)].name}</button></div>` : ''}
   ${r.cerco ? `<div style="font-size:var(--fs2);color:#ffb03a">⛓ <b>Cercado</b>: sem litoral, sem aeroporto e rodeado por inimigos — rende metade e as tropas se esgotam aos poucos.</div>` : ''}
   ${r.rebel ? (r.rarm > 0 ? `<div style="font-size:var(--fs2);color:#ff6a5a">🔥 <b>Em revolta</b>: ${r.rarm} rebeldes lutam contra as suas ${Math.floor(r.armies)} tropas. Você pode retirá-las ou mandar reforços; sem sufocar a revolta a tempo, o setor vira país independente.</div>` : '<div style="font-size:var(--fs2);color:#ff6a5a">🔥 <b>Em revolta</b>: os rebeldes dominam o setor. Ataque com tropas vizinhas para retomar; se durar demais vira país independente.</div>') : r.revw ? `<div style="font-size:var(--fs2);color:#ffc24a">⚠ Agitação ${r.reva ? 'alta' : 'crescente'}: o povo resiste ao domínio estrangeiro. Guarnição, fortaleza e ouro (pacificar) seguram a revolta${mine ? ` · <button class="alt" data-pac style="padding:2px 8px;font-size:var(--fs1)" ${myGold < Math.ceil(50 * Math.max(0.6, Math.min(1.8, Math.sqrt(r.cells.length / SZ)))) ? 'disabled' : ''} title="Gasta ouro para acalmar o setor por ${realTxt(90)}">☮ Pacificar</button>` : ''}</div>` : ''}
   ${mine && !spectOnly && r.silo ? `<div class="muted cdline" data-cd="sm" style="font-size:var(--fs2)">${cdTxt('sm', r)}</div>` : ''}${mine && !spectOnly && r.air ? `<div class="muted cdline" data-cd="sa" style="font-size:var(--fs2)">${cdTxt('sa', r)}</div>` : ''}
@@ -4705,6 +4715,20 @@ function updSector() {
         }),
     );
     el.querySelectorAll('[data-pac]').forEach((b) => (b.onclick = () => send({t: 'pacify', r: r.id})));
+    el.querySelectorAll('[data-crv]').forEach(
+      (b) =>
+        (b.onclick = async () => {
+          const v = +b.dataset.crv;
+          if (
+            await pergunta({
+              titulo: 'Criar o vassalo ' + nations[v].name + '?',
+              texto: 'O território natal dele volta a existir como seu vassalo, pagando 20% de tributo. Cada setor fica com até 5 tropas; o resto continua seu.',
+              sim: 'Criar vassalo',
+            })
+          )
+            send({t: 'dip', k: 'crv', to: v});
+        }),
+    );
     el.querySelectorAll('[data-recon]').forEach((b) => (b.onclick = () => reconAll(r)));
     el.querySelectorAll('[data-ms]').forEach((b) => (b.onclick = () => send({t: 'missile', r: r.id})));
     el.querySelectorAll('[data-air]').forEach((b) => (b.onclick = () => send({t: 'air', r: r.id, k: b.dataset.air})));
@@ -6213,6 +6237,7 @@ const advSum = () => {
 };
 for (const ev of ['click', 'change']) $('#madv').addEventListener(ev, advSum);
 advSum();
+ligaPreset();
 $('#create').onclick = () => createRoom();
 $('#selgo').onclick = () => send({t: 'start'});
 $('#selskip').onclick = () => send({t: 'skip'});

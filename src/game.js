@@ -99,7 +99,14 @@ const ROUND = 0.6,
   WAR_BOLD = 600, // bot sem declarar guerra por este tempo fica mais ousado
   WAR_STALL = 300, // guerra sem combate por este tempo: os bots propõem paz
   WAR_MAX = {easy: 1, med: 2, hard: 3}, // guerras ao mesmo tempo que um bot aceita antes de declarar outra
-  DIPN = {truce: 'Tratado de paz', nap: 'Proposta de tratado de não agressão', aid: 'Pedido de ajuda militar', vas: 'Pedido para ser seu vassalo', pact: 'Presente'},
+  DIPN = {
+    truce: 'Tratado de paz',
+    nap: 'Proposta de tratado de não agressão',
+    aid: 'Pedido de ajuda militar',
+    vas: 'Pedido para ser seu vassalo',
+    ult: 'Ultimato de vassalagem',
+    pact: 'Presente',
+  },
   AID_CD = 90,
   CAP_GOLD = 1.2; // alianças duram 10 min de jogo e não podem ser rompidas
 export {TRADE_RES, TRADE_RES_VAL, WAR_GRACE};
@@ -1975,7 +1982,9 @@ export class Game {
       F = N[from],
       T = N[to];
     if (k === 'fan' || k === 'fanx') return void this.fantResposta(from, to, k === 'fan'); // o país derrotado ainda está fora do mapa
+    if (k === 'crv') return void (F && F.alive && T && this.criarVassalo(from, to)); // também fora do mapa
     if (!F || !T || from === to || !F.alive || !T.alive || T.neutral) return;
+    if (k === 'ult') return void this.ultimato(from, to);
     if (k === 'war') return void this.declareWar(from, to);
     if (k === 'ind') return void (F.lord === to && this.indInfo(from));
     if (k === 'anq') return void (T.lord === from && this.anexInfo(from, to));
@@ -2072,6 +2081,10 @@ export class Game {
   }
   dipDecline(k, from, to) {
     if (!this.pend.delete(k + ':' + from + '>' + to)) return;
+    if (k === 'ult') {
+      this.emit([from], {t: 'lg', d: 1, x: '❌ ' + this.nations[to].name + ' rejeitou o ultimato'});
+      return void this.ultRecusado(from, to);
+    }
     if (k === 'truce' || k === 'nap' || k === 'vas') this.refused(k, from, to);
     const F = this.nations[from],
       T = this.nations[to];
@@ -2096,6 +2109,7 @@ export class Game {
       const F = this.nations[+m[2]],
         T = this.nations[+m[3]];
       if (F && F.human && T) this.emit([+m[2]], {t: 'lg', d: 1, x: '⏳ ' + T.name + ' não respondeu: a proposta expirou'});
+      if (m[1] === 'ult') this.ultRecusado(+m[2], +m[3]); // silêncio também é recusa
     }
   }
   dipAccept(k, from, to) {
@@ -2106,6 +2120,8 @@ export class Game {
     if (!this.nations[from].alive || !this.nations[to].alive) return;
     if (k === 'vas') {
       if (!this.offerWhy(from, to)) this.vassalize(from, to);
+    } else if (k === 'ult') {
+      if (!this.ultWhy(from, to)) this.vassalize(to, from);
     } else if (this.nations[from].lord || this.nations[to].lord) return;
     else if (k === 'truce') this.truce(from, to);
     else if (k === 'nap') {
@@ -3245,6 +3261,7 @@ export class Game {
         if (F && F.human && T) this.emit([o.from], {t: 'lg', d: 1, x: '⏳ ' + T.name + ' não respondeu: a proposta de troca expirou'});
       }
     this.pendExpire();
+    this.criaveisStep();
     this.peaceExpire();
     for (const [id, o] of this.fant)
       if (o.exp < this.gt) {

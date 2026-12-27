@@ -89,6 +89,42 @@ const focus = (pg, id, k = 6) =>
     [id, k],
   );
 
+// preset da sala: salvar, recarregar a página e aplicar tudo com um clique
+async function preset() {
+  const ctx = await br.newContext({viewport: {width: 1280, height: 720}}),
+    pg = await ctx.newPage(),
+    errs = [];
+  pageErrors(pg, errs);
+  await pg.goto(srv.url);
+  await pg.waitForSelector('#create', {timeout: 15000});
+  const estado = () =>
+    pg.evaluate(() => [
+      document.querySelector('#scSel').value,
+      document.querySelector('#roomName').value,
+      document.querySelector('#goal').value,
+      ...[...document.querySelectorAll('#mcreate .seg[id]')].map((s) => JSON.stringify({...s.querySelector('.on').dataset})),
+    ]);
+  const inicio = await estado();
+  t('preset', 'sem preset não mostra o botão de usar', !(await pg.isVisible('#presetUsar')));
+  await pg.selectOption('#scSel', {index: 1}, {force: true});
+  await pg.evaluate(() => {
+    for (const s of ['#fogSeg [data-f="1"]', '#velSeg [data-v="2"]', '#ecoSeg [data-f="0"]', '#hbSeg [data-f="0"]']) document.querySelector(s).click();
+    const g = document.querySelector('#goal');
+    g.value = 55;
+    g.dispatchEvent(new Event('input'));
+    document.querySelector('#roomName').value = 'Sexta';
+  });
+  const meu = await estado();
+  await pg.click('#presetSalvar');
+  await pg.reload();
+  await pg.waitForSelector('#presetUsar:not([hidden])', {timeout: 15000});
+  t('preset', 'menu reabre no padrão', JSON.stringify(await estado()) === JSON.stringify(inicio));
+  await pg.click('#presetUsar');
+  t('preset', 'um clique volta todas as opções', JSON.stringify(await estado()) === JSON.stringify(meu), JSON.stringify([meu, await estado()]));
+  t('preset', 'sem erros', !errs.length, errs.join(' | '));
+  await ctx.close();
+}
+
 /* ---------- 1) layout: nada se sobrepõe, sem rolagem lateral, sem erros ---------- */
 async function layout() {
   let vez = 0;
@@ -2651,6 +2687,7 @@ try {
     await vassaloInicio();
   }
   if (!only || only === 'foco') await foco();
+  if (!only || only === 'preset') await preset();
   if (!only || only === 'tardio') await tardio();
   if (!only || only === 'salvar') await salvar();
   if (!only || only === 'velocidade') await velocidade();

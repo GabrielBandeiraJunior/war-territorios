@@ -2,9 +2,10 @@
 // Misturado na classe Game (game.js).
 import {custoApoio} from '../public/scenarios.js';
 import {OCC, WAR_GRACE} from './game.js';
-// n.vk: tipo do vínculo. 1 = histórico (começou a partida vassalo), 2 = governo fantoche; nenhum dos dois se solta por ser maior que o suserano.
+// n.vk: tipo do vínculo. 1 = histórico (começou a partida vassalo), 2 = governo fantoche, 3 = imposto na paz a um país maior; nenhum deles se solta por ser maior que o suserano.
 export const VAS = {
   pct: 20, // tributo: % do ouro e dos recursos que entrarem, sem prazo
+  ult: {terra: 0.5, tropas: 1 / 3}, // o bot aceita o ultimato com menos território e tropas que estas frações de quem exige
   offer: 0.5, // para se oferecer: ter menos desta fração dos territórios do suserano
   rebel: 0.5, // para se rebelar: ter esta fração das tropas do suserano
   min: 300, // e ser vassalo há pelo menos 5 min de jogo
@@ -150,6 +151,80 @@ export const vassalMethods = {
     this.emit(null, {t: 'vs', a: v, b: lord, k: tipo});
     this.emit(null, {t: 'lg', x: '⛓ ' + V.name + (tipo === 2 ? ' agora é um governo fantoche de ' : ' agora é vassalo de ') + L.name});
     return true;
+  },
+  /* ----- ultimato: exigir a vassalagem sem estar em guerra; recusar é guerra ----- */
+  ultWhy(from, to) {
+    const F = this.nations[from],
+      T = this.nations[to];
+    if (!this.settings.warRule) return 'Vassalagem só existe com a regra de guerra ligada';
+    if (F.lord) return 'Um vassalo não faz exigências';
+    if (T.neutral) return T.name + ' é uma nação neutra';
+    if (T.lord) return T.name + ' é vassalo: o ultimato não vale';
+    if (this.atWar(from, to)) return 'Em guerra, exija a vassalagem pelo tratado de paz';
+    if (this.gt < WAR_GRACE) return 'Ultimato só depois que as guerras forem liberadas (faltam ' + this.tx(WAR_GRACE - this.gt) + ')';
+    if (this.friendly(from, to)) return 'Há aliança ou tratado com ' + T.name;
+    if (this.shield(from) || this.shield(to)) return 'Quem acabou de entrar na partida ainda está protegido';
+    return '';
+  },
+  // o bot cede quando tem menos da metade do território e, somando quem o defenderia, no máximo um terço das tropas
+  ultAceita(to, from) {
+    const tropas = [to, ...this.defensores(from, to)].reduce((s, id) => s + this.armyOf(id), 0);
+    return this.nations[to].cells < this.nations[from].cells * VAS.ult.terra && tropas <= this.armyOf(from) * VAS.ult.tropas;
+  },
+  ultimato(from, to) {
+    const F = this.nations[from],
+      T = this.nations[to],
+      say = (x) => F.human && this.emit([from], {t: 'lg', d: 1, x}),
+      why = this.ultWhy(from, to);
+    if (why) return void say('⛓ ' + why);
+    if (this.propWait('ult', from, to)) return;
+    if (T.human) {
+      say('✉ Ultimato enviado para ' + T.name + '. Se recusar ou não responder, é guerra.');
+      this.pend.set('ult:' + from + '>' + to, this.gt + this.rt(30));
+      this.emit([to], {t: 'dprop', k: 'ult', from});
+      return;
+    }
+    if (this.ultAceita(to, from)) return void this.vassalize(to, from);
+    say('❌ ' + T.name + ' rejeitou o ultimato');
+    this.ultRecusado(from, to);
+  },
+  ultRecusado(from, to) {
+    this.refused('ult', from, to);
+    this.declareWar(from, to);
+  },
+  /* ----- criar vassalo: quem domina toda a terra natal de um país eliminado pode recriá-lo quando quiser ----- */
+  // [[país, [setores]]] que `by` pode recriar agora
+  criaveis(by) {
+    const B = this.nations[by];
+    if (!this.settings.warRule || this.settings.botsOnly || !B.alive || B.lord || B.neutral) return [];
+    const terra = new Map(); // país eliminado -> setores natais, ou null se algum não é de `by`
+    for (const r of this.regions) {
+      const V = this.nations[r.home];
+      if (!V || V.alive || V.neutral || terra.get(r.home) === null) continue;
+      if (r.nat !== by || r.rebel) terra.set(r.home, null);
+      else if (terra.has(r.home)) terra.get(r.home).push(r.id);
+      else terra.set(r.home, [r.id]);
+    }
+    return [...terra].filter(([, ids]) => ids && ids.length < B.secs.length);
+  },
+  criarVassalo(by, v) {
+    if (!this.criaveis(by).some(([id]) => id === v) || !this.fantoche(v, by)) {
+      this.emit([by], {t: 'lg', d: 1, x: '⛓ Para criar um vassalo é preciso dominar todo o território do país'});
+      return;
+    }
+    this.fant.delete(v);
+    this.criaveisStep(true);
+  },
+  criaveisStep(ja) {
+    if (!ja && this.gt < (this.crvT || 0)) return;
+    this.crvT = this.gt + 2;
+    for (const n of this.nations) {
+      if (!n || !n.human || !n.alive) continue;
+      const l = this.criaveis(n.id);
+      // repete enquanto houver o que criar: quem reconecta recebe a lista
+      if (l.length || n.crvN) this.emit([n.id], {t: 'rst', l});
+      n.crvN = l.length;
+    }
   },
   // por que `v` não pode se oferecer como vassalo de `lord` ('' = pode)
   offerWhy(v, lord) {
