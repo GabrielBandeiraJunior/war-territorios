@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.79.1","d":"2026-12-27","t":"Cerca de arame segue exatamente os degraus da fronteira em pixels"},
 {"v":"1.79.0","d":"2026-12-27","t":"Preset das opcoes da sala, ultimato de vassalagem, criar vassalo em pais dominado, exigir vassalagem na paz de pais maior e contraste da dica de construcao"},
 {"v":"1.78.0","d":"2026-12-27","t":"Cerca de arame farpado nas fronteiras em guerra (mundo atual), mastro da bandeira no centro do setor e numeros de tropas sempre por cima"},
 {"v":"1.77.0","d":"2026-12-27","t":"Vassalos da vida real nos cenários e no mundo atual (Manchukuo, Gronelândia, domínios britânicos de 1914), governo fantoche ao derrotar um país, anexação de vassalos e luta pela independência com apoio de rivais"},
