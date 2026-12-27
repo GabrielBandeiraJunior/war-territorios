@@ -53,7 +53,7 @@ import {navyInit, navyLoad, navySet, navyShot, navyDraw, navyPanel, navyPicking,
 }
 watchEmojis(); // emojis dos textos viram ícones de linha (depois dos botões acima, para não duplicar)
 
-import {SCN, SCN_LIST, REAIS, scBan} from './scenarios.js';
+import {SCN, SCN_LIST, REAIS, VAS_REAIS, scBan} from './scenarios.js';
 import {TECH, TECH_KEYS, noTech, startTech, techName, techTxt, unpackTech} from './techs.js';
 import {W, H, HIST_END, CONTS, genWorld, fbm, fineNations, linkOk as _linkOk, alliedRoute, seaLink, seaPath, seaPos, reach as _reach, wdx, pfOf, TER, fixPieces} from './world.js';
 import {blurWin, buildChains, contour, labelPath, upWin} from './mapgeom.js';
@@ -71,7 +71,11 @@ import {drawAlerts, drawWorld2, spec, specTick, specUpd} from './worldfx.js';
 import {RF, VOTE, createRoom, csVoteCast, csVoteShow, pauseBtnUpd, refreshRooms, renderRooms, saveDrop, saveMark, semNome, toolsNaBarra, vmSync} from './salas.js';
 import {
   addProp,
+  anexDlg,
   applyColOv,
+  avisoVassalo,
+  fanProp,
+  indDlg,
   cmenu,
   dropProp,
   hideMenu,
@@ -150,7 +154,9 @@ import {
   allyExp,
   buildSiege,
   finishSiege,
+  bloco,
   friendlyC,
+  lordK,
   lords,
   vassalsOf,
   isHist,
@@ -3492,6 +3498,7 @@ setInterval(() => {
   if (again) updSector(); // ficou pronto: reabilita o botão
 }, 400);
 for (const k of ['sail', 'modern', 'steamer', 'freighter']) SHIPIMG[k] = new Image();
+let vasIni = new Map(); // vassalo -> suserano no início da partida (para avisar na escolha do país)
 async function loadWorld(seed, cs, wl, sc) {
   curWl = wl;
   curSc = sc || '';
@@ -3508,6 +3515,7 @@ async function loadWorld(seed, cs, wl, sc) {
   regions = w.regions;
   for (let i = 0; i < W * H; i++) ORIG[i] = reg[i] >= 0 ? regions[reg[i]].mod : 0;
   nations = w.nations;
+  vasIni = new Map(cfg?.hb ? w.vas : []);
   natBox = w.natBox;
   bornNats = new Set(nations.filter((n) => n && n.secs.length).map((n) => n.id));
   goneNats = [];
@@ -3554,6 +3562,7 @@ async function onInit(m) {
   fogOn = !!cfg.fog;
   truces.clear();
   lords.clear();
+  lordK.clear();
   me.id = m.you;
   if (m.tok) {
     me.tok = m.tok;
@@ -3628,7 +3637,11 @@ function handle(m) {
       }
       if (mine) spectOnly = !!mine.spec && !(cfg.sandbox && isHost && cfg.sb && cfg.sb.god);
       if (mine) aquiMarca(!!mine.spec);
-      if (picking()) selNat = humanNat;
+      if (picking()) {
+        if (humanNat && humanNat !== selNat && vasIni.has(humanNat))
+          toast(`⛓ <b>${nations[humanNat].name}</b> começa como vassalo de <b>${nations[vasIni.get(humanNat)].name}</b>`);
+        selNat = humanNat;
+      }
       const np = m.phase === 'lobby' ? 'room' : m.phase;
       if (np === 'play' && phase !== 'play' && phase !== 'over') {
         startPlayUI();
@@ -3699,7 +3712,11 @@ function handle(m) {
       truces.clear();
       naps.clear();
       lords.clear();
-      for (const [v, l] of m.vs || []) lords.set(v, l);
+      lordK.clear();
+      for (const [v, l, k] of m.vs || []) {
+        lords.set(v, l);
+        lordK.set(v, k || 0);
+      }
       for (const [a, b, e, np] of m.tc || []) {
         truces.set(akey(a, b), e);
         if (np) naps.add(akey(a, b));
@@ -3720,6 +3737,7 @@ function handle(m) {
         });
       if (phase !== 'play' && phase !== 'over') startPlayUI();
       updHud();
+      avisoVassalo();
       break;
     }
     case 'nb': {
@@ -3734,7 +3752,7 @@ function handle(m) {
         for (const [id, from, to, n, nat, dur, k, rest, sd] of m.mk) {
           marches.push({id, from, to, n, nat, t: 0, dur, k, rest, sd});
           if (k === 'p' && humanNat && (nat === humanNat || (regions[to] && regions[to].nat === humanNat))) sfx('para');
-          if (humanNat && nat !== humanNat && regions[to] && regions[to].nat === humanNat && !allied(nat, humanNat)) {
+          if (humanNat && nat !== humanNat && regions[to] && regions[to].nat === humanNat && !bloco(nat, humanNat)) {
             const t = performance.now();
             if (t - (chat.at || 0) > 4000) {
               chat.at = t;
@@ -3748,7 +3766,7 @@ function handle(m) {
         for (const x of marches)
           if (s.has(x.id)) {
             const b = regions[x.to];
-            if (b && x.nat !== b.nat && !allied(x.nat, b.nat)) markFight(b.id);
+            if (b && x.nat !== b.nat && !bloco(x.nat, b.nat)) markFight(b.id);
             if (b && nations[x.nat] && visible(b)) spark(b.cx, b.cy, nations[x.nat].color, 6, 2.2, 0.6);
           }
         marches = marches.filter((x) => !s.has(x.id));
@@ -3937,9 +3955,19 @@ function handle(m) {
     case 'vs': {
       if (m.b) lords.set(m.a, m.b);
       else lords.delete(m.a);
+      lordK.set(m.a, (m.b && m.k) || 0);
       updRank();
       break;
     }
+    case 'ind':
+      indDlg(m);
+      break;
+    case 'anq':
+      anexDlg(m);
+      break;
+    case 'fan':
+      fanProp(m);
+      break;
     case 'wr': {
       if (m.v) wars.add(akey(m.a, m.b));
       else wars.delete(akey(m.a, m.b));
@@ -4469,12 +4497,12 @@ function updSector() {
       const dm = Math.min(...bs.map((s) => Math.hypot(wdx(s.cx, r.cx), s.cy - r.cy))),
         ok = dm <= AIR.R,
         g2 = Math.floor(myGold),
-        ally = allied(r.nat, humanNat),
+        ally = bloco(r.nat, humanNat),
         rdA = bs.some((s) => (s.acd || 0) <= gt && Math.hypot(wdx(s.cx, r.cx), s.cy - r.cy) <= AIR.R);
       h += `<div class="row"><button data-air="b" ${!ok || !rdA || ally || g2 < AIR.cost.b ? 'disabled' : ''} title="Mata até 40% das tropas (máx. 25). Antiaéreo pode abater.">${iconImg('bomber', 15)} Bombardear ${AIR.cost.b}</button><button data-air="s" ${!ok || !rdA || g2 < AIR.cost.s ? 'disabled' : ''} title="Revela os setores ao redor por ${realTxt(25)}">${iconImg('spy', 15)} Espionar ${AIR.cost.s}</button></div>${ok ? `<div class="muted cdline" data-cd="a" data-x="${r.cx}" data-y="${r.cy}" style="font-size:var(--fs1)">${cdTxt('a', r)}</div>` : `<div class="muted" style="font-size:var(--fs1)">Fora do alcance do aeroporto (${Math.round(dm)} > ${AIR.R}).</div>`}`;
     }
   }
-  if (!mine && humanNat && !spectOnly && !allied(r.nat, humanNat)) {
+  if (!mine && humanNat && !spectOnly && !bloco(r.nat, humanNat)) {
     const sil = nations[humanNat].secs.filter((s) => s.silo);
     if (sil.length) {
       const dm = Math.min(...sil.map((s) => Math.hypot(wdx(s.cx, r.cx), s.cy - r.cy)));
@@ -5594,7 +5622,7 @@ cv.addEventListener('pointermove', (e) => {
     t.style.left = e.clientX + 14 + 'px';
     t.style.top = e.clientY + 14 + 'px';
     t.innerHTML = picking()
-      ? `<b>${nations[r.nat].name}</b>${nations[r.nat].pl ? ' · 👤 ' + nations[r.nat].pl : ''}${r.cap ? ' · ★ ' + (r.capName || 'capital') : ''}${cfg?.mil && !nations[r.nat].neutral ? '<br>🎓 ' + (techLinha(r.nat) || 'começa sem pesquisas') : ''}`
+      ? `<b>${nations[r.nat].name}</b>${nations[r.nat].pl ? ' · 👤 ' + nations[r.nat].pl : ''}${r.cap ? ' · ★ ' + (r.capName || 'capital') : ''}${cfg?.mil && !nations[r.nat].neutral ? '<br>🎓 ' + (techLinha(r.nat) || 'começa sem pesquisas') : ''}${vasIni.has(r.nat) ? '<br>⛓ começa como vassalo de ' + nations[vasIni.get(r.nat)].name : ''}`
       : `<b>${nations[r.nat].name}</b> · ${rn(r)}${r.cap ? ' ★' : ''}${r.armies < 0 ? '' : ` · ${Math.floor(r.armies)} tropas`}`;
   } else t.style.display = 'none';
 });
@@ -6045,16 +6073,19 @@ document.querySelectorAll('#hbSeg button').forEach((b) => {
     halDesc();
   };
 });
-// alianças históricas ou do mundo atual: explica quem é aliado de quem
+// alianças e vassalos, históricos ou do mundo atual: explica quem é aliado ou vassalo de quem
 function halDesc() {
   const el = $('#halDesc'),
     s = SCN[$('#scSel').value];
   if (!el) return;
-  const on = document.querySelector('#hbSeg .on').dataset.f === '1';
+  const on = document.querySelector('#hbSeg .on').dataset.f === '1',
+    nome = (k) => (s && s.nat[k] && s.nat[k].name) || k;
   el.innerHTML =
     on && (!s || s.blocs)
       ? `<div style="margin-top:3px">${s ? 'Os membros começam aliados. As alianças acabam aos 10 min.' : 'Os membros começam aliados por 30 min. <b>Defesa mútua:</b> quem declara guerra a um país entra em guerra com todos os aliados dele nesta lista.'}</div>` +
-        (s ? s.blocs : REAIS).map(([n, ks]) => `<div style="margin-top:3px"><b>🤝 ${n}:</b> ${ks.map((k) => (s && s.nat[k] && s.nat[k].name) || k).join(', ')}</div>`).join('')
+        (s ? s.blocs : REAIS).map(([n, ks]) => `<div style="margin-top:3px"><b>🤝 ${n}:</b> ${ks.map(nome).join(', ')}</div>`).join('') +
+        '<div style="margin-top:6px">Os vassalos começam pagando 20% ao suserano e seguindo as guerras dele. Podem lutar pela independência.</div>' +
+        ((s ? s.vas : VAS_REAIS) || []).map(([l, vs]) => `<div style="margin-top:3px"><b>⛓ ${nome(l)}:</b> ${vs.map(nome).join(', ')}</div>`).join('')
       : '';
 }
 document.querySelectorAll('#tlSeg button').forEach((b) => (b.onclick = () => document.querySelectorAll('#tlSeg button').forEach((x) => x.classList.toggle('on', x === b))));
@@ -6149,7 +6180,7 @@ const advSum = () => {
     on('#milSeg').dataset.f === '1' ? 'Preparo militar real' : 'Todos começam sem pesquisa',
     on('#evSeg').dataset.f === '1' ? 'Com eventos' : 'Sem eventos',
     on('#ecoSeg').dataset.f === '1' ? 'Economia avançada' : 'Economia clássica',
-    ...(on('#hbSeg').dataset.f !== '1' ? [] : !$('#scSel').value ? ['Alianças reais'] : SCN[$('#scSel').value].blocs ? ['Alianças históricas'] : []),
+    ...(on('#hbSeg').dataset.f !== '1' ? [] : !$('#scSel').value ? ['Alianças e vassalos reais'] : SCN[$('#scSel').value].blocs ? ['Alianças e vassalos históricos'] : []),
     on('#botSeg').dataset.b === '1' ? 'Com bots' : 'Nações neutras',
     'Bots: agressividade ' + on('#diffSeg').textContent.toLowerCase(),
     $('#scSel').selectedOptions[0]?.textContent || '',
@@ -6747,6 +6778,7 @@ export {
   isHist,
   isReal,
   friendlyC,
+  lordK,
   lords,
   vassalsOf,
   colOv,

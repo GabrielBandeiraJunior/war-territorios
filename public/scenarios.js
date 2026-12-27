@@ -9,6 +9,7 @@
 //  pop  : população da época (milhões) do território do país ATUAL que está dentro do recorte
 //  ban  : o que NÃO existia: rail silo aa radar air uni (construções), para (paraquedistas), tech (toda a pesquisa) ou tech:letra (um ramo; letras em techs.js)
 //  blocs: alianças da época [[nome, [chaves de nação]], ...]; valem com a opção da sala "alianças históricas" (settings.hb)
+//  vas  : vassalos da época [[suserano, [chaves de nação]], ...]; também dependem da opção settings.hb. Não há vassalo de vassalo.
 //  cap  : capital do dono (regex do nome do setor)
 // Mundo inteiro nos cenários: o país atual que não tem regra própria continua como ele mesmo (povos locais / estados independentes da época);
 // as colônias vão para a metrópole da data. Cortes ("cut") criam setores extras quando uma fronteira da época passa DENTRO de um setor atual.
@@ -411,6 +412,13 @@ export const SCN = {
       ['Reino Unido e aliados (guerra declarada em 18/05/1803)', ['Reino Unido', 'Reino de Nápoles', 'Portugal']],
       ['França e repúblicas-irmãs', ['França', 'Espanha', 'República Batava', 'Suíça', 'República Cisalpina']],
     ],
+    vas: [
+      ['França', ['República Batava', 'Suíça', 'República Cisalpina', 'Toscana']],
+      ['Império Otomano', ['Regência de Trípoli', 'Regência de Túnis', 'Regência de Argel']],
+      ['Reino Unido', ['Mysore']],
+      ['China', ['Coreia do Sul', 'Vietnã', 'Nepal', 'Mianmar']],
+      ['Tailândia', ['Laos', 'Camboja']], // o Sião também pagava tributo à China, mas não há vassalo de vassalo
+    ],
     ban: ['rail', 'silo', 'aa', 'radar', 'air', 'para', 'tech:m', 'tech:r', 'tech:a'],
     nat: {
       ...NAP_N,
@@ -579,7 +587,7 @@ export const SCN = {
     name: 'Primeira Guerra Mundial',
     date: '28 de julho de 1914 (Áustria-Hungria declara guerra à Sérvia)',
     short: '1ª Guerra 1914',
-    goal: 40, // o maior (Reino Unido, com os domínios) começa com ~26% do mundo
+    goal: 40, // o maior (Reino Unido, com os vassalos) começa com ~24% do mundo
 
     desc: 'O mundo inteiro em 1914: impérios coloniais e as potências da guerra. Há ferrovias e aviões; ainda não existem mísseis, radar, antiaéreo nem paraquedistas. As pesquisas são as da época (Infantaria, Artilharia, Defesa…).',
     world: true,
@@ -592,6 +600,11 @@ export const SCN = {
     blocs: [
       ['Tríplice Aliança e Otomanos', ['Alemanha', 'Áustria-Hungria', 'Itália', 'Império Otomano']],
       ['Tríplice Entente', ['Reino Unido', 'França', 'Império Russo', 'Sérvia', 'Bélgica', 'Montenegro', 'Japão']],
+    ],
+    vas: [
+      ['Reino Unido', ['Canadá', 'Austrália', 'Nova Zelândia', 'África do Sul', 'Butão', 'Afeganistão', 'Tonga']], // os quatro primeiros eram domínios
+      ['Estados Unidos', ['Cuba', 'Panamá', 'Nicarágua']],
+      ['França', ['Mônaco']],
     ],
     ban: ['silo', 'aa', 'radar', 'para', 'tech:m', 'tech:r', 'tech:a'],
     nat: {
@@ -608,10 +621,11 @@ export const SCN = {
       Irlanda: 'Reino Unido',
       Egito: 'Reino Unido',
       Kuwait: 'Reino Unido',
-      Canadá: 'Reino Unido', // domínios: em 1914 a política externa era de Londres (rosa no mapa de referência)
-      Austrália: 'Reino Unido',
-      'Nova Zelândia': 'Reino Unido',
-      'África do Sul': 'Reino Unido',
+      // domínios (governo próprio, política externa de Londres): países separados, vassalos do Reino Unido em "vas"
+      Canadá: 'Canadá',
+      Austrália: 'Austrália',
+      'Nova Zelândia': 'Nova Zelândia',
+      'África do Sul': 'África do Sul',
       França: [[/Vosges/, 'Alemanha'], 'França'], // Alsácia-Lorena era alemã
       Argélia: 'França',
       Tunísia: 'França',
@@ -759,6 +773,13 @@ export const SCN = {
     blocs: [
       ['Eixo', ['Alemanha', 'Itália', 'Japão', 'Hungria', 'Manchukuo']],
       ['Aliados', ['Reino Unido', 'França', 'Polônia', 'Tchéquia']],
+    ],
+    vas: [
+      ['Japão', ['Manchukuo']],
+      ['União Soviética', ['Mongólia']],
+      ['Itália', ['Albânia']],
+      ['Reino Unido', ['Butão', 'Tonga']],
+      ['França', ['Mônaco']],
     ],
     ban: ['silo', 'tech:m'],
     nat: {
@@ -928,6 +949,16 @@ SCN.ww2.neutral = ['Antártica'];
 for (const s of Object.values(SCN)) if (s.neutral) s.nat[NEUTRAL_KEY] = {name: 'Terras sem dono', host: 'Antártica', fl: 'Antártica'};
 export const SCN_LIST = [['', 'Mundo atual (sem cenário)'], ...Object.entries(SCN).map(([k, v]) => [k, v.name + ' (' + v.short.split(' ').pop() + ')'])];
 export const scBan = (sc) => new Set(SCN[sc] ? SCN[sc].ban : []);
+
+// países dependentes de outro no mundo atual, tratados como vassalos (mesma opção settings.hb): territórios autônomos, livre associação e a Bielorrússia
+export const VAS_REAIS = [
+  ['Dinamarca', ['Gronelândia']],
+  ['França', ['Nova Caledônia']],
+  ['Estados Unidos', ['Ilhas Marshall', 'Micronésia', 'Palau']],
+  ['Rússia', ['Bielorrússia']],
+];
+// ouro para financiar a independência de um vassalo com `n` setores (servidor e tela usam a mesma conta)
+export const custoApoio = (n) => Math.min(600, Math.max(60, 15 * n));
 
 // alianças militares reais do mundo atual (conferidas em dez/2026), só com os países que existem no mapa; valem com a opção da sala (settings.hb)
 // ficam de fora: blocos econômicos com cláusula de defesa (UE, CEDEAO, SADC, Liga Árabe), acordos sem defesa mútua (AUKUS, Quad, FPDA, BRICS, OCX),

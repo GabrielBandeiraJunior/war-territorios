@@ -38,6 +38,7 @@ import {
   truces,
   wars,
   isReal,
+  lordK,
   lords,
   vassalsOf,
   naps,
@@ -359,7 +360,10 @@ function renderDip() {
     .filter((p) => p.includes(me0) && nations[other(...p)].alive)
     .map((p) => row(other(...p), 'sem prazo'));
   const sus = lords.get(me0),
-    vs = [...(sus ? [row(sus, 'seu suserano · você paga 20%')] : []), ...vassalsOf(me0).map((id) => row(id, 'seu vassalo · paga 20%'))];
+    vs = [
+      ...(sus ? [row(sus, 'seu suserano · você paga 20%')] : []),
+      ...vassalsOf(me0).map((id) => row(id, (lordK.get(id) === 2 ? 'seu governo fantoche' : 'seu vassalo') + ' · paga 20%')),
+    ];
   const html =
       (vs.length ? sec('⛓ VASSALAGEM', vs) : '') +
       sec('⚔ GUERRAS', gw) +

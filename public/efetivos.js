@@ -121,7 +121,11 @@ export const POP_SC = {
     'Piemonte-Sardenha': 0.6,
   },
   ww1: {
-    'Reino Unido': 430,
+    'Reino Unido': 410, // sem os domínios, que são países separados
+    Canadá: 7.9,
+    'África do Sul': 6,
+    Austrália: 4.9,
+    'Nova Zelândia': 1.1,
     China: 430,
     'Império Russo': 175,
     'Estados Unidos': 108,
@@ -342,6 +346,10 @@ export const ARMY = {
     França: 900,
     'Império Alemão': 900,
     'Reino Unido': 700,
+    Austrália: 45,
+    Canadá: 40,
+    'Nova Zelândia': 25,
+    'África do Sul': 20,
     China: 500,
     'Áustria-Hungria': 450,
     Itália: 350,

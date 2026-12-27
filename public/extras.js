@@ -1,7 +1,7 @@
 // separado do client.js
 import {regFalha} from './registro.js';
 import {updRank, updHud} from './painelsetor.js';
-import {allied, friendlyC, wars, akey, rn, linkOk, peaceC} from './estado.js';
+import {bloco, lordK, lords, friendlyC, wars, akey, rn, linkOk, peaceC} from './estado.js';
 import {chEsc} from './chatui.js';
 import {$, cv} from './dom.js';
 import {W, H} from './world.js';
@@ -215,13 +215,17 @@ function showNatCard(nid, x, y) {
   const rel =
     !humanNat || nid === humanNat
       ? ''
-      : allied(nid, humanNat)
-        ? '🤝 aliado'
-        : friendlyC(nid, humanNat)
-          ? '🕊 em paz (tratado)'
-          : wars.has(akey(nid, humanNat))
-            ? '⚔ em guerra'
-            : 'sem guerra';
+      : lords.get(nid) === humanNat
+        ? '⛓ seu vassalo'
+        : lords.get(humanNat) === nid
+          ? '⛓ seu suserano'
+          : bloco(nid, humanNat)
+            ? '🤝 aliado'
+            : friendlyC(nid, humanNat)
+              ? '🕊 em paz (tratado)'
+              : wars.has(akey(nid, humanNat))
+                ? '⚔ em guerra'
+                : 'sem guerra';
   let tr = 0,
     vis = 0;
   for (const r of n.secs)
@@ -244,7 +248,7 @@ function showNatCard(nid, x, y) {
         : '';
   natCard.innerHTML =
     secLine +
-    `<div class="nch">${nt ? '' : flagImg(nid)}<div><b>${n.name}</b>${nt ? '<br><small>ninguém governa: é só ocupar</small>' : n.pl ? `<br><small>👤 ${chEsc(n.pl)}</small>` : n.bot ? '<br><small>🤖 bot</small>' : ''}</div></div><div class="ncl"><span>Mundo</span><b>${((n.cells / totalLand) * 100).toFixed(1)}%</b></div><div class="ncl"><span>Setores</span><b>${n.secs.length}</b></div>${vis ? `<div class="ncl"><span>Tropas${vis < n.secs.length ? ' (visíveis)' : ''}</span><b>${tr}</b></div>` : ''}${al && !nt ? `<div class="ncl"><span>Aliados</span><b>${chEsc(al)}</b></div>` : ''}${rel && !nt ? `<div class="ncl"><b>${rel}</b></div>` : ''}`;
+    `<div class="nch">${nt ? '' : flagImg(nid)}<div><b>${n.name}</b>${nt ? '<br><small>ninguém governa: é só ocupar</small>' : n.pl ? `<br><small>👤 ${chEsc(n.pl)}</small>` : n.bot ? '<br><small>🤖 bot</small>' : ''}</div></div><div class="ncl"><span>Mundo</span><b>${((n.cells / totalLand) * 100).toFixed(1)}%</b></div><div class="ncl"><span>Setores</span><b>${n.secs.length}</b></div>${vis ? `<div class="ncl"><span>Tropas${vis < n.secs.length ? ' (visíveis)' : ''}</span><b>${tr}</b></div>` : ''}${al && !nt ? `<div class="ncl"><span>Aliados</span><b>${chEsc(al)}</b></div>` : ''}${lords.get(nid) ? `<div class="ncl"><span>${lordK.get(nid) === 2 ? 'Fantoche de' : 'Vassalo de'}</span><b>${chEsc(nations[lords.get(nid)].name)}</b></div>` : ''}${rel && !nt ? `<div class="ncl"><b>${rel}</b></div>` : ''}`;
   $('#tip').style.display = 'none';
   natCard.style.display = 'block';
   const w = natCard.offsetWidth,
@@ -281,7 +285,7 @@ function alertScan(now) {
     }
     for (const m of marches) {
       const b = regions[m.to];
-      if (b && b.nat === humanNat && m.nat !== humanNat && !allied(m.nat, humanNat) && !l.includes(b)) l.push(b);
+      if (b && b.nat === humanNat && m.nat !== humanNat && !bloco(m.nat, humanNat) && !l.includes(b)) l.push(b);
     }
   }
   alertC.l = l;

@@ -77,6 +77,133 @@ if (LONGA) {
   process.exit(bad ? 1 : 0);
 }
 
+// vassalos históricos, governo fantoche, anexação e independência
+{
+  const novo = (o = {}) => mk({bots: false, warRule: true, hb: true, wl: 4, ...o}),
+    id = (g, n) => g.nations.find((x) => x && x.alive && x.name.startsWith(n))?.id;
+  const {SCN, VAS_REAIS} = await import('../public/scenarios.js');
+  for (const sc of ['', 'nap', 'ww1', 'ww2']) {
+    const g = novo({sc}),
+      L = sc ? SCN[sc].vas : VAS_REAIS;
+    t(
+      'todos os vassalos históricos existem no mapa: ' + (sc || 'atual'),
+      g.vassalList().length === L.flatMap((x) => x[1]).length && g.vassalList().every((x) => x[2] === 1 && !g.nations[x[1]].lord),
+    );
+    t('ninguém começa perto de vencer: ' + (sc || 'atual'), Math.max(...g.nations.filter(Boolean).map((n) => (n.lord ? 0 : g.ownShare(n.id)))) < 0.3);
+    if (sc) t('sem a opção, ninguém começa vassalo: ' + sc, !novo({sc, hb: false}).vassalList().length);
+  }
+  {
+    const g = novo(),
+      gr = id(g, 'Gronelândia'),
+      dk = id(g, 'Dinamarca');
+    g.vassalCheck();
+    t('Gronelândia, maior que a Dinamarca, continua vassala', g.nations[gr].cells > g.nations[dk].cells && g.nations[gr].lord === dk);
+    t('Gronelândia acompanha a OTAN pela Dinamarca', g.bloco(gr, id(g, 'Estados Unidos')) && g.friendly(gr, id(g, 'Estados Unidos')) && !g.nations[gr].allies.size);
+    g.gt = 700;
+    g.lateJoin(gr, 5);
+    t('jogador que entra num vassalo continua vassalo', g.nations[gr].lord === dk && g.shield(gr) > 0);
+  }
+  {
+    const g = novo({sc: 'ww2'}),
+      mc = id(g, 'Manchukuo'),
+      jp = id(g, 'Japão'),
+      al = id(g, 'Alemanha');
+    t('Manchukuo segue o Eixo pelo Japão', g.nations[mc].lord === jp && g.bloco(mc, al) && g.passa(mc, al));
+    g.gt = 700;
+    const h = novo({sc: 'ww2'});
+    h.load(JSON.parse(JSON.stringify(g.dump())));
+    t('o tipo do vínculo é salvo', h.nations[mc].vk === 1 && h.nations[mc].lord === jp);
+  }
+  {
+    const g = novo({sc: 'ww1'}),
+      uk = id(g, 'Reino Unido'),
+      de = id(g, 'Império Alemão'),
+      dom = ['Canadá', 'Austrália', 'Nova Zelândia', 'África do Sul'].map((n) => id(g, n));
+    t(
+      'domínios de 1914 são países com capital, ligados ao Reino Unido',
+      dom.every((d) => g.nations[d].lord === uk && g.nations[d].secs.some((r) => r.cap)) && !g.nations.some((n) => n && n.name === 'Nigéria' && n.alive),
+    );
+    g.gt = 700;
+    g.truces.clear();
+    g.declareWar(de, uk);
+    t(
+      'domínios entram na guerra do Reino Unido',
+      dom.every((d) => g.atWar(d, de)),
+    );
+    // independência: suserano em crise e ouro de rivais baixam a exigência
+    const c = dom[0],
+      f0 = g.rebelFrac(c);
+    g.nations[de].gold = 1e5;
+    const og = g.nations[c].gold;
+    t('rival financia: ouro chega e a exigência cai', g.financiar(de, c) && g.nations[c].gold > og && g.rebelFrac(c) < f0);
+    t('o mesmo país espera para financiar de novo', !g.financiar(de, c));
+    t('aliado do suserano não financia', !!g.fundWhy(id(g, 'França'), c));
+    const f1 = g.rebelFrac(c);
+    for (const r of [...g.nations[uk].secs].slice(0, 30)) g.setOwner(r, de);
+    t('suserano que perde a terra natal facilita a independência', g.rebelFrac(c) < f1 && g.rebelFrac(c) >= 0.05 - 1e-9);
+    for (const r of g.nations[c].secs) r.armies = 1;
+    t('fraco demais não se rebela', !g.rebel(c));
+    for (const r of g.nations[c].secs) r.armies = 500;
+    t('com tropas, conquista a independência', g.rebel(c) && !g.nations[c].lord && !g.nations[c].vk && g.atWar(c, uk));
+  }
+  {
+    // anexar
+    const g = novo({sc: 'ww2'}),
+      it = id(g, 'Itália'),
+      ab = id(g, 'Albânia');
+    g.gt = 300;
+    t('não anexa antes de 10 min', !g.anexar(it, ab) && g.nations[ab].lord === it);
+    g.gt = 700;
+    const secs = [...g.nations[ab].secs];
+    g.anexRisco = () => 0;
+    t(
+      'anexação passa os setores e pode dar revolta',
+      g.anexar(it, ab) && !g.nations[ab].alive && secs.every((r) => r.nat === it && (r.aff === 2 || r.rev > 0)) && !g.tribs.some((x) => x.from === ab),
+    );
+    const uk = id(g, 'Reino Unido'),
+      bt = id(g, 'Butão');
+    delete g.anexRisco;
+    g.nations[bt].human = 7;
+    t('jogador sempre resiste à anexação', !g.anexar(uk, bt) && !g.nations[bt].lord && g.nations[bt].alive && g.atWar(uk, bt));
+  }
+  {
+    // governo fantoche
+    const derrota = (hum) => {
+      const g = novo({hb: false}),
+        a = id(g, 'Alemanha'),
+        b = id(g, 'Tchéquia');
+      g.nations[a].human = hum;
+      g.gt = 700;
+      g.declareWar(a, b);
+      g.rnd = () => 0.1;
+      for (const r of [...g.nations[b].secs]) g.conquer({nat: a, n: 50, to: r.id}, r);
+      return [g, a, b];
+    };
+    let [g, a, b] = derrota(3);
+    const n = g.fantSecs(b, a).length;
+    t('vencedor recebe a escolha', !g.nations[b].alive && g.ev.some((m) => m.t === 'fan' && m.v === b && m.n === n) && g.fant.has(b));
+    const h = novo({hb: false});
+    h.load(JSON.parse(JSON.stringify(g.dump())));
+    t('a escolha pendente é salva', h.fant.has(b));
+    const tropas = g.armyOf(a);
+    g.dip('fan', a, b);
+    t(
+      'governo fantoche nasce vassalo com a terra natal',
+      g.nations[b].alive && g.nations[b].lord === a && g.nations[b].vk === 2 && g.nations[b].secs.length === n && !g.nations[b].human,
+    );
+    t('as tropas voltam ao vencedor e sobra guarnição', g.armyOf(b) <= 6 * n && Math.abs(g.armyOf(a) + g.armyOf(b) - tropas) <= 1);
+    [g, a, b] = derrota(3);
+    g.dip('fanx', a, b);
+    t('anexar tudo mantém como está', !g.nations[b].alive && !g.fant.size);
+    [g, a, b] = derrota(3);
+    g.gt += 61;
+    g.step(0.25);
+    t('sem resposta em 60 s, fica anexado', !g.nations[b].alive && !g.fant.size);
+    [g, a, b] = derrota(0);
+    g.step(0.25);
+    t('bot também cria fantoche', g.nations[b].alive && g.nations[b].lord === a && g.nations[b].vk === 2);
+  }
+}
 // vassalagem
 {
   const g = mk({bots: false, warRule: true});

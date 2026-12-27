@@ -1,6 +1,7 @@
 // separado do client.js
 import {regAviso} from './registro.js';
-import {pergunta} from './dialogo.js';
+import {aviso, pergunta} from './dialogo.js';
+import {custoApoio} from './scenarios.js';
 import {clk, realTxt} from './vel.js';
 import {sfx} from './audio.js';
 import {wdx, W} from './world.js';
@@ -17,6 +18,7 @@ import {
   focusBox,
   focusNat,
   friendlyC,
+  lordK,
   lords,
   gt,
   humanNat,
@@ -25,6 +27,7 @@ import {
   myGold,
   naps,
   nations,
+  newbies,
   pacts,
   phase,
   refreshColors,
@@ -35,6 +38,7 @@ import {
   techLinha,
   toast,
   truces,
+  vassalsOf,
   wars,
 } from './client.js';
 
@@ -141,22 +145,30 @@ function vassalMenu(nid) {
   if (mine === nid)
     return (
       '<div class="ci">⛓ Seu suserano · você paga 20% de tributo</div>' +
-      '<button data-o="rebel" title="Só depois de ' +
-      realTxt(300) +
-      ' como vassalo e com pelo menos metade das tropas dele. Começa uma guerra.">🔥 Rebelar-se</button>'
+      '<button data-o="ind" title="Mostra o que falta para você se rebelar">🔥 Lutar pela independência…</button>'
     );
   if (mine) return '<div class="ci">⛓ Como vassalo, quem negocia é o seu suserano</div>';
-  if (theirs === humanNat) return '<div class="ci">⛓ Seu vassalo · paga 20% de tributo</div><button data-o="free">Libertar vassalo</button>';
+  if (theirs === humanNat)
+    return (
+      '<div class="ci">⛓ ' +
+      (lordK.get(nid) === 2 ? 'Seu governo fantoche' : 'Seu vassalo') +
+      ' · paga 20% de tributo</div><button data-o="anq" title="Os setores dele passam a ser seus. Ele pode resistir e entrar em guerra.">👑 Anexar…</button><button data-o="free">Libertar vassalo</button>'
+    );
   if (!theirs) return null;
-  const war = wars.has(akey(nid, humanNat));
+  const war = wars.has(akey(nid, humanNat)),
+    custo = custoApoio(nations[nid].secs.length);
   return (
-    '<div class="ci">⛓ Vassalo de ' +
+    '<div class="ci">⛓ ' +
+    (lordK.get(nid) === 2 ? 'Governo fantoche de ' : 'Vassalo de ') +
     nations[theirs].name +
     ': trate com o suserano</div>' +
+    (friendlyC(nid, humanNat) || cfg?.tutorial
+      ? ''
+      : `<button data-o="fund" ${myGold < custo ? 'disabled' : ''} title="O ouro vai para ${nations[nid].name}, que passa a precisar de menos tropas para se rebelar. ${nations[theirs].name} pode descobrir.">💰 Financiar a independência (${custo} de ouro)</button>`) +
     (war || friendlyC(nid, humanNat) || cfg?.tutorial || gt < 600
       ? ''
       : '<div class="cwsep"></div><button data-o="war" title="Segure por 1 segundo para declarar guerra (inclui o suserano)">⚔ Declarar guerra <small>(segure 1 s)</small></button>' +
-        avisoDefesa(theirs))
+        avisoDefesa(theirs, nid))
   );
 }
 const emGuerra = () =>
@@ -171,9 +183,11 @@ function vassalOffer(nid) {
   return '<button data-o="vas" title="Você paga 20% do que ganhar, sem prazo, e não faz guerra nem acordos por conta própria. Em troca, ele o defende.">⛓ Oferecer-me como vassalo</button>';
 }
 // avisa, antes de declarar guerra, quais aliados reais do país entrariam para defendê-lo (mesma conta de `defensores` no game.js)
-function avisoDefesa(nid) {
+// e os vassalos dele, que entram sempre (`alvo` = o próprio país atacado, quando é vassalo)
+function avisoDefesa(nid, alvo) {
   const ds = [...nations[nid].allies]
     .filter((m) => m !== humanNat && nations[m].secs.length && isReal(allyExp.get(akey(nid, m))) && !friendlyC(m, humanNat) && !wars.has(akey(m, humanNat)))
+    .concat(vassalsOf(nid).filter((v) => v !== alvo && nations[v].secs.length))
     .sort((a, b) => nations[b].cells - nations[a].cells);
   if (!ds.length) return '';
   const nomes = ds.map((m) => nations[m].name);
@@ -224,7 +238,7 @@ function showNatMenu(nid, x, y) {
     send({t: 'prop', to: nid});
     hideMenu();
   });
-  for (const k of ['free', 'rebel', 'vas'])
+  for (const k of ['free', 'ind', 'anq', 'fund', 'vas'])
     cmenu.querySelector('[data-o=' + k + ']')?.addEventListener('click', async () => {
       hideMenu();
       if (k === 'vas') {
@@ -272,6 +286,59 @@ function showNatMenu(nid, x, y) {
   cmenu.querySelector('[data-o=trade]')?.addEventListener('click', () => {
     hideMenu();
     openTrade(nid);
+  });
+}
+const pc = (x) => Math.round(x * 100) + '%';
+// quanto falta para a independência, e o botão para se rebelar
+async function indDlg(m) {
+  const l = nations[m.l].name,
+    ajuda = [m.crise > 0.005 ? `a crise de ${l} já reduziu a exigência em ${pc(m.crise)}` : '', m.apoio > 0.005 ? `o ouro de rivais reduziu em ${pc(m.apoio)}` : '']
+      .filter(Boolean)
+      .join(' e ');
+  const texto =
+    `Você tem ${m.tem} tropas e precisa de ${m.quer} (${pc(m.frac)} das tropas de ${l}). ` +
+    (ajuda ? ajuda[0].toUpperCase() + ajuda.slice(1) + '. ' : `A exigência cai quando ${l} perde território natal ou quando um rival dele financia você. `) +
+    (m.why ? m.why + '.' : `Rebelar-se acaba com o tributo e começa uma guerra contra ${l}.`);
+  if (m.why) return void aviso({titulo: 'Independência de ' + l, texto});
+  if (await pergunta({titulo: 'Rebelar-se contra ' + l + '?', texto, sim: 'Rebelar-se', perigo: true})) send({t: 'dip', k: 'rebel', to: m.l});
+}
+async function anexDlg(m) {
+  const v = nations[m.v].name;
+  if (m.why) return void aviso({titulo: 'Anexar ' + v, texto: m.why + '.'});
+  const texto =
+    (m.hu
+      ? `${v} é comandado por um jogador, que sempre resiste: em vez de anexar, você entra em guerra com ele.`
+      : `Chance de ${v} resistir e entrar em guerra com você: ${pc(m.p)}. Se aceitar, os setores e o ouro dele passam a ser seus.`) +
+    ' O povo dos setores anexados pode se revoltar depois.';
+  if (await pergunta({titulo: 'Anexar ' + v + '?', texto, sim: 'Anexar', perigo: true})) send({t: 'dip', k: 'anx', to: m.v});
+}
+// você tomou o último setor de um país: anexar tudo (o padrão) ou devolver a terra natal dele como governo fantoche
+function fanProp(m) {
+  addProp(
+    'fan' + m.v,
+    m.v,
+    `Você derrotou ${nations[m.v].name}. Anexar tudo ou criar um governo fantoche com ${m.n > 1 ? 'os ' + m.n + ' setores' : 'o setor'} da terra dele? O fantoche paga 20% e luta ao seu lado.`,
+    m.s,
+    [
+      ['Governo fantoche', () => send({t: 'dip', k: 'fan', to: m.v})],
+      ['Anexar tudo', () => send({t: 'dip', k: 'fanx', to: m.v})],
+    ],
+  );
+}
+// quem começa (ou entra) num país vassalo fica sabendo, uma vez por partida
+let vasAv = '';
+function avisoVassalo() {
+  const l = lords.get(humanNat),
+    k = cfg?.id + ':' + humanNat;
+  if (!l || !lordK.get(humanNat) || vasAv === k) return;
+  vasAv = k;
+  if (gt > 60 && !((newbies.get(humanNat) || 0) > gt)) return; // recarregou a página no meio da partida: já sabe
+  aviso({
+    titulo: 'Você é vassalo de ' + nations[l].name,
+    texto:
+      'Você paga 20% do que ganhar, segue as guerras e as alianças dele e não faz diplomacia própria. Para mudar isso, clique com o botão direito (ou toque longo) em ' +
+      nations[l].name +
+      ' e escolha "Lutar pela independência". Fica mais fácil quando ele perde território ou quando um rival financia você.',
   });
 }
 let tradePick = null; // escolha de setores da troca direto no mapa: {other, give:Set, get:Set, gg, gr}
@@ -717,6 +784,10 @@ function tradeBar() {
 
 export {
   addProp,
+  anexDlg,
+  avisoVassalo,
+  fanProp,
+  indDlg,
   applyColOv,
   cmenu,
   dropProp,

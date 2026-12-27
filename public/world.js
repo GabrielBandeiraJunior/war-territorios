@@ -2,7 +2,7 @@
 import {NAMES, FRASTER, RREG, RNAT, RNAME, RCAP, RCN, RREG1, RNAME1, RCAP1, RREG3, RNAT3, RNAME3, RCUT3, RSPLIT3} from './data.js';
 import {terrainGrid} from './terrain.js';
 import {CITIES} from './cities.js';
-import {SCN, NEUTRAL_KEY, REAIS} from './scenarios.js';
+import {SCN, NEUTRAL_KEY, REAIS, VAS_REAIS} from './scenarios.js';
 import {POP_FIX, POP_SC, ARMY} from './efetivos.js';
 import {SEM_MAR} from './semmar.js';
 import {LAKES} from './waters.js';
@@ -1222,13 +1222,20 @@ export function genWorld(seed, wl = 3, sc = '') {
   for (const g of regions) cs = (cs * 31 + g.cells.length * 7 + g.adj.length + g.nat) % 1000000007;
   regions.wg = {reg}; // grade de água (reg<0) usada nas rotas marítimas
   const blocs = [];
+  const idsDe = (keys) => keys.map((k) => idOf.get((SCd && SCd.nat[k] && SCd.nat[k].host) || k)).filter((sl) => sl && nations[sl] && nations[sl].alive);
   const lista = SCd ? SCd.blocs : REAIS;
   if (lista)
     for (const [bn, keys] of lista) {
-      const ids = keys.map((k) => idOf.get((SCd && SCd.nat[k] && SCd.nat[k].host) || k)).filter((sl) => sl && nations[sl] && nations[sl].alive);
+      const ids = idsDe(keys);
       if (ids.length > 1) blocs.push({n: bn, ids});
     }
-  return {NN, NAMES, LAND, reg, disp, regions, nations, natBox, totalLand, cs, blocs, sc: SCd ? sc : ''};
+  // vassalos no início da partida: [[vassalo, suserano], ...]
+  const vas = [];
+  for (const [l, keys] of (SCd ? SCd.vas : VAS_REAIS) || []) {
+    const [lord] = idsDe([l]);
+    if (lord) for (const v of idsDe(keys)) vas.push([v, lord]);
+  }
+  return {NN, NAMES, LAND, reg, disp, regions, nations, natBox, totalLand, cs, blocs, vas, sc: SCd ? sc : ''};
 }
 /* Setores partidos pela água (wl 3): o voto ponderado do desenho pode jogar pixels da margem para o pedaço do outro lado.
    Fragmento que não é o corpo principal de um pedaço e encosta num irmão (mesmo setor original) passa para o irmão.

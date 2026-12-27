@@ -35,6 +35,8 @@ const NAT_ME = () => nations[humanNat];
 const picking = () => phase === 'room' || phase === 'select';
 const takenNats = () => players.filter((p) => p.nat && p.id !== me.id).map((p) => p.nat);
 const allied = (a, b) => a === b || nations[a].allies.has(b);
+// do mesmo lado: aliados, ou suserano e vassalos, contando as alianças do suserano (mesma conta de `bloco` no game.js)
+const bloco = (a, b) => allied(a, b) || allied(lordOf(a), lordOf(b));
 function log(t) {
   logs.push(t);
   if (logs.length > 6) logs.shift();
@@ -154,11 +156,7 @@ const portoOk = (a, b) => {
 };
 const ownOk = (a, b) => a.nat === b.nat && a !== b && ((a.air && !BAN.has('para')) || ownChain(a, b));
 const linkOk = (a, b) =>
-    _linkOk(regions, a, b) ||
-    paraOk(a, b) ||
-    ownOk(a, b) ||
-    portoOk(a, b) ||
-    ((!allied(a.nat, b.nat) || a.nat === b.nat) && alliedRoute(regions, a, b, (x, y) => allied(x, y) || lordOf(x) === lordOf(y))),
+    _linkOk(regions, a, b) || paraOk(a, b) || ownOk(a, b) || portoOk(a, b) || ((!allied(a.nat, b.nat) || a.nat === b.nat) && alliedRoute(regions, a, b, bloco)),
   reach = (a) => {
     const l = [..._reach(regions, a)]; // cópia: a lista original é guardada e não pode mudar
     if (a.air) for (const b of regions) if (paraOk(a, b)) l.push(b.id);
@@ -276,6 +274,7 @@ const truces = new Map(),
   naps = new Set(), // chaves de truces que são tratados de não agressão (30 min)
   rn = (r) => r.name || 'setor ' + r.idx,
   lords = new Map(), // vassalo -> suserano
+  lordK = new Map(), // vassalo -> tipo do vínculo (1 = histórico, 2 = governo fantoche)
   lordOf = (id) => lords.get(id) || id,
   vassalsOf = (id) => [...lords].filter(([, l]) => l === id).map(([v]) => v),
   friendlyC = (a, b) => {
@@ -294,6 +293,7 @@ export {
   akey,
   allied,
   allyExp,
+  bloco,
   buildSiege,
   finishSiege,
   friendlyC,
@@ -302,6 +302,7 @@ export {
   linkOk,
   log,
   lordOf,
+  lordK,
   lords,
   naps,
   ntfHold,

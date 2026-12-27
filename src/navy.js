@@ -224,7 +224,7 @@ export const navyMethods = {
     let b = -1;
     for (const s of this.ships) {
       const c = NAVY[navyKey(this.settings.sc)];
-      if (!c.aa || (s.nat !== def && !this.allied(s.nat, def)) || s.st === 'sail') continue;
+      if (!c.aa || (s.nat !== def && !this.bloco(s.nat, def)) || s.st === 'sail') continue;
       if (dist(s.x, s.y, to.cx, to.cy) <= c.aaR) b = Math.max(b, c.aa);
     }
     return b;
@@ -377,7 +377,7 @@ export const navyMethods = {
       }
       if (s.hp < cfg.hp && this.gt >= (s.hz || 0)) {
         s.hz = this.gt + 1;
-        s.hh = this.regions.some((r) => r.port && r.coastal && (r.nat === s.nat || this.allied(r.nat, s.nat)) && dist(s.x, s.y, r.cx, r.cy) <= NAVYC.dock); // fundeado perto de porto próprio/aliado
+        s.hh = this.regions.some((r) => r.port && r.coastal && (r.nat === s.nat || this.bloco(r.nat, s.nat)) && dist(s.x, s.y, r.cx, r.cy) <= NAVYC.dock); // fundeado perto de porto próprio/aliado
       }
       if (s.hh && s.hp < cfg.hp) s.hp = Math.min(cfg.hp, s.hp + cfg.hp * NAVYC.heal * dt);
       if (this.gt >= s.cd) s.cd = this.gt + (this.shipFire(s, cfg) ? cfg.cd : 1);
