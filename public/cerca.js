@@ -110,7 +110,7 @@ export function drawCerca(ctx, {now, grid, w, h, escala, regions, eu, guerra, ca
         mine: meus,
         inimigo: (r) => r.nat !== eu && r.nat > 0 && guerra(r.nat),
         caixa: (r) => (fino ? r.fb : caixaCelulas(r, w)),
-        eps: fino ? 2.5 : 0.8,
+        eps: fino ? 0.75 : 0.8, // menos de 1 pixel fino: a cerca não corta os degraus da divisa
       });
     }
   }
