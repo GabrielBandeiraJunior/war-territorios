@@ -61,6 +61,7 @@ async function boot(ctx, o = {}) {
   }
   if (o.eco !== false) await pg.waitForFunction(() => document.querySelector('#heco')?.offsetWidth > 0, null, {timeout: 15000}).catch(() => {}); // a barra de recursos só existe depois do 1º pacote de economia (~1,5 s, mais com o PC ocupado)
   await sleep(1500);
+  await pg.evaluate(() => document.querySelector('#askov [data-sim]')?.click()); // país sorteado que começa vassalo: fecha o aviso
   if (o.sandbox) {
     const nat = await pg.evaluate(() => window.__dbg.regions.find((r) => r.nat > 0 && r.coastal && r.armies > 0).nat);
     await pg.evaluate((nat) => {
@@ -580,6 +581,7 @@ async function lote() {
     t(G, 'país com vários setores', ids.length >= 4, ids.length);
     await focus(pg, ids[0], 5);
     await sleep(600);
+    await pg.addStyleTag({content: ':has(> .pi), :has(> .pi) *{pointer-events:none!important}'}); // proposta de um bot não pode cobrir o começo do arraste
     await pg.keyboard.down('Control');
     await pg.mouse.move(420, 180);
     await pg.mouse.down();
@@ -2104,6 +2106,36 @@ async function foco() {
     await ctx.close();
   }
 }
+async function vassaloInicio() {
+  const G = 'começar vassalo',
+    ctx = await br.newContext({viewport: {width: 1366, height: 768}});
+  try {
+    const pg = await ctx.newPage(),
+      errs = [];
+    pageErrors(pg, errs);
+    await pg.goto(srv.url);
+    await pg.waitForSelector('#create', {timeout: 15000});
+    await pg.fill('#pname', 'Teste');
+    await pg.selectOption('#scSel', 'ww2');
+    t(G, 'a sala lista os vassalos do cenário', /Japão:.*Manchukuo/s.test(await pg.textContent('#halDesc')));
+    await pg.click('#create');
+    await pg.waitForFunction(() => window.__dbg.nations?.some((n) => n && n.name.startsWith('Manchukuo')), null, {timeout: 30000});
+    await sleep(1000);
+    await pg.evaluate(() => (window.__dbg.send({t: 'pick', nat: window.__dbg.nations.find((n) => n && n.name.startsWith('Manchukuo')).id}), window.__dbg.send({t: 'start'})));
+    await sleep(700);
+    await pg.evaluate(() => window.__dbg.send({t: 'skip'}));
+    await pg.waitForFunction(() => /Você é vassalo de Japão/.test(document.querySelector('#askov')?.textContent || ''), null, {timeout: 30000}).catch(() => {});
+    t(G, 'aviso na tela ao começar', /Você é vassalo de Japão/.test((await pg.textContent('#askov').catch(() => '')) || ''));
+    await pg.click('#askov [data-sim]');
+    await pg.evaluate(() => window.__dbg.showNatMenu(window.__dbg.nations.find((n) => n && n.name === 'Japão').id, 420, 150));
+    await pg.click('[data-o=ind]');
+    await pg.waitForFunction(() => /Independência de Japão/.test(document.querySelector('#askov').textContent), null, {timeout: 8000}).catch(() => {});
+    t(G, 'o servidor diz quanto falta para a independência', /tropas e precisa de \d+.*Só dá para se rebelar/s.test(await pg.textContent('#askov')));
+    t(G, 'sem erros no navegador', !errs.length, errs.slice(0, 2).join(' | '));
+  } finally {
+    await ctx.close();
+  }
+}
 async function vassalo() {
   const G = 'vassalagem',
     ctx = await br.newContext({viewport: {width: 1366, height: 768}, acceptDownloads: true, timezoneId: 'America/Sao_Paulo'});
@@ -2614,7 +2646,10 @@ try {
   if (!only || only === 'livre') await livre();
   if (!only || only === 'pausa') await pausa();
   if (!only || only === 'aliancas') await aliancas();
-  if (!only || only === 'vassalo') await vassalo();
+  if (!only || only === 'vassalo') {
+    await vassalo();
+    await vassaloInicio();
+  }
   if (!only || only === 'foco') await foco();
   if (!only || only === 'tardio') await tardio();
   if (!only || only === 'salvar') await salvar();
