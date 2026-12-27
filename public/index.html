@@ -36,7 +36,7 @@ html,body{height:100%;overscroll-behavior:none;-webkit-touch-callout:none;-webki
 canvas{position:absolute;inset:0;display:block;touch-action:none}
 button{background:#363a34;border:1px solid #650b00;color:#fff;padding:7px 11px;border-radius:6px;cursor:pointer;font:inherit;font-weight:600}
 button:hover:not(:disabled){background:#4a4e46}
-button:disabled{opacity:.35;cursor:default}
+button:disabled{opacity:.35;cursor:default}#rankbody .rk button:disabled{opacity:.75}
 button.alt{background:#1d211b;border-color:#4a4e46}
 #bpop{position:fixed;z-index:30;display:none;flex-direction:column;gap:4px;padding:6px;min-width:210px;max-height:60vh;overflow-y:auto;white-space:nowrap}#bpop.on{display:flex}#bpop .row{display:contents}#bpop button{display:flex;align-items:center;gap:7px;width:100%;text-align:left;padding:6px 9px;font-size:13px;min-height:34px}#bpop button .n{display:inline;flex:1;min-width:0}#bpop button:disabled{pointer-events:none}body:not(.playing) #bpop{display:none!important}
 .bcats{gap:3px!important;margin-bottom:2px}.bcats button{flex:1;padding:5px 2px!important}.bcats button.on{background:#4a4e46;border-color:#5aa0e6;color:#fff}.bcats button .n{display:none}.bcats button.on .n{display:inline}
