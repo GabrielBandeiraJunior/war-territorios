@@ -58,6 +58,7 @@ import {TECH, TECH_KEYS, noTech, startTech, techName, techTxt, unpackTech} from 
 import {W, H, HIST_END, CONTS, genWorld, fbm, fineNations, linkOk as _linkOk, alliedRoute, seaLink, seaPath, seaPos, reach as _reach, wdx, pfOf, TER, fixPieces} from './world.js';
 import {blurWin, buildChains, contour, labelPath, upWin} from './mapgeom.js';
 import {drawCerca} from './cerca.js';
+import {guardaVins, vassalDica} from './vassaldica.js';
 import {ligaPreset} from './preset.js';
 import {initKeys, keyOf} from './keys.js';
 import {initLayout, layoutEdit, layoutResetAll} from './layout.js';
@@ -3979,6 +3980,12 @@ function handle(m) {
     case 'ct':
       ctApply(m.c, m);
       break;
+    case 'vin': // situação dos vassalos, para as dicas
+      guardaVins(m.l, gt);
+      break;
+    case 'vin': // situação dos vassalos, para as dicas
+      guardaVins(m.l, gt);
+      break;
     case 'rst': // países eliminados cuja terra é toda sua
       podeCriar.clear();
       for (const [v, ids] of m.l) for (const id of ids) podeCriar.set(id, v);
@@ -5672,7 +5679,9 @@ cv.addEventListener('pointermove', (e) => {
     t.style.top = e.clientY + 14 + 'px';
     t.innerHTML = picking()
       ? `<b>${nations[r.nat].name}</b>${nations[r.nat].pl ? ' · 👤 ' + nations[r.nat].pl : ''}${r.cap ? ' · ★ ' + (r.capName || 'capital') : ''}${cfg?.mil && !nations[r.nat].neutral ? '<br>🎓 ' + (techLinha(r.nat) || 'começa sem pesquisas') : ''}${vasIni.has(r.nat) ? '<br>⛓ começa como vassalo de ' + nations[vasIni.get(r.nat)].name : ''}`
-      : `<b>${nations[r.nat].name}</b> · ${rn(r)}${r.cap ? ' ★' : ''}${r.armies < 0 ? '' : ` · ${Math.floor(r.armies)} tropas`}`;
+      : `<b>${nations[r.nat].name}</b> · ${rn(r)}${r.cap ? ' ★' : ''}${r.armies < 0 ? '' : ` · ${Math.floor(r.armies)} tropas`}${vassalDica(r.nat, {nations, eu: humanNat, gt})
+          .map((x) => '<br>' + x)
+          .join('')}`;
   } else t.style.display = 'none';
 });
 cv.addEventListener('pointerup', (e) => {

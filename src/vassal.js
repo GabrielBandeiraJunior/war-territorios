@@ -215,6 +215,29 @@ export const vassalMethods = {
     this.fant.delete(v);
     this.criaveisStep(true);
   },
+  // situação de cada vassalo, para as dicas na tela; tropas só vão para o próprio vassalo e o suserano
+  vinStep() {
+    if (this.gt < (this.vinT || 0)) return;
+    this.vinT = this.gt + 2;
+    const L = this.vassalList();
+    if (!L.length) return;
+    for (const h of this.nations) {
+      if (!h || !h.human || !h.alive) continue;
+      const l = L.map(([v, s]) => {
+        const x = {
+          v,
+          l: s,
+          frac: this.rebelFrac(v),
+          crise: this.crise(s),
+          apoio: this.apoioDe(v),
+          wait: Math.max(0, VAS.min - (this.gt - (this.nations[v].vasT || 0)), WAR_GRACE - this.gt),
+        };
+        if (h.id !== v && h.id !== s) return x;
+        return {...x, tem: Math.floor(this.armyOf(v)), quer: Math.ceil(this.armyOf(s) * x.frac), bot: !this.nations[v].human};
+      });
+      this.emit([h.id], {t: 'vin', l});
+    }
+  },
   criaveisStep(ja) {
     if (!ja && this.gt < (this.crvT || 0)) return;
     this.crvT = this.gt + 2;

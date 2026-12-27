@@ -3262,6 +3262,7 @@ export class Game {
       }
     this.pendExpire();
     this.criaveisStep();
+    this.vinStep();
     this.peaceExpire();
     for (const [id, o] of this.fant)
       if (o.exp < this.gt) {

@@ -1,4 +1,5 @@
 // separado do client.js
+import {vassalDica} from './vassaldica.js';
 import {regAviso} from './registro.js';
 import {aviso, pergunta} from './dialogo.js';
 import {custoApoio} from './scenarios.js';
@@ -229,6 +230,8 @@ function showNatMenu(nid, x, y) {
                   // a guerra fica por último, separada das opções pacíficas, e só vale segurando o botão
                   return `${tl > 0 || war ? '' : '<button data-o="nap" title="Tratado de não agressão: nenhum dos dois pode atacar o outro por ' + realTxt(1800) + '. Não dá passagem de tropas nem visão (isso é da aliança).">📜 Propor não agressão (' + realTxt(1800) + ')</button>'}${vassalOffer(nid)}${main}`;
                 })())));
+  const vas = vassalDica(nid, {nations, eu: humanNat, gt});
+  if (vas.length) for (const e of cmenu.querySelectorAll('.ci')) if (e.textContent.includes('⛓')) e.title = vas.join('\n');
   cmenu.style.display = 'block';
   const w = cmenu.offsetWidth,
     h = cmenu.offsetHeight;

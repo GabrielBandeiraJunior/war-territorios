@@ -3,6 +3,7 @@ import {regFalha} from './registro.js';
 import {updRank, updHud} from './painelsetor.js';
 import {bloco, lordK, lords, friendlyC, wars, akey, rn, linkOk, peaceC} from './estado.js';
 import {chEsc} from './chatui.js';
+import {vassalDica} from './vassaldica.js';
 import {$, cv} from './dom.js';
 import {W, H} from './world.js';
 import {cssRGB} from './rede.js';
@@ -249,6 +250,12 @@ function showNatCard(nid, x, y) {
   natCard.innerHTML =
     secLine +
     `<div class="nch">${nt ? '' : flagImg(nid)}<div><b>${n.name}</b>${nt ? '<br><small>ninguém governa: é só ocupar</small>' : n.pl ? `<br><small>👤 ${chEsc(n.pl)}</small>` : n.bot ? '<br><small>🤖 bot</small>' : ''}</div></div><div class="ncl"><span>Mundo</span><b>${((n.cells / totalLand) * 100).toFixed(1)}%</b></div><div class="ncl"><span>Setores</span><b>${n.secs.length}</b></div>${vis ? `<div class="ncl"><span>Tropas${vis < n.secs.length ? ' (visíveis)' : ''}</span><b>${tr}</b></div>` : ''}${al && !nt ? `<div class="ncl"><span>Aliados</span><b>${chEsc(al)}</b></div>` : ''}${lords.get(nid) ? `<div class="ncl"><span>${lordK.get(nid) === 2 ? 'Fantoche de' : 'Vassalo de'}</span><b>${chEsc(nations[lords.get(nid)].name)}</b></div>` : ''}${rel && !nt ? `<div class="ncl"><b>${rel}</b></div>` : ''}`;
+  const vas = vassalDica(nid, {nations, eu: humanNat, gt});
+  if (vas.length)
+    natCard.insertAdjacentHTML(
+      'beforeend',
+      `<div style="border-top:1px solid #4a4e46;margin-top:4px;padding-top:4px;max-width:260px;font-size:var(--fs1)">${vas.join('<br>')}</div>`,
+    );
   $('#tip').style.display = 'none';
   natCard.style.display = 'block';
   const w = natCard.offsetWidth,

@@ -478,4 +478,18 @@ for (const sc of ['nap', 'ww1', 'ww2']) {
   g.vassalCheck();
   t('paz: o vassalo maior continua vassalo', g.nations[ele].lord === eu);
 }
+// dicas da vassalagem: o servidor manda a situação, sem revelar tropas a quem é de fora
+{
+  const g = mk(),
+    [a, b] = pair(g),
+    msgs = [];
+  g.gt = 700;
+  g.nations[a.nat].human = true;
+  g.vassalize(b.nat, a.nat);
+  const emit = g.emit.bind(g);
+  g.emit = (to, m) => (m.t === 'vin' && msgs.push([to, m]), emit(to, m));
+  g.vinStep();
+  const meu = msgs.find(([to]) => to[0] === a.nat)?.[1].l.find((x) => x.v === b.nat);
+  t('vassalo: o suserano recebe tropas, prazo e exigência', meu && meu.quer > 0 && meu.wait > 0 && meu.frac === 0.5);
+}
 console.log(bad ? `✘ ${bad}` : '✔ lógica ok');
