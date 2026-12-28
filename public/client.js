@@ -18,6 +18,7 @@ import './musica.js';
 import {terrainGrid} from './terrain.js';
 import {drawIcon, iconImg, li} from './icons.js';
 import {watchEmojis, drawEmoji, arteSvg, drawArte} from './emoji.js';
+import {drawInfantaria} from './arte.js';
 import {EVS} from './events.js';
 import {eventsUI} from './evui.js';
 import {navyInit, navyLoad, navySet, navyShot, navyDraw, navyPanel, navyPicking, navyPickAt, navyHover, navySound, navyCancel, navyCfg, navyDbg} from './navyui.js';
@@ -2859,16 +2860,21 @@ function drawWorld(now) {
         const hot = r.nat === humanNat || r === selReg || multi.has(r.id) || fightAt.has(r.id),
           rb = hot ? rr : rr * 0.8;
         ctx.globalAlpha = hot ? 1 : 0.8;
-        ctx.beginPath();
-        ctx.arc(x, y, rb, 0, 7);
-        ctx.fillStyle = CF;
-        ctx.fill();
-        ctx.lineWidth = hot ? 2 : 1.4;
-        ctx.strokeStyle = outF(r) ? '#a9aca4' : r.nat === humanNat ? (atl ? '#b8860b' : '#ffd84a') : nations[r.nat].color;
-        ctx.stroke();
         {
-          const sp = numSprite(String(Math.floor(r.armies)), rb * 1.05, CT);
-          ctx.drawImage(sp.c, x - sp.w / 2, y - sp.h / 2, sp.w, sp.h);
+          // infantaria: capacete com fuzil e o número numa plaquinha embaixo (a borda diz de quem é)
+          const sp = numSprite(String(Math.floor(r.armies)), rb * 1.05, CT),
+            ph = rb * 1.05,
+            pw = Math.max(rb * 1.45, sp.w + 2),
+            py = y + rb * 0.55;
+          drawInfantaria(ctx, x, y - rb * 0.45, rb * 2.7);
+          ctx.beginPath();
+          ctx.roundRect(x - pw / 2, py - ph / 2, pw, ph, ph * 0.3);
+          ctx.fillStyle = CF;
+          ctx.fill();
+          ctx.lineWidth = hot ? 2 : 1.4;
+          ctx.strokeStyle = outF(r) ? '#a9aca4' : r.nat === humanNat ? (atl ? '#b8860b' : '#ffd84a') : nations[r.nat].color;
+          ctx.stroke();
+          ctx.drawImage(sp.c, x - sp.w / 2, py - sp.h / 2, sp.w, sp.h);
         }
         if ((r.tk || r.art) && rr >= 7) {
           const s = Math.max(19, rr * 1.2),

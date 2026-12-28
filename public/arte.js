@@ -96,3 +96,44 @@ export const ARTE = {
     ],
   },
 };
+
+// infantaria no mapa: capacete com estrela sobre um fuzil (desenho próprio, várias cores), pronto numa imagem só
+const INF = [
+  ['#3d4248', 'M14 318h120v24H14zM134 304h210v52H134z', 1],
+  ['#8a5a2e', 'M344 308h70l84 24v60l-70-6-84-34zM150 356h90v26h-90z', 1],
+  ['#2a2e33', 'M262 356h50l20 84-46 10zM184 280h110v24H184z', 1],
+  ['#647740', 'M84 250C86 124 158 54 256 54s170 70 172 196l34 40c-70 22-138 4-206 4s-136 18-206-4z'],
+  ['#86995a', 'M122 214c8-74 54-120 120-134-48 32-74 76-84 140z', 0, 1],
+  ['#3a4726', 'M94 212c96-34 228-34 324 0l8 42c-104-32-236-32-340 0z'],
+  ['#c9a24a', 'M256 96l16 34 38 4-28 26 8 38-34-20-34 20 8-38-28-26 38-4z'],
+];
+let infImg = null;
+// desenha centrado em (x, y) com a largura w
+export function drawInfantaria(ctx, x, y, w) {
+  if (!infImg) {
+    infImg = document.createElement('canvas');
+    infImg.width = 192;
+    infImg.height = 160;
+    const g = infImg.getContext('2d');
+    g.scale(192 / 520, 192 / 520);
+    g.translate(4, -30);
+    g.lineJoin = 'round';
+    g.lineWidth = 16;
+    g.strokeStyle = '#10140c';
+    for (const [cor, d, fuzil, semBorda] of INF) {
+      const p = new Path2D(d);
+      g.save();
+      if (fuzil) {
+        g.translate(256, 330);
+        g.rotate((-24 * Math.PI) / 180);
+        g.translate(-256, -330);
+      }
+      if (!semBorda) g.stroke(p);
+      g.fillStyle = cor;
+      g.fill(p);
+      g.restore();
+    }
+  }
+  const h = (w * 160) / 192;
+  ctx.drawImage(infImg, x - w / 2, y - h / 2, w, h);
+}
