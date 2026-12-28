@@ -864,6 +864,7 @@ async function lote() {
         document.querySelector(`#bbuild [data-cat="${c}"]`).click();
       }, cat);
       await sleep(700);
+      await pg.evaluate(() => Promise.all([...document.querySelectorAll('#bpop button')].flatMap((b) => b.getAnimations().map((a) => a.finished.catch(() => {}))))); // a cor da borda muda aos poucos
       bordas.push(
         ...(await pg.evaluate(() =>
           [...document.querySelectorAll('#bpop button')]
@@ -887,6 +888,7 @@ async function lote() {
     t(G, 'tanques comprados em vários setores', comTanque > 1, comTanque);
     await pg.click('#bbuild [data-cat="atk"]');
     await sleep(700);
+    await pg.evaluate(() => Promise.all([...document.querySelectorAll('#bpop button')].flatMap((b) => b.getAnimations().map((a) => a.finished.catch(() => {}))))); // a cor da borda muda aos poucos
     const depois = await pg.evaluate(() =>
       [...document.querySelectorAll('#bpop button')]
         .filter((b) => b.querySelector('.bqt:not(.no)'))
@@ -894,6 +896,22 @@ async function lote() {
     );
     t(G, 'borda verde continua depois de construir', depois.length > 0 && depois.every((b) => b.cor === 'rgb(79, 212, 122)'), JSON.stringify(depois));
     await pg.screenshot({path: OUT + 'lote.png'});
+    // tropa em marcha: a tela sabe quantos tanques vão junto e desenha a plaquinha
+    const saiu = await pg.evaluate(() => {
+      const d = window.__dbg,
+        a = d.regions.find((r) => r.nat === d.humanNat && r.tk > 0 && r.armies > 3 && r.adj.some((i) => d.regions[i].nat === d.humanNat)),
+        b = a && a.adj.find((i) => d.regions[i].nat === d.humanNat);
+      if (a) d.send({t: 'send', from: a.id, to: b, p: 1});
+      return !!a;
+    });
+    const leva = await pg
+      .waitForFunction(() => window.__dbg.marches.some((m) => m.nat === window.__dbg.humanNat && m.tk > 0), null, {timeout: 5000, polling: 50})
+      .then(
+        () => true,
+        () => false,
+      );
+    await pg.screenshot({path: OUT + 'marcha.png'});
+    t(G, 'a marcha mostra os tanques que leva', saiu && leva, `${saiu} ${leva}`);
     // ataque sem caminho: o motivo aparece na tela, e recusas repetidas viram um aviso só com contador
     await pg.evaluate(() => {
       document.querySelectorAll('#toasts .toast').forEach((x) => x.remove());

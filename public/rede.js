@@ -19,7 +19,6 @@ import {
   GOV,
   LAND,
   MISS,
-  TRPI,
   TUT,
   cfg,
   ctx,
@@ -241,7 +240,6 @@ let _sprL = false;
 function loadSprites() {
   if (_sprL) return;
   _sprL = true;
-  TRPI.src = 'troops.png';
   FXI.src = 'fx.webp';
   navyLoad();
   for (const k in SHIPIMG) SHIPIMG[k].src = 'ship-' + k + '.webp';

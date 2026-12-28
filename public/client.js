@@ -71,7 +71,6 @@ import {MV, SBT, bbTipRefresh, mvReset, sbRender, sbSend, toggleHud, updMv, init
 import {initBuildfab} from './buildfab.js';
 import {drawCancel, drawEnd, drawMove, drawOn, drawPan, drawStart, initDesenho} from './desenho.js';
 import {initConforto, vibra} from './conforto.js';
-import {soldado} from './soldado.js';
 import {chAdd, chEsc, chOpen, chRender, chat, gearShow, qr, toggleHelp, initChatui} from './chatui.js';
 import {DIPC, cycleView, dipGroups, drawBuildIcons, flagAnchors, popMax, popTxt, popgrScale, rateFill, stripSprite, troopSample, viewFill} from './viewfill.js';
 import {drawAlerts, drawWorld2, spec, specTick, specUpd} from './worldfx.js';
@@ -281,7 +280,6 @@ function spark(x, y, col, n, spd, life) {
     fxp.push({x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, t: 0, l: life * (0.6 + Math.random() * 0.6), c: col, r: 1 + Math.random() * 1.7});
   }
 }
-const TRPI = new Image(); // Kenney Tiny Battle (CC0)
 const FXI = new Image(); // sprites de fumaça/fogo/explosão (Kenney Smoke Particles, CC0): atlas 4x4 de 128px — linhas: 0 explosão, 1 fumaça preta, 2 fumaça branca, 3 clarão
 function fxSpr(x, y, row, sz, l, vx, vy, kind) {
   const mx = fxMax();
@@ -2339,6 +2337,7 @@ function drawWorld(now) {
   ctx.textBaseline = 'middle';
   const k = cam.k;
   const numeros = [], // desenhados no fim do quadro
+    placas = [], // tropas em marcha, depois dos números
     marcas = []; // [x, y, meia largura, meia altura] de números, bandeiras e ícones: os nomes desviam deles
   if (phase !== 'select' || true) {
     // marchas
@@ -2524,13 +2523,17 @@ function drawWorld(now) {
           ctx.fill();
           ctx.restore();
         } // seta: sentido da marcha
-        ctx.beginPath();
-        ctx.arc(x, y, rr, 0, 7);
-        ctx.fillStyle = nations[m.nat].color;
-        ctx.fill();
-        ctx.lineWidth = mine ? 2.5 : 1.5;
-        ctx.strokeStyle = mine ? '#ffd84a' : '#fff';
-        ctx.stroke();
+        const placa = rr >= 6; // de muito longe, só a bolinha
+        if (!sp || !placa) {
+          const rb = placa ? rr * 0.7 : rr;
+          ctx.beginPath();
+          ctx.arc(x, y, rb, 0, 7);
+          ctx.fillStyle = nations[m.nat].color;
+          ctx.fill();
+          ctx.lineWidth = mine ? 2.5 : 1.5;
+          ctx.strokeStyle = mine ? '#ffd84a' : '#fff';
+          ctx.stroke();
+        } // no mar o navio já marca a posição
         if (para) {
           ctx.save();
           ctx.shadowColor = 'rgba(255,255,255,.9)';
@@ -2540,28 +2543,7 @@ function drawWorld(now) {
           ctx.fillStyle = '#fff';
           drawEmoji(ctx, '🪂', x + rr + 10, y - rr - 2, Math.max(14, rr * 1.5));
         } // paraquedistas: avião de transporte bem visível acima da tropa
-        if (!sp && !para && curSc && curSc !== 'nap' && TRPI.complete && TRPI.naturalWidth) {
-          const ti = {nap: 0, ww1: 1, ww2: 2}[curSc];
-          if (ti !== undefined) {
-            const inf = ti === 2, // 1938: infantaria desenhada em detalhe, menor e discreta
-              ts = inf ? Math.max(20, Math.min(34, rr * 2.3)) : Math.max(26, Math.min(60, rr * 3.4)),
-              fl = Math.cos(ang) < -0.2;
-            ctx.save();
-            ctx.imageSmoothingEnabled = inf;
-            ctx.translate(x, y - rr - ts * (inf ? 0.46 : 0.38));
-            if (fl) ctx.scale(-1, 1);
-            if (inf) {
-              ctx.globalAlpha *= 0.92;
-              ctx.drawImage(soldado(), -ts / 2, -ts / 2, ts, ts);
-            } else ctx.drawImage(TRPI, ti * 16, 0, 16, 16, -ts / 2, -ts / 2, ts, ts);
-            ctx.restore();
-          }
-        } // soldado de época acima da tropa em marcha
-        if (rr >= 6) {
-          ctx.fillStyle = '#fff';
-          ctx.font = `700 ${rr}px system-ui`;
-          ctx.fillText(m.n, x, y + 0.5);
-        }
+        if (placa) placas.push(() => marchaPlaca(m, x, y + (para ? rr + 17 : sp ? -Math.max(16, rr * 1.4) - 6 : -rr - 16), rr, mine)); // por cima de tudo no mapa
       }
     }
     navyDraw(ctx, {k, cam, now, cw, ch, hoverReg});
@@ -3106,6 +3088,40 @@ function drawWorld(now) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   for (const numero of numeros) numero();
+  for (const placa of placas) placa();
+}
+// tropa em marcha, do jeito que o servidor manda (mkFim em src/game.js)
+const marchaDe = ([id, from, to, n, nat, dur, k, rest, sd, tk, art]) => ({id, from, to, n, nat, t: 0, dur, k, rest, sd: sd ?? undefined, tk: tk || 0, art: art || 0});
+// plaquinha da tropa em marcha: ícone e quantidade de infantaria, tanques e artilharia (a borda diz de quem é)
+function marchaPlaca(m, x, y, rr, mine) {
+  const s = Math.max(mine ? 24 : 18, rr * 2),
+    un = [
+      ['inf', m.n],
+      ['tk', m.tk],
+      ['art', m.art],
+    ].filter((u) => u[0] === 'inf' || u[1]);
+  ctx.save();
+  ctx.font = `700 ${Math.max(mine ? 13 : 11, rr * 1.1)}px system-ui`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  const larg = un.map((u) => s + ctx.measureText(String(u[1])).width + 5),
+    tot = larg.reduce((a, b) => a + b, 0);
+  let X = x - tot / 2;
+  ctx.beginPath();
+  ctx.roundRect(X - 3, y - s / 2 - 1, tot + 4, s + 2, 4);
+  ctx.fillStyle = 'rgba(20,23,15,.88)';
+  ctx.fill();
+  ctx.lineWidth = mine ? 2 : 1.5;
+  ctx.strokeStyle = mine ? '#ffd84a' : nations[m.nat].color;
+  ctx.stroke();
+  ctx.fillStyle = '#fff';
+  un.forEach(([k, q], i) => {
+    if (k === 'inf') drawInfantaria(ctx, X + s / 2, y, s);
+    else drawArte(ctx, landIc(k), X + s / 2, y, s);
+    ctx.fillText(String(q), X + s + 1, y + 0.5);
+    X += larg[i];
+  });
+  ctx.restore();
 }
 // setor com fileira de ícones (estados e construções) embaixo do número
 const temIcones = (r, rr) =>
@@ -3938,7 +3954,7 @@ function handle(m) {
         nations[b].allies.add(a);
         allyExp.set(akey(a, b), e);
       }
-      marches = m.mk.map(([id, from, to, n, nat, left, k, rest, sd]) => ({id, from, to, n, nat, t: 0, dur: left, k, rest, sd}));
+      marches = m.mk.map(marchaDe);
       wars.clear();
       podeCriar.clear();
       for (const [a, b] of m.wr || []) wars.add(akey(a, b));
@@ -3986,8 +4002,9 @@ function handle(m) {
       if (m.r) for (const e of m.r) applyReg(e, false);
       if (m.lu) landSet(m.lu);
       if (m.mk)
-        for (const [id, from, to, n, nat, dur, k, rest, sd] of m.mk) {
-          marches.push({id, from, to, n, nat, t: 0, dur, k, rest, sd});
+        for (const e of m.mk) {
+          const [, , to, n, nat, , k] = e;
+          marches.push(marchaDe(e));
           if (k === 'p' && humanNat && (nat === humanNat || (regions[to] && regions[to].nat === humanNat))) sfx('para');
           if (humanNat && nat !== humanNat && regions[to] && regions[to].nat === humanNat && !bloco(nat, humanNat)) {
             const t = performance.now();
@@ -7153,7 +7170,6 @@ export {
   recSel,
   MISS,
   AIR,
-  TRPI,
   FXI,
   LAND,
   disp,

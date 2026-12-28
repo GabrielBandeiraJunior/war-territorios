@@ -119,8 +119,8 @@ const sizeF = (r) => Math.max(0.6, Math.min(1.8, Math.sqrt(r.cells.length / SZ))
 
 const mmss = (s) => Math.floor(Math.ceil(s) / 60) + ':' + String(Math.ceil(s) % 60).padStart(2, '0');
 
-// fim da mensagem de marcha: setores que faltam e destino final pelo mar (só quando existem)
-export const mkFim = (m) => (m.sd !== undefined ? [m.rest || 0, m.sd] : m.rest ? [m.rest] : []);
+// fim da mensagem de marcha: setores que faltam, destino final pelo mar, tanques e canhões (só quando existem)
+export const mkFim = (m) => (m.tk || m.art ? [m.rest || 0, m.sd ?? null, m.tk || 0, m.art || 0] : m.sd !== undefined ? [m.rest || 0, m.sd] : m.rest ? [m.rest] : []);
 export class Game {
   // sorteio: número que alimenta os sorteios da partida (dados, bots, clima). Sem ele, sai da semente do mapa: mesma semente e mesmos passos = mesma partida.
   // O servidor passa um número secreto, porque a semente do mapa vai para os navegadores e deixaria prever as batalhas.

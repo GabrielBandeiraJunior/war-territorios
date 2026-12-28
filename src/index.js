@@ -571,7 +571,7 @@ export class Room extends DurableObject {
   // país cuja economia (ouro, recursos, avisos) o jogador vê: o dele ou, no modo livre, o que o anfitrião está controlando
   // o resto do caminho de uma marcha (8º campo) só vai para o dono dela: os outros não ficam sabendo do destino
   semRota(mk, nat) {
-    return mk.some((e) => e[7] && e[4] !== nat) ? mk.map((e) => (e[7] && e[4] !== nat ? e.slice(0, 7) : e)) : mk;
+    return mk.some((e) => e[7] && e[4] !== nat) ? mk.map((e) => (e[7] && e[4] !== nat ? (e.length > 9 ? [...e.slice(0, 7), 0, null, e[9], e[10]] : e.slice(0, 7)) : e)) : mk;
   }
   foco(p) {
     const sb = p.host && this.cfg.sandbox && this.cfg.sb && this.phase === 'play' && this.cfg.sb,

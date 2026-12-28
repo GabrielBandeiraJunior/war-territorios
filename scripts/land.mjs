@@ -1,5 +1,5 @@
 // Tanques e artilharia (src/land.js): comprar, viajar com as tropas, combate, bombardeio, manutenção e salvar. Uso: node scripts/land.mjs
-import {Game} from '../src/game.js';
+import {Game, mkFim} from '../src/game.js';
 import {LAND_UNITS as U} from '../public/landdata.js';
 let bad = 0;
 const t = (n, c, x = '') => {
@@ -141,5 +141,11 @@ const par = (g) => {
   t('escolha 0: tanques e canhões ficam', vai({tk: 0, art: 0}) === '0,0,4,2', vai({tk: 0, art: 0}));
   t('escolha da quantidade', vai({tk: 3, art: 2}) === '3,2,1,0', vai({tk: 3, art: 2}));
   t('escolha maior que o estoque leva o que há', vai({tk: 99}) === '4,1,0,1', vai({tk: 99}));
+}
+{
+  // a tela recebe quantos tanques e canhões vão em cada marcha
+  const f = (m) => JSON.stringify(mkFim(m));
+  t('marcha só com infantaria não muda a mensagem', f({}) === '[]' && f({rest: [4]}) === '[[4]]' && f({sd: 7}) === '[0,7]');
+  t('marcha leva tanques e canhões na mensagem', f({tk: 3, art: 2}) === '[0,null,3,2]' && f({tk: 1, sd: 7, rest: [4]}) === '[[4],7,1,0]');
 }
 process.exit(bad ? 1 : 0);

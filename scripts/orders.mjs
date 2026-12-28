@@ -459,6 +459,14 @@ sb('ev', {v0: 'nao-existe'});
 t('sandbox: forçar evento não derruba a sala', H.inbox.length >= n0);
 sb('xpto', {});
 
+/* ---------- marcha alheia: tropas à vista, destino não ---------- */
+{
+  const e = [1, 2, 3, 50, 9, 4, 0, [4], 7, 3, 2],
+    ve = (nat) => JSON.stringify(M.Room.prototype.semRota([e], nat)[0]);
+  t('os outros veem as tropas da marcha, mas não o destino', ve(5) === '[1,2,3,50,9,4,0,0,null,3,2]', ve(5));
+  t('o dono vê o destino da própria marcha', ve(9) === JSON.stringify(e), ve(9));
+}
+
 /* ---------- entradas inválidas em todas as ordens ---------- */
 const code = fs.readFileSync(path.join(root, 'src/index.js'), 'utf8');
 const body = code.slice(code.indexOf('  onMsg0('), code.indexOf('  onLeave('));
