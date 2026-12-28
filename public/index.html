@@ -1387,6 +1387,9 @@ body.playing.art:not(.tmv) #bbar #bbuild select#rcsel{width:86px;flex:0 1 86px!i
 body.playing.art:not(.tmv) #bbar #bbuild .rcost{min-width:max-content;flex-shrink:0}body.playing.art:not(.tmv) #bbar #bbuild .rcost b{white-space:nowrap}
 }
 @media (min-width:761px) and (max-width:1500px) and (min-height:521px){body.playing.art:not(.tmv) #bbar #bbuild .rcost span{display:none}body.playing.art #topstack #evbar{max-width:calc(100% - 560px)}}
+/* opções avançadas: de 2 escolhas à esquerda, de 3 ou mais à direita */
+#menuwrap #madv :is(.mcol2,.mcol3){display:flex;flex-direction:column;gap:12px;min-width:0}
+@media(min-width:1280px){#menuwrap #madv .mcol2{display:grid;grid-template-columns:1fr 1fr;align-content:start;gap:12px 16px;grid-column:span 2}}
 </style>
 </head>
 <body class="inmenu">
@@ -1465,17 +1468,21 @@ body.playing.art:not(.tmv) #bbar #bbuild .rcost{min-width:max-content;flex-shrin
     <div class="opt"><label>META DE VITÓRIA: <span id="goalv">40</span>% DO MUNDO</label><input type="range" id="goal" min="25" max="80" value="40"></div></div>
     <details id="madv" open><summary><span>Opções avançadas</span><small id="madvsum"></small></summary>
     <div class="mopts">
-    <div class="opt"><label>RECOMPENSA POR CONTINENTE</label><div class="seg" id="contSeg"><button class="alt on" data-f="0">Desligada</button><button class="alt" data-f="1">Ligada (ouro ao dominar um continente)</button></div></div>
-    <div class="opt" title="Acelera tudo junto: ouro, recursos, população, pesquisa, construções, recrutamento, marchas, batalhas, tratados e bots. Não muda depois de criada a sala. O limite de tempo e o tempo para responder propostas continuam reais. O sandbox tem o próprio acelerador."><label>VELOCIDADE DA PARTIDA</label><div class="seg" id="velSeg"><button class="alt on" data-v="1">1x</button><button class="alt" data-v="1.5">1,5x</button><button class="alt" data-v="2">2x</button><button class="alt" data-v="3">3x</button></div></div>
-    <div class="opt"><label>LIMITE DE TEMPO</label><div class="seg" id="tlSeg"><button class="alt on" data-t="0">Sem limite</button><button class="alt" data-t="30">30 min</button><button class="alt" data-t="60">1 hora</button><button class="alt" data-t="120">2 horas</button></div></div>
-    <div class="opt"><label>NÉVOA DE GUERRA</label><div class="seg" id="fogSeg"><button class="alt on" data-f="0">Desligada</button><button class="alt" data-f="1">Ligada (tropas inimigas ocultas)</button></div></div>
-    <div class="opt"><label>RECOMPENSA DE EXTINÇÃO</label><div class="seg" id="extSeg"><button class="alt on" data-f="0">Desligada</button><button class="alt" data-f="1">Ligada (ouro quando uma nação é extinta)</button></div></div>
+    <div class="mcol2">
+    <div class="opt"><label>RECOMPENSA POR CONTINENTE</label><div class="seg" id="contSeg"><button class="alt" data-f="1">Ligada (ouro ao dominar um continente)</button><button class="alt on" data-f="0">Desligada</button></div></div>
+    <div class="opt"><label>NÉVOA DE GUERRA</label><div class="seg" id="fogSeg"><button class="alt" data-f="1">Ligada (tropas inimigas ocultas)</button><button class="alt on" data-f="0">Desligada</button></div></div>
+    <div class="opt"><label>RECOMPENSA DE EXTINÇÃO</label><div class="seg" id="extSeg"><button class="alt" data-f="1">Ligada (ouro quando uma nação é extinta)</button><button class="alt on" data-f="0">Desligada</button></div></div>
     <div class="opt"><label>ECONOMIA AVANÇADA</label><div class="seg" id="ecoSeg"><button class="alt on" data-f="1">Ligada (reserva, filas, comida, recursos, clima)</button><button class="alt" data-f="0">Desligada (modo clássico)</button></div></div>
-    <div class="opt"><label>EVENTOS MUNDIAIS</label><div class="seg" id="evSeg"><button class="alt on" data-f="0">Desligados</button><button class="alt" data-f="1">Ligados (inverno, seca, crise, petróleo…)</button></div></div>
+    <div class="opt"><label>EVENTOS MUNDIAIS</label><div class="seg" id="evSeg"><button class="alt" data-f="1">Ligados (inverno, seca, crise, petróleo…)</button><button class="alt on" data-f="0">Desligados</button></div></div>
     <div class="opt"><label>BOTS</label><div class="seg" id="botSeg"><button class="alt on" data-b="1">Completar nações</button><button class="alt" data-b="0">Nações neutras</button></div></div>
-    <div class="opt" title="O quanto os bots atacam: frequência dos ataques, guerras ao mesmo tempo (1, 2 ou 3), vantagem que exigem e uso de mísseis. Economia, construções, pesquisa e diplomacia são iguais nas três."><label>AGRESSIVIDADE DOS BOTS</label><div class="seg" id="diffSeg"><button class="alt" data-d="easy">Baixa</button><button class="alt on" data-d="med">Média</button><button class="alt" data-d="hard">Alta</button></div></div>
     <div class="opt" title="Cada país começa com as pesquisas em que é forte na vida real (na época do cenário). Desligado, todos começam do zero."><label>PREPARO MILITAR REAL</label><div class="seg" id="milSeg"><button class="alt on" data-f="1">Ligado (potências já têm pesquisas)</button><button class="alt" data-f="0">Desligado (todos do zero)</button></div></div>
     <div class="opt mbox"><label>ALIANÇAS E VASSALOS REAIS E HISTÓRICOS</label><div class="seg" id="hbSeg"><button class="alt on" data-f="1">Ligadas (OTAN, Eixo, Entente…)</button><button class="alt" data-f="0">Desligadas (cada nação por si)</button></div><div id="halDesc" class="muted" style="font-size:var(--fs2);margin-top:4px"></div></div>
+    </div>
+    <div class="mcol3">
+    <div class="opt" title="Acelera tudo junto: ouro, recursos, população, pesquisa, construções, recrutamento, marchas, batalhas, tratados e bots. Não muda depois de criada a sala. O limite de tempo e o tempo para responder propostas continuam reais. O sandbox tem o próprio acelerador."><label>VELOCIDADE DA PARTIDA</label><div class="seg" id="velSeg"><button class="alt on" data-v="1">1x</button><button class="alt" data-v="1.5">1,5x</button><button class="alt" data-v="2">2x</button><button class="alt" data-v="3">3x</button></div></div>
+    <div class="opt"><label>LIMITE DE TEMPO</label><div class="seg" id="tlSeg"><button class="alt on" data-t="0">Sem limite</button><button class="alt" data-t="30">30 min</button><button class="alt" data-t="60">1 hora</button><button class="alt" data-t="120">2 horas</button></div></div>
+    <div class="opt" title="O quanto os bots atacam: frequência dos ataques, guerras ao mesmo tempo (1, 2 ou 3), vantagem que exigem e uso de mísseis. Economia, construções, pesquisa e diplomacia são iguais nas três."><label>AGRESSIVIDADE DOS BOTS</label><div class="seg" id="diffSeg"><button class="alt" data-d="easy">Baixa</button><button class="alt on" data-d="med">Média</button><button class="alt" data-d="hard">Alta</button></div></div>
+    </div>
         </div></details>
   </div></div>
   </div>
