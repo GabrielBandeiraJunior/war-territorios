@@ -58,6 +58,9 @@ const send = (o) => {
   if (ws && ws.readyState === 1) ws.send(JSON.stringify(o));
   if (TUT) tutSeen(o);
 };
+// tanques e artilharia no envio: null = proporcional às tropas, 0 = não vão, n = até n por setor
+const levar = {tk: null, art: null};
+const escolhaLevar = () => Object.fromEntries(Object.entries(levar).filter(([, v]) => v !== null));
 const sendTroops = (a, b, p) => {
   if (sendMode === 'qty') {
     const mx = Math.floor(a.armies - 1);
@@ -67,14 +70,14 @@ const sendTroops = (a, b, p) => {
     }
     const n = Math.max(1, Math.min(sendQty || Math.floor(mx / 2) || 1, mx));
     sfx('send');
-    return send({t: 'send', from: a.id, to: b.id, n});
+    return send({t: 'send', from: a.id, to: b.id, n, ...escolhaLevar()});
   }
   if (Math.floor((a.armies - 1) * p) < 1) {
     toast('Poucas tropas em ' + rn(a) + ' para enviar ' + Math.round(p * 100) + '% — escolha uma porcentagem maior');
     return;
   }
   sfx('send');
-  return send({t: 'send', from: a.id, to: b.id, p});
+  return send({t: 'send', from: a.id, to: b.id, p, ...escolhaLevar()});
 };
 // seleção múltipla: uma mensagem por lote de setores (o servidor aceita só 40 mensagens/s e 1500 caracteres por mensagem)
 const sendMany = (t, ids, extra) => {
@@ -494,4 +497,5 @@ export {
   updKeys,
   verCheck,
   sendMany,
+  levar,
 };

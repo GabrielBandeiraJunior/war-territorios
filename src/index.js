@@ -947,8 +947,11 @@ export class Room extends DurableObject {
             b = R[m.to | 0],
             pc = +m.p;
           if (a && b && a.nat === p.nat) {
-            if (Number.isInteger(m.n) && m.n >= 1 && m.n <= 1e6) g.sendTroops(a, b, 1, m.n);
-            else if ([0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.45, 0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1].includes(pc)) g.sendTroops(a, b, pc);
+            // tanques e artilharia que o jogador escolheu levar (sem escolha: proporcional)
+            const esc = {};
+            for (const k of ['tk', 'art']) if (Number.isInteger(m[k]) && m[k] >= 0 && m[k] <= 100) esc[k] = m[k];
+            if (Number.isInteger(m.n) && m.n >= 1 && m.n <= 1e6) g.sendTroops(a, b, 1, m.n, undefined, esc);
+            else if ([0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.45, 0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1].includes(pc)) g.sendTroops(a, b, pc, undefined, undefined, esc);
           }
         }
         break;

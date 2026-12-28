@@ -131,6 +131,7 @@ import {
   build,
   buildFit,
   sendMany,
+  levar,
   cdRem,
   cdTxt,
   cssRGB,
@@ -3452,18 +3453,30 @@ function ligaTerra(box, rb, alvo) {
 }
 // ícone de cada unidade: nos cenários antigos viram cavalaria e canhões
 const landIc = (k) => (/^Cav|^Can/.test(landName(k, curSc)) ? (k === 'tk' ? 'cavalry' : 'cannon') : k === 'tk' ? 'tank' : 'howitzer');
+// os números de combate de cada unidade, para o card do mouse
+function landDano(k) {
+  const U = LAND_UNITS,
+    pc = (v) => Math.round(v * 100) + '%',
+    nap = curSc === 'nap',
+    eco = ecoOn();
+  if (k === 'art')
+    return `Dano: cada peça mata ${pc(U.kill)} do setor bombardeado (mínimo ${U.min} soldados) e deixa a fortaleza fora de combate por ${U.supr} s. Recarga: ${U.cd} s${eco ? `; cada tiro gasta ${U.ammo} de ferro por peça` : ''}. Marcha ${pc(1 - U.slow)} mais lenta.`;
+  const gasto = eco ? ` Manutenção: ${((nap ? U.feed : U.oil) * 60).toLocaleString('pt-BR')} de ${nap ? 'comida' : 'petróleo'} por minuto.` : '';
+  return `Dano: cada um apoia ${U.cover} soldados; com apoio total o atacante perde ${pc(U.save)} menos e o defensor ${pc(U.hit)} mais. Apoio inteiro na planície e no deserto, metade na floresta e na tundra, um quarto na montanha; fortaleza corta pela metade. Sozinhos, marcham ${pc(U.fast - 1)} mais rápido.${gasto}`;
+}
 // botões de comprar (setor seu) e de bombardear (vizinho inimigo): ficam na categoria Ataque da barra de baixo
 function landBtns(r, mine) {
   if (!humanNat || spectOnly) return [];
   if (mine) {
     const eco = ecoOn() ? ' e ferro' : '';
     return [
-      ['tk', 'Vai junto com as tropas enviadas e fortalece o ataque em terreno aberto.'],
+      ['tk', 'Vai junto com as tropas enviadas e fortalece o ataque.'],
       ['art', 'Vai junto com as tropas e bombardeia o setor inimigo vizinho.'],
-    ].map(([k, dica]) => {
-      const nm = landName(k, curSc);
+    ].map(([k, texto]) => {
+      const nm = landName(k, curSc),
+        dica = nm + ': ' + texto + '\n' + landDano(k).replace(/\. (?=[A-ZÀ-Ú])/g, '.\n');
       const cheio = selAll().length < 2 && (r[k] || 0) >= LAND_UNITS.max;
-      return `<button data-equip="${k}" ${r.rebel || cheio || Math.floor(myGold) < LAND_UNITS[k].gold ? 'disabled' : ''} title="${dica} Custa ${LAND_UNITS[k].gold} de ouro${eco ? ' e ' + LAND_UNITS[k].iron + ' de ferro' : ''}. Máximo ${LAND_UNITS.max} por setor.">${arteSvg(landIc(k), 15)}<span class="n"> ${nm}</span>${r[k] ? ` <small>×${r[k]}</small>` : ''}${cheio ? '<span class="bdone">✔ Máximo no setor</span>' : `<span class="bmats" data-mk="${k}"></span>`}</button>`;
+      return `<button data-equip="${k}" ${r.rebel || cheio || Math.floor(myGold) < LAND_UNITS[k].gold ? 'disabled' : ''} title="${dica}&#10;Custa ${LAND_UNITS[k].gold} de ouro${eco ? ' e ' + LAND_UNITS[k].iron + ' de ferro' : ''}. Máximo ${LAND_UNITS.max} por setor.">${arteSvg(landIc(k), 15)}<span class="n"> ${nm}</span>${r[k] ? ` <small>×${r[k]}</small>` : ''}${cheio ? '<span class="bdone">✔ Máximo no setor</span>' : `<span class="bmats" data-mk="${k}"></span>`}</button>`;
     });
   }
   const viz = r.adj.map((i) => regions[i]).filter((s) => s.nat === humanNat && s.art);
@@ -4801,7 +4814,7 @@ function updSector() {
       RQ0 = recQ(rb, 0),
       RQ = RQ0 && {...RQ0, w: RP.w, fr: RP.fr, fc: RP.fc, cost: RP.cost};
     bh =
-      `<span class="st" class="muted" style="font-size:var(--fs2)">${li('pin', 14)} ${rn(rb)}</span><div class="row"><select id="rcsel" title="Quantas tropas recrutar por clique"><option value="0">Auto</option>${RECRUIT.opts.map((o) => `<option value="${o}" ${o === recSel ? 'selected' : ''}>+${o}</option>`).join('')}</select><button data-rc ${RP.n ? '' : 'disabled'} title="Recrutar ${RP.n} tropas por ${Math.ceil(RP.cost)} de ouro${RP.n < RP.w ? ` (pedido: ${RP.w}; ${RP.why})` : ''}. ${RQ ? recTip(RQ) : RECRUIT.gold + ' de ouro cada, sem limite por setor'}. Auto = depende da população do setor; ou escolha +10 a +2000 (limitado por reservistas, civis, ouro e comida).">${li('swords', 15)}<span class="n"> Recrutar</span> +${RP.n} · ${EVUI.recMul() < 1 ? `<b style="color:#6ee787" title="Corrida armamentista">${Math.ceil(RP.cost)} ▼30%</b>` : Math.ceil(RP.cost)} ${li('coin', 14)}</button></div>${RQ ? recLine(RQ) : ''}${(() => {
+      `<span class="st" class="muted" style="font-size:var(--fs2)">${li('pin', 14)} ${rn(rb)}</span><div class="row"><select id="rcsel" title="Quantas tropas recrutar por clique"><option value="0">Auto</option>${RECRUIT.opts.map((o) => `<option value="${o}" ${o === recSel ? 'selected' : ''}>+${o}</option>`).join('')}</select><button data-rc ${RP.n ? '' : 'disabled'} title="Recrutar ${RP.n} tropas por ${Math.ceil(RP.cost)} de ouro${RP.n < RP.w ? ` (pedido: ${RP.w}; ${RP.why})` : ''}. ${RQ ? recTip(RQ) : RECRUIT.gold + ' de ouro cada, sem limite por setor'}. Combate: a cada 0,6 s cada lado joga até 3 dados e quem perde a comparação perde tropa; o terreno decide os empates, a fortaleza dá +1 ao defensor e quem ataca com mais de 3 vezes o defensor perde menos. Auto = depende da população do setor; ou escolha +10 a +2000 (limitado por reservistas, civis, ouro e comida).">${li('swords', 15)}<span class="n"> Recrutar</span> +${RP.n} · ${EVUI.recMul() < 1 ? `<b style="color:#6ee787" title="Corrida armamentista">${Math.ceil(RP.cost)} ▼30%</b>` : Math.ceil(RP.cost)} ${li('coin', 14)}</button></div>${RQ ? recLine(RQ) : ''}${(() => {
         const dm = (mOn ? mSel : [rb]).filter((x) => x.dam),
           qt = mOn ? ` ${dm.length} danificado${dm.length > 1 ? 's' : ''}` : '',
           de = mOn && dm.length < mSel.length ? `(de ${mSel.length}) · ` : '';
@@ -6386,6 +6399,41 @@ function updSendN() {
   document.body.classList.toggle('selown', !!humanNat && phase === 'play');
 }
 setInterval(updSendN, 250);
+// barra de envio: tanques e artilharia vão junto? quantos?
+const levarBox = document.createElement('div');
+levarBox.id = 'levar';
+$('#sendp').appendChild(levarBox);
+function levarInfo(k) {
+  // quantos há (no setor com mais) e quantos iriam no envio atual
+  const S = multi.size > 1 ? selAll() : selReg ? [selReg] : [],
+    meus = S.filter((r) => humanNat && r.nat === humanNat && r[k]);
+  if (!meus.length) return null;
+  const r = meus.reduce((a, b) => (b[k] > a[k] ? b : a)),
+    f = sendMode === 'qty' ? Math.min(1, sendQty / Math.max(1, r.armies - 1)) : pct;
+  return {tem: r[k], vao: levar[k] === null ? Math.round(r[k] * f) : Math.min(levar[k], r[k])};
+}
+function updLevar() {
+  const h = ['tk', 'art']
+    .map((k) => {
+      const i = levarInfo(k);
+      if (!i) return '';
+      const nm = landName(k, curSc),
+        off = levar[k] === 0;
+      return `<span class="lv${off ? ' off' : ''}"><button class="alt" data-lv="${k}" data-a="liga" aria-pressed="${!off}" title="${nm}: ${off ? 'não vão junto (clique para levar)' : 'vão junto (clique para deixar no setor)'}">${arteSvg(landIc(k), 18)}</button><button class="alt" data-lv="${k}" data-a="-1" title="Levar menos" aria-label="Levar menos ${nm}">−</button><b title="Quantos vão${multi.size > 1 ? ', por setor' : ''} / quantos há">${i.vao}/${i.tem}</b><button class="alt" data-lv="${k}" data-a="1" title="Levar mais" aria-label="Levar mais ${nm}">+</button></span>`;
+    })
+    .join('');
+  if (levarBox._h !== h) levarBox.innerHTML = levarBox._h = h;
+}
+levarBox.addEventListener('click', (e) => {
+  const b = e.target.closest('button'),
+    k = b?.dataset.lv,
+    i = k && levarInfo(k);
+  if (!i) return;
+  if (b.dataset.a === 'liga') levar[k] = levar[k] === 0 ? null : 0;
+  else levar[k] = Math.max(0, Math.min(i.tem, i.vao + +b.dataset.a));
+  updLevar();
+});
+setInterval(updLevar, 250);
 document.querySelectorAll('#pcts button').forEach(
   (b) =>
     (b.onclick = () => {

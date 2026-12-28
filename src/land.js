@@ -4,12 +4,13 @@ import {wdx} from '../public/world.js';
 
 export const landMethods = {
   // tira de um setor a parte dos tanques e canhões que acompanha n soldados de um total de base
-  landTake(a, n, base, air) {
+  // esc: {tk, art} = quantidade que o jogador escolheu levar (0 = fica tudo); sem escolha, vai a parte proporcional
+  landTake(a, n, base, air, esc) {
     const o = {};
     if (air) return o; // tanque e canhão não vão de avião
     const f = Math.min(1, n / Math.max(1, base));
     for (const k of ['tk', 'art']) {
-      const q = Math.round((a[k] || 0) * f);
+      const q = Number.isInteger(esc?.[k]) ? Math.min(esc[k], a[k] || 0) : Math.round((a[k] || 0) * f);
       if (q > 0) {
         a[k] -= q;
         o[k] = q;

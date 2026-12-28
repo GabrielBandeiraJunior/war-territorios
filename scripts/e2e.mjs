@@ -2999,12 +2999,37 @@ async function tropas() {
     for (const k of ['tk', 'art']) {
       const sel = `[data-equip="${k}"]`;
       await pg.waitForSelector(sel, {timeout: 15000, state: 'attached'});
+      const dica = await pg.evaluate((s) => {
+        const e = document.querySelector(s);
+        return e.title || e.dataset.t0 || e.dataset.tip || '';
+      }, sel);
+      t(G, 'card do mouse mostra dano e custo: ' + k, /Dano:[^]*Custa \d+ de ouro/.test(dica), dica);
+      await pg.waitForSelector(sel, {timeout: 15000, state: 'attached'});
       await pg.evaluate((s) => document.querySelector(s).click(), sel);
       await pg.waitForFunction(([i, k]) => window.__dbg.regions[i][k] >= 1, [id, k], {timeout: 15000}).catch(() => {});
       t(G, 'compra pela categoria Ataque: ' + k, (await pg.evaluate(([i, k]) => window.__dbg.regions[i][k], [id, k])) >= 1);
     }
     await sleep(600);
     await pg.screenshot({path: OUT + 'tropas.png'});
+    for (const k of ['tk', 'art']) {
+      await pg.hover(`#bpop [data-equip="${k}"]`, {force: true});
+      await sleep(500);
+      await pg.screenshot({path: OUT + `dica-${k}.png`});
+    }
+    await pg.mouse.move(650, 200);
+    // barra de envio: desligar e escolher a quantidade
+    const lv = () => pg.evaluate(() => [...document.querySelectorAll('#levar .lv')].map((e) => e.querySelector('b').textContent + (e.classList.contains('off') ? ' off' : '')));
+    const clica = async (k, a) => {
+      await pg.evaluate(([k, a]) => document.querySelector(`#levar [data-lv="${k}"][data-a="${a}"]`).click(), [k, a]);
+      await sleep(400);
+    };
+    await sleep(400);
+    t(G, 'barra de envio mostra tanques e artilharia', (await lv()).length === 2, (await lv()).join(' | '));
+    await clica('tk', 'liga');
+    await clica('art', '1');
+    const v = await lv();
+    t(G, 'desligar o tanque e levar a artilharia', v[0] === '0/1 off' && v[1] === '1/1', v.join(' | '));
+    await pg.screenshot({path: OUT + 'levar.png'});
     // o card de propostas fica parado ao lado do painel, mesmo com o sistema reduzindo animações
     await pg.emulateMedia({reducedMotion: 'reduce'});
     await pg.addStyleTag({content: '#props{display:flex!important}'});

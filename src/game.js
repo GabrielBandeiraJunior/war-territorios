@@ -1157,7 +1157,7 @@ export class Game {
   } // ocupação e danos reduzem a produção
   // travessia automática (jogadores): o setor não alcança o destino, então as tropas vão por terra até um porto do país e embarcam nele. Escolhe o porto
   // que faz chegar antes (normalmente o mais perto). Destino próprio no interior: desembarca num litoral seu ligado a ele e segue por terra.
-  viaPorto(a, b, n, reb) {
+  viaPorto(a, b, n, reb, esc) {
     if (!this.nations[a.nat].human && !this.segue) return false;
     const R = this.regions,
       ok = (r) => r.nat === a.nat && !(r.rebel && !(r.rarm > 0)),
@@ -1204,13 +1204,13 @@ export class Game {
     }
     if (!best) return false;
     const [P, c] = best;
-    if (P !== a && P.nat === a.nat) return this.sendTroops(a, P, 0, n, b.id);
+    if (P !== a && P.nat === a.nat) return this.sendTroops(a, P, 0, n, b.id, esc);
     const ph = c === b ? null : this.ownPath(c, b);
     a.armies -= n;
-    this.marcha(a, c, n, 'sea', ph && ph.slice(1), c === b ? undefined : b.id, P === a ? undefined : {porto: P, terra: da.get(P.id) / 14});
+    this.marcha(a, c, n, 'sea', ph && ph.slice(1), c === b ? undefined : b.id, P === a ? undefined : {porto: P, terra: da.get(P.id) / 14}, esc);
     return true;
   }
-  sendTroops(a, b, p, abs, sd) {
+  sendTroops(a, b, p, abs, sd, esc) {
     // abs: quantidade exata de tropas (modo 'quantidade'); senão porcentagem. sd: destino final, quando b é só o porto de embarque
     const R = this.regions,
       n = abs !== undefined ? Math.min(abs, Math.floor(a.armies - 1)) : Math.floor((a.armies - 1) * p);
@@ -1221,10 +1221,10 @@ export class Game {
     const reb = !!(b.rebel && b.nat === a.nat && !(b.rarm > 0)); // retomar um setor seu em revolta é uma batalha
     if (b.nat === a.nat && !reb) {
       if (this.railConnected(a, b)) {
-        this.landGive(b, this.landTake(a, n, a.armies - 1));
+        this.landGive(b, this.landTake(a, n, a.armies - 1, false, esc));
         a.armies -= n;
         b.armies += n;
-        if (sd !== undefined) this.sendTroops(b, R[sd], 0, n);
+        if (sd !== undefined) this.sendTroops(b, R[sd], 0, n, undefined, esc);
         return true;
       }
       rk = this.route(a, b, 0);
@@ -1232,17 +1232,17 @@ export class Game {
         // trilho só até parte do caminho: vai instantâneo até o último setor com trilho da rota e de lá segue na velocidade normal
         const c = this.railJump(a, b);
         if (c && c !== a) {
-          this.landGive(c, this.landTake(a, n, a.armies - 1));
+          this.landGive(c, this.landTake(a, n, a.armies - 1, false, esc));
           a.armies -= n;
           c.armies += n;
-          return this.sendTroops(c, b, 0, n, sd) || true;
+          return this.sendTroops(c, b, 0, n, sd, esc) || true;
         }
       }
       // dentro do país vale o caminho por terra: mar e passagem por aliado só quando não há ligação pelo próprio território
       const ph = rk === 'land' || rk === 'air' ? null : this.ownPath(a, b);
       if (ph || !rk) {
         if (!ph) {
-          if (this.viaPorto(a, b, n)) return true;
+          if (this.viaPorto(a, b, n, false, esc)) return true;
           if (this.nations[a.nat].human)
             this.emit([a.nat], {
               t: 'lg',
@@ -1257,7 +1257,7 @@ export class Game {
       }
     } else if (reb) {
       rk = this.route(a, b, 0);
-      if (!rk && this.viaPorto(a, b, n, true)) return true;
+      if (!rk && this.viaPorto(a, b, n, true, esc)) return true;
       if (!rk) return (this.route(a, b, 1), false);
     } else {
       rk = this.route(a, b, 0);
@@ -1266,14 +1266,14 @@ export class Game {
         this.denyAttack(a.nat, b.nat);
         return false;
       }
-      if (!rk && !paz && this.viaPorto(a, b, n)) return true;
+      if (!rk && !paz && this.viaPorto(a, b, n, false, esc)) return true;
       if (!rk) this.route(a, b, 1);
       if (!rk) return false;
       this.breakPact(a.nat, b.nat);
     }
     if ((b.nat !== a.nat || reb) && a.adj.includes(b.id)) {
       // ataque a setor inimigo vizinho: a luta começa NA HORA, na fronteira (sem marchar até o centro)
-      const eq = this.landTake(a, n, a.armies - 1);
+      const eq = this.landTake(a, n, a.armies - 1, false, esc);
       a.armies -= n;
       const ex = this.battles.find((x) => x.to === b.id && x.nat === a.nat);
       if (ex) {
@@ -1283,17 +1283,17 @@ export class Game {
       return true;
     }
     a.armies -= n;
-    this.marcha(a, b, n, rk, rest, sd);
+    this.marcha(a, b, n, rk, rest, sd, undefined, esc);
     return true;
   }
   // põe as tropas a caminho de a até b. rest: setores que faltam depois de b; sd: destino final a alcançar pelo mar depois do porto
-  marcha(a, b, n, rk, rest, sd, via) {
+  marcha(a, b, n, rk, rest, sd, via, esc) {
     // via: embarque no porto de um aliado (via.porto), depois de via.terra segundos por terra
     const R = this.regions,
       air = rk === 'air',
       sp = rk === 'sea' ? seaPath(R, via ? via.porto : a, b) : null,
       dd = sp ? sp.len : Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy), // mar: o trajeto é a rota real pela água
-      eq = this.landTake(a, n, a.armies + n - 1, air); // as tropas já saíram de a
+      eq = this.landTake(a, n, a.armies + n - 1, air, esc); // as tropas já saíram de a
     const m = {
       id: this.mid++,
       from: via ? via.porto.id : a.id,
@@ -1396,7 +1396,7 @@ export class Game {
       if (m.sd !== undefined && m.sd !== r.id) {
         // chegou ao porto (ou o caminho mudou): segue para o destino, mesmo que quem mandou já tenha saído da partida
         this.segue = true;
-        this.sendTroops(r, R[m.sd], 0, m.n);
+        this.sendTroops(r, R[m.sd], 0, m.n, undefined, {tk: m.tk || 0, art: m.art || 0}); // seguem só os que vieram
         this.segue = false;
       }
       return;

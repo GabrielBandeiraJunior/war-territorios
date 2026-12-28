@@ -125,4 +125,21 @@ const par = (g) => {
     d2 = dur('art');
   t('tanque acelera e artilharia atrasa a marcha', d1 <= d0 && d2 > d0, [d0, d1, d2].join(' '));
 }
+{
+  const g = mk(),
+    [a, b, A] = par(g);
+  const vai = (esc) => {
+    a.armies = 101;
+    a.tk = 4;
+    a.art = 2;
+    b.armies = 500;
+    g.battles.length = 0;
+    g.sendTroops(a, b, 0.5, undefined, undefined, esc);
+    const x = g.battles[0];
+    return [x.tk || 0, x.art || 0, a.tk, a.art].join();
+  };
+  t('escolha 0: tanques e canhões ficam', vai({tk: 0, art: 0}) === '0,0,4,2', vai({tk: 0, art: 0}));
+  t('escolha da quantidade', vai({tk: 3, art: 2}) === '3,2,1,0', vai({tk: 3, art: 2}));
+  t('escolha maior que o estoque leva o que há', vai({tk: 99}) === '4,1,0,1', vai({tk: 99}));
+}
 process.exit(bad ? 1 : 0);

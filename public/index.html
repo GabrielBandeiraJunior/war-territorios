@@ -1403,6 +1403,12 @@ html body.light:not(.tt-atlas) #tradeov#tradeov#tradeov#tradeov.ver #tno,html bo
 .som+.som{border-top:1px solid rgba(150,180,215,.12)}
 .som button{min-height:36px;padding:4px!important}.som input{width:100%;min-width:0}.som output{text-align:right;font-size:var(--fs2)}.som.mudo :is(.sn,output,input){opacity:.6}
 @media(max-width:640px){.som{grid-template-columns:44px 44px minmax(0,1fr) 50px;padding:8px 0}.som .sn{grid-column:1/-1}.som button{min-height:44px}}
+/* tanques e artilharia na barra de envio */
+#levar{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}#levar:empty{display:none}
+#levar .lv{display:flex;align-items:center;gap:3px}#levar button{min-width:32px;min-height:34px;padding:2px 6px}#levar b{min-width:30px;text-align:center}
+#levar .lv.off :is([data-a="liga"],b){opacity:.4}#levar .lv:not(.off) [data-a="liga"]{border-color:#4fd47a!important}
+body.playing #sendp#sendp{flex-wrap:wrap;justify-content:center}
+#bbtip{white-space:pre-line}
 </style>
 </head>
 <body class="inmenu">
