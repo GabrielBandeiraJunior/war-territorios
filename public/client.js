@@ -60,6 +60,7 @@ import {W, H, HIST_END, CONTS, genWorld, fbm, fineNations, linkOk as _linkOk, al
 import {blurWin, buildChains, contour, labelPath, upWin} from './mapgeom.js';
 import {drawCerca} from './cerca.js';
 import {guardaVins, vassalDica} from './vassaldica.js';
+import {aliancaDica} from './aliancadica.js';
 import {ligaPreset} from './preset.js';
 import {initKeys, keyOf} from './keys.js';
 import {initLayout, layoutEdit, layoutResetAll} from './layout.js';
@@ -92,6 +93,8 @@ import {
   showNatMenu,
   showPeace,
   showTrade,
+  showWar,
+  resumoDeal,
   tdlg,
   tickProps,
   tpbar,
@@ -171,6 +174,7 @@ import {
   ntfHold,
   ntfRender,
   pacts,
+  passes,
   peaceC,
   picking,
   reach,
@@ -2242,7 +2246,11 @@ function drawWorld(now) {
       }
       ctx.restore();
     }
-    if (tradePick) {
+    if (tradePick && tradePick.prev) {
+      // mapa do acordo: os setores já pintados com a cor do novo dono
+      for (const id of tradePick.give) hl(regions[id], nations[tradePick.outro].color, '#ff5a5a', 2.5);
+      for (const id of tradePick.get) hl(regions[id], nations[humanNat].color, '#4dff8a', 2.5);
+    } else if (tradePick && tradePick.prev === undefined) {
       for (const id of tradePick.give) hl(regions[id], 'rgba(255,70,70,.5)');
       for (const id of tradePick.get) hl(regions[id], 'rgba(60,255,120,.5)');
     }
@@ -3294,6 +3302,8 @@ let paused = false,
   realNat = 0, // nação do próprio jogador (humanNat muda quando o anfitrião controla outro país no sandbox)
   botSet = new Set();
 let ntfU = 0;
+// nome do país com a bolinha da cor dele, para os avisos
+const pais = (id) => `<i style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;background:${nations[id].color}"></i><b>${nations[id].name}</b>`;
 function ntfAdd(m, key, rid) {
   const t = clk(Math.floor(gt));
   if (key && NTF[0] && NTF[0].key === key && NTF[0].r === rid) {
@@ -3801,6 +3811,8 @@ function handle(m) {
       if (m.techs) techs = m.techs;
       pacts.clear();
       for (const [a, b, e] of m.tr || []) pacts.set(akey(a, b), e);
+      passes.clear();
+      for (const [a, b, e] of m.ps || []) passes.set(a + '>' + b, e);
       EVUI.set(m.ev || null, true);
       if (m.pp)
         m.pp.forEach((v, i) => {
@@ -3832,7 +3844,14 @@ function handle(m) {
               chat.at = t;
               sfx('alarm');
             }
-            toast(`⚠ <b>${nations[nat].name}</b> está atacando <b>${rn(regions[to])}</b> (${n} tropas)!`, null, 'ataque', to);
+            toast(
+              k === 'p'
+                ? `🪂 Paraquedistas de ${pais(nat)} descendo em <b>${rn(regions[to])}</b> (${n} tropas)!`
+                : `⚠ ${pais(nat)} está atacando <b>${rn(regions[to])}</b> (${n} tropas)!`,
+              null,
+              'ataque',
+              to,
+            );
           }
         }
       if (m.ar) {
@@ -3914,7 +3933,7 @@ function handle(m) {
         break;
       }
       const f = nations[m.from];
-      addProp('pz' + m.from, m.from, `${f.name} ${m.counter ? 'fez uma contraproposta de paz' : 'exige paz com condições'}`, 90, [
+      addProp('pz' + m.from, m.from, `${f.name} ${m.counter ? 'fez uma contraproposta de paz' : 'exige paz com condições'}${resumoDeal(m.get, m.give, m.tmin)}`, 90, [
         ['Ver', () => showPeace(m), true],
         ['Recusar', () => send({t: 'pzn', id: m.id})],
       ]);
@@ -3973,13 +3992,14 @@ function handle(m) {
       if (a && b && (a.nat === humanNat || b.nat === humanNat)) sfx('launch');
       if (a && a.nat === humanNat) a.gcd = gt + LAND_UNITS.cd;
       if (b && visible(b)) spark(b.cx, b.cy, '#ffb03a', 14, 2.8, 0.7);
+      if (b && b.nat === humanNat && m.nat !== humanNat) toast(`💥 Artilharia de ${pais(m.nat)} atingiu <b>${rn(b)}</b> (−${m.mortos} tropas)`, null, 'artilharia', m.to);
       break;
     }
     case 'ms': {
       if (regions[m.f] && regions[m.f].nat === humanNat) sfx('launch');
       if (regions[m.to] && regions[m.to].nat === humanNat && m.nat !== humanNat && m.k !== 's') {
         sfx('alarm');
-        toast(`${m.k === 'b' ? '✈ Bombardeiro' : '🚀 Míssil'} a caminho de <b>${rn(regions[m.to])}</b>!`, null, 'missil', m.to);
+        toast(`${m.k === 'b' ? '✈ Bombardeiro' : '🚀 Míssil'} de ${pais(m.nat)} a caminho de <b>${rn(regions[m.to])}</b>!`, null, 'missil', m.to);
       }
       missiles.push({k: m.k || 'm', f: m.f, to: m.to, nat: m.nat, dur: m.dur, hit: m.hit, t0: performance.now()});
       if (m.nat === humanNat) {
@@ -3991,7 +4011,7 @@ function handle(m) {
     }
     case 'tr': {
       const f = nations[m.from];
-      addProp('tr' + m.id, m.from, `${f.name} propõe uma troca`, 40, [
+      addProp('tr' + m.id, m.from, `${f.name} propõe uma troca${resumoDeal(m.get, m.give)}`, 40, [
         ['Ver', () => showTrade(m), true],
         ['Recusar', () => send({t: 'trn', id: m.id})],
       ]);
@@ -4016,6 +4036,7 @@ function handle(m) {
         }
       }
       if (/^⚓ (Sem rota|Posto inválido)/.test(m.x) || (m.x.startsWith('⚓') && /exige|custa/.test(m.x))) toast(m.x);
+      if (m.al !== undefined && m.v === humanNat) toast(m.x, null, 'acerto', m.al); // resultado de um ataque contra mim: vai para o sino
       if (m.b) toast(m.x, null, m.b === 1 ? undefined : m.b); // resultado da construção, ou por que a ordem de ataque não tem caminho
       if (m.d) toast(m.x, null, 'diplo'); // resposta/andamento de proposta (aliança, tratado de paz, ajuda, troca): aparece no topo e no sino
       log(m.x);
@@ -4082,6 +4103,15 @@ function handle(m) {
       updRank();
       break;
     }
+    case 'ps': {
+      if (m.e) passes.set(m.a + '>' + m.b, m.e);
+      else passes.delete(m.a + '>' + m.b);
+      if (m.e && m.a === humanNat) toast(`🚶 Passagem liberada: suas tropas atravessam ${nations[m.b].name} e usam os portos`, null, 'diplo');
+      break;
+    }
+    case 'guerra':
+      showWar(m);
+      break;
     case 'pc': {
       if (m.v) pacts.set(akey(m.a, m.b), m.e);
       else pacts.delete(akey(m.a, m.b));
@@ -5738,6 +5768,8 @@ cv.addEventListener('pointermove', (e) => {
       ? `<b>${nations[r.nat].name}</b>${nations[r.nat].pl ? ' · 👤 ' + nations[r.nat].pl : ''}${r.cap ? ' · ★ ' + (r.capName || 'capital') : ''}${cfg?.mil && !nations[r.nat].neutral ? '<br>🎓 ' + (techLinha(r.nat) || 'começa sem pesquisas') : ''}${vasIni.has(r.nat) ? '<br>⛓ começa como vassalo de ' + nations[vasIni.get(r.nat)].name : ''}`
       : `<b>${nations[r.nat].name}</b> · ${rn(r)}${r.cap ? ' ★' : ''}${r.armies < 0 ? '' : ` · ${Math.floor(r.armies)} tropas`}${vassalDica(r.nat, {nations, eu: humanNat, gt})
           .map((x) => '<br>' + x)
+          .join('')}${aliancaDica(r.nat, {nations, eu: humanNat, gt})
+          .map((x, i) => (i ? '<br>' : '<br><br>') + x)
           .join('')}`;
   } else t.style.display = 'none';
 });
@@ -6962,6 +6994,7 @@ export {
   nb1,
   nb2,
   pacts,
+  passes,
   pct,
   phase,
   players,

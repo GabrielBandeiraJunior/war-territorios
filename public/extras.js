@@ -4,6 +4,7 @@ import {updRank, updHud} from './painelsetor.js';
 import {bloco, lordK, lords, friendlyC, wars, akey, rn, linkOk, peaceC} from './estado.js';
 import {chEsc} from './chatui.js';
 import {vassalDica} from './vassaldica.js';
+import {aliancaDica} from './aliancadica.js';
 import {$, cv} from './dom.js';
 import {W, H} from './world.js';
 import {cssRGB} from './rede.js';
@@ -255,6 +256,12 @@ function showNatCard(nid, x, y) {
     natCard.insertAdjacentHTML(
       'beforeend',
       `<div style="border-top:1px solid #4a4e46;margin-top:4px;padding-top:4px;max-width:260px;font-size:var(--fs1)">${vas.join('<br>')}</div>`,
+    );
+  const ali = aliancaDica(nid, {nations, eu: humanNat, gt});
+  if (ali.length)
+    natCard.insertAdjacentHTML(
+      'beforeend',
+      `<div style="border-top:1px solid #4a4e46;margin-top:4px;padding-top:4px;max-width:260px;font-size:var(--fs1)">${ali.join('<br>')}</div>`,
     );
   $('#tip').style.display = 'none';
   natCard.style.display = 'block';

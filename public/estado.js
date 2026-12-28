@@ -44,7 +44,7 @@ function log(t) {
   if (el) el.innerHTML = logs.map((l) => `<div>${l}</div>`).join('');
 }
 const NTF = [];
-const NTF_KEYS = new Set(['perdeu', 'capturou', 'ataque', 'missil', 'revolta', 'extincao', 'continente', 'diplo']);
+const NTF_KEYS = new Set(['perdeu', 'capturou', 'ataque', 'missil', 'artilharia', 'acerto', 'revolta', 'extincao', 'continente', 'diplo']);
 let ntfHold = 0; // avisos novos que chegaram enquanto o jogador rolava/apontava a lista (a lista não se mexe até ele soltar)
 function ntfRender(force) {
   const l = $('#ntfl');
@@ -95,7 +95,7 @@ function toast(msg, btns, key, rid) {
   // o sino 🔔 guarda só os avisos de eventos do SEU país (os que aparecem no topo: setor capturado, ataque, míssil, revolta...); clicáveis quando citam um setor
   const ev = !btns && NTF_KEYS.has(key) && !(key === 'continente' && !/Você/.test(msg));
   if (ev) ntfAdd(msg, key, rid);
-  if (ev && (key === 'ataque' || key === 'missil' || key === 'revolta')) vibra(key === 'missil' ? [60, 40, 60] : 45);
+  if (ev && (key === 'ataque' || key === 'missil' || key === 'artilharia' || key === 'revolta')) vibra(key === 'missil' ? [60, 40, 60] : 45);
   if (ev && document.body.classList.contains('tmv')) return; // celular: avisos simples vão para a caixinha 🔔 (os que pedem resposta continuam na tela)
   const box = $('#toasts'),
     old = key && key !== 'diplo' && box.querySelector(`.toast[data-k="${key}"]`),
@@ -143,12 +143,23 @@ const ligados = (a) => {
   return c.s;
 };
 const ownChain = (a, b) => ligados(a).has(b.id);
+// setores por onde se chega a um porto: os do país e, por terra, os de quem dá passagem
+const idaAoPorto = (a) => {
+  const seen = new Set(ligados(a));
+  if (BAN.has('allypass')) return seen;
+  for (const i of seen)
+    for (const j of regions[i].adj) {
+      const r = regions[j];
+      if (!seen.has(j) && !r.rebel && (r.nat === a.nat || passaC(a.nat, r.nat))) seen.add(j);
+    }
+  return seen;
+};
 // pelo mar, de um porto do país ligado por terra a "a": o servidor leva as tropas até o porto e embarca sozinho
 const portoOk = (a, b) => {
   if (a.nat !== humanNat || a === b) return false;
   const fim = b.coastal ? [b] : a.nat === b.nat ? [...ligados(b)].map((i) => regions[i]).filter((r) => r.coastal) : [];
   if (!fim.length) return false;
-  for (const i of ligados(a)) {
+  for (const i of idaAoPorto(a)) {
     const p = regions[i];
     if (p.port && p.coastal && fim.some((r) => r !== p && seaAccess(regions, p, r))) return true;
   }
@@ -156,7 +167,7 @@ const portoOk = (a, b) => {
 };
 const ownOk = (a, b) => a.nat === b.nat && a !== b && ((a.air && !BAN.has('para')) || ownChain(a, b));
 const linkOk = (a, b) =>
-    _linkOk(regions, a, b) || paraOk(a, b) || ownOk(a, b) || portoOk(a, b) || ((!allied(a.nat, b.nat) || a.nat === b.nat) && alliedRoute(regions, a, b, bloco)),
+    _linkOk(regions, a, b) || paraOk(a, b) || ownOk(a, b) || portoOk(a, b) || ((!allied(a.nat, b.nat) || a.nat === b.nat) && alliedRoute(regions, a, b, passaC)),
   reach = (a) => {
     const l = [..._reach(regions, a)]; // cópia: a lista original é guardada e não pode mudar
     if (a.air) for (const b of regions) if (paraOk(a, b)) l.push(b.id);
@@ -269,6 +280,9 @@ const tkR = (nat, k) => {
 };
 const fabK = () => (humanNat ? Math.min(3, nations[humanNat].secs.filter((s) => s.fab).length) : 0),
   recG = () => RECRUIT.gold * (1 - 0.15 * fabK()) * recK(myTk) * EVUI.recMul();
+const passes = new Map(); // 'quem>dono' -> fim da passagem negociada
+// pode cruzar o território: mesmo lado ou passagem negociada (mesma conta de `passa` no vassal.js)
+const passaC = (a, b) => bloco(a, b) || (passes.get(lordOf(a) + '>' + lordOf(b)) || 0) > gt;
 const truces = new Map(),
   wars = new Set(), // pares "a,b" em guerra
   naps = new Set(), // chaves de truces que são tratados de não agressão (30 min)
@@ -308,6 +322,7 @@ export {
   ntfHold,
   ntfRender,
   pacts,
+  passes,
   peaceC,
   picking,
   reach,

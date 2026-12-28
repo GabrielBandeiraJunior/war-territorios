@@ -87,6 +87,7 @@ S.push(
   s('velocidade e bots', ['velocidade']),
   s('marinha e petróleo', ['navy']),
   s('tanques e artilharia', ['land']),
+  s('passagem e avisos de guerra', ['passagem']),
   s('movimento de tropas', ['move']),
   s('travessia automática por porto', ['porto']),
   s('ordens do servidor e rotas', ['orders'], 'rede'),

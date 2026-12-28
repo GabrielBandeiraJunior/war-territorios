@@ -662,6 +662,7 @@ export class Room extends DurableObject {
       g: f ? Math.floor(g.nations[f].gold) : 0,
       inc: f ? +g.income(g.nations[f]).toFixed(2) : 0,
       tr: g.pactList(),
+      ps: g.passList(),
       pp: g.regions.map((r) => (v && !v[r.id] ? 0 : Math.round(r.pop * 100))),
       pg: g.regions.map((r) => (v && !v[r.id] ? 0 : Math.round((r.pg || 0) * 10000))), // taxa de crescimento da população (por minuto, x10000)
       rp: f ? Math.floor(g.nations[f].rp || 0) : 0,

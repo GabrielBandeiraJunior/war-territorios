@@ -59,7 +59,7 @@ export const vassalMethods = {
   },
   // passagem livre pelo território: aliados, suserano e vassalos do mesmo grupo, e os aliados do suserano
   passa(a, b) {
-    return this.bloco(a, b);
+    return this.bloco(a, b) || (this.passes.get(this.lordOf(a) + '>' + this.lordOf(b)) || 0) > this.gt;
   },
   // liberta sem guerra: começa um tratado de paz, para o suserano (ou o vassalo) não atacar no mesmo instante
   libertar(v, why) {
@@ -83,6 +83,11 @@ export const vassalMethods = {
         this.wars.add(k);
         this.fightAt.set(k, this.gt);
         this.breakPact(x, y);
+        for (const [p, q] of [
+          [x, y],
+          [y, x],
+        ])
+          if (this.passes.delete(p + '>' + q)) this.emit(null, {t: 'ps', a: p, b: q, e: 0});
         this.emit(null, {t: 'wr', a: x, b: y, v: 1});
       }
   },
@@ -372,6 +377,7 @@ export const vassalMethods = {
     if (this.rnd() < this.anexRisco(lord, v)) {
       this.freeVassal(v, '🔥 ' + V.name + ' resistiu à anexação e se rebelou contra ' + L.name);
       this.startWar(v, lord);
+      this.avisoGuerra(v, lord);
       return false;
     }
     // tropas a caminho, em combate e navios passam para o suserano
@@ -485,6 +491,7 @@ export const vassalMethods = {
     const lord = V.lord;
     this.freeVassal(v, '🔥 ' + V.name + ' se rebelou contra ' + this.nations[lord].name);
     this.startWar(v, lord);
+    this.avisoGuerra(v, lord);
     return true;
   },
 };

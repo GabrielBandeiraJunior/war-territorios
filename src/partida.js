@@ -9,6 +9,7 @@ export const partidaMethods = {
       pz: [...this.peaces],
       pd: [...this.pend],
       tr: [...this.trades],
+      ps: [...this.passes],
       fa: [...this.fant],
       sp: (this.spy || []).filter((s) => s.exp > this.gt),
       sg: this.regions.filter((r) => r.sg).map((r) => [r.id, {...r.sg}]), // cerco em curso
@@ -31,6 +32,7 @@ export const partidaMethods = {
     this.peaces = new Map(d.pz || []);
     this.pend = new Map(d.pd || []);
     this.trades = new Map(d.tr || []);
+    this.passes = new Map(d.ps || []);
     this.spy = d.sp || [];
     for (const [id, sg] of d.sg || []) if (this.regions[id]) this.regions[id].sg = sg;
     for (const [id, cd, acd] of d.cd || [])

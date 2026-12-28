@@ -288,3 +288,27 @@ addEventListener(
   },
   {once: true},
 );
+
+// corneta da declaração de guerra (public/guerra.mp3). Só toca de novo 6 s depois de a anterior TERMINAR.
+let corneta = null,
+  cornetaLivre = 0;
+export async function sfxGuerra() {
+  if (!AU.sfx || performance.now() < cornetaLivre) return false;
+  const c = auCtx();
+  if (!c) return false;
+  cornetaLivre = Infinity; // reserva já: várias declarações juntas não tocam em cima umas das outras
+  try {
+    corneta ||= await c.decodeAudioData(await (await fetch('/guerra.mp3')).arrayBuffer());
+    const s = c.createBufferSource();
+    s.buffer = corneta;
+    s.connect(AU.master);
+    s.start();
+    cornetaLivre = performance.now() + (corneta.duration + 6) * 1000;
+    AU.cornetas = (AU.cornetas || 0) + 1; // contagem para os testes de tela
+    return true;
+  } catch (err) {
+    cornetaLivre = 0;
+    regAviso('som da declaração de guerra', err);
+    return false;
+  }
+}

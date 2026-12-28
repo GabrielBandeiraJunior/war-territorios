@@ -19,6 +19,7 @@ const BASE = ['barra', 'janelas', 'claro', 'teclas', 'aliancas', 'vassalo', 'foc
 const TELAS = [
   [/preset/, ['preset']],
   [/diplomacia|vassal/, ['vassalo']],
+  [/diplomacia|alianca/, ['acordos']],
   [/cerca/, ['guerra']],
   [/partidas|estado|rede\.js/, ['salvar', 'recarrega', 'pausa']],
   [/navy/, ['navio']],

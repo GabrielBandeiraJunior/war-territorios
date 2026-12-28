@@ -2693,8 +2693,96 @@ async function tropas() {
     await ctx.close();
   }
 }
+// passagem de tropas, proposta com mapa do acordo, aviso de guerra, ataques no sino e card de aliança
+async function acordos() {
+  const G = 'acordos',
+    ctx = await br.newContext({viewport: {width: 1300, height: 800}});
+  try {
+    const {pg, errs} = await boot(ctx);
+    const i = await pg.evaluate(() => {
+      const d = window.__dbg,
+        eu = d.humanNat,
+        N = d.nations,
+        meus = d.regions.filter((r) => r.nat === eu),
+        cx = meus[0],
+        perto = d.regions
+          .filter((r) => r.nat > 0 && r.nat !== eu && N[r.nat].secs.length > 2 && !N[eu].allies.has(r.nat))
+          .sort((a, b) => Math.hypot(a.cx - cx.cx, a.cy - cx.cy) - Math.hypot(b.cx - cx.cx, b.cy - cx.cy));
+      return {eu, outro: perto[0].nat, dele: perto[0].id, meu: meus[0].id};
+    });
+    await focus(pg, i.meu, 5);
+    await pg.evaluate((o) => window.__dbg.openTrade(o), i.outro);
+    await sleep(400);
+    t(G, 'troca tem pedir passagem', !!(await pg.$('#tpr')) && !!(await pg.$('#tpg')));
+    await pg.check('#tpr');
+    await pg.screenshot({path: OUT + 'acordo-troca.png'});
+    await pg.click('#tno');
+    await pg.evaluate((i) => window.__dbg.handle({t: 'tr', id: 1, from: i.outro, give: {g: 0, r: [i.dele], x: {}, t: [], p: 1}, get: {g: 200, r: [i.meu], x: {}, t: []}}), i);
+    await sleep(300);
+    await pg.getByRole('button', {name: 'Ver', exact: true}).first().click();
+    await sleep(600);
+    t(G, 'proposta mostra o que cedo e recebo', /VOCÊ CEDE[^]*VOCÊ RECEBE[^]*Passagem/.test(await pg.textContent('.tdeal')));
+    await pg.screenshot({path: OUT + 'acordo-proposta.png'});
+    await pg.click('#tprev');
+    await sleep(600);
+    t(G, 'mapa do acordo', !(await pg.isVisible('.tdeal')) && !!(await pg.$('#tpver')));
+    await pg.screenshot({path: OUT + 'acordo-mapa.png'});
+    await pg.click('#tpno');
+    t(G, 'volta para a proposta', await pg.isVisible('.tdeal'));
+    await pg.click('#tfechar');
+    await pg.evaluate((i) => window.__dbg.handle({t: 'guerra', f: i.outro, com: [], meu: []}), i);
+    await sleep(300);
+    t(G, 'aviso de guerra na tela', await pg.isVisible('#guerra'));
+    await pg.screenshot({path: OUT + 'acordo-guerra.png'});
+    const cartao = await pg.locator('#guerra .card').boundingBox();
+    t(G, 'aviso de guerra pequeno e no alto', cartao.width <= 240 && cartao.height <= 210 && cartao.y < 140, JSON.stringify(cartao));
+    // segunda declaração logo em seguida: o som não repete
+    await pg.evaluate(async (i) => {
+      window.__dbg.handle({t: 'guerra', f: i.outro, com: [], meu: []});
+      await new Promise((r) => setTimeout(r, 300));
+    }, i);
+    t(G, 'corneta toca uma vez só em declarações seguidas', (await pg.evaluate(async () => (await import('./audio.js')).AU.cornetas)) === 1);
+    await pg.waitForSelector('#guerra', {state: 'hidden', timeout: 9000});
+    t(G, 'aviso de guerra some sozinho', true);
+    await pg.evaluate((i) => {
+      const d = window.__dbg;
+      d.handle({t: 'ms', f: i.dele, to: i.meu, nat: i.outro, dur: 30, hit: 1});
+      d.handle({t: 'arty', f: i.dele, to: i.meu, nat: i.outro, mortos: 24});
+      d.handle({t: 'lg', v: i.eu, al: i.meu, x: '✈ Bombardeio de ' + d.nations[i.outro].name + ' matou 120 tropas de ' + d.nations[i.eu].name});
+    }, i);
+    await sleep(300);
+    await pg.click('#ntf');
+    await sleep(400);
+    const sino = await pg.textContent('#ntfp');
+    const nome = await pg.evaluate((n) => window.__dbg.nations[n].name, i.outro);
+    t(G, 'sino diz quem atacou', sino.includes('Míssil de ' + nome) && sino.includes('Artilharia de ' + nome) && sino.includes('Bombardeio de ' + nome), sino);
+    await pg.screenshot({path: OUT + 'acordo-sino.png'});
+    await pg.click('#ntf');
+    // card ao passar o mouse: um país protegido por uma aliança militar real
+    const alvo = await pg.evaluate(() => {
+      const d = window.__dbg,
+        N = d.nations,
+        eu = N[d.humanNat],
+        n = N.find((n) => n && n.id && n !== eu && n.secs.length && n.allies.size > 1 && !n.allies.has(eu.id) && !eu.allies.has(n.id));
+      return n && n.secs.slice().sort((a, b) => b.cells.length - a.cells.length)[0].id;
+    });
+    if (alvo !== undefined && alvo !== null) {
+      await focus(pg, alvo, 7);
+      await sleep(500);
+      await pg.mouse.move(650, 400);
+      await pg.mouse.move(652, 402);
+      await sleep(900);
+      t(G, 'card mostra quem defende', /entram contra você/.test(await pg.textContent('#natcard')), await pg.textContent('#natcard'));
+      await pg.screenshot({path: OUT + 'acordo-card.png'});
+    } else t(G, 'há um país de bloco para testar o card', false);
+    t(G, 'sem erros na página', !errs.length, errs.join(' | '));
+  } finally {
+    await ctx.close();
+  }
+}
 try {
   if (!only || only === 'layout') await layout();
+  if (!only || only === 'acordos') await acordos();
   if (!only || (only === 'layout' && NP === 1) || only === 'cards') await cards();
   if (!only || only === 'barra') await barra();
   if (!only || only === 'celular') await celular();

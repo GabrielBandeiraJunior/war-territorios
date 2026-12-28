@@ -93,6 +93,8 @@ const ROUND = 0.6,
   TRADE_RES_NAME = {food: 'alimentos', iron: 'ferro', coal: 'carvão', wood: 'madeira', oil: 'petróleo'},
   TRADE_RES_VAL = {food: 0.4, iron: 2, coal: 1.5, wood: 1, oil: 3}, // valor em ouro por unidade: os bots só aceitam se receberem 10% a mais do que dão
   MAX_TRADE_RES = 100000,
+  PASS_TIME = 1800, // passagem de tropas negociada numa troca: 30 min
+  PASS_VAL = 150, // quanto vale (em ouro) para os bots
   TRUCE_TIME = 600,
   WAR_GRACE = 600,
   NEWBIE_TIME = 600, // quem entra com a partida em andamento: tempo sem declarar guerra, atacar nem ser atacado
@@ -160,6 +162,7 @@ export class Game {
     this.allyExp = new Map();
     this.allyAt = new Map(); // início de cada aliança (a duração varia: alianças históricas duram mais)
     this.trades = new Map();
+    this.passes = new Map(); // 'quem>dono' -> fim da passagem negociada
     this.peaces = new Map(); // exigências de paz aguardando resposta
     this.tribs = []; // tributos em andamento
     this.peaces = new Map(); // exigências de paz aguardando resposta
@@ -385,6 +388,7 @@ export class Game {
     this.emit(null, {t: 'lg', x: '⚔ ' + F.name + ' declarou guerra a ' + T.name});
     this.emit([to], {t: 'lg', d: 1, x: '⚔ ' + F.name + ' declarou guerra a você'});
     this.defesaMutua(from, to);
+    this.avisoGuerra(from, to);
     return true;
   }
   // ataque negado por falta de guerra ou por acordo: diz ao jogador o motivo (no máximo um aviso a cada 2 s: um arrasto pode envolver vários setores)
@@ -556,6 +560,7 @@ export class Game {
     this.aidCd.clear();
     this.initStats();
     this.ex = this.settings.ext ? new Map() : null; // vítima -> (setor -> quem o tomou dela por último)
+    this.passes.clear();
     this.pacts.clear();
     this.revInit();
     this.evInit();
@@ -1156,21 +1161,23 @@ export class Game {
     if (!this.nations[a.nat].human && !this.segue) return false;
     const R = this.regions,
       ok = (r) => r.nat === a.nat && !(r.rebel && !(r.rarm > 0)),
-      // distância por dentro do país a partir de um setor
-      terra = (o) => {
+      // a ida até o porto pode cruzar quem dá passagem, e os portos deles servem
+      okIda = (r) => ok(r) || (!this.ban.has('allypass') && !r.rebel && r.nat !== a.nat && this.passa(a.nat, r.nat)),
+      // distância por terra a partir de um setor
+      terra = (o, vale = ok) => {
         const d = new Map([[o.id, 0]]),
           q = [o];
         for (let i = 0; i < q.length; i++)
           for (const j of q[i].adj) {
             const r = R[j],
               v = d.get(q[i].id) + Math.hypot(wdx(q[i].cx, r.cx), q[i].cy - r.cy);
-            if (!ok(r) || (d.has(j) && d.get(j) <= v)) continue;
+            if (!vale(r) || (d.has(j) && d.get(j) <= v)) continue;
             d.set(j, v);
             q.push(r);
           }
         return d;
       },
-      da = terra(a),
+      da = terra(a, okIda),
       db = b.nat === a.nat && !reb && ok(b) ? terra(b) : new Map([[b.id, 0]]),
       L = [];
     for (const [i, d1] of da) {
@@ -1197,10 +1204,10 @@ export class Game {
     }
     if (!best) return false;
     const [P, c] = best;
-    if (P !== a) return this.sendTroops(a, P, 0, n, b.id);
+    if (P !== a && P.nat === a.nat) return this.sendTroops(a, P, 0, n, b.id);
     const ph = c === b ? null : this.ownPath(c, b);
     a.armies -= n;
-    this.marcha(a, c, n, 'sea', ph && ph.slice(1), c === b ? undefined : b.id);
+    this.marcha(a, c, n, 'sea', ph && ph.slice(1), c === b ? undefined : b.id, P === a ? undefined : {porto: P, terra: da.get(P.id) / 14});
     return true;
   }
   sendTroops(a, b, p, abs, sd) {
@@ -1280,15 +1287,16 @@ export class Game {
     return true;
   }
   // põe as tropas a caminho de a até b. rest: setores que faltam depois de b; sd: destino final a alcançar pelo mar depois do porto
-  marcha(a, b, n, rk, rest, sd) {
+  marcha(a, b, n, rk, rest, sd, via) {
+    // via: embarque no porto de um aliado (via.porto), depois de via.terra segundos por terra
     const R = this.regions,
       air = rk === 'air',
-      sp = rk === 'sea' ? seaPath(R, a, b) : null,
+      sp = rk === 'sea' ? seaPath(R, via ? via.porto : a, b) : null,
       dd = sp ? sp.len : Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy), // mar: o trajeto é a rota real pela água
       eq = this.landTake(a, n, a.armies + n - 1, air); // as tropas já saíram de a
     const m = {
       id: this.mid++,
-      from: a.id,
+      from: via ? via.porto.id : a.id,
       to: b.id,
       n,
       nat: a.nat,
@@ -1299,6 +1307,7 @@ export class Game {
         air ? dd / PARA.spd : dd / ((sp ? 9 : 14 * this.landSpeed(eq)) * marchK(this.nations[a.nat].tech) * TER[b.ter].mv * (this.settings.eco && !air ? this.ecoMove(b) : 1)),
       ),
     };
+    if (via) m.dur += via.terra;
     if (air) m.k = 'p';
     if (rest) m.rest = rest;
     if (sp) m.sea = 1; // travessia real pela água (só estas podem ser atingidas por navios)
@@ -1870,14 +1879,19 @@ export class Game {
     if (ms.k === 'b') {
       if (!ms.hit) {
         this.btlAto('bombardeio', ms.nat, ms.def, r, 'abatido pelo antiaéreo');
-        this.emit([ms.nat, ms.def], {t: 'lg', x: '🛡 Antiaéreo de ' + this.nations[ms.def].name + ' abateu um bombardeiro de ' + this.nations[ms.nat].name});
+        this.emit([ms.nat, ms.def], {t: 'lg', v: ms.def, al: ms.to, x: '🛡 Antiaéreo de ' + this.nations[ms.def].name + ' abateu um bombardeiro de ' + this.nations[ms.nat].name});
         return;
       }
       const loss = Math.min(AIR.maxKill, Math.floor(r.armies * AIR.kill)),
         antes = r.armies;
       if (loss > 0 && r.armies - loss >= 1) {
         r.armies -= loss;
-        this.emit([ms.nat, ms.def], {t: 'lg', x: '✈ Bombardeio de ' + this.nations[ms.nat].name + ' matou ' + loss + ' tropas de ' + this.nations[ms.def].name});
+        this.emit([ms.nat, ms.def], {
+          t: 'lg',
+          v: ms.def,
+          al: ms.to,
+          x: '✈ Bombardeio de ' + this.nations[ms.nat].name + ' matou ' + loss + ' tropas de ' + this.nations[ms.def].name,
+        });
       }
       this.btlAto('bombardeio', ms.nat, ms.def, r, 'acertou', {'tropas defensor': antes, 'perdas defensor': antes - r.armies, 'sobrou defensor': r.armies});
       this.damage(r, DAMG.bomb);
@@ -1886,13 +1900,13 @@ export class Game {
         const w = r.fab ? 'fábrica estatal' : 'universidade';
         r.fab = false;
         r.uni = false;
-        this.emit([ms.nat, ms.def], {t: 'lg', x: '🏭 O bombardeio destruiu a ' + w + ' em ' + rn(r)});
+        this.emit([ms.nat, ms.def], {t: 'lg', v: ms.def, al: ms.to, x: '🏭 O bombardeio destruiu a ' + w + ' em ' + rn(r)});
       }
       return;
     }
     if (!ms.hit) {
       this.btlAto('míssil', ms.nat, ms.def, r, 'abatido pelo antiaéreo');
-      this.emit([ms.nat, ms.def], {t: 'lg', x: '🛡 Antiaéreo de ' + this.nations[ms.def].name + ' abateu um míssil de ' + this.nations[ms.nat].name});
+      this.emit([ms.nat, ms.def], {t: 'lg', v: ms.def, al: ms.to, x: '🛡 Antiaéreo de ' + this.nations[ms.def].name + ' abateu um míssil de ' + this.nations[ms.nat].name});
       return;
     }
     const had = r.rail || r.fort || r.port || r.silo || r.aa || r.radar || r.air || r.fab || r.uni;
@@ -1900,7 +1914,8 @@ export class Game {
     r.rail = r.fort = r.port = r.silo = r.aa = r.radar = r.air = r.fab = r.uni = false; // míssil destrói tudo, inclusive o trilho (a conquista por tropas não destrói o trilho)
     this.damage(r, DAMG.missile);
     this.refugees(r, REF.missile);
-    if (had) this.emit([ms.nat, ms.def], {t: 'lg', x: '💥 Míssil de ' + this.nations[ms.nat].name + ' destruiu as construções de ' + this.nations[ms.def].name});
+    if (had)
+      this.emit([ms.nat, ms.def], {t: 'lg', v: ms.def, al: ms.to, x: '💥 Míssil de ' + this.nations[ms.nat].name + ' destruiu as construções de ' + this.nations[ms.def].name});
   }
   build(r, type) {
     if (this.settings.eco) return this.ecoBuild(r, type, {...COST, ...ECO_COST});
@@ -2284,7 +2299,7 @@ export class Game {
         t.push([id, n]);
       }
     }
-    return {g, r, x, t};
+    return {g, r, x, t, p: s && s.p && !this.ban.has('allypass') ? 1 : 0};
   }
   // redistribui tropas paradas; setores em revolta ou em combate ficam como estão. Sem listas: o país todo.
   // Com listas: tira das origens e divide entre os destinos. Origem que não é destino fica com 1 tropa;
@@ -2321,6 +2336,7 @@ export class Game {
       T = N[o.to];
     if (!F || !T || o.from === o.to || !F.alive || !T.alive) return 'nação inválida';
     const busy = (r) => r.sg || this.battles.some((b) => b.to === r.id);
+    if ((o.give.p || o.get.p) && this.atWar(o.from, o.to)) return 'não há passagem entre países em guerra';
     for (const id of o.give.r) {
       const r = this.regions[id];
       if (r.nat !== o.from) return 'setor oferecido não pertence ao ofertante';
@@ -2349,7 +2365,8 @@ export class Game {
     if (o.get.g > Math.floor(T.gold)) return 'ouro insuficiente de ' + T.name;
     if (F.secs.length - o.give.r.length + o.get.r.length < 1 || T.secs.length - o.get.r.length + o.give.r.length < 1) return 'uma nação ficaria sem setores';
     const nx = (s) => Object.keys(s.x).length;
-    if (!o.give.r.length && !o.give.g && !o.get.r.length && !o.get.g && !nx(o.give) && !nx(o.get) && !(o.give.t || []).length && !(o.get.t || []).length) return 'troca vazia';
+    if (!o.give.p && !o.get.p && !o.give.r.length && !o.give.g && !o.get.r.length && !o.get.g && !nx(o.give) && !nx(o.get) && !(o.give.t || []).length && !(o.get.t || []).length)
+      return 'troca vazia';
     return null;
   }
   tradeValue(side) {
@@ -2357,7 +2374,7 @@ export class Game {
     for (const k of TRADE_RES) v += (side.x[k] || 0) * TRADE_RES_VAL[k];
     for (const id of side.r) v += this.regValue(this.regions[id]);
     for (const [, n] of side.t || []) v += n * TRADE_TROOP_VAL;
-    return v;
+    return v + (side.p ? PASS_VAL : 0);
   }
   proposeTrade(from, to, give, get) {
     const N = this.nations,
@@ -2465,6 +2482,8 @@ export class Game {
       }
       if (best) best.armies += n;
     }
+    if (o.get.p) this.darPassagem(o.from, o.to);
+    if (o.give.p) this.darPassagem(o.to, o.from);
     F.gold += o.get.g - o.give.g;
     T.gold += o.give.g - o.get.g;
     for (const k of TRADE_RES) {
@@ -2480,6 +2499,7 @@ export class Game {
       [
         s.r.length ? s.r.length + ' setor(es)' : '',
         s.g ? s.g + ' de ouro' : '',
+        s.p ? 'passagem de tropas' : '',
         s === o.give && tg ? tg + ' tropas' : '',
         s === o.get && tr ? tr + ' tropas' : '',
         ...TRADE_RES.filter((k) => s.x[k]).map((k) => s.x[k] + ' de ' + TRADE_RES_NAME[k]),
@@ -2488,6 +2508,30 @@ export class Game {
         .join(' + ') || 'nada';
     if (!quiet) this.emit([o.from, o.to], {t: 'lg', d: 1, x: '✔ Troca concluída: ' + F.name + ' deu ' + desc(o.give) + ' e recebeu ' + desc(o.get) + ' de ' + T.name});
     this.shares();
+  }
+  // `quem` passa a cruzar o território de `dono` (e usar os portos dele) por PASS_TIME
+  darPassagem(quem, dono) {
+    const a = this.lordOf(quem),
+      b = this.lordOf(dono),
+      e = +(this.gt + PASS_TIME).toFixed(1);
+    this.passes.set(a + '>' + b, e);
+    this.emit(null, {t: 'ps', a, b, e});
+  }
+  passList() {
+    const o = [];
+    for (const [k, e] of this.passes) if (e > this.gt) o.push([...k.split('>').map(Number), e]);
+    return o;
+  }
+  // aviso de tela cheia para quem recebeu a declaração: quem vem junto contra ele e quem entrou para defender
+  avisoGuerra(from, to) {
+    if (!this.nations[to].human) return;
+    const vivos = (f) => this.nations.filter((n) => n && n.alive && f(n.id)).map((n) => n.id);
+    this.emit([to], {
+      t: 'guerra',
+      f: from,
+      com: vivos((id) => id !== from && this.atWar(id, to)),
+      meu: vivos((id) => id !== to && this.atWar(id, from)),
+    });
   }
   /* ----- revoltas (branch futuro) ----- */
   // afinidade: 2 = terra natal do conquistador; 1 = fazia fronteira com a terra natal dele; 0 = longe / desembarque (maior risco)

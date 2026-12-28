@@ -94,7 +94,7 @@ export const landMethods = {
       t: 'lg',
       x: '💥 Artilharia de ' + n.name + ' matou ' + loss + ' tropas de ' + this.nations[def].name + (to.fort ? ' e calou a fortaleza' : ''),
     });
-    this.emit([nat, def], {t: 'arty', f: a.id, to: to.id});
+    this.emit([nat, def], {t: 'arty', f: a.id, to: to.id, nat, mortos: loss});
     return true;
   },
   // manutenção (economia avançada): tanques gastam petróleo (1803: a cavalaria come); sem estoque, param de ajudar
