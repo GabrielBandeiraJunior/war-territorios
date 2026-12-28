@@ -223,6 +223,7 @@ for (const [e, n] of [
   ['🌾', 'wheat'],
   ['🏡', 'barn'],
   ['⚫', 'coal'],
+  ['🔩', 'iron'],
   ['🛢', 'barrel'],
   ['🪵', 'log'],
 ])

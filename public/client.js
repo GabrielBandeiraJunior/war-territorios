@@ -6146,17 +6146,31 @@ addEventListener('keydown', (e) => {
   } else return;
   if (k.startsWith('arrow') || k === '+' || k === '-') e.preventDefault();
 });
-// garante que a lista de propostas nunca fique sob o painel do setor (altura varia com o texto/tela)
+// garante que a lista de propostas não cubra a faixa do evento nem o painel do setor (o tamanho dos dois varia com o texto/tela)
 setInterval(() => {
-  const p = document.getElementById('props'),
-    h = document.getElementById('secinfo');
-  if (!p || !h || !document.body.classList.contains('playing')) return;
-  p.style.top = '';
-  if (p.offsetParent === null || h.offsetParent === null) return;
-  const hb = h.getBoundingClientRect().bottom,
-    cs = getComputedStyle(p),
-    pb = p.getBoundingClientRect();
-  if (pb.top < hb + 6 && pb.right > h.getBoundingClientRect().left && pb.left < h.getBoundingClientRect().right) p.style.top = parseFloat(cs.top) + (hb + 6 - pb.top) + 'px';
+  const p = document.getElementById('props');
+  if (!p || !document.body.classList.contains('playing')) return;
+  p.style.removeProperty('top');
+  p.style.removeProperty('left');
+  if (p.offsetParent === null) return;
+  const bate = (id) => {
+    const o = document.getElementById(id);
+    if (!o || o.offsetParent === null) return null;
+    const a = p.getBoundingClientRect(),
+      b = o.getBoundingClientRect();
+    return b.height && a.left < b.right + 6 && a.right > b.left && a.top < b.bottom + 6 && a.bottom > b.top ? b : null;
+  };
+  const anda = (prop, d) => p.style.setProperty(prop, parseFloat(getComputedStyle(p)[prop]) + d + 'px', 'important');
+  // primeiro para a direita do painel do setor, se couber ao lado da lista de nações
+  const h = bate('secinfo');
+  if (h) {
+    const a = p.getBoundingClientRect(),
+      d = h.right + 12 - a.left;
+    if (a.right + d < innerWidth - 300) anda('left', d);
+    else anda('top', h.bottom + 8 - a.top);
+  }
+  const e = bate('evbar');
+  if (e) anda('top', e.bottom + 8 - p.getBoundingClientRect().top);
 }, 400);
 function syncPct() {
   document.querySelectorAll('#pcts button').forEach((b) => b.classList.toggle('on', +b.dataset.p / 100 === pct));
