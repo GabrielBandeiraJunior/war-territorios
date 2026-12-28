@@ -13,7 +13,7 @@ import {pergunta} from './dialogo.js';
 import {claimsShow, saveBtnUpd, btlMsg} from './partidas.js';
 import {SINFO, getSRV, getHostBase, initHost} from './host.js';
 import {showNews as showNewsImpl} from './news.js';
-import {AU, auCtx, SFX, sfx, bindAudio} from './audio.js';
+import {AU, auCtx, SFX, sfx, sfxEspada, bindAudio} from './audio.js';
 import './musica.js';
 import {terrainGrid} from './terrain.js';
 import {drawIcon, iconImg, li} from './icons.js';
@@ -4160,6 +4160,7 @@ function handle(m) {
       log(m.x);
       if (m.x.startsWith('🪂') && m.x.includes('Antiaéreo')) sfx('flak');
       if (m.x.startsWith('★') && humanNat && m.x.includes(nations[humanNat].name)) sfx('capital');
+      if (humanNat && m.x.startsWith('⚔ ' + nations[humanNat].name + ' declarou guerra a ')) sfxEspada(); // fui eu que declarei
       break;
     case 'rv': {
       const r = regions[m.r];
