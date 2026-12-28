@@ -2690,6 +2690,24 @@ async function tropas() {
     }
     await sleep(600);
     await pg.screenshot({path: OUT + 'tropas.png'});
+    // o card de propostas fica parado ao lado do painel, mesmo com o sistema reduzindo animações
+    await pg.emulateMedia({reducedMotion: 'reduce'});
+    await pg.addStyleTag({content: '#props{display:flex!important}'});
+    await pg.evaluate(() => (document.querySelector('#props').innerHTML = '<div class="pi">Lituânia propõe um tratado de não agressão (30 min)</div>'));
+    await sleep(900);
+    const pos = [];
+    for (let i = 0; i < 20; i++) {
+      pos.push(
+        await pg.evaluate(() => {
+          const a = document.querySelector('#props').getBoundingClientRect(),
+            b = document.querySelector('#secinfo').getBoundingClientRect();
+          return [Math.round(a.left), Math.round(a.top), a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top];
+        }),
+      );
+      await sleep(130);
+    }
+    const lugares = [...new Set(pos.map((v) => v.join()))];
+    t(G, 'card de propostas não pula nem cobre o painel', lugares.length === 1 && !pos[0][2], lugares.join(' / '));
     t(G, 'sem erros na página', !errs.length, errs.join(' | '));
   } finally {
     await ctx.close();

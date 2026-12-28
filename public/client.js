@@ -6146,31 +6146,41 @@ addEventListener('keydown', (e) => {
   } else return;
   if (k.startsWith('arrow') || k === '+' || k === '-') e.preventDefault();
 });
-// garante que a lista de propostas não cubra a faixa do evento nem o painel do setor (o tamanho dos dois varia com o texto/tela)
+// garante que a lista de propostas não cubra a faixa do evento nem o painel do setor (o tamanho dos dois varia com o texto/tela).
+// A conta parte do lugar sem o desvio: desfazer e medir de novo fazia o card pular quando o sistema reduz animações (a medida vinha atrasada)
+let propDx = 0,
+  propDy = 0;
 setInterval(() => {
   const p = document.getElementById('props');
-  if (!p || !document.body.classList.contains('playing')) return;
-  p.style.removeProperty('top');
-  p.style.removeProperty('left');
-  if (p.offsetParent === null) return;
+  if (!p || p.offsetParent === null || !document.body.classList.contains('playing')) return;
+  const r = p.getBoundingClientRect(),
+    [ax = 0, ay = 0] = getComputedStyle(p)
+      .translate.split(' ')
+      .map((v) => parseFloat(v) || 0),
+    base = {left: r.left - ax, top: r.top - ay, w: r.width, h: r.height};
+  let dx = 0,
+    dy = 0;
   const bate = (id) => {
     const o = document.getElementById(id);
     if (!o || o.offsetParent === null) return null;
-    const a = p.getBoundingClientRect(),
-      b = o.getBoundingClientRect();
-    return b.height && a.left < b.right + 6 && a.right > b.left && a.top < b.bottom + 6 && a.bottom > b.top ? b : null;
+    const q = o.getBoundingClientRect(),
+      x = base.left + dx,
+      y = base.top + dy;
+    return q.height && x < q.right + 6 && x + base.w > q.left && y < q.bottom + 6 && y + base.h > q.top ? q : null;
   };
-  const anda = (prop, d) => p.style.setProperty(prop, parseFloat(getComputedStyle(p)[prop]) + d + 'px', 'important');
   // primeiro para a direita do painel do setor, se couber ao lado da lista de nações
   const h = bate('secinfo');
   if (h) {
-    const a = p.getBoundingClientRect(),
-      d = h.right + 12 - a.left;
-    if (a.right + d < innerWidth - 300) anda('left', d);
-    else anda('top', h.bottom + 8 - a.top);
+    const d = h.right + 12 - base.left;
+    if (base.left + d + base.w < innerWidth - 300) dx = d;
+    else dy = h.bottom + 8 - base.top;
   }
   const e = bate('evbar');
-  if (e) anda('top', e.bottom + 8 - p.getBoundingClientRect().top);
+  if (e) dy = e.bottom + 8 - base.top;
+  if (Math.abs(dx - propDx) < 1 && Math.abs(dy - propDy) < 1) return;
+  propDx = dx;
+  propDy = dy;
+  p.style.translate = dx + 'px ' + dy + 'px';
 }, 400);
 function syncPct() {
   document.querySelectorAll('#pcts button').forEach((b) => b.classList.toggle('on', +b.dataset.p / 100 === pct));
