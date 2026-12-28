@@ -209,12 +209,19 @@ try {
     await sleep(500);
     const rq = await pg.evaluate(() => {
       const b = document.querySelector('#bbuild [data-rc]'),
-        s = document.querySelector('#rcsel').getBoundingClientRect(),
-        q = b.getBoundingClientRect();
-      return {txt: b.textContent, tip: b.dataset.t0, w: s.width, h: s.height, bh: q.height};
+        e = document.querySelector('#rcsel'),
+        s = e.getBoundingClientRect(),
+        q = b.getBoundingClientRect(),
+        cs = getComputedStyle(e),
+        g = document.createElement('canvas').getContext('2d');
+      g.font = cs.font;
+      // maior opção + margens + a seta da lista (~20 px)
+      const txtw = Math.max(...[...e.options].map((o) => g.measureText(o.text).width)) + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 20,
+        livre = [s.left + 3, s.right - 3].every((x) => document.elementFromPoint(x, s.top + s.height / 2) === e) && s.right <= q.left + 1;
+      return {txt: b.textContent, tip: b.dataset.t0, w: s.width, txtw, livre, h: s.height, bh: q.height};
     });
     t('recrutar: não promete 2000 sem ter', !rq.txt.includes('+2000') && /pedido: 2000/.test(rq.tip), rq);
-    t('recrutar: caixa de quantidade larga e na altura do botão', rq.w >= 118 && Math.abs(rq.h - rq.bh) <= 1, rq);
+    t('recrutar: a maior quantidade cabe na caixa, sem nada por cima e na altura do botão', rq.w >= rq.txtw && rq.livre && Math.abs(rq.h - rq.bh) <= 1, rq);
     await pg.screenshot({path: 'scripts/ui-out/recrutar.png'}).catch(() => {});
     const dano = (n, sel) =>
       pg.evaluate(
