@@ -21,6 +21,7 @@ const TELAS = [
   [/diplomacia|vassal/, ['vassalo']],
   [/diplomacia|alianca/, ['acordos']],
   [/cerca/, ['guerra']],
+  [/audio|sons|chatui/, ['sons']],
   [/partidas|estado|rede\.js/, ['salvar', 'recarrega', 'pausa']],
   [/navy/, ['navio']],
   [/land/, ['tropas']],

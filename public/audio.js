@@ -4,7 +4,7 @@ const ctl = {atk: () => 0, sc: () => '', synth: () => true};
 export const bindAudio = (o) => Object.assign(ctl, o);
 /* ---------- áudio (sintetizado, sem arquivos) ---------- */
 // mus = música na partida; musMenu = trilha do menu; vol = volume da música (0 a 1), separado dos efeitos
-export const AU = {ctx: null, master: null, music: null, sfx: true, mus: true, musMenu: true, vol: 1, sfxVol: 1, t: {}, ch: 0};
+export const AU = {ctx: null, master: null, music: null, sfx: true, mus: true, musMenu: true, vol: 1, sfxVol: 1, cada: {}, t: {}, ch: 0};
 const MUSGAIN = 0.55;
 const SFXGAIN = 0.55; // sfxVol vai até 1.5 (150%)
 try {
@@ -15,6 +15,7 @@ try {
   if (v >= 0 && v <= 1) AU.vol = v;
   const e = parseFloat(localStorage.getItem('war_sfxvol'));
   if (e >= 0 && e <= 1.5) AU.sfxVol = e;
+  for (const [id, x] of Object.entries(JSON.parse(localStorage.getItem('war_sfxcada') || '{}'))) if (x && x.v >= 0 && x.v <= 1.5) AU.cada[id] = {v: +x.v, m: !!x.m};
 } catch (err) {
   regAviso('guardar war_sfx', err);
 }
@@ -43,6 +44,57 @@ export function setSfxVol(v) {
   AU.sfxVol = Math.max(0, Math.min(1.5, v));
   if (AU.master) AU.master.gain.value = SFXGAIN * AU.sfxVol;
 }
+// ---------- volume de cada efeito (⚙ › Áudio) ----------
+// Todo efeito novo entra aqui: id = nome em SFX ou o arquivo em public/. A lista do ⚙ sai desta tabela.
+export const EFEITOS = {
+  'guerra.mp3': 'Guerra declarada contra você (corneta)',
+  'espada.mp3': 'Você declara guerra (espada)',
+  'telegrafo.mp3': 'Mensagem no chat (telégrafo)',
+  notify: 'Proposta recebida e recrutamento',
+  ally: 'Aliança ou acordo fechado',
+  send: 'Envio de tropas',
+  conquer: 'Setor conquistado',
+  lost: 'Setor perdido',
+  capital: 'Captura de capital',
+  build: 'Construção pronta',
+  tech: 'Pesquisa concluída',
+  alarm: 'Ataque ou míssil a caminho',
+  launch: 'Disparo de míssil ou artilharia',
+  boom: 'Explosão no seu setor',
+  flak: 'Antiaéreo',
+  para: 'Paraquedistas',
+  revolt: 'Revolta',
+  'navio-canhao.ogg': 'Canhão de navio',
+  'navio-impacto.ogg': 'Impacto de tiro de navio',
+  vote: 'Votação aberta',
+  votepass: 'Votação aprovada',
+  win: 'Vitória',
+  lose: 'Derrota',
+};
+const saidas = {};
+const ganho = (id) => (AU.cada[id] ? (AU.cada[id].m ? 0 : AU.cada[id].v) : 1);
+// por onde o efeito passa antes do volume geral: mudar o controle vale até para o som que já está tocando
+function saida(id) {
+  if (!saidas[id]) {
+    saidas[id] = AU.ctx.createGain();
+    saidas[id].gain.value = ganho(id);
+    saidas[id].connect(AU.master);
+  }
+  return saidas[id];
+}
+// x = {v: 0 a 1.5, m: mudo}; null volta ao padrão
+export function setEfeito(id, x) {
+  if (x) AU.cada[id] = {v: Math.max(0, Math.min(1.5, x.v)), m: !!x.m};
+  else delete AU.cada[id];
+  if (saidas[id]) saidas[id].gain.value = ganho(id);
+  try {
+    localStorage.setItem('war_sfxcada', JSON.stringify(AU.cada));
+  } catch (err) {
+    regAviso('guardar war_sfxcada', err);
+  }
+}
+// botão de ouvir do ⚙
+export const ouvir = (id) => (SFX[id] ? sfx(id) : sample(id, 1));
 let bus = null; // saída atual de tone/noise: a música usa o próprio volume
 function comoMusica(fn) {
   bus = AU.music;
@@ -154,17 +206,23 @@ export const SFX = {
   },
 }; // multidão + tambores + alerta
 export function sfx(n) {
-  if (!AU.sfx) return;
+  if (!AU.sfx || !ganho(n)) return;
   const now = performance.now();
   if (now - (AU.t[n] || 0) < (n === 'conquer' || n === 'lost' ? 250 : 120)) return;
   AU.t[n] = now;
   const c = auCtx();
-  if (c) SFX[n](c.currentTime);
+  if (!c) return;
+  bus = saida(n);
+  try {
+    SFX[n](c.currentTime);
+  } finally {
+    bus = null;
+  }
 }
 // efeito sonoro a partir de arquivo (ex.: canhão dos navios): baixa e decodifica uma vez; vol 0..1; obedece ao botão de efeitos
 const SMP = new Map();
 export function sample(url, vol = 0.6, delay = 0) {
-  if (!AU.sfx) return;
+  if (!AU.sfx || !ganho(url)) return;
   const now = performance.now();
   if (now - (AU.t[url] || 0) < 90) return;
   AU.t[url] = now;
@@ -172,7 +230,7 @@ export function sample(url, vol = 0.6, delay = 0) {
   if (!c) return;
   let p = SMP.get(url);
   if (!p) {
-    p = fetch(url)
+    p = fetch('/' + url)
       .then((r) => r.arrayBuffer())
       .then((b) => c.decodeAudioData(b))
       .catch(() => null);
@@ -185,7 +243,7 @@ export function sample(url, vol = 0.6, delay = 0) {
     s.buffer = buf;
     g.gain.value = Math.max(0, Math.min(1, vol));
     s.connect(g);
-    g.connect(AU.master || c.destination);
+    g.connect(saida(url));
     s.start(c.currentTime + delay);
   });
 }
@@ -292,14 +350,14 @@ addEventListener(
 // espada de quando o jogador declara guerra (public/espada.mp3)
 let espada = null;
 export async function sfxEspada() {
-  if (!AU.sfx) return;
+  if (!AU.sfx || !ganho('espada.mp3')) return;
   const c = auCtx();
   if (!c) return;
   try {
     espada ||= await c.decodeAudioData(await (await fetch('/espada.mp3')).arrayBuffer());
     const s = c.createBufferSource();
     s.buffer = espada;
-    s.connect(AU.master);
+    s.connect(saida('espada.mp3'));
     s.start();
     AU.espadas = (AU.espadas || 0) + 1; // contagem para os testes de tela
   } catch (err) {
@@ -310,7 +368,7 @@ export async function sfxEspada() {
 let corneta = null,
   cornetaLivre = 0;
 export async function sfxGuerra() {
-  if (!AU.sfx || performance.now() < cornetaLivre) return false;
+  if (!AU.sfx || !ganho('guerra.mp3') || performance.now() < cornetaLivre) return false;
   const c = auCtx();
   if (!c) return false;
   cornetaLivre = Infinity; // reserva já: várias declarações juntas não tocam em cima umas das outras
@@ -318,7 +376,7 @@ export async function sfxGuerra() {
     corneta ||= await c.decodeAudioData(await (await fetch('/guerra.mp3')).arrayBuffer());
     const s = c.createBufferSource();
     s.buffer = corneta;
-    s.connect(AU.master);
+    s.connect(saida('guerra.mp3'));
     s.start();
     cornetaLivre = performance.now() + (corneta.duration + 6) * 1000;
     AU.cornetas = (AU.cornetas || 0) + 1; // contagem para os testes de tela

@@ -3,6 +3,7 @@ import {regAviso} from './registro.js';
 import {$, cv} from './dom.js';
 import {SCN} from './scenarios.js';
 import {AU, sample, auCtx, setMusicVol, setSfxVol} from './audio.js';
+import {initSons, syncSons} from './sons.js';
 import {li} from './icons.js';
 import {CREDITS} from './credits.js';
 import {initVersoes} from './versoes.js';
@@ -98,6 +99,7 @@ function syncAudioBtns() {
   $('#sfxvolv').textContent = Math.round(AU.sfxVol * 100) + '%';
   $('#musvol').value = Math.round(AU.vol * 100);
   $('#musvolv').textContent = Math.round(AU.vol * 100) + '%';
+  syncSons();
 }
 
 const GTABS = [
@@ -212,7 +214,7 @@ function chAdd(m, hist) {
   } else if (!hist && m.from !== me.id) {
     chat.unread++;
     chBadge();
-    sample('/telegrafo.mp3', 0.8); // chat fechado: toque de telégrafo
+    sample('telegrafo.mp3', 0.8); // chat fechado: toque de telégrafo
   }
 }
 
@@ -366,6 +368,7 @@ export function initChatui() {
     syncAudioBtns();
   };
 
+  initSons();
   syncAudioBtns();
 
   $('#btheme').onclick = () => setTheme(!light);

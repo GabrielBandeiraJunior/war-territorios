@@ -2675,6 +2675,64 @@ async function recarrega() {
 }
 
 /* ---------- menu sem chat/zoom, cores da Pesquisa iguais à legenda, atalhos trocáveis ---------- */
+// ⚙ › Áudio: volume, mudo e ouvir de cada efeito; fica guardado e vale de verdade no som
+async function sons() {
+  const um = async (w, h, toque) => {
+    const G = `sons ${w}x${h}`,
+      ctx = await br.newContext({viewport: {width: w, height: h}, hasTouch: !!toque, isMobile: !!toque});
+    try {
+      const pg = await ctx.newPage(),
+        errs = [];
+      pg.on('pageerror', (e) => errs.push(e.message));
+      const abre = async () => {
+        await pg.goto(srv.url);
+        await pg.waitForSelector('#create', {timeout: 15000});
+        await sleep(500);
+        await pg.evaluate(() => {
+          document.querySelector('#bgear').click();
+          document.querySelector('#gtabs [data-t="aud"]').click();
+        });
+        await sleep(300);
+      };
+      const au = (f, a) => pg.evaluate(`import('/audio.js').then((m) => (${f})(m, ${JSON.stringify(a ?? null)}))`),
+        linha = (id) => pg.locator(`.som[data-som="${id}"]`);
+      await abre();
+      const falta = await au((m) => Object.keys(m.SFX).filter((k) => k !== 'drum' && !m.EFEITOS[k]));
+      t(G, 'todo efeito do jogo está na lista', !falta.length && (await pg.locator('.som').count()) >= 23, falta.join());
+      const vaza = await pg.evaluate(() => {
+        const L = document.querySelector('#sonlist').getBoundingClientRect();
+        return [...document.querySelectorAll('.som *')]
+          .filter((e) => e.getBoundingClientRect().right > L.right + 1 || e.scrollWidth > e.clientWidth + 1)
+          .map((e) => e.outerHTML.slice(0, 80));
+      });
+      t(G, 'nada sai da lista', !vaza.length, vaza.slice(0, 3).join(' | '));
+      await linha('send').locator('[data-mudo]').click();
+      await linha('boom').locator('input').fill('40');
+      t(G, 'mudo e volume aparecem na linha', (await linha('send').locator('output').textContent()) === 'mudo' && (await linha('boom').locator('output').textContent()) === '40%');
+      const toca = () =>
+        au((m) => {
+          m.AU.t = {};
+          m.sfx('send');
+          m.sfx('boom');
+          return [!!m.AU.t.send, !!m.AU.t.boom];
+        });
+      t(G, 'mudo cala só aquele efeito', (await toca()).join() === 'false,true');
+      await linha('guerra.mp3').locator('[data-ouvir]').click();
+      t(G, 'botão de ouvir toca o som', await au((m) => !!m.AU.t['guerra.mp3']));
+      await pg.screenshot({path: OUT + `sons_${w}.png`});
+      await abre();
+      t(G, 'fica guardado ao recarregar', (await linha('send').locator('output').textContent()) === 'mudo' && (await linha('boom').locator('input').inputValue()) === '40');
+      await linha('send').locator('[data-mudo]').click();
+      t(G, 'mudo de novo religa no volume de antes', (await linha('send').locator('output').textContent()) === '100%');
+      await pg.click('#sonrst');
+      t(G, 'tudo em 100% de novo', (await linha('boom').locator('output').textContent()) === '100%');
+      t(G, 'sem erros JS', !errs.length, errs[0]);
+    } finally {
+      await ctx.close();
+    }
+  };
+  await Promise.all([um(1366, 768), um(390, 800, 1)]);
+}
 async function teclas() {
   const G = 'teclas',
     ctx = await br.newContext({viewport: {width: 1440, height: 860}});
@@ -3033,7 +3091,7 @@ async function acordos() {
       await new Promise((r) => setTimeout(r, 300));
     }, i);
     t(G, 'corneta toca uma vez só em declarações seguidas', (await pg.evaluate(async () => (await import('./audio.js')).AU.cornetas)) === 1);
-    const toque = () => pg.evaluate(async () => (await import('./audio.js')).AU.t['/telegrafo.mp3'] || 0);
+    const toque = () => pg.evaluate(async () => (await import('./audio.js')).AU.t['telegrafo.mp3'] || 0);
     const chega = () => pg.evaluate((i) => window.__dbg.handle({t: 'chat', id: 9, from: 'outro', name: 'Outro', nat: i.outro, c: 'all', x: 'oi', ts: 1}), i);
     await chega();
     const t1 = await toque();
@@ -3103,6 +3161,7 @@ try {
   if (!only || only === 'claro') await claro();
   if (!only || only === 'nevoa') await nevoa();
   if (!only || only === 'teclas') await teclas();
+  if (!only || only === 'sons') await sons();
   if (!only || only === 'avisos') await avisos();
   if (!only || only === 'tutorial') await tutorial();
   if (!only || only === 'livre') await livre();
