@@ -2342,6 +2342,37 @@ async function aliancas() {
     await pg.evaluate(() => (window.__dbg.send({t: 'pick', nat: window.__dbg.nations.find((n) => n && n.name === 'Turquia').id}), window.__dbg.send({t: 'skip'})));
     await pg.waitForFunction(() => window.__dbg.phase === 'play' && /OTAN/.test(document.querySelector('#allybody').textContent), null, {timeout: 30000});
     t(G, 'painel: uma linha por bloco', (await pg.locator('#allybody .rk').count()) === 3);
+    // cards da lateral minimizam, e a dica usa o visual do jogo (sem a caixinha do navegador)
+    await pg.addStyleTag({content: '#conts{display:block!important}'}); // sala sem recompensa por continente esconde o card
+    for (const id of ['allies', 'conts']) {
+      const alt = () => pg.evaluate((i) => document.getElementById(i).offsetHeight, id);
+      const h0 = await alt();
+      await pg.click('#' + id + 'min');
+      const h1 = await alt();
+      t(G, id + ': minimiza e guarda a escolha', h1 < h0 && (await pg.evaluate((i) => localStorage.getItem('war.' + i + 'col'), id)) === '1', h0 + ' -> ' + h1);
+      await pg.click('#' + id + 'min');
+      t(G, id + ': volta ao tamanho', (await alt()) >= h0 - 2);
+    }
+    await pg.mouse.move(600, 400);
+    await pg.hover('#contsmin');
+    await sleep(600);
+    const dica = await pg.evaluate(() => {
+      const d = document.getElementById('dica'),
+        r = d.getBoundingClientRect();
+      return {t: d.textContent, on: d.style.display === 'block', in: r.left >= 0 && r.right <= innerWidth, nat: document.querySelectorAll('#contsmin[title],#conts[title]').length};
+    });
+    t(G, 'dica do jogo no lugar da do navegador', dica.on && dica.in && dica.t === 'Minimizar' && !dica.nat, JSON.stringify(dica));
+    await pg.hover('#conts h3', {position: {x: 5, y: 8}});
+    await sleep(600);
+    if (process.env.FOTO) await pg.screenshot({path: process.env.FOTO});
+    t(
+      G,
+      'dica do card fica ao lado, sem cobrir',
+      await pg.evaluate(() => document.getElementById('dica').getBoundingClientRect().right <= document.getElementById('conts').getBoundingClientRect().left),
+    );
+    await pg.mouse.move(600, 400);
+    await sleep(100);
+    t(G, 'dica some e o texto volta ao elemento', await pg.evaluate(() => document.getElementById('dica').style.display === 'none' && !!document.getElementById('conts').title));
     t(G, 'barra de cima: só a terra do próprio país', !/aliados/.test(await pg.textContent('#hshare')));
     await pg.evaluate(() => window.__dbg.showNatMenu(window.__dbg.nations.find((n) => n && n.name === 'Rússia').id, 500, 150));
     t(G, 'menu de guerra avisa quem defende o país', /5 aliados entram na guerra/.test(await pg.textContent('.defm')));
@@ -3049,11 +3080,9 @@ async function tropas() {
       document.body.appendChild(b);
     });
     await pg.mouse.move(640, 320);
-    await sleep(200);
+    await sleep(600);
     const card = () =>
-      pg.evaluate(() =>
-        [document.querySelector('#cstip').offsetWidth > 0, document.querySelectorAll('#cstip .cst').length, document.querySelector('#tstc').title.length > 0].join(),
-      );
+      pg.evaluate(() => [document.querySelector('#dica').offsetWidth > 0, document.querySelectorAll('#dica .cst').length, document.querySelector('#tstc').title.length > 0].join());
     const dentro = await card();
     await pg.mouse.move(650, 200);
     await sleep(200);

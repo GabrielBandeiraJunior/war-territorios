@@ -3,6 +3,7 @@ import {clk, realTxt, setVel, vel} from './vel.js';
 import {climate, tempAt, foodK, depOf, BUILD_RES} from './climate.js';
 import {holdPress, $, cv} from './dom.js';
 import {initA11y} from './a11y.js';
+import {initDica} from './dica.js';
 import {initModal} from './modal.js';
 import {makeWaterLayer} from './waterlayer.js';
 import {cardOuro, cardRec, cardTropas, initMot, motAlvo, motDe, motLimpa, motMapa, motMsg, motSai, pedeMot} from './motivos.js';
@@ -18,7 +19,6 @@ import './musica.js';
 import {terrainGrid} from './terrain.js';
 import {drawIcon, iconImg, li} from './icons.js';
 import {watchEmojis, drawEmoji, arteSvg, drawArte, recIc} from './emoji.js';
-import './custodica.js';
 import {drawInfantaria} from './arte.js';
 import {EVS} from './events.js';
 import {eventsUI} from './evui.js';
@@ -7308,3 +7308,4 @@ export {
 };
 
 initA11y();
+initDica();
