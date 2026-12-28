@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.81.0","d":"2026-12-28","t":"Passagem de tropas na troca, portos de aliados, mapa do acordo nas propostas, aviso de guerra com corneta, ataques no sininho e card de alianca"},
 {"v":"1.80.0","d":"2026-12-28","t":"Tanques e artilharia: apoiam o ataque e bombardeiam setores vizinhos (Cavalaria e Canhoes em 1803)"},
 {"v":"1.79.2","d":"2026-12-27","t":"Passar o mouse explica a vassalagem e a rebeliao conforme a sua situacao na partida"},
 {"v":"1.79.1","d":"2026-12-27","t":"Cerca de arame segue exatamente os degraus da fronteira em pixels"},
