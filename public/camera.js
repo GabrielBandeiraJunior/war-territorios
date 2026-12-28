@@ -259,32 +259,7 @@ function terPatterns() {
     g.stroke();
   });
 }
-const _ns = new Map(),
-  _mw = new Map();
-function numSprite(txt, sz, col) {
-  const key = txt + '|' + Math.round(sz * 2) + '|' + col + '|' + dpr;
-  let e = _ns.get(key);
-  if (e) return e;
-  if (_ns.size > 900) _ns.clear();
-  const f = `700 ${sz}px system-ui`,
-    m = document.createElement('canvas').getContext('2d');
-  m.font = f;
-  const w = Math.ceil(m.measureText(txt).width) + 4,
-    h = Math.ceil(sz * 1.5),
-    c = document.createElement('canvas');
-  c.width = Math.ceil(w * dpr);
-  c.height = Math.ceil(h * dpr);
-  const g = c.getContext('2d');
-  g.scale(dpr, dpr);
-  g.font = f;
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillStyle = col;
-  g.fillText(txt, w / 2, h / 2 + 0.5);
-  e = {c, w, h};
-  _ns.set(key, e);
-  return e;
-}
+const _mw = new Map();
 // texto pré-renderizado (contorno + preenchimento) num canvas pequeno: desenhar uma imagem custa bem menos que strokeText+fillText a cada quadro
 const _ts = new Map();
 function txtSpr(txt, font, fill, stroke, lw, ls) {
@@ -345,7 +320,6 @@ export {
   mctx,
   measureCached,
   minK,
-  numSprite,
   provLines,
   relC,
   relUpdate,

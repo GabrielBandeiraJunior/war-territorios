@@ -60,7 +60,8 @@ import {TECH, TECH_KEYS, noTech, startTech, techName, techTxt, unpackTech} from 
 import {LAND_UNITS, landName} from './landdata.js';
 import {W, H, HIST_END, CONTS, genWorld, fbm, fineNations, linkOk as _linkOk, alliedRoute, seaLink, seaPath, seaPos, reach as _reach, wdx, pfOf, TER, fixPieces} from './world.js';
 import {blurWin, buildChains, contour, labelPath, upWin} from './mapgeom.js';
-import {drawCerca} from './cerca.js';
+import {cercaInfo, cercaLimpa, drawCerca} from './cerca.js';
+import {folhaInfo, folhaLimpa, folhaPede, folhaPoe, folhaTem} from './folha.js';
 import {guardaVins, vassalDica} from './vassaldica.js';
 import {aliancaDica} from './aliancadica.js';
 import {ligaPreset} from './preset.js';
@@ -230,7 +231,6 @@ import {
   mctx,
   measureCached,
   minK,
-  numSprite,
   provLines,
   relC,
   relUpdate,
@@ -1234,6 +1234,10 @@ function buildPix() {
 }
 // atualiza o que mudou (células que trocaram de dono e mudança de espessura das bordas com o zoom), com orçamento de tempo
 document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    folhaLimpa();
+    cercaLimpa();
+  }
   if (!document.hidden && fineC) {
     pixRow = 0;
     mapDirty = true;
@@ -2190,6 +2194,75 @@ function setView(m) {
   mapDirty = true;
 }
 
+// tropa do setor: capacete com fuzil e o número numa plaquinha embaixo (a borda diz de quem é); t = tamanho
+function desenhaTropa(g, x, y, t, txt, fundo, borda, cor, grossa) {
+  g.font = `700 ${t * 1.05}px system-ui`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  const ph = t * 1.05,
+    pw = Math.max(t * 1.45, Math.ceil(measureCached(g.font, txt)) + 6),
+    py = y + t * 0.55;
+  drawInfantaria(g, x, y - t * 0.45, t * 2.7);
+  g.beginPath();
+  g.roundRect(x - pw / 2, py - ph / 2, pw, ph, ph * 0.3);
+  g.fillStyle = fundo;
+  g.fill();
+  g.lineWidth = grossa ? 2 : 1.4;
+  g.strokeStyle = borda;
+  g.stroke();
+  g.fillStyle = cor;
+  g.fillText(txt, x, py + 0.5);
+}
+// a mesma tropa, pronta na folha: parada no tamanho exato; durante o zoom, em poucos tamanhos (de 2 em 2 px) esticados
+const TAM_TROPA = [6, 8, 10, 12, 14, 7, 9, 11, 13, 5];
+function poeTropa(x, y, t, txt, fundo, borda, cor, grossa, now) {
+  const parado = now - camT > 200,
+    base = 't|' + txt + '|' + fundo + '|' + borda + '|' + cor + '|' + (grossa ? 1 : 0) + '|';
+  let z = parado ? Math.round(t) : Math.ceil(t / 2) * 2;
+  const z0 = z;
+  let e = folhaPede(
+    base + z,
+    () => {
+      ctx.font = `700 ${z0 * 1.05}px system-ui`;
+      const w = Math.ceil(Math.max(z0 * 2.7, measureCached(ctx.font, txt) + 7)) + 6,
+        h = Math.ceil(z0 * 4.4) + 6;
+      return {w, h, des: (g) => desenhaTropa(g, w / 2, h / 2, z0, txt, fundo, borda, cor, grossa)};
+    },
+    dpr,
+    now,
+  );
+  if (!e)
+    for (const q of TAM_TROPA)
+      if ((e = folhaTem(base + q))) {
+        z = q;
+        break;
+      }
+  if (!e) return desenhaTropa(ctx, x, y, t, txt, fundo, borda, cor, grossa);
+  if (parado && z === z0) return folhaPoe(ctx, e, Math.round(x - e.w / 2), Math.round(y - e.h / 2)); // em pixel inteiro: nítido
+  const f = t / z;
+  folhaPoe(ctx, e, x - (e.w * f) / 2, y - (e.h * f) / 2, f);
+}
+// pano da bandeira com sombra e borda (canto em x, y)
+function desenhaPano(g, img, x, y, w, h) {
+  g.save();
+  g.shadowColor = 'rgba(0,0,0,.6)';
+  g.shadowBlur = 5;
+  g.drawImage(img, x, y, w, h);
+  g.shadowBlur = 0;
+  g.strokeStyle = 'rgba(255,255,255,.7)';
+  g.lineWidth = 1;
+  g.strokeRect(x, y, w, h);
+  g.restore();
+}
+function poePano(id, img, x, y, w, h, now) {
+  const W1 = Math.ceil(w / 4) * 4,
+    H1 = W1 * 0.66,
+    m = 8, // espaço para a sombra
+    e = folhaPede('b|' + id + '|' + img.src.length + '|' + W1, () => ({w: W1 + 2 * m, h: Math.ceil(H1) + 2 * m, des: (g) => desenhaPano(g, img, m, m, W1, H1)}), dpr, now),
+    f = w / W1;
+  if (e) folhaPoe(ctx, e, x - m * f, y - m * f, f);
+  else desenhaPano(ctx, img, x, y, w, h);
+}
 function drawWorld(now) {
   const atl = mapTheme === 'atlas' || mapTheme === 'terreno',
     CF = atl ? 'rgba(242,232,206,.93)' : 'rgba(11,15,10,.82)',
@@ -2710,14 +2783,8 @@ function drawWorld(now) {
             ctx.moveTo(x - fw / 2, pe);
             ctx.lineTo(x - fw / 2, y - fh * 0.5);
             ctx.stroke();
-            ctx.shadowColor = 'rgba(0,0,0,.6)';
-            ctx.shadowBlur = 5;
-            ctx.drawImage(fi, x - fw / 2, y - fh * 0.5, fw, fh);
-            ctx.shadowBlur = 0;
-            ctx.strokeStyle = 'rgba(255,255,255,.7)';
-            ctx.lineWidth = 1;
-            ctx.strokeRect(x - fw / 2, y - fh * 0.5, fw, fh);
             ctx.restore();
+            poePano(r.nat, fi, x - fw / 2, y - fh * 0.5, fw, fh, now);
             if (star) {
               // com bandeira, a estrela vai no canto dela (antes a bandeira tomava o lugar e a capital perdia a estrela no zoom)
               ctx.drawImage(starImg(), x + fw / 2 - star * 0.7, y - fh * 0.5 - star * 0.7, star * 1.4, star * 1.4);
@@ -2844,22 +2911,7 @@ function drawWorld(now) {
         const hot = r.nat === humanNat || r === selReg || multi.has(r.id) || fightAt.has(r.id),
           rb = hot ? rr : rr * 0.8;
         ctx.globalAlpha = hot ? 1 : 0.8;
-        {
-          // infantaria: capacete com fuzil e o número numa plaquinha embaixo (a borda diz de quem é)
-          const sp = numSprite(String(Math.floor(r.armies)), rb * 1.05, CT),
-            ph = rb * 1.05,
-            pw = Math.max(rb * 1.45, sp.w + 2),
-            py = y + rb * 0.55;
-          drawInfantaria(ctx, x, y - rb * 0.45, rb * 2.7);
-          ctx.beginPath();
-          ctx.roundRect(x - pw / 2, py - ph / 2, pw, ph, ph * 0.3);
-          ctx.fillStyle = CF;
-          ctx.fill();
-          ctx.lineWidth = hot ? 2 : 1.4;
-          ctx.strokeStyle = outF(r) ? '#a9aca4' : r.nat === humanNat ? (atl ? '#b8860b' : '#ffd84a') : nations[r.nat].color;
-          ctx.stroke();
-          ctx.drawImage(sp.c, x - sp.w / 2, py - sp.h / 2, sp.w, sp.h);
-        }
+        poeTropa(x, y, rb, String(Math.floor(r.armies)), CF, outF(r) ? '#a9aca4' : r.nat === humanNat ? (atl ? '#b8860b' : '#ffd84a') : nations[r.nat].color, CT, hot, now);
         if ((r.tk || r.art) && rr >= 7) {
           const s = Math.max(19, rr * 1.2),
             un = ['tk', 'art'].filter((k) => r[k]);
@@ -7030,6 +7082,8 @@ $('#layedit').onclick = () => {
 $('#layrst').onclick = layoutResetAll;
 initPanelsui(); // entrada direta vinda da lista de salas de outro PC da rede
 window.__dbg = {
+  folhaInfo,
+  cercaInfo,
   showNatMenu,
   allied,
   setGt: (v) => (gt = v), // só para os testes de tela

@@ -83,11 +83,10 @@ function simplifica(P, eps) {
 let linhas = [],
   chave = '',
   grade = null,
-  visto = 0;
+  visto = 0,
+  versao = 0; // muda quando a divisa é retraçada
 
-// ctx já em coordenadas de tela; `escala` = pixels da grade por unidade do mundo
-export function drawCerca(ctx, {now, grid, w, h, escala, regions, eu, guerra, cam, cw, ch}) {
-  if (!IMG?.complete || !IMG.naturalWidth || !grid) return;
+function atualiza({now, grid, w, h, escala, regions, eu, guerra}) {
   if (grid !== grade || now - visto > 400) {
     visto = now;
     let s = eu + ':';
@@ -101,6 +100,7 @@ export function drawCerca(ctx, {now, grid, w, h, escala, regions, eu, guerra, ca
     if (grid !== grade || s !== chave) {
       grade = grid;
       chave = s;
+      versao++;
       const fino = escala > 1;
       linhas = tracar({
         grid,
@@ -114,6 +114,8 @@ export function drawCerca(ctx, {now, grid, w, h, escala, regions, eu, guerra, ca
       });
     }
   }
+}
+function desenha(ctx, {escala, cam, cw, ch}) {
   const alt = Math.max(7.5, Math.min(17, cam.k * 1.5)), // altura da cerca na tela
     z = alt / IMG.naturalHeight,
     passo = IMG.naturalWidth,
@@ -158,6 +160,56 @@ export function drawCerca(ctx, {now, grid, w, h, escala, regions, eu, guerra, ca
   }
   ctx.restore();
 }
+
+// A cerca inteira fica pronta numa imagem por cópia do mundo, um pouco maior que a tela. Ela só é refeita quando a divisa muda,
+// a câmera anda mais que a margem ou o zoom muda (durante o zoom, no máximo a cada 120 ms; nesse meio-tempo a imagem é esticada).
+const MARGEM = 120,
+  copias = new Map();
+const alguma = ({escala, cam, cw, ch}) => {
+  const k = cam.k / escala,
+    m = 20; // mais que a altura da cerca
+  for (const L of linhas)
+    for (let i = 1; i < L.length; i++) {
+      const [ax, ay] = L[i - 1],
+        [bx, by] = L[i];
+      if (Math.max(ax, bx) * k + cam.x > -m && Math.min(ax, bx) * k + cam.x < cw + m && Math.max(ay, by) * k + cam.y > -m && Math.min(ay, by) * k + cam.y < ch + m) return true;
+    }
+  return false;
+};
+// ctx já em coordenadas de tela; `escala` = pixels da grade por unidade do mundo
+export function drawCerca(ctx, o) {
+  if (!IMG?.complete || !IMG.naturalWidth || !o.grid) return;
+  atualiza(o);
+  if (!linhas.length) return void copias.clear();
+  const {now, w, h, escala, cam, cw, ch} = o,
+    d = ctx.getTransform().a,
+    id = Math.floor(cam.x / ((w / escala) * cam.k) + 1e-6) + ',' + Math.floor(cam.y / ((h / escala) * cam.k) + 1e-6);
+  let e = copias.get(id);
+  if (!e) copias.set(id, (e = {v: -1, uso: 0}));
+  e.uso = now;
+  for (const [i, q] of copias) if (now - q.uso > 3000) copias.delete(i); // cópia do mundo que saiu da tela: devolve a memória
+  const mesma = e.v === versao && e.cw === cw && e.ch === ch && e.d === d,
+    s = mesma ? cam.k / e.k : 1,
+    dx = cam.x - e.x * s,
+    dy = cam.y - e.y * s;
+  if (!mesma || (s === 1 ? Math.abs(dx) > MARGEM || Math.abs(dy) > MARGEM : now - e.t > 120)) {
+    const L = cw + 2 * MARGEM,
+      A = ch + 2 * MARGEM,
+      vista = {escala, cam: {k: cam.k, x: cam.x + MARGEM, y: cam.y + MARGEM}, cw: L, ch: A};
+    Object.assign(e, {v: versao, cw, ch, d, k: cam.k, x: cam.x, y: cam.y, t: now, tem: alguma(vista)});
+    if (!e.tem) return void (e.c = null);
+    if (!e.c) e.c = document.createElement('canvas');
+    e.c.width = Math.round(L * d); // também apaga o desenho anterior
+    e.c.height = Math.round(A * d);
+    const g = e.c.getContext('2d');
+    g.setTransform(d, 0, 0, d, 0, 0);
+    desenha(g, vista);
+    ctx.drawImage(e.c, -MARGEM, -MARGEM, L, A);
+  } else if (e.tem) ctx.drawImage(e.c, dx - MARGEM * s, dy - MARGEM * s, (cw + 2 * MARGEM) * s, (ch + 2 * MARGEM) * s);
+}
+export const cercaInfo = () => ({versao, trechos: linhas.length, copias: copias.size});
+// a placa de vídeo pode descartar as imagens com a janela escondida: refaz ao voltar
+export const cercaLimpa = () => copias.clear();
 
 function caixaCelulas(r, w) {
   if (!r.cxa) {

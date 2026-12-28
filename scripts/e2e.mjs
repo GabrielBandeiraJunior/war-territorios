@@ -2323,6 +2323,128 @@ async function fim() {
 }
 
 /* ---------- F5: volta sozinho para a sala; sair, link novo e aba nova continuam no menu ---------- */
+// tropas, bandeiras e cerca saem de imagens prontas: com o mapa parado quase nada é redesenhado, e o que muda aparece
+async function desempenho() {
+  const G = 'desenho leve do mapa',
+    ctx = await br.newContext({viewport: {width: 1366, height: 768}});
+  try {
+    const pg = await ctx.newPage(),
+      errs = [];
+    pageErrors(pg, errs);
+    await pg.addInitScript(() => {
+      localStorage.setItem('war_gfx', 'alto');
+      window.__n = {placa: 0, sombra: 0, cerca: 0};
+      const q = CanvasRenderingContext2D.prototype,
+        rr = q.roundRect,
+        di = q.drawImage;
+      q.roundRect = function (...a) {
+        __n.placa++;
+        return rr.apply(this, a);
+      };
+      q.drawImage = function (i, ...a) {
+        if (this.shadowBlur) __n.sombra++;
+        if (i.src && i.src.endsWith('/cerca.png')) __n.cerca++;
+        return di.call(this, i, ...a);
+      };
+    });
+    await pg.goto(srv.url);
+    await pg.waitForSelector('#create', {timeout: 15000});
+    await pg.fill('#pname', 'Teste');
+    await pg.click('#create');
+    await pg.waitForFunction(() => window.__dbg.phase === 'room', null, {timeout: 30000});
+    await pg.evaluate(() => window.__dbg.send({t: 'start'}));
+    await pg.waitForFunction(() => window.__dbg.nations.some((n) => n && n.name === 'Rússia'), null, {timeout: 30000});
+    await sleep(1000);
+    await pg.evaluate(() => (window.__dbg.send({t: 'pick', nat: window.__dbg.nations.find((n) => n && n.name === 'Rússia').id}), window.__dbg.send({t: 'skip'})));
+    await pg.waitForFunction(() => window.__dbg.phase === 'play' && window.__dbg.humanNat > 0, null, {timeout: 30000});
+    const vai = (k) =>
+        pg.evaluate((k) => {
+          const d = window.__dbg,
+            r = d.nations.find((n) => n && n.name === 'Ucrânia').secs[0];
+          Object.assign(d.cam, {k, x: innerWidth / 2 - r.cx * k, y: innerHeight / 2 - r.cy * k});
+        }, k),
+      // quantos desenhos por quadro, em média, durante 40 quadros
+      mede = () =>
+        pg.evaluate(
+          () =>
+            new Promise((ok) => {
+              Object.assign(__n, {placa: 0, sombra: 0, cerca: 0});
+              let i = 0;
+              const f = () => (++i < 40 ? requestAnimationFrame(f) : ok({placa: __n.placa / 40, sombra: __n.sombra / 40, cerca: __n.cerca / 40}));
+              requestAnimationFrame(f);
+            }),
+        ),
+      guerra = (on) =>
+        pg.evaluate(async (on) => {
+          const {wars} = await import('./estado.js'),
+            d = window.__dbg,
+            eu = d.humanNat;
+          clearInterval(window.__g);
+          const viz = new Set(
+              d.regions
+                .filter((r) => r.nat === eu)
+                .flatMap((r) => r.adj.map((i) => d.regions[i].nat))
+                .filter((n) => n && n !== eu),
+            ),
+            f = () => viz.forEach((n) => wars[on ? 'add' : 'delete'](eu < n ? eu + ',' + n : n + ',' + eu));
+          f();
+          window.__g = setInterval(f, 50);
+        }, on);
+    await vai(6);
+    await sleep(2500);
+    const a = await mede(),
+      f = await pg.evaluate(() => window.__dbg.folhaInfo());
+    t(G, 'tropas e bandeiras vão para as folhas', f.figuras > 60 && f.folhas >= 1 && f.folhas <= 8, JSON.stringify(f));
+    t(G, 'parado: sem redesenhar placas nem sombras', a.placa < 60 && a.sombra < 5, JSON.stringify(a));
+    t(G, 'sem guerra não há cerca', (await pg.evaluate(() => window.__dbg.cercaInfo().trechos)) === 0);
+    await guerra(true);
+    await pg.waitForFunction(() => window.__dbg.cercaInfo().trechos > 0 && window.__n.cerca > 0, null, {timeout: 8000});
+    await sleep(600);
+    const b = await mede();
+    t(G, 'em guerra e parado: a cerca não é redesenhada', b.cerca < 5, JSON.stringify(b));
+    // zoom total para fora e para dentro
+    await pg.mouse.move(683, 384);
+    for (const d of [120, -120, 120, -120]) for (let i = 0; i < 20; i++) await pg.mouse.wheel(0, d);
+    await vai(9);
+    await pg.waitForFunction(() => window.__n.cerca > 0, null, {timeout: 5000});
+    await sleep(900);
+    const c = await mede();
+    t(G, 'depois do zoom volta a ficar leve', c.placa < 60 && c.cerca < 5, JSON.stringify(c));
+    // número novo aparece: a figura dele entra na folha
+    const antes = await pg.evaluate(() => {
+      const d = window.__dbg;
+      d.regions.filter((r) => r.nat === d.humanNat).forEach((r, i) => (r.armies = 54321 + i));
+      return d.folhaInfo().figuras;
+    });
+    await pg.waitForFunction((n) => window.__dbg.folhaInfo().figuras > n, antes, {timeout: 5000}).catch(() => {});
+    t(G, 'tropa que muda de número ganha figura nova', (await pg.evaluate(() => window.__dbg.folhaInfo().figuras)) > antes);
+    // setor da fronteira conquistado: a cerca acompanha a divisa nova
+    const v0 = await pg.evaluate(() => {
+      const d = window.__dbg,
+        v = d.cercaInfo().versao,
+        r = d.regions.find((r) => r.nat === d.humanNat && r.adj.some((i) => d.regions[i].nat && d.regions[i].nat !== d.humanNat));
+      r.nat = d.regions[r.adj.find((i) => d.regions[i].nat && d.regions[i].nat !== d.humanNat)].nat;
+      return v;
+    });
+    t(
+      G,
+      'setor conquistado: a cerca é refeita',
+      await pg
+        .waitForFunction((v) => window.__dbg.cercaInfo().versao > v, v0, {timeout: 3000})
+        .then(
+          () => true,
+          () => false,
+        ),
+    );
+    await guerra(false);
+    await sleep(1000);
+    t(G, 'fim da guerra: a cerca some', await pg.evaluate(() => ((i) => i.trechos === 0 && i.copias === 0)(window.__dbg.cercaInfo())));
+    t(G, 'sem erros na página', errs.length === 0, errs.slice(0, 2).join(' | '));
+  } catch (e) {
+    t(G, 'fluxo', false, e.message.slice(0, 200));
+  }
+  await ctx.close();
+}
 async function aliancas() {
   const G = 'alianças reais',
     ctx = await br.newContext({viewport: {width: 1366, height: 768}});
@@ -3268,6 +3390,7 @@ try {
   if (!only || only === 'livre') await livre();
   if (!only || only === 'pausa') await pausa();
   if (!only || only === 'aliancas') await aliancas();
+  if (!only || only === 'desempenho') await desempenho();
   if (!only || only === 'vassalo') {
     await vassalo();
     await vassaloInicio();
