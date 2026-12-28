@@ -852,6 +852,44 @@ async function lote() {
     const y = await clica();
     t(G, 'repetir a obra avisa que já está na fila', !m || !m[1] || /já está na fila|já construído/.test(y), y);
     console.log('   aviso: ' + x + '\n   repetindo: ' + y);
+    // borda verde: todo botão que ainda constrói em algum setor selecionado, inclusive tanques e artilharia, mesmo depois de já ter construído
+    const bordas = [];
+    for (const cat of ['inf', 'atk', 'rec']) {
+      await pg.evaluate((c) => {
+        const b = document.querySelector(`#bbuild [data-cat="${c}"]`);
+        if (b.classList.contains('on')) b.click();
+        document.querySelector(`#bbuild [data-cat="${c}"]`).click();
+      }, cat);
+      await sleep(700);
+      bordas.push(
+        ...(await pg.evaluate(() =>
+          [...document.querySelectorAll('#bpop button')]
+            .filter((b) => b.querySelector('.bqt:not(.no)'))
+            .map((b) => ({k: b.dataset.b || b.dataset.equip, can: b.classList.contains('can'), cor: getComputedStyle(b).borderTopColor})),
+        )),
+      );
+    }
+    const sem = bordas.filter((b) => !b.can || b.cor !== 'rgb(79, 212, 122)');
+    t(G, 'borda verde em todos os que constroem em lote', bordas.length > 1 && !sem.length, JSON.stringify(sem.length ? sem : bordas.length));
+    // comprar tanque com vários setores selecionados compra em todos que o ouro e o ferro pagam
+    const conta = () => pg.evaluate(() => [...window.__dbg.multi].filter((i) => window.__dbg.regions[i].tk > 0).length);
+    await pg.evaluate(() => {
+      const b = document.querySelector('#bbuild [data-cat="atk"]');
+      if (!b.classList.contains('on')) b.click();
+    });
+    await sleep(500);
+    await pg.click('#bpop [data-equip="tk"]');
+    await sleep(1500);
+    const comTanque = await conta();
+    t(G, 'tanques comprados em vários setores', comTanque > 1, comTanque);
+    await pg.click('#bbuild [data-cat="atk"]');
+    await sleep(700);
+    const depois = await pg.evaluate(() =>
+      [...document.querySelectorAll('#bpop button')]
+        .filter((b) => b.querySelector('.bqt:not(.no)'))
+        .map((b) => ({k: b.dataset.b || b.dataset.equip, cor: getComputedStyle(b).borderTopColor})),
+    );
+    t(G, 'borda verde continua depois de construir', depois.length > 0 && depois.every((b) => b.cor === 'rgb(79, 212, 122)'), JSON.stringify(depois));
     await pg.screenshot({path: OUT + 'lote.png'});
     // ataque sem caminho: o motivo aparece na tela, e recusas repetidas viram um aviso só com contador
     await pg.evaluate(() => {

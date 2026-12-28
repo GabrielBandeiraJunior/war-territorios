@@ -22,6 +22,7 @@ import {
   bMenu,
   build,
   buildFit,
+  equipar,
   cfg,
   ctState,
   curSc,
@@ -335,7 +336,7 @@ function bMenuGet() {
         else if (MINE_RES[k] && ecoOn() && S.every((x) => !mineOkC(x, k)))
           [why, short] = k === 'ser' ? ['só em setor de floresta', 'sem floresta'] : ['sem depósito neste setor', 'sem depósito'];
         else if (lack.length) [why, short] = ['faltam ' + lack.join(', '), ouro ? 'faltam ' + ouro : 'falta material'];
-        const fit = many && !ship && !un ? buildFit(L, k) : null;
+        const fit = many && !ship ? buildFit(L, k) : null;
         if (fit && !why && !fit.ok.length) [why, short] = ['nenhum setor selecionado pode receber', 'nenhum'];
         const ic = b.querySelector('.bi,img,svg');
         return {
@@ -357,7 +358,7 @@ function bMenuGet() {
 function buildFrom(k) {
   if (!bMenu) return;
   if (k === 'ship') shipClick(bMenu.rb);
-  else if (LAND_UNITS[k]?.gold) send({t: 'equip', r: bMenu.rb.id, k});
+  else if (LAND_UNITS[k]?.gold) equipar(bMenu.rb, k);
   else build(bMenu.rb, k);
 }
 function bPopPlace() {

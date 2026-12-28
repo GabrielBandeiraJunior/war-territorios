@@ -996,7 +996,11 @@ export class Room extends DurableObject {
         break;
       }
       case 'equip':
-        if (this.phase === 'play' && n && !g.over) {
+        if (this.phase === 'play' && n && !g.over && Array.isArray(m.rs)) {
+          // vários setores: a mesma compra, um por um, até onde o ouro e o ferro derem
+          const feitos = m.rs.slice(0, 400).filter((i) => g.buyUnit(p.nat, i, m.k)).length;
+          this.send(p, {t: 'lg', b: 1, x: `🛠 ${m.k === 'art' ? 'Artilharia' : 'Tanques'}: comprado em ${feitos} de ${m.rs.length} setores`});
+        } else if (this.phase === 'play' && n && !g.over) {
           const r = R[m.r | 0];
           if (r && r.nat === p.nat && !g.buyUnit(p.nat, r.id, m.k) && (m.k === 'tk' || m.k === 'art')) {
             const why = g.landWhy(r, m.k);

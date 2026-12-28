@@ -1,3 +1,4 @@
+import {LAND_UNITS} from './landdata.js';
 // separado do client.js
 import {clk, real} from './vel.js';
 import {sfx} from './audio.js';
@@ -114,13 +115,18 @@ const EXTRA_COST = {farm: 60, mfe: 90, mca: 90, poc: 100, ser: 70},
 // de uma lista de setores: ok = os que podem receber a construção, can = quantos os recursos pagam agora, lim = o que está faltando para os demais
 const buildFit = (L, type) => {
   const eco = ecoOn(),
+    un = type === 'tk' || type === 'art' ? LAND_UNITS[type] : null, // tanques e artilharia: várias unidades por setor, sem fila
     ok = L.filter((x) => {
+      if (un) return !x.rebel && (x[type] || 0) < LAND_UNITS.max;
       const q = (eco && x.eq ? x.eq : []).filter((i) => i[0] === 'b');
       return !x.rebel && !x[type] && !(type === 'port' && !x.coastal) && !(MINE_RES[type] && eco && !mineOkC(x, type)) && q.length < 6 && !q.some((i) => i[1] === type);
     }),
     f = ECOS && ECOS.f,
     have = f ? {iron: f[1], coal: f[2], wood: f[3], oil: f[12] ?? 0} : {iron: 0, coal: 0, wood: 0, oil: 0},
-    need = [['ouro', COST[type] || EXTRA_COST[type] || 0, Math.floor(myGold)], ...Object.entries((eco && BUILD_RES[type]) || {}).map(([m, v]) => [RES_NM[m], v, have[m]])]
+    need = [
+      ['ouro', un ? un.gold : COST[type] || EXTRA_COST[type] || 0, Math.floor(myGold)],
+      ...Object.entries((eco && (un ? {iron: un.iron} : BUILD_RES[type])) || {}).map(([m, v]) => [RES_NM[m], v, have[m]]),
+    ]
       .filter((x) => x[1] > 0)
       .map(([nm, v, h]) => [nm, Math.max(0, Math.floor(h / v))]),
     can = Math.min(ok.length, ...need.map((x) => x[1]));
@@ -487,4 +493,5 @@ export {
   toggleEcoModal,
   updKeys,
   verCheck,
+  sendMany,
 };

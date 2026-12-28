@@ -129,6 +129,7 @@ import {
   _cc,
   build,
   buildFit,
+  sendMany,
   cdRem,
   cdTxt,
   cssRGB,
@@ -3428,8 +3429,19 @@ function landSet(L) {
     }
 }
 // liga os botões de tanques/artilharia (compra no setor seu, bombardeio no inimigo aberto)
+// com vários setores selecionados, compra em todos (até onde o ouro e o ferro derem)
+function equipar(rb, k) {
+  const L = selAll();
+  if (L.length > 1)
+    sendMany(
+      'equip',
+      L.map((x) => x.id),
+      {k},
+    );
+  else send({t: 'equip', r: rb.id, k});
+}
 function ligaTerra(box, rb, alvo) {
-  box.querySelectorAll('[data-equip]').forEach((b) => (b.onclick = () => send({t: 'equip', r: rb.id, k: b.dataset.equip})));
+  box.querySelectorAll('[data-equip]').forEach((b) => (b.onclick = () => equipar(rb, b.dataset.equip)));
   box.querySelectorAll('[data-bomb]').forEach((b) => (b.onclick = () => send({t: 'bomb', r: alvo.id})));
 }
 // ícone de cada unidade: nos cenários antigos viram cavalaria e canhões
@@ -3444,7 +3456,7 @@ function landBtns(r, mine) {
       ['art', 'Vai junto com as tropas e bombardeia o setor inimigo vizinho.'],
     ].map(([k, dica]) => {
       const nm = landName(k, curSc);
-      const cheio = (r[k] || 0) >= LAND_UNITS.max;
+      const cheio = selAll().length < 2 && (r[k] || 0) >= LAND_UNITS.max;
       return `<button data-equip="${k}" ${r.rebel || cheio || Math.floor(myGold) < LAND_UNITS[k].gold ? 'disabled' : ''} title="${dica} Custa ${LAND_UNITS[k].gold} de ouro${eco ? ' e ' + LAND_UNITS[k].iron + ' de ferro' : ''}. Máximo ${LAND_UNITS.max} por setor.">${arteSvg(landIc(k), 15)}<span class="n"> ${nm}</span>${r[k] ? ` <small>×${r[k]}</small>` : ''}${cheio ? '<span class="bdone">✔ Máximo no setor</span>' : `<span class="bmats" data-mk="${k}"></span>`}</button>`;
     });
   }
@@ -5042,7 +5054,8 @@ function updSector() {
       b.classList.toggle('poor', poor);
       // seleção múltipla: vale a seleção inteira, não só o setor de referência (basta um poder receber)
       const noDep = ecoOn() && MINE_RES[b.dataset.b] && (mOn ? mSel : [rb]).every((x) => !mineOkC(x, b.dataset.b)),
-        ft = b.querySelector('.bdone') ? '' : fitTxt(b.dataset.b);
+        ft = b.querySelector('.bdone') ? '' : fitTxt(b.dataset.b || b.dataset.equip);
+      if (b.dataset.equip && ft) b.disabled = !ft[2]; // vale a seleção inteira, não só o setor de referência
       b.classList.toggle('can', !!ft && ft[2] > 0);
       b.style.opacity = noDep || (ft && ft[0].startsWith('Nenhum')) ? 0.75 : '';
       if (poor) {
@@ -7078,6 +7091,7 @@ export {
   mineOkC,
   build,
   buildFit,
+  equipar,
   ctState,
   focusCont,
   sampleHist,
