@@ -102,7 +102,7 @@ export function initDica() {
       mx = ev.clientX;
       my = ev.clientY;
       // os botões de construir têm a própria dica (#bbtip)
-      over(ev.target.closest?.('#bbuild,#bpop') ? null : ev.target);
+      over(ev.target.closest?.('#bbuild [data-b],#bbuild [data-rc],#bpop [data-b]') ? null : ev.target);
     },
     true,
   );

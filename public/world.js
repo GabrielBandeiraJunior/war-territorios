@@ -2,7 +2,7 @@
 import {NAMES, FRASTER, RREG, RNAT, RNAME, RCAP, RCN, RREG1, RNAME1, RCAP1, RREG3, RNAT3, RNAME3, RCUT3, RSPLIT3} from './data.js';
 import {terrainGrid} from './terrain.js';
 import {CITIES} from './cities.js';
-import {SCN, NEUTRAL_KEY, REAIS} from './scenarios.js';
+import {SCN, NEUTRAL_KEY, REAIS, VAS_REAIS} from './scenarios.js';
 import {POP_FIX, POP_SC, ARMY} from './efetivos.js';
 import {SEM_MAR} from './semmar.js';
 import {LAKES} from './waters.js';
@@ -1222,13 +1222,20 @@ export function genWorld(seed, wl = 3, sc = '') {
   for (const g of regions) cs = (cs * 31 + g.cells.length * 7 + g.adj.length + g.nat) % 1000000007;
   regions.wg = {reg}; // grade de água (reg<0) usada nas rotas marítimas
   const blocs = [];
+  const idsDe = (keys) => keys.map((k) => idOf.get((SCd && SCd.nat[k] && SCd.nat[k].host) || k)).filter((sl) => sl && nations[sl] && nations[sl].alive);
   const lista = SCd ? SCd.blocs : REAIS;
   if (lista)
     for (const [bn, keys] of lista) {
-      const ids = keys.map((k) => idOf.get((SCd && SCd.nat[k] && SCd.nat[k].host) || k)).filter((sl) => sl && nations[sl] && nations[sl].alive);
+      const ids = idsDe(keys);
       if (ids.length > 1) blocs.push({n: bn, ids});
     }
-  return {NN, NAMES, LAND, reg, disp, regions, nations, natBox, totalLand, cs, blocs, sc: SCd ? sc : ''};
+  // vassalos no início da partida: [[vassalo, suserano], ...]
+  const vas = [];
+  for (const [l, keys] of (SCd ? SCd.vas : VAS_REAIS) || []) {
+    const [lord] = idsDe([l]);
+    if (lord) for (const v of idsDe(keys)) vas.push([v, lord]);
+  }
+  return {NN, NAMES, LAND, reg, disp, regions, nations, natBox, totalLand, cs, blocs, vas, sc: SCd ? sc : ''};
 }
 /* Setores partidos pela água (wl 3): o voto ponderado do desenho pode jogar pixels da margem para o pedaço do outro lado.
    Fragmento que não é o corpo principal de um pedaço e encosta num irmão (mesmo setor original) passa para o irmão.
@@ -1274,7 +1281,7 @@ export const linkOk = (regions, a, b) => {
 }; // pelo mar SÓ saindo de um porto (sem porto não há travessia) e só se houver água ligando os dois litorais
 // Passagem por país aliado: de a até b por terra atravessando setores de aliados (pelo menos um). Vale para atacar um setor inimigo que
 // encosta no corredor, ou para ligar dois setores seus separados por um aliado. allied(natA, natB) diz se são do mesmo país ou aliados.
-export const ALLY_HOPS = 7;
+export const ALLY_HOPS = 80; // na prática, sem limite: atravessa países grandes como o Canadá e a Rússia
 export function alliedRoute(regions, a, b, allied) {
   if (!a || !b || a.id === b.id || a.adj.includes(b.id)) return false;
   const seen = new Set([a.id * 2]);
@@ -1303,10 +1310,17 @@ export const wdx = (ax, bx) => {
   return d;
 }; // diferença em x pelo caminho mais curto (o mundo é cíclico)
 export const seaLink = (a, b) => a.sea.find((l) => l.to === b.id);
+// vizinhos por mar não mudam durante a partida: calcula uma vez por setor (quem chama só lê a lista)
+const RCH = new WeakMap();
 export const reach = (regions, a) => {
-  const out = new Set(a.adj);
-  if (a.port && a.coastal) for (const l of a.sea) if (l.d <= PORT_R && seaAccess(regions, a, regions[l.to])) out.add(l.to);
-  return [...out];
+  if (!a.port || !a.coastal) return a.adj;
+  let l = RCH.get(a);
+  if (!l) {
+    const out = new Set(a.adj);
+    for (const s of a.sea) if (s.d <= PORT_R && seaAccess(regions, a, regions[s.to])) out.add(s.to);
+    RCH.set(a, (l = [...out]));
+  }
+  return l;
 };
 /* ---------- rotas marítimas reais ----------
    Tropas que cruzam o mar saem de um porto e seguem pela ÁGUA (A* sobre as células de mar; o mundo dá a volta em x), contornando a terra.

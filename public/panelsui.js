@@ -1,4 +1,5 @@
 // Módulo extraído de client.js (pesquisa, jogadores e diplomacia). Usa o estado do client.js por importação circular (ligações vivas).
+import {vassalDica} from './vassaldica.js';
 import {regFalha} from './registro.js';
 import {clk, realTxt, vel} from './vel.js';
 import {$} from './dom.js';
@@ -38,6 +39,9 @@ import {
   truces,
   wars,
   isReal,
+  lordK,
+  lords,
+  vassalsOf,
   naps,
   tutEnd,
   tutShow,
@@ -147,6 +151,11 @@ const resTip = (() => {
   return t;
 })();
 
+// ao lado do mouse, já ao aparecer: com a janela aberta pelo teclado o mouse pode nem se mexer
+const resTipPos = (e) => {
+  resTip.style.left = Math.min(innerWidth - 250, e.clientX + 14) + 'px';
+  resTip.style.top = e.clientY + 16 + 'px';
+};
 function resDetail(k, l) {
   const d = RDATA[k],
     lv = l | 0,
@@ -265,11 +274,9 @@ function renderRes() {
       n.onmouseenter = (e) => {
         resTip.innerHTML = resDetail(k, l);
         resTip.style.display = 'block';
+        resTipPos(e);
       };
-      n.onmousemove = (e) => {
-        resTip.style.left = Math.min(innerWidth - 250, e.clientX + 14) + 'px';
-        resTip.style.top = e.clientY + 16 + 'px';
-      };
+      n.onmousemove = resTipPos;
       n.onmouseleave = () => {
         resTip.style.display = 'none';
       };
@@ -277,14 +284,12 @@ function renderRes() {
   $('#resbody')
     .querySelectorAll('[data-tip]')
     .forEach((n) => {
-      n.onmouseenter = () => {
+      n.onmouseenter = (e) => {
         resTip.textContent = n.dataset.tip;
         resTip.style.display = 'block';
+        resTipPos(e);
       };
-      n.onmousemove = (e) => {
-        resTip.style.left = Math.min(innerWidth - 250, e.clientX + 14) + 'px';
-        resTip.style.top = e.clientY + 16 + 'px';
-      };
+      n.onmousemove = resTipPos;
       n.onmouseleave = () => {
         resTip.style.display = 'none';
       };
@@ -325,9 +330,9 @@ function renderDip() {
   const me0 = humanNat,
     other = (a, b) => (a === me0 ? b : a);
   const sec = (title, arr) => `<div><h4>${title}</h4>${arr.length ? arr.join('') : '<div class="dn">Nenhum</div>'}</div>`;
-  const row = (nid, txt, tag) => {
+  const row = (nid, txt, tag, dica) => {
     const n = nations[nid];
-    return `<div class="dr" data-n="${nid}"><i style="background:${n.color}"></i><b>${n.name}${n.pl ? ' · 👤 ' + chEsc(n.pl) : ''}</b><small>${txt}</small><button class="alt" data-m="${nid}" title="Abrir diplomacia">⚙</button></div>`;
+    return `<div class="dr" data-n="${nid}" title="${(dica || []).join('&#10;')}"><i style="background:${n.color}"></i><b>${n.name}${n.pl ? ' · 👤 ' + chEsc(n.pl) : ''}</b><small>${txt}</small><button class="alt" data-m="${nid}" title="Abrir diplomacia">⚙</button></div>`;
   };
   const mine = (m) => [...m].filter(([k]) => k.split(',').map(Number).includes(me0));
   const real1 = (id) => isReal(allyExp.get(akey(id, me0))),
@@ -355,7 +360,14 @@ function renderDip() {
     .map((k) => k.split(',').map(Number))
     .filter((p) => p.includes(me0) && nations[other(...p)].alive)
     .map((p) => row(other(...p), 'sem prazo'));
+  const dica = (id) => vassalDica(id, {nations, eu: me0, gt});
+  const sus = lords.get(me0),
+    vs = [
+      ...(sus ? [row(sus, 'seu suserano · você paga 20%', '', dica(sus))] : []),
+      ...vassalsOf(me0).map((id) => row(id, (lordK.get(id) === 2 ? 'seu governo fantoche' : 'seu vassalo') + ' · paga 20%', '', dica(id))),
+    ];
   const html =
+      (vs.length ? sec('⛓ VASSALAGEM', vs) : '') +
       sec('⚔ GUERRAS', gw) +
       sec('🤝 ALIANÇAS', al) +
       sec('🎁 PRESENTES ATIVOS', pc) +

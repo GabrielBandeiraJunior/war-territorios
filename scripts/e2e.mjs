@@ -5,7 +5,8 @@ import os from 'node:os';
 import {startServer, launchBrowser} from './srv.mjs';
 const OUT = new URL('./ui-out/', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 fs.mkdirSync(OUT, {recursive: true});
-const only = process.argv[2];
+const only = process.argv[2],
+  [PT, NP] = (process.argv[3] || '1/1').split('/').map(Number); // 'layout 2/3': só a 2ª de 3 partes
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let ok = 0;
 const fails = [];
@@ -60,6 +61,7 @@ async function boot(ctx, o = {}) {
   }
   if (o.eco !== false) await pg.waitForFunction(() => document.querySelector('#heco')?.offsetWidth > 0, null, {timeout: 15000}).catch(() => {}); // a barra de recursos só existe depois do 1º pacote de economia (~1,5 s, mais com o PC ocupado)
   await sleep(1500);
+  await pg.evaluate(() => document.querySelector('#askov [data-sim]')?.click()); // país sorteado que começa vassalo: fecha o aviso
   if (o.sandbox) {
     const nat = await pg.evaluate(() => window.__dbg.regions.find((r) => r.nat > 0 && r.coastal && r.armies > 0).nat);
     await pg.evaluate((nat) => {
@@ -87,8 +89,45 @@ const focus = (pg, id, k = 6) =>
     [id, k],
   );
 
+// preset da sala: salvar, recarregar a página e aplicar tudo com um clique
+async function preset() {
+  const ctx = await br.newContext({viewport: {width: 1280, height: 720}}),
+    pg = await ctx.newPage(),
+    errs = [];
+  pageErrors(pg, errs);
+  await pg.goto(srv.url);
+  await pg.waitForSelector('#create', {timeout: 15000});
+  const estado = () =>
+    pg.evaluate(() => [
+      document.querySelector('#scSel').value,
+      document.querySelector('#roomName').value,
+      document.querySelector('#goal').value,
+      ...[...document.querySelectorAll('#mcreate .seg[id]')].map((s) => JSON.stringify({...s.querySelector('.on').dataset})),
+    ]);
+  const inicio = await estado();
+  t('preset', 'sem preset não mostra o botão de usar', !(await pg.isVisible('#presetUsar')));
+  await pg.selectOption('#scSel', {index: 1}, {force: true});
+  await pg.evaluate(() => {
+    for (const s of ['#fogSeg [data-f="1"]', '#velSeg [data-v="2"]', '#ecoSeg [data-f="0"]', '#hbSeg [data-f="0"]']) document.querySelector(s).click();
+    const g = document.querySelector('#goal');
+    g.value = 55;
+    g.dispatchEvent(new Event('input'));
+    document.querySelector('#roomName').value = 'Sexta';
+  });
+  const meu = await estado();
+  await pg.click('#presetSalvar');
+  await pg.reload();
+  await pg.waitForSelector('#presetUsar:not([hidden])', {timeout: 15000});
+  t('preset', 'menu reabre no padrão', JSON.stringify(await estado()) === JSON.stringify(inicio));
+  await pg.click('#presetUsar');
+  t('preset', 'um clique volta todas as opções', JSON.stringify(await estado()) === JSON.stringify(meu), JSON.stringify([meu, await estado()]));
+  t('preset', 'sem erros', !errs.length, errs.join(' | '));
+  await ctx.close();
+}
+
 /* ---------- 1) layout: nada se sobrepõe, sem rolagem lateral, sem erros ---------- */
 async function layout() {
+  let vez = 0;
   const sizes = [
       [1440, 860, 0],
       [1280, 720, 0],
@@ -126,6 +165,7 @@ async function layout() {
     for (const eco of [true, false])
       for (const [w, h, m] of sizes) {
         if (th && (!eco || w === 1280 || w === 1100)) continue; // temas: só 3 tamanhos, com economia
+        if (vez++ % NP !== PT - 1) continue;
         const ctx = await br.newContext({viewport: {width: w, height: h}, hasTouch: !!m, isMobile: !!m}),
           tag = `layout ${th || 'escuro'} eco=${+eco} ${w}x${h}`;
         try {
@@ -195,6 +235,211 @@ async function layout() {
         }
         await ctx.close();
       }
+}
+
+/* ---------- textos: nenhum texto da interface por cima de outro, coberto por outro painel ou cortado ---------- */
+// roda dentro da página: olha cada pedaço de texto visível (já recortado pelos painéis que rolam)
+const achaTextos = (sel) => {
+  const L = [],
+    ruim = new Set(),
+    tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT),
+    raiz = (e) => {
+      let r = e;
+      for (let x = e; x && x !== document.body; x = x.parentElement) if (x.id) r = x;
+      return r.id || r.className || r.tagName;
+    },
+    preso = (e) => {
+      for (let x = e; x; x = x.parentElement) if (getComputedStyle(x).position === 'sticky') return x; // rodapé fixo da janela: o resto rola por trás dele
+      return null;
+    },
+    dono = (e) => (e.closest('[id]') || e).id || e.className || e.tagName;
+  while (tw.nextNode()) {
+    const n = tw.currentNode,
+      tx = n.nodeValue.trim(),
+      e = n.parentElement;
+    if (!tx || /^(SCRIPT|STYLE|OPTION|SELECT|TITLE|TEXTAREA)$/.test(e.tagName) || e.closest('svg') || (sel && !e.closest(sel))) continue;
+    const st = getComputedStyle(e);
+    if (st.visibility === 'hidden' || !parseFloat(st.fontSize) || !e.checkVisibility({opacityProperty: true})) continue;
+    const g = document.createRange();
+    g.selectNodeContents(n);
+    let corte = '';
+    const nome = `${dono(e)}"${tx.slice(0, 22)}"`;
+    for (const q of g.getClientRects()) {
+      let [x0, y0, x1, y1] = [q.left, q.top, q.right, q.bottom];
+      if (x1 - x0 < 2) continue;
+      const folga = (y1 - y0) * 0.18; // a caixa da letra é maior que a letra
+      y0 += folga;
+      y1 -= folga;
+      let fora = false;
+      for (let a = e; a && a !== document.documentElement; a = a.parentElement) {
+        const s = getComputedStyle(a);
+        if (s.overflowX === 'visible' && s.overflowY === 'visible') {
+          if (s.position === 'fixed') break;
+          continue;
+        }
+        const b = a.getBoundingClientRect(),
+          rolaX = /auto|scroll/.test(s.overflowX),
+          rolaY = /auto|scroll/.test(s.overflowY);
+        if (x0 >= b.right - 1 || x1 <= b.left + 1 || y0 >= b.bottom - 1 || y1 <= b.top + 1) fora = true;
+        if (!fora && !rolaX && s.textOverflow !== 'ellipsis' && (x1 > b.right + 3 || x0 < b.left - 3)) corte = 'cortado na lateral';
+        if (!fora && !rolaY && (y1 > b.bottom + 3 || y0 < b.top - 3)) corte = 'cortado na altura';
+        x0 = Math.max(x0, b.left);
+        x1 = Math.min(x1, b.right);
+        y0 = Math.max(y0, b.top);
+        y1 = Math.min(y1, b.bottom);
+        if (s.position === 'fixed') break;
+      }
+      if (fora || x1 - x0 < 2 || y1 - y0 < 2) continue;
+      if (x1 > innerWidth + 2 || x0 < -2 || y1 > innerHeight + 2 || y0 < -2) corte = 'fora da tela';
+      // texto que sai do próprio botão
+      const bt = e.closest('button');
+      if (bt) {
+        const b = bt.getBoundingClientRect();
+        if (x1 > b.right + 1 || x0 < b.left - 1 || y1 > b.bottom + 1 || y0 < b.top - 1) corte = 'sai do botão';
+      }
+      L.push({e, r: raiz(e), nome, b: [x0, y0, x1, y1], p: preso(e)});
+      // coberto por outro painel
+      for (const f of [0.1, 0.5, 0.9]) {
+        const p = document.elementFromPoint(x0 + (x1 - x0) * f, (y0 + y1) / 2);
+        if (p && p !== e && !e.contains(p) && !p.contains(e) && raiz(p) !== raiz(e) && !(p.closest('#bpop') && e.closest('#sendp,#mvbar,#ntf')))
+          ruim.add(`${nome} coberto por ${dono(p)}`);
+      }
+    }
+    if (corte) ruim.add(nome + ' ' + corte);
+  }
+  for (let i = 0; i < L.length; i++)
+    for (let j = i + 1; j < L.length; j++) {
+      const a = L[i],
+        b = L[j];
+      if (a.e === b.e || a.p !== b.p) continue;
+      if ([a.e, b.e].some((x) => x.closest('#bpop')) && [a.e, b.e].some((x) => x.closest('#sendp,#mvbar,#ntf'))) continue;
+      if (Math.min(a.b[2], b.b[2]) - Math.max(a.b[0], b.b[0]) > 2 && Math.min(a.b[3], b.b[3]) - Math.max(a.b[1], b.b[1]) > 2) ruim.add(`${a.nome} sobre ${b.nome}`);
+    }
+  // no computador as propostas ficam do lado direito
+  const pp = document.getElementById('props');
+  if (!sel && pp?.offsetWidth && innerWidth > 760 && innerHeight > 520 && pp.getBoundingClientRect().left < innerWidth / 3) ruim.add('propostas do lado esquerdo');
+  // painéis inteiros um por cima do outro
+  if (!sel) {
+    const P = ['hud', 'evbar', 'secinfo', 'props', 'toasts', 'side', 'tools', 'vmodes', 'mini', 'sendp', 'mvbar', 'bbar', 'bpop', 'ntf', 'fleet', 'bfab', 'chatbox']
+      .map((i) => document.getElementById(i))
+      .filter((e) => e && e.offsetWidth && e.offsetHeight && getComputedStyle(e).visibility !== 'hidden' && e.checkVisibility({opacityProperty: true}))
+      .map((e) => [e.id, e.id === 'side' ? document.getElementById('rank').getBoundingClientRect() : e.getBoundingClientRect(), e]);
+    for (const [a, A, ea] of P)
+      for (const [b, B, eb] of P)
+        if (
+          a < b &&
+          !ea.contains(eb) &&
+          !eb.contains(ea) &&
+          !(a === 'hud' && b === 'vmodes') &&
+          !(a === 'bpop' && /^(sendp|mvbar|ntf)$/.test(b)) &&
+          Math.min(A.right, B.right) - Math.max(A.left, B.left) > 3 &&
+          Math.min(A.bottom, B.bottom) - Math.max(A.top, B.top) > 3
+        )
+          ruim.add(`painel ${a} sobre ${b}`);
+  }
+  return [...ruim];
+};
+async function textos() {
+  const sizes = [
+    [1920, 1080],
+    [1600, 900],
+    [1366, 768],
+    [1280, 720],
+    [1100, 640],
+    [1000, 700],
+    [936, 428, 1],
+    [740, 360, 1],
+    [412, 860, 1],
+    [360, 740, 1],
+  ];
+  const um = async ([w, h, m]) => {
+    const ctx = await br.newContext({viewport: {width: w, height: h}, hasTouch: !!m, isMobile: !!m}),
+      G = `textos ${w}x${h}`;
+    try {
+      const {pg, errs} = await boot(ctx, {eco: true, longo: true}),
+        ve = async (nome, sel) => {
+          const r = await pg.evaluate(achaTextos, sel);
+          t(G, nome, !r.length, '\n      ' + r.slice(0, 30).join('\n      '));
+          if (r.length || process.env.FOTO) await pg.screenshot({path: `${OUT}${r.length ? 'FALHA-' : ''}textos_${w}x${h}_${nome.replace(/ /g, '-')}.png`});
+        };
+      await pg.evaluate(() => document.body.classList.add('rotok')); // celular em pé: 'Jogar assim mesmo'
+      await ve('sem setor');
+      await pg.evaluate(() => {
+        const d = window.__dbg;
+        d.selReg = d.inspectReg = d.regions[d.nations[d.humanNat].secs[0].id];
+      });
+      await focus(pg, await pg.evaluate(() => window.__dbg.nations[window.__dbg.humanNat].secs[0].id), 6);
+      await sleep(1200);
+      await ve('setor meu');
+      // faixa de evento e propostas abertas ao mesmo tempo
+      await pg.addStyleTag({content: '#evbar.tst{display:flex!important}#props.tst{display:flex!important}'});
+      await pg.evaluate(() => {
+        const e = document.querySelector('#evbar'),
+          p = document.querySelector('#props');
+        e.querySelector('.evtx').innerHTML = '<b>Inverno rigoroso</b> · −25% de tropas · Europa e Ásia · <b>1:39</b> restantes';
+        p.innerHTML =
+          '<div class="ph">PROPOSTAS (1)</div><div class="pi"><div class="pn"><i style="background:#f0f"></i><span>São Vicente e Granadinas propõe um tratado de não agressão (30 min)</span><span class="pt">21s</span></div><div class="pb"><button>Aceitar</button><button class="alt">Recusar</button></div></div>';
+        e.classList.add('tst');
+        p.classList.add('tst');
+      });
+      await sleep(1000);
+      await ve('evento e proposta');
+      await pg.evaluate(() => document.querySelectorAll('.tst').forEach((e) => e.classList.remove('tst')));
+      for (const c of ['inf', 'atk', 'rec']) {
+        const tem = await pg.evaluate((c) => {
+          const b = document.querySelector(`#bbuild [data-cat="${c}"]`);
+          if (!b?.offsetWidth) return false;
+          b.click();
+          return true;
+        }, c);
+        if (!tem) continue;
+        await sleep(600);
+        await ve('categoria ' + c);
+        await pg.evaluate((c) => document.querySelector(`#bbuild [data-cat="${c}"].on`)?.click(), c);
+      }
+      // setor de outro país
+      await pg.evaluate(() => {
+        const d = window.__dbg;
+        d.selReg = null;
+        d.inspectReg = d.regions.find((r) => r.nat > 0 && r.nat !== d.humanNat);
+      });
+      await sleep(900);
+      await ve('setor alheio');
+      // janelas: só o texto de dentro delas
+      for (const [nome, abre, sel] of [
+        ['pesquisa', '#bres', '#resov'],
+        ['diplomacia', '#bdip2', '#dipov'],
+        ['economia', '#ecobtn', '.card'],
+        ['modos', '#vmtog', '#vmodes'],
+      ]) {
+        const abriu = await pg.evaluate((q) => {
+          const b = document.querySelector(q);
+          if (!b?.offsetWidth) return false;
+          b.click();
+          return true;
+        }, abre);
+        if (!abriu) continue;
+        await sleep(500);
+        await ve(nome, sel);
+        await pg.evaluate(
+          ([q, sel]) => (sel === '#vmodes' || sel === '.card' ? document.querySelector(q).click() : (document.querySelector(sel).style.display = 'none')),
+          [abre, sel],
+        );
+        await sleep(200);
+      }
+      t(G, 'sem erros JS', !errs.length, errs[0]);
+    } catch (e) {
+      t(G, 'fluxo', false, e.message.slice(0, 160));
+    }
+    await ctx.close();
+  };
+  // de três em três: rápido sem afogar o computador
+  const fila = sizes.filter((_, i) => i % NP === PT - 1);
+  await Promise.all(
+    [0, 1, 2].map(async () => {
+      while (fila.length) await um(fila.shift());
+    }),
+  );
 }
 
 /* ---------- barras: Modos não cobre nada, construir fica numa linha, Sair sempre na tela (país de nome comprido) ---------- */
@@ -577,6 +822,7 @@ async function lote() {
     t(G, 'país com vários setores', ids.length >= 4, ids.length);
     await focus(pg, ids[0], 5);
     await sleep(600);
+    await pg.addStyleTag({content: ':has(> .pi), :has(> .pi) *{pointer-events:none!important}'}); // proposta de um bot não pode cobrir o começo do arraste
     await pg.keyboard.down('Control');
     await pg.mouse.move(420, 180);
     await pg.mouse.down();
@@ -609,6 +855,44 @@ async function lote() {
     const y = await clica();
     t(G, 'repetir a obra avisa que já está na fila', !m || !m[1] || /já está na fila|já construído/.test(y), y);
     console.log('   aviso: ' + x + '\n   repetindo: ' + y);
+    // borda verde: todo botão que ainda constrói em algum setor selecionado, inclusive tanques e artilharia, mesmo depois de já ter construído
+    const bordas = [];
+    for (const cat of ['inf', 'atk', 'rec']) {
+      await pg.evaluate((c) => {
+        const b = document.querySelector(`#bbuild [data-cat="${c}"]`);
+        if (b.classList.contains('on')) b.click();
+        document.querySelector(`#bbuild [data-cat="${c}"]`).click();
+      }, cat);
+      await sleep(700);
+      bordas.push(
+        ...(await pg.evaluate(() =>
+          [...document.querySelectorAll('#bpop button')]
+            .filter((b) => b.querySelector('.bqt:not(.no)'))
+            .map((b) => ({k: b.dataset.b || b.dataset.equip, can: b.classList.contains('can'), cor: getComputedStyle(b).borderTopColor})),
+        )),
+      );
+    }
+    const sem = bordas.filter((b) => !b.can || b.cor !== 'rgb(79, 212, 122)');
+    t(G, 'borda verde em todos os que constroem em lote', bordas.length > 1 && !sem.length, JSON.stringify(sem.length ? sem : bordas.length));
+    // comprar tanque com vários setores selecionados compra em todos que o ouro e o ferro pagam
+    const conta = () => pg.evaluate(() => [...window.__dbg.multi].filter((i) => window.__dbg.regions[i].tk > 0).length);
+    await pg.evaluate(() => {
+      const b = document.querySelector('#bbuild [data-cat="atk"]');
+      if (!b.classList.contains('on')) b.click();
+    });
+    await sleep(500);
+    await pg.click('#bpop [data-equip="tk"]');
+    await sleep(1500);
+    const comTanque = await conta();
+    t(G, 'tanques comprados em vários setores', comTanque > 1, comTanque);
+    await pg.click('#bbuild [data-cat="atk"]');
+    await sleep(700);
+    const depois = await pg.evaluate(() =>
+      [...document.querySelectorAll('#bpop button')]
+        .filter((b) => b.querySelector('.bqt:not(.no)'))
+        .map((b) => ({k: b.dataset.b || b.dataset.equip, cor: getComputedStyle(b).borderTopColor})),
+    );
+    t(G, 'borda verde continua depois de construir', depois.length > 0 && depois.every((b) => b.cor === 'rgb(79, 212, 122)'), JSON.stringify(depois));
     await pg.screenshot({path: OUT + 'lote.png'});
     // ataque sem caminho: o motivo aparece na tela, e recusas repetidas viram um aviso só com contador
     await pg.evaluate(() => {
@@ -621,6 +905,21 @@ async function lote() {
     await sleep(1500);
     const rota = await pg.evaluate(() => [...document.querySelectorAll('#toasts .toast')].map((x) => x.textContent).filter((x) => /porto/.test(x)));
     t(G, 'ataque sem caminho mostra o motivo na tela, uma vez só', rota.length === 1 && /×2/.test(rota[0]), JSON.stringify(rota));
+    t(G, 'sem erro de script', !errs.length, errs[0] || '');
+  } finally {
+    await ctx.close();
+  }
+}
+// a trilha da partida toca em loop (arquivo em public/)
+async function musica() {
+  const G = 'música da partida',
+    ctx = await br.newContext({viewport: {width: 1280, height: 720}});
+  try {
+    const {pg, errs} = await boot(ctx, {eco: true, nat: 'oil'});
+    await pg.mouse.click(640, 360);
+    await sleep(2500);
+    const n = await pg.evaluate(() => performance.getEntriesByType('resource').filter((e) => e.name.endsWith('/musica-partida.mp3')).length);
+    t(G, 'a faixa é carregada ao jogar', n > 0, n);
     t(G, 'sem erro de script', !errs.length, errs[0] || '');
   } finally {
     await ctx.close();
@@ -930,6 +1229,7 @@ const semContraste = () => {
       const cs = getComputedStyle(x);
       let b = P(cs.backgroundColor);
       const g = cs.backgroundImage;
+      if (g.includes('pergaminho')) b = [224, 208, 182, 1]; // o ponto mais escuro das manchas do papel
       if (g.includes('gradient')) {
         const m = g.match(/rgba?\([^)]*\)/g);
         if (m && b[3] < 1) {
@@ -957,7 +1257,8 @@ const semContraste = () => {
     if (cs.visibility === 'hidden' || parseFloat(cs.fontSize) < 1) continue;
     let op = 1;
     for (let x = e; x; x = x.parentElement) op *= +getComputedStyle(x).opacity;
-    if (e.closest('[disabled]') || op < 0.05) continue;
+    if (op < 0.05) continue;
+    const off = !!e.closest('[disabled]'); // botão desligado: pode ser mais fraco, mas tem de dar para ler
     const top = document.elementFromPoint(Math.min(innerWidth - 2, Math.max(1, r.left + r.width / 2)), Math.min(innerHeight - 2, Math.max(1, r.top + r.height / 2)));
     if (!top || !(top === e || e.contains(top) || top.contains(e))) continue;
     const bg = bgOf(e),
@@ -971,7 +1272,7 @@ const semContraste = () => {
       b = L(bg),
       c = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     const big = parseFloat(cs.fontSize) >= 24 || (parseFloat(cs.fontSize) >= 18.6 && +cs.fontWeight >= 700);
-    if (c < (big ? 3 : 4.5)) {
+    if (c < (big || off ? 3 : 4.5)) {
       const path = [];
       for (let x = e; x && path.length < 4; x = x.parentElement) {
         path.unshift(x.id ? '#' + x.id : x.tagName.toLowerCase() + (x.className && typeof x.className === 'string' ? '.' + x.className.trim().split(/\s+/).join('.') : ''));
@@ -1009,7 +1310,26 @@ async function claro() {
       t(G, 'opção marcada em marrom (pergaminho)', marca[0] === 'rgb(90, 63, 34)' && marca[1] !== marca[0], marca.join(' '));
       t(G, 'menu inicial claro', marca[2] === 'rgb(239, 230, 208)', marca[2]);
       await p0.close();
+      // escolha do país: o pergaminho fica só nos cartões e o mapa aparece
+      const p1 = await ctx.newPage();
+      await p1.goto(srv.url);
+      await p1.waitForSelector('#create');
+      await p1.fill('#pname', 'Teste');
+      await p1.evaluate(() => document.querySelector('#create').click());
+      await p1.waitForFunction(() => ['room', 'select'].includes(window.__dbg.phase), null, {timeout: 60000});
+      await sleep(500);
+      const fundo = await p1.evaluate(() => {
+        const c = getComputedStyle(document.querySelector('#selbar'));
+        return [c.display !== 'none', c.backgroundImage, c.backgroundColor].join(' ');
+      });
+      t(G, 'escolha do país mostra o mapa', fundo === 'true none rgba(0, 0, 0, 0)', fundo);
+      await p1.close();
       const {pg, errs} = await boot(ctx, {eco: true});
+      t(
+        G,
+        'mapa sem textura por cima (setores com a cor cheia)',
+        await pg.evaluate(() => ['none', 'normal'].includes(getComputedStyle(document.querySelector('#stage'), '::after').content)),
+      );
       await ve(pg, 'partida');
       for (const [nome, abre, fecha] of [
         ['Pesquisa', '#bres', '#resclose'],
@@ -1017,11 +1337,27 @@ async function claro() {
         ['Jogadores', '#bplay', '#plclose'],
         ['Ajuda', '#bhelp', '#closehelp'],
         ['Economia', '#ecobtn', '#ecomodal button'],
+        ['Avisos', '#ntf', '#ntfx'],
+        ['Conversa', '#bchat', '#chx'],
       ]) {
         await pg.evaluate((s) => document.querySelector(s).click(), abre);
         await ve(pg, nome);
         await pg.evaluate((s) => document.querySelector(s).click(), fecha);
       }
+      t(
+        G,
+        'área de construir sem faixa por cima da barra',
+        await pg.evaluate(() => {
+          const b = getComputedStyle(document.querySelector('#bbuild'));
+          return document.querySelector('#bbar #bbuild') ? b.backgroundImage === 'none' && b.backgroundColor === 'rgba(0, 0, 0, 0)' : true;
+        }),
+      );
+      await pg.evaluate(() => {
+        const d = window.__dbg;
+        d.showNatMenu(d.nations.find((n) => n && n.alive && !n.neutral && n.id !== d.humanNat).id, 200, 100);
+      });
+      await ve(pg, 'menu do país');
+      await pg.keyboard.press('Escape');
       await pg.evaluate(() => document.querySelector('#bgear').click());
       const n = await pg.evaluate(() => document.querySelectorAll('#gtabs .gtb').length);
       for (let i = 0; i < n; i++) {
@@ -1608,8 +1944,7 @@ async function avisos() {
         meu = d.regions.find((r) => r.nat === d.humanNat).id;
       document.querySelector('#tno').click();
       d.handle({t: 'tr', id: 999, from: o, give: {g: 50, r: [], x: {}}, get: {g: 0, r: [meu], x: {}}});
-      [...document.querySelectorAll('button')].find((b) => b.textContent === 'Ver').click();
-      await new Promise((r) => setTimeout(r, 200));
+      await new Promise((r) => setTimeout(r, 600)); // o card grande abre sozinho
       const v = document.querySelector('#tradeov'),
         out = [v.classList.contains('ver'), v.querySelectorAll('input, select').length, v.querySelector('.tdeal').textContent];
       document.querySelector('#tfechar').click();
@@ -1635,7 +1970,7 @@ async function avisos() {
       await espera(400);
       const v = q('#tradeov'),
         c = v.querySelector('.tcard')?.getBoundingClientRect();
-      S.aberta = v.classList.contains('ver') && /60 de ouro/.test(v.textContent);
+      S.aberta = v.classList.contains('ver') && /(^|\D)60(\D|$)/.test(v.textContent) && !!v.querySelector('.cst');
       S.fundo = getComputedStyle(v).backgroundColor;
       S.lado = !!c && (innerWidth <= 760 || c.left > innerWidth / 2);
       d.handle({t: 'pzx', from: o});
@@ -1658,7 +1993,7 @@ async function avisos() {
     t(G, 'painel da proposta fica ao lado e não escurece o mapa', paz.lado && paz.fundo === 'rgba(0, 0, 0, 0)', JSON.stringify(paz));
     t(G, 'proposta respondida some e o rascunho no mapa volta', paz.fechou && paz.rascunho && paz.ouro === '7', JSON.stringify(paz));
     t(G, 'proposta vencida fecha o painel', paz.venceu, JSON.stringify(paz));
-    t(G, 'proposta recebida mostra só o pedido, sem campos vazios', rec[0] && rec[1] === 0 && /50 de ouro/.test(rec[2]) && !/Alimentos/.test(rec[2]), JSON.stringify(rec));
+    t(G, 'proposta recebida mostra só o pedido, sem campos vazios', rec[0] && rec[1] === 0 && /(^|\D)50(\D|$)/.test(rec[2]) && !/Alimentos/.test(rec[2]), JSON.stringify(rec));
     t(G, 'sem erros JS', !errs.length, errs[0]);
   } catch (e) {
     t(G, 'execução', false, e.message.slice(0, 120));
@@ -2028,6 +2363,185 @@ async function aliancas() {
     await ctx.close();
   }
 }
+// vassalagem na tela, janelas ao sair, dica da pesquisa, ferro no tema claro e nome do registro de batalhas
+// foco num país (só o nome e a bandeira dele) e pontilhado até o destino de uma marcha por etapas
+async function foco() {
+  const G = 'foco e caminho',
+    ctx = await br.newContext({viewport: {width: 1366, height: 768}});
+  try {
+    await ctx.addInitScript(() => {
+      const W = window.WebSocket;
+      window.WebSocket = class extends W {
+        constructor(...a) {
+          super(...a);
+          window.__ws = this;
+        }
+      };
+    });
+    const {pg, errs} = await boot(ctx, {nat: 'oil'});
+    const eu = await pg.evaluate(() => window.__dbg.humanNat);
+    const ver = () => pg.evaluate(() => ({nomes: [...window.__dbg.noMapa.nomes], band: [...window.__dbg.noMapa.band], num: [...window.__dbg.noMapa.num]}));
+    await pg.mouse.move(600, 380);
+    for (let i = 0; i < 12 && (await ver()).band.length < 3; i++) {
+      await pg.mouse.wheel(0, i % 2 ? -100 : -200);
+      await sleep(400);
+    }
+    const antes = await ver();
+    t(G, 'sem foco: nomes ou bandeiras de vários países', antes.nomes.length > 1 && antes.band.length > 1, JSON.stringify(antes));
+    await pg.evaluate(
+      (n) => window.__dbg.showNatMenu(n, 420, 150),
+      antes.band.find((n) => n !== eu),
+    );
+    await pg.click('[data-o=focus]');
+    await sleep(600);
+    const dep = await ver(),
+      alvo = antes.band.find((n) => n !== eu);
+    t(G, 'com foco: só o país escolhido', [...dep.nomes, ...dep.band, ...dep.num].every((n) => n === alvo) && dep.band.length === 1 && antes.num.length > 1, JSON.stringify(dep));
+    await pg.keyboard.press('Escape');
+    await sleep(500);
+    t(G, 'sem foco de novo: os outros voltam', (await ver()).band.length > 1);
+    // proposta de aliança recebida: diz quanto tempo ela dura
+    await pg.evaluate((n) => window.__ws.onmessage({data: JSON.stringify({t: 'prop', from: n})}), alvo);
+    await sleep(300);
+    t(G, 'proposta de aliança mostra a duração', /propõe aliança de 30 ?min/.test(await pg.evaluate(() => document.body.innerText)));
+    // manda tropas para um setor a 3 ou mais passos, só por terra própria
+    const ok = await pg.evaluate(() => {
+      const d = window.__dbg,
+        R = d.regions;
+      for (const a of R.filter((r) => r.nat === d.humanNat && r.armies > 3)) {
+        const dist = new Map([[a.id, 0]]),
+          q = [a.id];
+        for (const i of q) for (const j of R[i].adj) if (!dist.has(j) && R[j].nat === d.humanNat) (dist.set(j, dist.get(i) + 1), q.push(j));
+        const b = q.find((i) => dist.get(i) === 3);
+        if (b !== undefined) return (d.send({t: 'send', from: a.id, to: b, p: 0.5}), b);
+      }
+      return -1;
+    });
+    await pg.waitForFunction((b) => window.__dbg.marches.some((m) => m.rest && m.rest.at(-1) === b), ok, {timeout: 8000}).catch(() => {});
+    t(G, 'a marcha conhece o caminho inteiro até o destino', await pg.evaluate((b) => window.__dbg.marches.some((m) => m.rest && m.rest.at(-1) === b), ok), 'destino ' + ok);
+    if (process.env.PRINT) {
+      await pg.evaluate((b) => (window.__dbg.cam.x = 683 - window.__dbg.regions[b].cx * window.__dbg.cam.k), ok);
+      await pg.evaluate((b) => (window.__dbg.cam.y = 384 - window.__dbg.regions[b].cy * window.__dbg.cam.k), ok);
+      await sleep(300);
+      await pg.screenshot({path: process.env.PRINT});
+    }
+    t(G, 'sem erros no navegador', !errs.length, errs.slice(0, 2).join(' | '));
+  } finally {
+    await ctx.close();
+  }
+}
+async function vassaloInicio() {
+  const G = 'começar vassalo',
+    ctx = await br.newContext({viewport: {width: 1366, height: 768}});
+  try {
+    const pg = await ctx.newPage(),
+      errs = [];
+    pageErrors(pg, errs);
+    await pg.goto(srv.url);
+    await pg.waitForSelector('#create', {timeout: 15000});
+    await pg.fill('#pname', 'Teste');
+    await pg.selectOption('#scSel', 'ww2');
+    t(G, 'a sala lista os vassalos do cenário', /Japão:.*Manchukuo/s.test(await pg.textContent('#halDesc')));
+    await pg.click('#create');
+    await pg.waitForFunction(() => window.__dbg.nations?.some((n) => n && n.name.startsWith('Manchukuo')), null, {timeout: 30000});
+    await sleep(1000);
+    await pg.evaluate(() => (window.__dbg.send({t: 'pick', nat: window.__dbg.nations.find((n) => n && n.name.startsWith('Manchukuo')).id}), window.__dbg.send({t: 'start'})));
+    await sleep(700);
+    await pg.evaluate(() => window.__dbg.send({t: 'skip'}));
+    await pg.waitForFunction(() => /Você é vassalo de Japão/.test(document.querySelector('#askov')?.textContent || ''), null, {timeout: 30000}).catch(() => {});
+    t(G, 'aviso na tela ao começar', /Você é vassalo de Japão/.test((await pg.textContent('#askov').catch(() => '')) || ''));
+    await pg.click('#askov [data-sim]');
+    await pg.evaluate(() => window.__dbg.showNatMenu(window.__dbg.nations.find((n) => n && n.name === 'Japão').id, 420, 150));
+    await pg.click('[data-o=ind]');
+    await pg.waitForFunction(() => /Independência de Japão/.test(document.querySelector('#askov').textContent), null, {timeout: 8000}).catch(() => {});
+    t(G, 'o servidor diz quanto falta para a independência', /tropas e precisa de \d+.*Só dá para se rebelar/s.test(await pg.textContent('#askov')));
+    t(G, 'sem erros no navegador', !errs.length, errs.slice(0, 2).join(' | '));
+  } finally {
+    await ctx.close();
+  }
+}
+async function vassalo() {
+  const G = 'vassalagem',
+    ctx = await br.newContext({viewport: {width: 1366, height: 768}, acceptDownloads: true, timezoneId: 'America/Sao_Paulo'});
+  try {
+    const {pg, errs} = await boot(ctx, {nat: 'oil'});
+    const vis = (s) => pg.evaluate((s) => getComputedStyle(document.querySelector(s)).display !== 'none', s);
+    const eu = await pg.evaluate(() => {
+      const d = window.__dbg,
+        g = d.nations.filter((n) => n && n.alive && n.id !== d.humanNat).sort((a, b) => b.cells - a.cells);
+      return {eu: d.humanNat, l: g[0].id, v: g[3].id, o: g[1].id, nome: g[0].name};
+    });
+    await pg.evaluate((e) => ((window.__dbg.nations[e.eu].cells = 1), window.__dbg.showNatMenu(e.l, 420, 150)), eu);
+    await pg.click('[data-o=vas]');
+    await sleep(300);
+    t(G, 'pede confirmação e explica', /paga 20%.*rebelar/s.test(await pg.evaluate(() => document.body.innerText)));
+    await pg.keyboard.press('Escape');
+    await sleep(200);
+    await pg.evaluate((e) => (window.__dbg.handle({t: 'wr', a: e.eu, b: e.o, v: 1}), window.__dbg.showNatMenu(e.l, 420, 150)), eu);
+    t(G, 'em guerra não aparece a oferta', !(await pg.locator('[data-o=vas]').count()));
+    await pg.evaluate((e) => (window.__dbg.handle({t: 'wr', a: e.eu, b: e.o, v: 0}), window.__dbg.handle({t: 'vs', a: e.eu, b: e.l})), eu);
+    await sleep(700);
+    const rk = await pg.textContent('#rankbody');
+    t(G, 'vassalo não vê "Aliar" e vê o suserano', !/Aliar/.test(rk) && /Suserano/.test(rk), rk.slice(0, 200));
+    await pg.keyboard.press('g');
+    await sleep(500);
+    t(G, 'acordos mostra o suserano', new RegExp('VASSALAGEM[^]*' + eu.nome + '[^]*seu suserano').test(await pg.textContent('#dipov')));
+    await pg.keyboard.press('Escape');
+    await pg.evaluate((e) => (window.__dbg.handle({t: 'vs', a: e.eu, b: 0}), window.__dbg.handle({t: 'vs', a: e.v, b: e.eu})), eu);
+    await sleep(700);
+    // independência, anexação, financiamento e governo fantoche
+    const texto = () => pg.evaluate(() => document.body.innerText);
+    const h = (m) => pg.evaluate((m) => window.__dbg.handle(m), m);
+    await pg.evaluate((e) => window.__dbg.showNatMenu(e.v, 420, 150), eu);
+    t(G, 'suserano pode anexar', (await pg.locator('[data-o=anq]').count()) === 1);
+    await h({t: 'anq', v: eu.v, p: 0.35, hu: 0, why: ''});
+    await sleep(200);
+    t(G, 'anexar mostra o risco', /resistir[^]*35%/.test(await texto()));
+    await pg.keyboard.press('Escape');
+    await h({t: 'ind', l: eu.l, tem: 40, quer: 120, frac: 0.3, crise: 0.2, apoio: 0.2, why: ''});
+    await sleep(200);
+    t(G, 'independência mostra o que falta e o apoio', /40 tropas e precisa de 120[^]*crise[^]*20%[^]*rivais/.test(await texto()));
+    await pg.keyboard.press('Escape');
+    await pg.evaluate(() => (document.querySelector('#ctxmenu').style.display = 'none'));
+    await h({t: 'fan', v: eu.o, n: 3, s: 60});
+    await sleep(200);
+    t(G, 'escolha entre fantoche e anexar', /Governo fantoche[^]*Anexar tudo/.test(await texto()));
+    await pg.locator('button', {hasText: 'Anexar tudo'}).click();
+    await h({t: 'vs', a: eu.v, b: eu.l, k: 2});
+    await pg.evaluate((e) => window.__dbg.showNatMenu(e.v, 420, 150), eu);
+    t(G, 'rival vê o fantoche e pode financiar', /Governo fantoche de/.test(await pg.textContent('#ctxmenu')) && (await pg.locator('[data-o=fund]').count()) === 1);
+    await pg.keyboard.press('Escape');
+    await h({t: 'vs', a: eu.v, b: eu.eu});
+    await sleep(700);
+    t(G, 'suserano vê o vassalo marcado', /Vassalo/.test(await pg.textContent('#rankbody')) && /Aliar/.test(await pg.textContent('#rankbody')));
+    const [dl] = await Promise.all([pg.waitForEvent('download', {timeout: 10000}), pg.evaluate(() => document.querySelector('#bbtl').click())]);
+    const hora = await pg.evaluate(() => String(new Date().getHours()).padStart(2, '0'));
+    t(G, 'registro de batalhas com a hora do jogador', dl.suggestedFilename().split('-')[5] === hora, dl.suggestedFilename());
+    await pg.evaluate(() => window.__dbg.handle({t: 'lg', d: 1, x: 'Aviso comprido para conferir se o texto fica atrás dos botões do mapa ou se cabe inteiro na tela'}));
+    await sleep(400);
+    const ov = await pg.evaluate(() => {
+      const a = document.querySelector('#toasts').getBoundingClientRect(),
+        b = document.querySelector('#bchat').getBoundingClientRect();
+      return a.width && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    });
+    t(G, 'aviso não fica atrás dos botões', !ov);
+    await pg.mouse.move(500, 300);
+    await pg.keyboard.press('q');
+    await sleep(600);
+    const tip = await pg.evaluate(() => {
+      const r = document.querySelector('#rtip').getBoundingClientRect();
+      return [r.width, r.left, r.top];
+    });
+    t(G, 'dica da pesquisa ao lado do mouse', !tip[0] || (tip[1] > 300 && tip[2] > 150), tip.join());
+    t(G, 'pesquisa aberta', await vis('#resov'));
+    await pg.evaluate(() => window.__dbg.toMenu());
+    await sleep(300);
+    t(G, 'ao sair, a pesquisa e a dica fecham', !(await vis('#resov')) && !(await vis('#rtip')));
+    t(G, 'sem erros', !errs.length, errs.join());
+  } finally {
+    await ctx.close();
+  }
+}
 async function pausa() {
   const G = 'pausa e Status',
     ctx = await br.newContext({viewport: {width: 1366, height: 768}});
@@ -2068,6 +2582,63 @@ async function pausa() {
   } finally {
     await ctx.close();
   }
+}
+// um arrasto só, do interior até o outro lado do mar: as tropas vão ao porto e embarcam sozinhas
+async function porto() {
+  const G = 'porto',
+    ctx = await br.newContext({viewport: {width: 1366, height: 768}});
+  try {
+    const {pg, errs} = await boot(ctx, {sandbox: true, eco: false});
+    const c = await pg.evaluate(async () => {
+      const {seaAccess} = await import('./world.js'),
+        d = window.__dbg,
+        R = d.regions,
+        n = d.nations.find((x) => x && x.name === 'Brasil'),
+        s = (o) => d.send({t: 'sb', ...o}),
+        longe = d.nations.find((x) => x && x.name === 'Angola').secs.find((r) => r.coastal),
+        perto = R[n.id && n.secs.find((r) => r.coastal && seaAccess(R, r, longe)).id];
+      s({k: 'ctl', nat: n.id});
+      s({k: 'gold', nat: n.id, n: 9999999});
+      s({k: 'own', r: longe.id, nat: n.id});
+      const a = n.secs
+        .filter((r) => !r.coastal && !r.adj.includes(perto.id))
+        .sort((x, y) => Math.hypot(x.cx - perto.cx, x.cy - perto.cy) - Math.hypot(y.cx - perto.cx, y.cy - perto.cy))[0];
+      s({k: 'arm', r: a.id, n: 100});
+      return {a: a.id, p: perto.id, b: longe.id, nat: n.id};
+    });
+    await pg.waitForFunction((c) => window.__dbg.humanNat === c.nat && window.__dbg.regions[c.b].nat === c.nat && window.__dbg.regions[c.a].armies > 90, c, {timeout: 15000});
+    await pg.evaluate((c) => {
+      const d = window.__dbg,
+        [a, b] = [d.regions[c.a], d.regions[c.b]],
+        k = 7;
+      window.__av = [];
+      d.send({t: 'build', r: c.p, b: 'port'});
+      Object.assign(d.cam, {k, x: innerWidth / 2 - ((a.cx + b.cx) / 2) * k, y: innerHeight / 2 - ((a.cy + b.cy) / 2) * k});
+    }, c);
+    await pg.waitForFunction((c) => window.__dbg.regions[c.p].port, c, {timeout: 15000});
+    await sleep(800);
+    const pos = (id) => pg.evaluate((id) => (({cam, regions}) => [regions[id].cx * cam.k + cam.x, regions[id].cy * cam.k + cam.y])(window.__dbg), id),
+      A = await pos(c.a),
+      B = await pos(c.b);
+    await pg.mouse.move(...A);
+    await pg.mouse.down();
+    await pg.mouse.move((A[0] + B[0]) / 2, (A[1] + B[1]) / 2, {steps: 5});
+    await pg.mouse.move(...B, {steps: 5});
+    await pg.mouse.up();
+    const viu = (f) =>
+      pg
+        .waitForFunction(f, c, {timeout: 60000, polling: 100})
+        .then(() => true)
+        .catch(() => false);
+    t(G, 'um arrasto do interior põe as tropas a caminho do porto', await viu((c) => window.__dbg.marches.some((m) => m.sd === c.b)));
+    await sleep(300);
+    await pg.screenshot({path: OUT + 'porto.png'});
+    t(G, 'embarcam no porto sem nova ordem', await viu((c) => window.__dbg.marches.some((m) => m.from === c.p && m.to === c.b)));
+    t(G, 'sem erros JS', !errs.length, errs[0]);
+  } catch (e) {
+    t(G, 'fluxo', false, e.message.slice(0, 160));
+  }
+  await ctx.close();
 }
 async function recarrega() {
   const G = 'recarrega',
@@ -2135,6 +2706,64 @@ async function recarrega() {
 }
 
 /* ---------- menu sem chat/zoom, cores da Pesquisa iguais à legenda, atalhos trocáveis ---------- */
+// ⚙ › Áudio: volume, mudo e ouvir de cada efeito; fica guardado e vale de verdade no som
+async function sons() {
+  const um = async (w, h, toque) => {
+    const G = `sons ${w}x${h}`,
+      ctx = await br.newContext({viewport: {width: w, height: h}, hasTouch: !!toque, isMobile: !!toque});
+    try {
+      const pg = await ctx.newPage(),
+        errs = [];
+      pg.on('pageerror', (e) => errs.push(e.message));
+      const abre = async () => {
+        await pg.goto(srv.url);
+        await pg.waitForSelector('#create', {timeout: 15000});
+        await sleep(500);
+        await pg.evaluate(() => {
+          document.querySelector('#bgear').click();
+          document.querySelector('#gtabs [data-t="aud"]').click();
+        });
+        await sleep(300);
+      };
+      const au = (f, a) => pg.evaluate(`import('/audio.js').then((m) => (${f})(m, ${JSON.stringify(a ?? null)}))`),
+        linha = (id) => pg.locator(`.som[data-som="${id}"]`);
+      await abre();
+      const falta = await au((m) => Object.keys(m.SFX).filter((k) => k !== 'drum' && !m.EFEITOS[k]));
+      t(G, 'todo efeito do jogo está na lista', !falta.length && (await pg.locator('.som').count()) >= 23, falta.join());
+      const vaza = await pg.evaluate(() => {
+        const L = document.querySelector('#sonlist').getBoundingClientRect();
+        return [...document.querySelectorAll('.som *')]
+          .filter((e) => e.getBoundingClientRect().right > L.right + 1 || e.scrollWidth > e.clientWidth + 1)
+          .map((e) => e.outerHTML.slice(0, 80));
+      });
+      t(G, 'nada sai da lista', !vaza.length, vaza.slice(0, 3).join(' | '));
+      await linha('send').locator('[data-mudo]').click();
+      await linha('boom').locator('input').fill('40');
+      t(G, 'mudo e volume aparecem na linha', (await linha('send').locator('output').textContent()) === 'mudo' && (await linha('boom').locator('output').textContent()) === '40%');
+      const toca = () =>
+        au((m) => {
+          m.AU.t = {};
+          m.sfx('send');
+          m.sfx('boom');
+          return [!!m.AU.t.send, !!m.AU.t.boom];
+        });
+      t(G, 'mudo cala só aquele efeito', (await toca()).join() === 'false,true');
+      await linha('guerra.mp3').locator('[data-ouvir]').click();
+      t(G, 'botão de ouvir toca o som', await au((m) => !!m.AU.t['guerra.mp3']));
+      await pg.screenshot({path: OUT + `sons_${w}.png`});
+      await abre();
+      t(G, 'fica guardado ao recarregar', (await linha('send').locator('output').textContent()) === 'mudo' && (await linha('boom').locator('input').inputValue()) === '40');
+      await linha('send').locator('[data-mudo]').click();
+      t(G, 'mudo de novo religa no volume de antes', (await linha('send').locator('output').textContent()) === '100%');
+      await pg.click('#sonrst');
+      t(G, 'tudo em 100% de novo', (await linha('boom').locator('output').textContent()) === '100%');
+      t(G, 'sem erros JS', !errs.length, errs[0]);
+    } finally {
+      await ctx.close();
+    }
+  };
+  await Promise.all([um(1366, 768), um(390, 800, 1)]);
+}
 async function teclas() {
   const G = 'teclas',
     ctx = await br.newContext({viewport: {width: 1440, height: 860}});
@@ -2381,28 +3010,259 @@ async function site() {
 }
 
 const SCS = ['nap', 'ww1', 'ww2', ''];
+// tanques e artilharia: botões no painel do setor, compra e marca no mapa
+async function tropas() {
+  const G = 'tropas',
+    ctx = await br.newContext({viewport: {width: 1300, height: 800}});
+  try {
+    const {pg, errs} = await boot(ctx, {sc: 'ww2', sandbox: true});
+    const id = await pg.evaluate(() => {
+      const d = window.__dbg,
+        r = d.regions.filter((r) => r.nat === d.humanNat).sort((a, b) => b.cells.length - a.cells.length)[0];
+      return r.id;
+    });
+    await focus(pg, id, 9);
+    await sleep(500);
+    await pg.mouse.click(650, 400); // o painel abre com um clique no setor
+    await sleep(500);
+    await pg.waitForSelector('[data-cat="atk"]', {timeout: 15000, state: 'attached'});
+    await pg.evaluate(() => document.querySelector('[data-cat="atk"]').click());
+    for (const k of ['tk', 'art']) {
+      const sel = `[data-equip="${k}"]`;
+      await pg.waitForSelector(sel, {timeout: 15000, state: 'attached'});
+      const dica = await pg.evaluate((s) => {
+        const e = document.querySelector(s);
+        return e.title || e.dataset.t0 || e.dataset.tip || '';
+      }, sel);
+      t(G, 'card do mouse mostra dano e custo: ' + k, /baixas −|Dano: \d+%/.test(dica) && /Custo: \d+ de ouro/.test(dica) && dica.split('\n').every((l) => l.length < 70), dica);
+      await pg.waitForSelector(sel, {timeout: 15000, state: 'attached'});
+      await pg.evaluate((s) => document.querySelector(s).click(), sel);
+      await pg.waitForFunction(([i, k]) => window.__dbg.regions[i][k] >= 1, [id, k], {timeout: 15000}).catch(() => {});
+      t(G, 'compra pela categoria Ataque: ' + k, (await pg.evaluate(([i, k]) => window.__dbg.regions[i][k], [id, k])) >= 1);
+    }
+    await sleep(600);
+    await pg.screenshot({path: OUT + 'tropas.png'});
+    for (const k of ['tk', 'art']) {
+      await pg.hover(`#bpop [data-equip="${k}"]`, {force: true});
+      await sleep(500);
+      await pg.screenshot({path: OUT + `dica-${k}.png`});
+      const c = await pg.evaluate(() => [
+        document.querySelectorAll('#bbtip .cst').length,
+        /de (ouro|ferro)/.test(document.querySelector('#bbtip').textContent),
+        document.querySelectorAll('#bpop .bm svg').length,
+      ]);
+      t(G, 'custos com ícone no card e nos botões: ' + k, c[0] > 0 && !c[1] && c[2] > 0, c.join());
+    }
+    // dicas do navegador com custo viram card do jogo, e o title volta ao sair
+    await pg.evaluate(() => {
+      const b = document.createElement('button');
+      b.id = 'tstc';
+      b.title = 'Integrar: 60 de ouro + 5 de ferro';
+      b.style.cssText = 'position:fixed;left:600px;top:300px;width:80px;height:40px;z-index:99';
+      document.body.appendChild(b);
+    });
+    await pg.mouse.move(640, 320);
+    await sleep(600);
+    const card = () =>
+      pg.evaluate(() => [document.querySelector('#dica').offsetWidth > 0, document.querySelectorAll('#dica .cst').length, document.querySelector('#tstc').title.length > 0].join());
+    const dentro = await card();
+    await pg.mouse.move(650, 200);
+    await sleep(200);
+    const fora = await card();
+    t(G, 'dica com custo vira card com ícones', dentro === 'true,2,false' && fora.startsWith('false') && fora.endsWith('true'), dentro + ' / ' + fora);
+    await pg.evaluate(() => document.querySelector('#tstc').remove());
+    await pg.hover('#bbuild [data-rc]', {force: true}).catch(() => {});
+    await sleep(400);
+    await pg.screenshot({path: OUT + 'dica-rec.png'});
+    await pg.mouse.move(650, 200);
+    // barra de envio: desligar e escolher a quantidade
+    const lv = () => pg.evaluate(() => [...document.querySelectorAll('#levar .lv')].map((e) => e.querySelector('b').textContent + (e.classList.contains('off') ? ' off' : '')));
+    const clica = async (k, a) => {
+      await pg.evaluate(([k, a]) => document.querySelector(`#levar [data-lv="${k}"][data-a="${a}"]`).click(), [k, a]);
+      await sleep(400);
+    };
+    await sleep(400);
+    t(G, 'barra de envio mostra tanques e artilharia', (await lv()).length === 2, (await lv()).join(' | '));
+    await clica('tk', 'liga');
+    await clica('art', '1');
+    const v = await lv();
+    t(G, 'desligar o tanque e levar a artilharia', v[0] === '0/1 off' && v[1] === '1/1', v.join(' | '));
+    await pg.screenshot({path: OUT + 'levar.png'});
+    // o card de propostas fica parado ao lado do painel, mesmo com o sistema reduzindo animações
+    await pg.emulateMedia({reducedMotion: 'reduce'});
+    await pg.addStyleTag({content: '#props{display:flex!important}'});
+    await pg.evaluate(() => (document.querySelector('#props').innerHTML = '<div class="pi">Lituânia propõe um tratado de não agressão (30 min)</div>'));
+    await sleep(900);
+    const pos = [];
+    for (let i = 0; i < 20; i++) {
+      pos.push(
+        await pg.evaluate(() => {
+          const a = document.querySelector('#props').getBoundingClientRect(),
+            b = document.querySelector('#secinfo').getBoundingClientRect();
+          return [Math.round(a.left), Math.round(a.top), a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top];
+        }),
+      );
+      await sleep(130);
+    }
+    const lugares = [...new Set(pos.map((v) => v.join()))];
+    t(G, 'card de propostas não pula nem cobre o painel', lugares.length === 1 && !pos[0][2], lugares.join(' / '));
+    // com a faixa do evento aberta: nem em cima dela, nem em cima do painel
+    await pg.addStyleTag({content: '#evbar{display:flex!important}'});
+    await pg.evaluate(
+      () => (document.querySelector('#evbar').innerHTML = '<b>Inverno rigoroso</b> · tropas -25% · Europa e Ásia · <b>1:39</b> restantes <button class="alt">Ver no mapa</button>'),
+    );
+    await sleep(900);
+    const cob = await pg.evaluate(() => {
+      const a = document.querySelector('#props').getBoundingClientRect();
+      return ['#evbar', '#secinfo', '#hud'].filter((q) => {
+        const b = document.querySelector(q).getBoundingClientRect();
+        return b.height && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+      });
+    });
+    t(G, 'card de propostas não cobre a faixa do evento', !cob.length, cob.join(' '));
+    await pg.screenshot({path: OUT + 'propostas-pos.png'});
+    t(G, 'sem erros na página', !errs.length, errs.join(' | '));
+  } finally {
+    await ctx.close();
+  }
+}
+// passagem de tropas, proposta com mapa do acordo, aviso de guerra, ataques no sino e card de aliança
+async function acordos() {
+  const G = 'acordos',
+    ctx = await br.newContext({viewport: {width: 1300, height: 800}});
+  try {
+    const {pg, errs} = await boot(ctx);
+    const i = await pg.evaluate(() => {
+      const d = window.__dbg,
+        eu = d.humanNat,
+        N = d.nations,
+        meus = d.regions.filter((r) => r.nat === eu),
+        cx = meus[0],
+        perto = d.regions
+          .filter((r) => r.nat > 0 && r.nat !== eu && N[r.nat].secs.length > 2 && !N[eu].allies.has(r.nat))
+          .sort((a, b) => Math.hypot(a.cx - cx.cx, a.cy - cx.cy) - Math.hypot(b.cx - cx.cx, b.cy - cx.cy));
+      return {eu, outro: perto[0].nat, dele: perto[0].id, meu: meus[0].id};
+    });
+    await focus(pg, i.meu, 5);
+    await pg.evaluate((o) => window.__dbg.openTrade(o), i.outro);
+    await sleep(400);
+    t(G, 'troca tem pedir passagem', !!(await pg.$('#tpr')) && !!(await pg.$('#tpg')));
+    await pg.check('#tpr');
+    await pg.screenshot({path: OUT + 'acordo-troca.png'});
+    await pg.click('#tno');
+    await pg.evaluate((i) => window.__dbg.handle({t: 'tr', id: 1, from: i.outro, give: {g: 0, r: [i.dele], x: {}, t: [], p: 1}, get: {g: 200, r: [i.meu], x: {}, t: []}}), i);
+    await sleep(900);
+    t(G, 'proposta de troca abre só o card grande', !(await pg.isVisible('#props .pi')) && (await pg.isVisible('#tradeov .tcard')));
+    t(G, 'proposta mostra o que cedo e recebo', /VOCÊ CEDE[^]*VOCÊ RECEBE[^]*Passagem/.test(await pg.textContent('.tdeal')));
+    await pg.screenshot({path: OUT + 'acordo-proposta.png'});
+    await pg.click('#tprev');
+    await sleep(600);
+    t(G, 'mapa do acordo', !(await pg.isVisible('.tdeal')) && !!(await pg.$('#tpver')));
+    await pg.screenshot({path: OUT + 'acordo-mapa.png'});
+    await pg.click('#tpno');
+    t(G, 'volta para a proposta', await pg.isVisible('.tdeal'));
+    await pg.click('#tfechar');
+    await pg.evaluate((i) => window.__dbg.handle({t: 'guerra', f: i.outro, com: [], meu: []}), i);
+    await sleep(300);
+    t(G, 'aviso de guerra na tela', await pg.isVisible('#guerra'));
+    await pg.screenshot({path: OUT + 'acordo-guerra.png'});
+    const cartao = await pg.locator('#guerra .card').boundingBox();
+    t(G, 'aviso de guerra pequeno e no alto', cartao.width <= 240 && cartao.height <= 210 && cartao.y < 140, JSON.stringify(cartao));
+    // segunda declaração logo em seguida: o som não repete
+    await pg.evaluate(async (i) => {
+      window.__dbg.handle({t: 'guerra', f: i.outro, com: [], meu: []});
+      await new Promise((r) => setTimeout(r, 300));
+    }, i);
+    t(G, 'corneta toca uma vez só em declarações seguidas', (await pg.evaluate(async () => (await import('./audio.js')).AU.cornetas)) === 1);
+    const toque = () => pg.evaluate(async () => (await import('./audio.js')).AU.t['telegrafo.mp3'] || 0);
+    const chega = () => pg.evaluate((i) => window.__dbg.handle({t: 'chat', id: 9, from: 'outro', name: 'Outro', nat: i.outro, c: 'all', x: 'oi', ts: 1}), i);
+    await chega();
+    const t1 = await toque();
+    t(G, 'mensagem com o chat fechado toca o telégrafo', t1 > 0);
+    await pg.evaluate(() => document.querySelector('#bchat').click());
+    await sleep(300);
+    await chega();
+    t(G, 'com o chat aberto não toca', (await toque()) === t1);
+    await pg.evaluate(() => document.querySelector('#bchat').click());
+    await pg.waitForSelector('#guerra', {state: 'hidden', timeout: 9000});
+    t(G, 'aviso de guerra some sozinho', true);
+    await pg.evaluate(async (i) => {
+      const d = window.__dbg;
+      d.handle({t: 'lg', x: '⚔ ' + d.nations[i.outro].name + ' declarou guerra a ' + d.nations[i.eu].name});
+      d.handle({t: 'lg', x: '⚔ ' + d.nations[i.eu].name + ' declarou guerra a ' + d.nations[i.outro].name});
+      await new Promise((r) => setTimeout(r, 800));
+    }, i);
+    t(G, 'espada toca quando sou eu que declaro', (await pg.evaluate(async () => (await import('./audio.js')).AU.espadas)) === 1);
+    await pg.evaluate((i) => {
+      const d = window.__dbg;
+      d.handle({t: 'ms', f: i.dele, to: i.meu, nat: i.outro, dur: 30, hit: 1});
+      d.handle({t: 'arty', f: i.dele, to: i.meu, nat: i.outro, mortos: 24});
+      d.handle({t: 'lg', v: i.eu, al: i.meu, x: '✈ Bombardeio de ' + d.nations[i.outro].name + ' matou 120 tropas de ' + d.nations[i.eu].name});
+    }, i);
+    await sleep(300);
+    await pg.click('#ntf');
+    await sleep(400);
+    const sino = await pg.textContent('#ntfp');
+    const nome = await pg.evaluate((n) => window.__dbg.nations[n].name, i.outro);
+    t(G, 'sino diz quem atacou', sino.includes('Míssil de ' + nome) && sino.includes('Artilharia de ' + nome) && sino.includes('Bombardeio de ' + nome), sino);
+    await pg.screenshot({path: OUT + 'acordo-sino.png'});
+    await pg.click('#ntf');
+    // card ao passar o mouse: um país protegido por uma aliança militar real
+    const alvo = await pg.evaluate(() => {
+      const d = window.__dbg,
+        N = d.nations,
+        eu = N[d.humanNat],
+        n = N.find((n) => n && n.id && n !== eu && n.secs.length && n.allies.size > 1 && !n.allies.has(eu.id) && !eu.allies.has(n.id));
+      return n && n.secs.slice().sort((a, b) => b.cells.length - a.cells.length)[0].id;
+    });
+    if (alvo !== undefined && alvo !== null) {
+      await focus(pg, alvo, 7);
+      await sleep(500);
+      await pg.mouse.move(650, 400);
+      await pg.mouse.move(652, 402);
+      await sleep(900);
+      t(G, 'card mostra quem defende', /entram contra você/.test(await pg.textContent('#natcard')), await pg.textContent('#natcard'));
+      await pg.screenshot({path: OUT + 'acordo-card.png'});
+    } else t(G, 'há um país de bloco para testar o card', false);
+    t(G, 'sem erros na página', !errs.length, errs.join(' | '));
+  } finally {
+    await ctx.close();
+  }
+}
 try {
   if (!only || only === 'layout') await layout();
-  if (!only || only === 'layout' || only === 'cards') await cards();
+  if (!only || only === 'acordos') await acordos();
+  if (!only || (only === 'layout' && NP === 1) || only === 'cards') await cards();
   if (!only || only === 'barra') await barra();
   if (!only || only === 'celular') await celular();
   if (!only || only === 'motivos') await motivos();
   if (!only || only === 'construir') await construir();
   if (!only || only === 'lote') await lote();
+  if (!only || only === 'musica') await musica();
   if (!only || only === 'desenho') await desenho();
   if (!only || only === 'janelas') await janelas();
   if (!only || only === 'claro') await claro();
   if (!only || only === 'nevoa') await nevoa();
   if (!only || only === 'teclas') await teclas();
+  if (!only || only === 'sons') await sons();
   if (!only || only === 'avisos') await avisos();
   if (!only || only === 'tutorial') await tutorial();
   if (!only || only === 'livre') await livre();
   if (!only || only === 'pausa') await pausa();
   if (!only || only === 'aliancas') await aliancas();
+  if (!only || only === 'vassalo') {
+    await vassalo();
+    await vassaloInicio();
+  }
+  if (!only || only === 'foco') await foco();
+  if (!only || only === 'preset') await preset();
   if (!only || only === 'tardio') await tardio();
   if (!only || only === 'salvar') await salvar();
   if (!only || only === 'velocidade') await velocidade();
   if (!only || only === 'recarrega') await recarrega();
+  if (!only || only === 'porto') await porto();
+  if (!only || only === 'tropas') await tropas();
+  if (!only || only === 'textos') await textos();
   if (!only || only === 'fim') await fim();
   if (!only || only === 'site') await site();
   if (!only || only === 'navio') await Promise.all(SCS.map(navio));

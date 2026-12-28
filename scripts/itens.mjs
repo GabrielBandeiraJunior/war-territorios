@@ -125,7 +125,7 @@ const send = (r, p, m) => {
   t('limite: antes do tempo ninguém vence', !g.checkWin());
   g.gt = 30 * 60;
   const w = g.checkWin();
-  const max = Math.max(...g.nations.filter((n) => n && n.alive && !n.neutral).map((n) => n.share)); // aliados não somam
+  const max = Math.max(...g.nations.filter((n) => n && n.alive && !n.neutral && !n.lord).map((n) => g.ownShare(n.id))); // vassalos somam, aliados não
   t('limite: no tempo vence o maior', w && w.tempo && Math.abs(w.pct - max) < 1e-9, w && {pct: w.pct, max});
   const free = await room({});
   const B = await join(free, 'Bia');

@@ -2,7 +2,7 @@
 import {labelPath} from './mapgeom.js';
 import {wdx, W, H} from './world.js';
 import {cv} from './dom.js';
-import {allied, peaceC} from './estado.js';
+import {bloco, peaceC} from './estado.js';
 import {GFX, cam, ch, cw, disp, dpr, fitK, focusBox, gfx, humanNat, landPath, multi, natBox, nations, phase, provPath, regions, selReg, style} from './client.js';
 
 /* ---------- caminhos dinâmicos por nação ---------- */
@@ -188,7 +188,7 @@ function relUpdate(now) {
   for (const r of regions) {
     if (r.dam && visible(r)) relC.dm.push(r);
     if (r.nat === humanNat || !visible(r)) continue;
-    if (allied(r.nat, humanNat)) {
+    if (bloco(r.nat, humanNat)) {
       relC.al.push(r);
       continue;
     }

@@ -2,7 +2,7 @@
 import {$} from './dom.js';
 import {vibra} from './conforto.js';
 import {recK, unpackTech} from './techs.js';
-import {wdx, linkOk as _linkOk, alliedRoute, reach as _reach, W, H, HIST_END, REAL_END} from './world.js';
+import {wdx, seaAccess, linkOk as _linkOk, alliedRoute, reach as _reach, W, H, HIST_END, REAL_END} from './world.js';
 import {
   AIR,
   BAN,
@@ -35,6 +35,8 @@ const NAT_ME = () => nations[humanNat];
 const picking = () => phase === 'room' || phase === 'select';
 const takenNats = () => players.filter((p) => p.nat && p.id !== me.id).map((p) => p.nat);
 const allied = (a, b) => a === b || nations[a].allies.has(b);
+// do mesmo lado: aliados, ou suserano e vassalos, contando as alianças do suserano (mesma conta de `bloco` no game.js)
+const bloco = (a, b) => allied(a, b) || allied(lordOf(a), lordOf(b));
 function log(t) {
   logs.push(t);
   if (logs.length > 6) logs.shift();
@@ -42,7 +44,7 @@ function log(t) {
   if (el) el.innerHTML = logs.map((l) => `<div>${l}</div>`).join('');
 }
 const NTF = [];
-const NTF_KEYS = new Set(['perdeu', 'capturou', 'ataque', 'missil', 'revolta', 'extincao', 'continente', 'diplo']);
+const NTF_KEYS = new Set(['perdeu', 'capturou', 'ataque', 'missil', 'artilharia', 'acerto', 'revolta', 'extincao', 'continente', 'diplo']);
 let ntfHold = 0; // avisos novos que chegaram enquanto o jogador rolava/apontava a lista (a lista não se mexe até ele soltar)
 function ntfRender(force) {
   const l = $('#ntfl');
@@ -93,7 +95,7 @@ function toast(msg, btns, key, rid) {
   // o sino 🔔 guarda só os avisos de eventos do SEU país (os que aparecem no topo: setor capturado, ataque, míssil, revolta...); clicáveis quando citam um setor
   const ev = !btns && NTF_KEYS.has(key) && !(key === 'continente' && !/Você/.test(msg));
   if (ev) ntfAdd(msg, key, rid);
-  if (ev && (key === 'ataque' || key === 'missil' || key === 'revolta')) vibra(key === 'missil' ? [60, 40, 60] : 45);
+  if (ev && (key === 'ataque' || key === 'missil' || key === 'artilharia' || key === 'revolta')) vibra(key === 'missil' ? [60, 40, 60] : 45);
   if (ev && document.body.classList.contains('tmv')) return; // celular: avisos simples vão para a caixinha 🔔 (os que pedem resposta continuam na tela)
   const box = $('#toasts'),
     old = key && key !== 'diplo' && box.querySelector(`.toast[data-k="${key}"]`),
@@ -121,9 +123,10 @@ function toast(msg, btns, key, rid) {
 }
 const paraOk = (a, b) => !!(a.air && !BAN.has('para') && b.nat !== a.nat && !a.adj.includes(b.id) && Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy) <= AIR.R); // paraquedistas: do aeroporto a setor INTERIOR inimigo ao alcance
 // setores do mesmo país: ponte aérea (base aérea ao alcance) ou marcha setor por setor pelo território (sem ferrovia nem aeroporto)
-let _ownC = null;
-const ownChain = (a, b) => {
-  if (!_ownC || _ownC.id !== a.id || performance.now() - _ownC.t > 700) {
+const _ownC = new Map();
+const ligados = (a) => {
+  let c = _ownC.get(a.id);
+  if (!c || performance.now() - c.t > 700) {
     const seen = new Set([a.id]),
       q = [a];
     for (let i = 0; i < q.length; i++)
@@ -134,15 +137,39 @@ const ownChain = (a, b) => {
           q.push(r);
         }
       }
-    _ownC = {id: a.id, t: performance.now(), s: seen};
+    if (_ownC.size > 400) _ownC.clear();
+    _ownC.set(a.id, (c = {t: performance.now(), s: seen}));
   }
-  return _ownC.s.has(b.id);
+  return c.s;
+};
+const ownChain = (a, b) => ligados(a).has(b.id);
+// setores por onde se chega a um porto: os do país e, por terra, os de quem dá passagem
+const idaAoPorto = (a) => {
+  const seen = new Set(ligados(a));
+  if (BAN.has('allypass')) return seen;
+  for (const i of seen)
+    for (const j of regions[i].adj) {
+      const r = regions[j];
+      if (!seen.has(j) && !r.rebel && (r.nat === a.nat || passaC(a.nat, r.nat))) seen.add(j);
+    }
+  return seen;
+};
+// pelo mar, de um porto do país ligado por terra a "a": o servidor leva as tropas até o porto e embarca sozinho
+const portoOk = (a, b) => {
+  if (a.nat !== humanNat || a === b) return false;
+  const fim = b.coastal ? [b] : a.nat === b.nat ? [...ligados(b)].map((i) => regions[i]).filter((r) => r.coastal) : [];
+  if (!fim.length) return false;
+  for (const i of idaAoPorto(a)) {
+    const p = regions[i];
+    if (p.port && p.coastal && fim.some((r) => r !== p && seaAccess(regions, p, r))) return true;
+  }
+  return false;
 };
 const ownOk = (a, b) => a.nat === b.nat && a !== b && ((a.air && !BAN.has('para')) || ownChain(a, b));
 const linkOk = (a, b) =>
-    _linkOk(regions, a, b) || paraOk(a, b) || ownOk(a, b) || ((!allied(a.nat, b.nat) || a.nat === b.nat) && alliedRoute(regions, a, b, (x, y) => x === y || allied(x, y))),
+    _linkOk(regions, a, b) || paraOk(a, b) || ownOk(a, b) || portoOk(a, b) || ((!allied(a.nat, b.nat) || a.nat === b.nat) && alliedRoute(regions, a, b, passaC)),
   reach = (a) => {
-    const l = _reach(regions, a);
+    const l = [..._reach(regions, a)]; // cópia: a lista original é guardada e não pode mudar
     if (a.air) for (const b of regions) if (paraOk(a, b)) l.push(b.id);
     return l;
   };
@@ -253,11 +280,15 @@ const tkR = (nat, k) => {
 };
 const fabK = () => (humanNat ? Math.min(3, nations[humanNat].secs.filter((s) => s.fab).length) : 0),
   recG = () => RECRUIT.gold * (1 - 0.15 * fabK()) * recK(myTk) * EVUI.recMul();
+const passes = new Map(); // 'quem>dono' -> fim da passagem negociada
+// pode cruzar o território: mesmo lado ou passagem negociada (mesma conta de `passa` no vassal.js)
+const passaC = (a, b) => bloco(a, b) || (passes.get(lordOf(a) + '>' + lordOf(b)) || 0) > gt;
 const truces = new Map(),
   wars = new Set(), // pares "a,b" em guerra
   naps = new Set(), // chaves de truces que são tratados de não agressão (30 min)
   rn = (r) => r.name || 'setor ' + r.idx,
   lords = new Map(), // vassalo -> suserano
+  lordK = new Map(), // vassalo -> tipo do vínculo (1 = histórico, 2 = governo fantoche)
   lordOf = (id) => lords.get(id) || id,
   vassalsOf = (id) => [...lords].filter(([, l]) => l === id).map(([v]) => v),
   friendlyC = (a, b) => {
@@ -276,6 +307,7 @@ export {
   akey,
   allied,
   allyExp,
+  bloco,
   buildSiege,
   finishSiege,
   friendlyC,
@@ -284,11 +316,13 @@ export {
   linkOk,
   log,
   lordOf,
+  lordK,
   lords,
   naps,
   ntfHold,
   ntfRender,
   pacts,
+  passes,
   peaceC,
   picking,
   reach,

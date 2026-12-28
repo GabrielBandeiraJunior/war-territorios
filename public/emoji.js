@@ -1,5 +1,6 @@
 // Troca os emojis da interface por ícones de linha (os mesmos de icons.js): na tela (DOM) e no mapa (canvas).
 // Os textos do jogo e do servidor continuam iguais; a troca é feita só na hora de mostrar.
+import {ARTE} from './arte.js';
 const P = (d) => `<path d="${d}"/>`,
   C = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}"/>`;
 export const G = {
@@ -214,18 +215,64 @@ export const MAP = {
 };
 const RE = new RegExp('(' + Object.keys(MAP).join('|') + ')\\uFE0F?', 'u'),
   REG = new RegExp(RE.source, 'gu');
+// ícones preenchidos (arte.js) entram na mesma tabela, reduzidos para a caixa 24x24 dos ícones de linha
+const ESCURO = '#14170f';
+for (const [n, a] of Object.entries(ARTE))
+  G[n] = `<g transform="scale(.046875)" stroke="none">${a.p.map(([d, e]) => `<path fill="${e ? ESCURO : 'currentColor'}" d="${d}"/>`).join('')}</g>`;
+for (const [e, n] of [
+  ['🌾', 'wheat'],
+  ['🏡', 'barn'],
+  ['⚫', 'coal'],
+  ['🔩', 'iron'],
+  ['🛢', 'barrel'],
+  ['🪵', 'log'],
+])
+  MAP[e] = [n, ARTE[n].c];
+// ícone colorido avulso para os textos HTML (tanques, cavalaria, artilharia, canhões)
+export const arteSvg = (n, px = 16) => `<svg class="li bi" viewBox="0 0 24 24" width="${px}" height="${px}" aria-hidden="true" style="color:${ARTE[n].c}">${G[n]}</svg>`;
+// o mesmo no mapa (canvas), centrado em (x,y)
+const artes = new Map();
+export function drawArte(ctx, n, x, y, size) {
+  let c = artes.get(n);
+  if (!c) {
+    c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d');
+    g.translate(2, 2);
+    g.scale(60 / 512, 60 / 512);
+    g.lineJoin = 'round';
+    g.lineWidth = 30;
+    g.strokeStyle = 'rgba(0,0,0,.8)';
+    for (const [d] of ARTE[n].p) g.stroke(new Path2D(d));
+    for (const [d, e] of ARTE[n].p) {
+      g.fillStyle = e ? ESCURO : ARTE[n].c;
+      g.fill(new Path2D(d));
+    }
+    artes.set(n, c);
+  }
+  ctx.drawImage(c, x - size / 2, y - size / 2, size, size);
+}
+
 export const noEmoji = (s) => String(s).replace(REG, '').replace(/ {2,}/g, ' ').trim();
 const svg = (e) => {
   const [n, c] = MAP[e];
-  return `<svg class="li em" viewBox="0 0 24 24" width="1.15em" height="1.15em" aria-hidden="true"${c ? ` style="color:${c}"` : ''}>${G[n]}</svg>`;
+  return `<svg class="li em${c === '#c3cbd6' ? ' emc' : ''}" viewBox="0 0 24 24" width="${ARTE[n] ? '1.45em' : '1.15em'}" height="${ARTE[n] ? '1.45em' : '1.15em'}" aria-hidden="true"${c ? ` style="color:${c}"` : ''}>${G[n]}</svg>`;
 };
+
+// custos: "70 de ouro" ou "8 madeira" aparece como [ícone] 70, em qualquer texto da tela
+const RECS = {ouro: 'coin', ferro: 'iron', carvão: 'coal', petróleo: 'barrel', madeira: 'log', comida: 'wheat', alimento: 'wheat', alimentos: 'wheat'};
+const CUSTO = /([+\-−~]?)(\d+(?:[.,]\d+)*) (?:de )?(ouro|ferro|carvão|petróleo|madeira|comida|alimentos?)(?![\wà-ú])/;
+const CUSTOS = new RegExp(CUSTO, 'g');
+export const temCusto = (s) => CUSTO.test(s);
+export const recIc = (nome) =>
+  `<svg class="li rc" viewBox="0 0 24 24" width="1.3em" height="1.3em" role="img" aria-label="${nome}" style="color:${ARTE[RECS[nome]]?.c || '#f2b134'}">${G[RECS[nome]]}</svg>`;
 
 /* ----- tela (DOM) ----- */
 // não mexe no que o jogador digitou (chat) nem nas frases rápidas, que vão para a caixa de texto como estão
 const SKIP = 'script,style,textarea,svg,#chquick,#chlog .m:not(.sys)';
 function swap(t) {
-  const s = t.nodeValue;
-  if (!RE.test(s)) return;
+  let s = t.nodeValue;
+  if (!RE.test(s) && !temCusto(s)) return;
   const p = t.parentElement;
   if (!p || p.closest(SKIP)) return;
   if (p.tagName === 'OPTION' || p.tagName === 'TITLE') {
@@ -233,10 +280,15 @@ function swap(t) {
     if (v !== s) t.nodeValue = v;
     return;
   }
+  s = s.replace(/💰\s*(?=\d[\d.,]* (?:de )?ouro)/gu, ''); // o ícone do custo já é a moeda
   const box = document.createElement('template');
   box.innerHTML = s
     .split(REG)
-    .map((x, i) => (i % 2 ? svg(x) : x.replace(/[&<>]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'})[c])))
+    .map((x, i) =>
+      i % 2
+        ? svg(x)
+        : x.replace(/[&<>]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'})[c]).replace(CUSTOS, (_, sinal, n, r) => `<span class="cst">${recIc(r)} ${sinal}${n}</span>`),
+    )
     .join('');
   t.replaceWith(box.content);
 }
@@ -292,9 +344,14 @@ function sprite(e, m, size, color) {
   c = document.createElement('canvas');
   c.width = c.height = px;
   const g = c.getContext('2d'),
-    p = path(m[0]);
+    p = ARTE[m[0]] ? null : path(m[0]);
   g.scale(px / (24 + 2 * EM), px / (24 + 2 * EM));
   g.translate(EM, EM);
+  if (!p) {
+    drawArte(g, m[0], 12, 12, 26);
+    spr.set(key, c);
+    return c;
+  }
   g.lineCap = g.lineJoin = 'round';
   g.strokeStyle = 'rgba(0,0,0,.75)';
   g.lineWidth = 4.5;

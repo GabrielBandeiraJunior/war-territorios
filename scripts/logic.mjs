@@ -1,5 +1,6 @@
 import {Game, COST, TECH, OCC, PACT, PARA} from '../src/game.js';
 import {searchLog} from '../public/versoes.js';
+import {tracar} from '../public/cerca.js';
 import {isStrait, seaPath, seaAccess, seaPos, wdx, W, H} from '../public/world.js';
 let bad = 0;
 const t = (n, c, x = '') => {
@@ -417,5 +418,78 @@ for (const sc of ['nap', 'ww1', 'ww2']) {
   t('versões: número não mistura 1.5 com 1.51', vs('1.5') === '1.5.0' && vs('v1.51') === '1.51.1');
   t('versões: data e texto sem acento', vs('23/12') === '1.51.1' && vs('botao') === '1.5.0');
   t('versões: busca sem resultado', vs('xyz') === '');
+}
+// cerca de guerra: só na divisa de terra com o inimigo (mar = -1 não conta)
+{
+  const grid = [0, 0, 1, 1, 0, 0, 1, 1, 0, 0, -1, -1],
+    regions = [
+      {id: 0, nat: 1},
+      {id: 1, nat: 2},
+    ];
+  const linhas = (inimigo) => tracar({grid, w: 4, h: 3, regions, mine: [regions[0]], inimigo, caixa: () => [0, 0, 3, 2]});
+  t('cerca: segue a divisa de terra', JSON.stringify(linhas((r) => r.nat === 2)) === '[[[2,0],[2,2]]]');
+  t('cerca: sem guerra não há cerca', linhas(() => false).length === 0);
+}
+// ultimato sem guerra e vassalo criado em país dominado
+{
+  const g = mk(),
+    [a, b] = pair(g),
+    eu = a.nat,
+    ele = b.nat,
+    E = g.nations[ele];
+  g.gt = 700;
+  g.settings.warRule = true;
+  for (const r of g.nations[eu].secs) r.armies = 500;
+  for (const r of E.secs) r.armies = 1;
+  g.nations[eu].cells = E.cells * 3;
+  g.dip('ult', eu, ele);
+  t('ultimato: país fraco vira vassalo sem guerra', E.lord === eu && !g.atWar(eu, ele));
+  g.freeVassal(ele);
+  for (const r of E.secs) r.armies = 9999;
+  g.dip('ult', eu, ele);
+  t('ultimato: recusa começa a guerra', !E.lord && g.atWar(eu, ele));
+  const terra = g.regions.filter((r) => r.home === ele);
+  for (const r of terra.slice(1)) g.setOwner(r, eu);
+  g.shares();
+  t('criar vassalo: não com o país ainda de pé', !g.criaveis(eu).some(([v]) => v === ele));
+  g.setOwner(terra[0], eu);
+  E.alive = false;
+  g.shares();
+  t(
+    'criar vassalo: toda a terra dele é minha',
+    g.criaveis(eu).some(([v, ids]) => v === ele && ids.length === terra.length),
+  );
+  g.dip('crv', eu, ele);
+  t('criar vassalo: o país volta como vassalo', E.alive && E.lord === eu && E.secs.length === terra.length);
+}
+// vassalagem exigida na paz a um país maior
+{
+  const g = mk(),
+    [a, b] = pair(g),
+    eu = a.nat,
+    ele = b.nat;
+  g.gt = 700;
+  g.settings.warRule = true;
+  g.declareWar(eu, ele);
+  g.nations[ele].cells = g.nations[eu].cells * 3;
+  const o = g.peaceClean(eu, ele, {get: {v: 1}});
+  t('paz: dá para exigir vassalagem de um país maior', !g.peaceError(o));
+  g.peaceExecute(o);
+  g.vassalCheck();
+  t('paz: o vassalo maior continua vassalo', g.nations[ele].lord === eu);
+}
+// dicas da vassalagem: o servidor manda a situação, sem revelar tropas a quem é de fora
+{
+  const g = mk(),
+    [a, b] = pair(g),
+    msgs = [];
+  g.gt = 700;
+  g.nations[a.nat].human = true;
+  g.vassalize(b.nat, a.nat);
+  const emit = g.emit.bind(g);
+  g.emit = (to, m) => (m.t === 'vin' && msgs.push([to, m]), emit(to, m));
+  g.vinStep();
+  const meu = msgs.find(([to]) => to[0] === a.nat)?.[1].l.find((x) => x.v === b.nat);
+  t('vassalo: o suserano recebe tropas, prazo e exigência', meu && meu.quer > 0 && meu.wait > 0 && meu.frac === 0.5);
 }
 console.log(bad ? `✘ ${bad}` : '✔ lógica ok');

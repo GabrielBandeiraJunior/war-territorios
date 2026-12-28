@@ -1,5 +1,5 @@
 import {DurableObject} from 'cloudflare:workers';
-import {Game} from './game.js';
+import {Game, mkFim} from './game.js';
 import {NAMES} from '../public/data.js';
 import {SCN} from '../public/scenarios.js';
 import {packTech} from '../public/techs.js';
@@ -35,6 +35,8 @@ const SB_ACT = new Set([
   'retreat',
   'build',
   'air',
+  'equip',
+  'bomb',
   'tech',
   'ecoc',
   'ecoi',
@@ -45,6 +47,8 @@ const SB_ACT = new Set([
   'shipg',
   'shipx',
   'missile',
+  'equip',
+  'bomb',
   'recruit',
   'prop',
   'acc',
@@ -565,6 +569,10 @@ export class Room extends DurableObject {
     for (const p of this.players.values()) this.send(p, s);
   }
   // país cuja economia (ouro, recursos, avisos) o jogador vê: o dele ou, no modo livre, o que o anfitrião está controlando
+  // o resto do caminho de uma marcha (8º campo) só vai para o dono dela: os outros não ficam sabendo do destino
+  semRota(mk, nat) {
+    return mk.some((e) => e[7] && e[4] !== nat) ? mk.map((e) => (e[7] && e[4] !== nat ? e.slice(0, 7) : e)) : mk;
+  }
   foco(p) {
     const sb = p.host && this.cfg.sandbox && this.cfg.sb && this.phase === 'play' && this.cfg.sb,
       c = sb ? (sb.god ? p.foc : sb.ctl) : 0,
@@ -630,12 +638,14 @@ export class Room extends DurableObject {
       fog = this.fogOn(),
       v = fog && p.nat ? g.visFor(p.nat) : null;
     let L = null;
+    p.luSig = null;
     p.seen = v; // névoa: setores cuja população este cliente conhece
     if (fog) {
       p.last = new Int32Array(g.regions.length * 7).fill(-9);
       L = p.last;
     }
-    let mk = g.marches.map((m) => [m.id, m.from, m.to, m.n, m.nat, +(m.dur - m.t).toFixed(2), m.k === 'p' ? 'p' : m.aid ? 'a' : 0]);
+    let mk = g.marches.map((m) => [m.id, m.from, m.to, m.n, m.nat, +(m.dur - m.t).toFixed(2), m.k === 'p' ? 'p' : m.aid ? 'a' : 0, ...mkFim(m)]);
+    mk = this.semRota(mk, this.foco(p));
     if (v) mk = mk.filter((e) => v[e[1]] || v[e[2]]);
     return {
       t: 'snap',
@@ -648,9 +658,11 @@ export class Room extends DurableObject {
       vs: g.vassalList(),
       nb: g.newbieList(),
       mk,
+      lu: g.landRows(v),
       g: f ? Math.floor(g.nations[f].gold) : 0,
       inc: f ? +g.income(g.nations[f]).toFixed(2) : 0,
       tr: g.pactList(),
+      ps: g.passList(),
       pp: g.regions.map((r) => (v && !v[r.id] ? 0 : Math.round(r.pop * 100))),
       pg: g.regions.map((r) => (v && !v[r.id] ? 0 : Math.round((r.pg || 0) * 10000))), // taxa de crescimento da população (por minuto, x10000)
       rp: f ? Math.floor(g.nations[f].rp || 0) : 0,
@@ -935,8 +947,11 @@ export class Room extends DurableObject {
             b = R[m.to | 0],
             pc = +m.p;
           if (a && b && a.nat === p.nat) {
-            if (Number.isInteger(m.n) && m.n >= 1 && m.n <= 1e6) g.sendTroops(a, b, 1, m.n);
-            else if ([0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.45, 0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1].includes(pc)) g.sendTroops(a, b, pc);
+            // tanques e artilharia que o jogador escolheu levar (sem escolha: proporcional)
+            const esc = {};
+            for (const k of ['tk', 'art']) if (Number.isInteger(m[k]) && m[k] >= 0 && m[k] <= 100) esc[k] = m[k];
+            if (Number.isInteger(m.n) && m.n >= 1 && m.n <= 1e6) g.sendTroops(a, b, 1, m.n, undefined, esc);
+            else if ([0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.45, 0.5, 0.6, 0.7, 0.75, 0.8, 0.9, 1].includes(pc)) g.sendTroops(a, b, pc, undefined, undefined, esc);
           }
         }
         break;
@@ -972,7 +987,7 @@ export class Room extends DurableObject {
           if (!p.nat || !this.game) break;
           const g = this.game;
           msg.to = -1;
-          for (const q of this.players.values()) if (q.nat && (q.nat === p.nat || g.allied(q.nat, p.nat))) this.send(q, msg);
+          for (const q of this.players.values()) if (q.nat && (q.nat === p.nat || g.bloco(q.nat, p.nat))) this.send(q, msg);
         } else {
           const tq = this.players.get(m.to | 0);
           if (!tq || tq === p) break;
@@ -983,6 +998,22 @@ export class Room extends DurableObject {
         }
         break;
       }
+      case 'equip':
+        if (this.phase === 'play' && n && !g.over && Array.isArray(m.rs)) {
+          // vários setores: a mesma compra, um por um, até onde o ouro e o ferro derem
+          const feitos = m.rs.slice(0, 400).filter((i) => g.buyUnit(p.nat, i, m.k)).length;
+          this.send(p, {t: 'lg', b: 1, x: `🛠 ${m.k === 'art' ? 'Artilharia' : 'Tanques'}: comprado em ${feitos} de ${m.rs.length} setores`});
+        } else if (this.phase === 'play' && n && !g.over) {
+          const r = R[m.r | 0];
+          if (r && r.nat === p.nat && !g.buyUnit(p.nat, r.id, m.k) && (m.k === 'tk' || m.k === 'art')) {
+            const why = g.landWhy(r, m.k);
+            if (why) this.send(p, {t: 'lg', b: 1, x: '🛠 Não foi possível comprar: ' + why});
+          }
+        }
+        break;
+      case 'bomb':
+        if (this.phase === 'play' && n && !g.over) g.bombard(p.nat, m.r | 0);
+        break;
       case 'air':
         if (this.phase === 'play' && n && !g.over) g.launchAir(p.nat, m.r | 0, m.k);
         break;
@@ -1082,7 +1113,7 @@ export class Room extends DurableObject {
         if (this.phase === 'play' && n) g.declineProp(m.from | 0, p.nat);
         break;
       case 'dpd':
-        if (this.phase === 'play' && n && ['truce', 'nap', 'aid', 'pact'].includes(m.k)) g.dipDecline(m.k, m.from | 0, p.nat);
+        if (this.phase === 'play' && n && ['truce', 'nap', 'aid', 'pact', 'vas', 'ult'].includes(m.k)) g.dipDecline(m.k, m.from | 0, p.nat);
         break;
       case 'trade':
         if (this.phase === 'play' && n && !g.over) g.proposeTrade(p.nat, m.to | 0, m.give, m.get);
@@ -1091,13 +1122,18 @@ export class Room extends DurableObject {
         if (this.phase === 'play' && n && !g.over) g.answerTrade(m.id | 0, p.nat, true, Array.isArray(m.dst) ? m.dst.slice(0, 400) : null);
         break;
       case 'dip':
-        if (this.phase === 'play' && n && !g.over && ['war', 'truce', 'nap', 'aid', 'pact', 'vas', 'free', 'rebel'].includes(m.k)) {
+        if (
+          this.phase === 'play' &&
+          n &&
+          !g.over &&
+          ['war', 'truce', 'nap', 'aid', 'pact', 'vas', 'free', 'rebel', 'ind', 'anq', 'anx', 'fund', 'fan', 'fanx', 'ult', 'crv'].includes(m.k)
+        ) {
           const to = m.to | 0;
           if (to !== p.nat) g.dip(m.k, p.nat, to);
         }
         break;
       case 'dpa':
-        if (this.phase === 'play' && n && ['truce', 'nap', 'aid', 'pact', 'vas'].includes(m.k)) g.dipAccept(m.k, m.from | 0, p.nat);
+        if (this.phase === 'play' && n && ['truce', 'nap', 'aid', 'pact', 'vas', 'ult'].includes(m.k)) g.dipAccept(m.k, m.from | 0, p.nat);
         break;
       case 'pz':
         if (this.phase === 'play' && n && !g.over) g.proposePeace(p.nat, m.to | 0, m);
@@ -1363,9 +1399,15 @@ export class Room extends DurableObject {
       }
       const base = {t: 'd', gt: +g.gt.toFixed(1)};
       if (regs.length) base.r = p.c2 ? regs.c : regs;
-      if (mkp.length) base.mk = mkp;
+      if (mkp.length) base.mk = this.semRota(mkp, this.foco(p));
       if (ar.length) base.ar = ar;
       if (ppp.length) base.pp = ppp;
+      const lu = g.landRows(fog ? p.seen : null),
+        sig = JSON.stringify(lu);
+      if (sig !== p.luSig) {
+        p.luSig = sig;
+        base.lu = lu;
+      }
       if (this.pc % 30 === 0) base.techs = g.nations.map((n) => (n && n.tech ? packTech(n.tech) : 0));
       const f = this.foco(p),
         n = f ? g.nations[f] : null,

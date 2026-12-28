@@ -157,13 +157,13 @@ export function recTip(q) {
     '🪖 Reservistas: ' +
     f1(q.u) +
     ' de ouro cada' +
-    ' · 👷 Civis: ' +
+    '\n• 👷 Civis: ' +
     f1(q.uc) +
-    ' cada (×' +
+    ' de ouro cada (×' +
     f1(REC.civGold) +
     ')' +
-    (why ? ' · ' + why : '') +
-    (q.w ? ' — este pedido: ' + q.fr + ' reservistas + ' + q.fc + ' civis = ' + Math.ceil(q.cost) + ' de ouro' : '')
+    (why ? '\n• ' + why : '') +
+    (q.w ? '\n• Este pedido: ' + q.fr + ' reservistas + ' + q.fc + ' civis = ' + Math.ceil(q.cost) + ' de ouro' : '')
   );
 }
 export function recLine(q) {

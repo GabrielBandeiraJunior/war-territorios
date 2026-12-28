@@ -24,7 +24,7 @@ function actFill() {
       });
     }; // só troca a lista se mudou (recriar a cada 0,5 s perdia o toque)
   const rc = bb.querySelector('[data-rc]'),
-    bs = [...bb.querySelectorAll('[data-b]')];
+    bs = [...bb.querySelectorAll('[data-b],[data-equip]')];
   if (!rc && !bs.length) {
     L.innerHTML = '<div class="muted" style="font-size:var(--fs2)">' + (bb.textContent.trim() || 'Selecione um setor seu para construir ou recrutar') + '</div>';
     fin();
@@ -60,7 +60,7 @@ function actFill() {
       ' Recrutar</b><small>' +
       (rc.title || '')
         .replace(/ — faltam.*/, '')
-        .split(/[;(]/)[0]
+        .split(/[;(\n]/)[0]
         .trim() +
       (rc.classList.contains('poor') ? ' — ' + (rc.title.match(/faltam.*/) || [''])[0] : '') +
       '</small>';
@@ -93,11 +93,11 @@ const bbTip = $('#bbtip');
 let bbCur = '';
 
 function bbBtns() {
-  return [...document.querySelectorAll('#bbuild [data-b],#bbuild [data-rc],#bpop [data-b]')];
+  return [...document.querySelectorAll('#bbuild [data-b],#bbuild [data-rc],#bpop [data-b],#bpop [data-equip]')];
 }
 
 function bbKey(b) {
-  return b.dataset.b || 'rc';
+  return b.dataset.b || b.dataset.equip || 'rc';
 }
 
 function bbShow(b) {
@@ -111,7 +111,7 @@ function bbShow(b) {
     b.removeAttribute('title');
   }
   const t = b.dataset.tip || '',
-    m = t.match(/^(.*?)( — faltam [^]*)?$/),
+    m = t.match(/^([^]*?)( — faltam [^]*)?$/),
     main = m ? m[1] : t,
     need = m && m[2] ? m[2].replace(/^ — /, '') : '',
     h = main.match(/^([^:.]*?)[:.]\s+([^]*)$/),

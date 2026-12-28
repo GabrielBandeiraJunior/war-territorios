@@ -1,8 +1,8 @@
 // Roda vários scripts de teste ao mesmo tempo, sem lotar o computador. Usado por check.mjs, scen.mjs e modes.mjs.
 import {spawn} from 'node:child_process';
 import os from 'node:os';
-// metade dos processadores lógicos menos um (8 núcleos/16 lógicos = 7); PAR=n muda o limite
-export const MAXP = Math.max(1, +process.env.PAR || Math.max(2, Math.floor(os.cpus().length / 2) - 1));
+// um processo por núcleo real (16 lógicos = 8): com mais, cada etapa só fica mais lenta (medido); PAR=n muda o limite
+export const MAXP = Math.max(1, +process.env.PAR || Math.max(2, Math.floor(os.cpus().length / 2)));
 export const exec = (cmd, args, shell = false) =>
   new Promise((ok) => {
     let out = '';

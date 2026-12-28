@@ -174,6 +174,10 @@ const T = {
     Argentina: 'i1',
     Chile: 'i1',
     México: 'i1',
+    Austrália: 'i1',
+    Canadá: 'i1 l1',
+    'Nova Zelândia': 'i1',
+    'África do Sul': 'i1',
   },
   // 1803: b = cavalaria
   nap: {

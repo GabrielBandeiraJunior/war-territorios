@@ -39,7 +39,7 @@ export function btlMsg(m) {
   if (m.i + 1 < m.k) return;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['\ufeff' + btlP.join('')], {type: 'text/plain;charset=utf-8'}));
-  a.download = 'batalhas-WAR-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.txt';
+  a.download = 'batalhas-WAR-' + new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.txt';
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   btlP = [];

@@ -6,11 +6,13 @@ import {seaLos} from '../src/navy.js';
 import {NAVY} from '../public/navydata.js';
 import {REC, recQuote, recPlan} from '../public/ecoui.js';
 import {genWorld, HIST_END, REAL_END, wdx, TER, linkOk, seaPath, canalSector, alliedRoute, pfOf} from '../public/world.js';
+import {node} from './par.mjs';
 import {ARMY, POP_SC} from '../public/efetivos.js';
 // --quick: pula as simulações longas de bots (o resto roda igual); as longas usam sorteio com semente fixa (resultado repetível)
-// --longa=1 ou 2: só uma das simulações longas (rápido + longa 1 + longa 2 = completo; o check roda as três ao mesmo tempo)
+// --longa=1 ou 2: só uma das simulações longas (só ela, sem os testes rápidos; rápido + longa 1 + longa 2 = completo; o check roda as três ao mesmo tempo)
 const QUICK = process.argv.includes('--quick'),
   LONGA = +(process.argv.find((a) => a.startsWith('--longa=')) || '').slice(8) || 0,
+  DIFF = (process.argv.find((a) => a.startsWith('--diff=')) || '').slice(7),
   T0 = Date.now();
 const seeded = (seed, fn) => {
   let a = seed >>> 0;
@@ -46,6 +48,162 @@ const mk = (o = {}) => {
   return g;
 };
 
+// uma das duas partidas da simulação longa 2: só imprime quantos mísseis/aviões saíram
+if (DIFF) {
+  seeded(21, () => {
+    const g = mk({seed: 21, diff: DIFF});
+    for (let i = 0; i < 8000; i++) g.step(0.5);
+    console.log(g.ev.filter((m) => m.t === 'ms').length);
+  });
+  process.exit(0);
+}
+// modo só bots termina (simulação longa: só no teste completo)
+if (!QUICK && LONGA !== 2)
+  seeded(99, () => {
+    const g = mk({botsOnly: true, goal: 100, seed: 99});
+    let w = null;
+    for (let i = 0; i < 4 * 3600 * 4 && !w; i++) w = g.step(0.25);
+    t('modo só bots tem vencedor', !!w && w.pct >= 0.999);
+  });
+// agressividade dos bots: todos usam mísseis/aviões; a alta usa mais que a baixa
+if (!QUICK && LONGA !== 1 && !DIFF) {
+  const [e, h] = await Promise.all(['easy', 'hard'].map((d) => node(process.argv[1], '--longa=2', '--diff=' + d)));
+  const ms = [e, h].map((r) => (r.status ? NaN : +r.out.trim()));
+  t('agressividade baixa: bots também lançam mísseis/aviões', ms[0] > 0);
+  t('agressividade alta: lançam mais que na baixa (' + ms.join(' x ') + ')', ms[1] > ms[0]);
+}
+if (LONGA) {
+  console.log((bad ? `\n${bad} falha(s), ${ok} ok` : `✔ ${ok} testes passaram`) + ' (longa ' + LONGA + ') em ' + ((Date.now() - T0) / 1000).toFixed(0) + 's');
+  process.exit(bad ? 1 : 0);
+}
+
+// vassalos históricos, governo fantoche, anexação e independência
+{
+  const novo = (o = {}) => mk({bots: false, warRule: true, hb: true, wl: 4, ...o}),
+    id = (g, n) => g.nations.find((x) => x && x.alive && x.name.startsWith(n))?.id;
+  const {SCN, VAS_REAIS} = await import('../public/scenarios.js');
+  for (const sc of ['', 'nap', 'ww1', 'ww2']) {
+    const g = novo({sc}),
+      L = sc ? SCN[sc].vas : VAS_REAIS;
+    t(
+      'todos os vassalos históricos existem no mapa: ' + (sc || 'atual'),
+      g.vassalList().length === L.flatMap((x) => x[1]).length && g.vassalList().every((x) => x[2] === 1 && !g.nations[x[1]].lord),
+    );
+    t('ninguém começa perto de vencer: ' + (sc || 'atual'), Math.max(...g.nations.filter(Boolean).map((n) => (n.lord ? 0 : g.ownShare(n.id)))) < 0.3);
+    if (sc) t('sem a opção, ninguém começa vassalo: ' + sc, !novo({sc, hb: false}).vassalList().length);
+  }
+  {
+    const g = novo(),
+      gr = id(g, 'Gronelândia'),
+      dk = id(g, 'Dinamarca');
+    g.vassalCheck();
+    t('Gronelândia, maior que a Dinamarca, continua vassala', g.nations[gr].cells > g.nations[dk].cells && g.nations[gr].lord === dk);
+    t('Gronelândia acompanha a OTAN pela Dinamarca', g.bloco(gr, id(g, 'Estados Unidos')) && g.friendly(gr, id(g, 'Estados Unidos')) && !g.nations[gr].allies.size);
+    g.gt = 700;
+    g.lateJoin(gr, 5);
+    t('jogador que entra num vassalo continua vassalo', g.nations[gr].lord === dk && g.shield(gr) > 0);
+  }
+  {
+    const g = novo({sc: 'ww2'}),
+      mc = id(g, 'Manchukuo'),
+      jp = id(g, 'Japão'),
+      al = id(g, 'Alemanha');
+    t('Manchukuo segue o Eixo pelo Japão', g.nations[mc].lord === jp && g.bloco(mc, al) && g.passa(mc, al));
+    g.gt = 700;
+    const h = novo({sc: 'ww2'});
+    h.load(JSON.parse(JSON.stringify(g.dump())));
+    t('o tipo do vínculo é salvo', h.nations[mc].vk === 1 && h.nations[mc].lord === jp);
+  }
+  {
+    const g = novo({sc: 'ww1'}),
+      uk = id(g, 'Reino Unido'),
+      de = id(g, 'Império Alemão'),
+      dom = ['Canadá', 'Austrália', 'Nova Zelândia', 'África do Sul'].map((n) => id(g, n));
+    t(
+      'domínios de 1914 são países com capital, ligados ao Reino Unido',
+      dom.every((d) => g.nations[d].lord === uk && g.nations[d].secs.some((r) => r.cap)) && !g.nations.some((n) => n && n.name === 'Nigéria' && n.alive),
+    );
+    g.gt = 700;
+    g.truces.clear();
+    g.declareWar(de, uk);
+    t(
+      'domínios entram na guerra do Reino Unido',
+      dom.every((d) => g.atWar(d, de)),
+    );
+    // independência: suserano em crise e ouro de rivais baixam a exigência
+    const c = dom[0],
+      f0 = g.rebelFrac(c);
+    g.nations[de].gold = 1e5;
+    const og = g.nations[c].gold;
+    t('rival financia: ouro chega e a exigência cai', g.financiar(de, c) && g.nations[c].gold > og && g.rebelFrac(c) < f0);
+    t('o mesmo país espera para financiar de novo', !g.financiar(de, c));
+    t('aliado do suserano não financia', !!g.fundWhy(id(g, 'França'), c));
+    const f1 = g.rebelFrac(c);
+    for (const r of [...g.nations[uk].secs].slice(0, 30)) g.setOwner(r, de);
+    t('suserano que perde a terra natal facilita a independência', g.rebelFrac(c) < f1 && g.rebelFrac(c) >= 0.05 - 1e-9);
+    for (const r of g.nations[c].secs) r.armies = 1;
+    t('fraco demais não se rebela', !g.rebel(c));
+    for (const r of g.nations[c].secs) r.armies = 500;
+    t('com tropas, conquista a independência', g.rebel(c) && !g.nations[c].lord && !g.nations[c].vk && g.atWar(c, uk));
+  }
+  {
+    // anexar
+    const g = novo({sc: 'ww2'}),
+      it = id(g, 'Itália'),
+      ab = id(g, 'Albânia');
+    g.gt = 300;
+    t('não anexa antes de 10 min', !g.anexar(it, ab) && g.nations[ab].lord === it);
+    g.gt = 700;
+    const secs = [...g.nations[ab].secs];
+    g.anexRisco = () => 0;
+    t(
+      'anexação passa os setores e pode dar revolta',
+      g.anexar(it, ab) && !g.nations[ab].alive && secs.every((r) => r.nat === it && (r.aff === 2 || r.rev > 0)) && !g.tribs.some((x) => x.from === ab),
+    );
+    const uk = id(g, 'Reino Unido'),
+      bt = id(g, 'Butão');
+    delete g.anexRisco;
+    g.nations[bt].human = 7;
+    t('jogador sempre resiste à anexação', !g.anexar(uk, bt) && !g.nations[bt].lord && g.nations[bt].alive && g.atWar(uk, bt));
+  }
+  {
+    // governo fantoche
+    const derrota = (hum) => {
+      const g = novo({hb: false}),
+        a = id(g, 'Alemanha'),
+        b = id(g, 'Tchéquia');
+      g.nations[a].human = hum;
+      g.gt = 700;
+      g.declareWar(a, b);
+      g.rnd = () => 0.1;
+      for (const r of [...g.nations[b].secs]) g.conquer({nat: a, n: 50, to: r.id}, r);
+      return [g, a, b];
+    };
+    let [g, a, b] = derrota(3);
+    const n = g.fantSecs(b, a).length;
+    t('vencedor recebe a escolha', !g.nations[b].alive && g.ev.some((m) => m.t === 'fan' && m.v === b && m.n === n) && g.fant.has(b));
+    const h = novo({hb: false});
+    h.load(JSON.parse(JSON.stringify(g.dump())));
+    t('a escolha pendente é salva', h.fant.has(b));
+    const tropas = g.armyOf(a);
+    g.dip('fan', a, b);
+    t(
+      'governo fantoche nasce vassalo com a terra natal',
+      g.nations[b].alive && g.nations[b].lord === a && g.nations[b].vk === 2 && g.nations[b].secs.length === n && !g.nations[b].human,
+    );
+    t('as tropas voltam ao vencedor e sobra guarnição', g.armyOf(b) <= 6 * n && Math.abs(g.armyOf(a) + g.armyOf(b) - tropas) <= 1);
+    [g, a, b] = derrota(3);
+    g.dip('fanx', a, b);
+    t('anexar tudo mantém como está', !g.nations[b].alive && !g.fant.size);
+    [g, a, b] = derrota(3);
+    g.gt += 61;
+    g.step(0.25);
+    t('sem resposta em 60 s, fica anexado', !g.nations[b].alive && !g.fant.size);
+    [g, a, b] = derrota(0);
+    g.step(0.25);
+    t('bot também cria fantoche', g.nations[b].alive && g.nations[b].lord === a && g.nations[b].vk === 2);
+  }
+}
 // vassalagem
 {
   const g = mk({bots: false, warRule: true});
@@ -90,6 +248,75 @@ const mk = (o = {}) => {
   g.allyExp.set(g.allyKey(a, d), REAL_END);
   g.declareWar(c, b);
   t('atacar o vassalo chama os aliados reais do suserano', g.atWar(c, d));
+}
+{
+  // vassalagem: sem fuga da guerra, trégua ao libertar, vassalo maior sai, passagem de tropas
+  const g = mk({bots: false, warRule: true});
+  const ns = g.nations.filter((n) => n && n.alive && !n.neutral && !n.allies.size).sort((x, y) => y.cells - x.cells);
+  const [L, M] = ns,
+    V = ns.find((n) => n.cells < M.cells / 2);
+  g.gt = 700;
+  t('em paz, país pequeno pode se oferecer', g.offerWhy(V.id, L.id) === '');
+  g.declareWar(M.id, V.id);
+  t('em guerra não se oferece a um terceiro', /guerra/.test(g.offerWhy(V.id, L.id)));
+  g.pend.set('vas:' + V.id + '>' + L.id, g.gt + 30);
+  g.dipAccept('vas', V.id, L.id);
+  t('proposta feita antes da guerra não vale', !V.lord && g.atWar(M.id, V.id));
+  g.endWar(M.id, V.id);
+  g.vassalize(V.id, L.id);
+  t('suserano e vassalo passam pelo território um do outro', g.passa(V.id, L.id) && g.passa(L.id, V.id) && !g.passa(V.id, M.id));
+  g.dip('free', L.id, V.id);
+  t('libertar dá trégua: suserano não ataca na hora', !V.lord && !g.declareWar(L.id, V.id) && !g.atWar(L.id, V.id));
+  g.gt += 601;
+  t('depois da trégua a guerra é possível', g.declareWar(L.id, V.id));
+  g.endWar(L.id, V.id);
+  g.vassalize(V.id, L.id);
+  g.vassalCheck();
+  t('vassalo menor continua vassalo', V.lord === L.id);
+  const fica = new Set(L.secs.slice(0, 1).map((r) => r.id));
+  for (const r of g.regions) if (r.nat > 0 && !fica.has(r.id) && r.nat !== V.id) g.setOwner(r, V.id);
+  let w = null;
+  for (let i = 0; i < 6 && !w; i++) w = g.step(0.5);
+  t('vassalo maior que o suserano fica livre e a vitória é dele', !V.lord && w && w.win && w.lead === V.id, JSON.stringify(w));
+}
+{
+  const g = mk({bots: false}),
+    h = mk({bots: false});
+  const r = g.regions.find((x) => x.nat > 0 && x.pop > 0.1);
+  r.pop = 0;
+  h.load(JSON.parse(JSON.stringify(g.dump())));
+  t('setor sem população continua assim ao carregar', h.regions[r.id].pop === 0, h.regions[r.id].pop);
+}
+{
+  // passagem por aliados: atravessa um país grande e, ao soltar no aliado, explica em vez de falar em ataque
+  const ev = [],
+    g = new Game(5, {bots: false, warRule: true, hb: true, wl: 4, goal: 40}, {emit: (n, m) => ev.push(m), elim() {}});
+  g.start();
+  const us = g.nations.find((n) => n && n.name === 'Estados Unidos'),
+    ca = g.nations.find((n) => n && n.name === 'Canadá'),
+    fr = us.secs.filter((r) => !/Alaska/.test(r.name) && r.adj.some((i) => g.regions[i].nat === ca.id)),
+    al = us.secs.filter((r) => /Alaska/.test(r.name) && r.adj.some((i) => g.regions[i].nat === ca.id));
+  us.human = 1;
+  t('do sul dos EUA ao Alasca pelo Canadá aliado', fr.length > 3 && al.length && fr.every((a) => al.every((b) => g.route(a, b, 0))));
+  const [a, b] = [fr[0], al[0]];
+  a.armies = 40;
+  b.armies = 5;
+  g.sendTroops(a, b, 0.5);
+  for (let i = 0; i < 400 && b.armies < 20; i++) g.step(0.5);
+  t('as tropas chegam ao outro lado', b.armies >= 20, b.armies);
+  // o resto do caminho vai junto com a marcha, para o cliente desenhar o pontilhado até o destino
+  let longe = null;
+  for (const x of us.secs) for (const y of us.secs) if (!longe && x.armies > 3 && (g.ownPath(x, y) || []).length > 3) longe = [x, y];
+  g.mk = [];
+  g.sendTroops(longe[0], longe[1], 0.5);
+  const ult = g.mk.at(-1);
+  t('marcha por etapas leva o caminho até o destino', ult && ult[7] && ult[7].at(-1) === longe[1].id, JSON.stringify(ult));
+  ev.length = 0;
+  g.sendTroops(a, g.regions[a.adj.find((i) => g.regions[i].nat === ca.id)], 0.5);
+  t(
+    'soltar no aliado explica a passagem',
+    ev.some((m) => /atravessam o território/.test(m.x)),
+  );
 }
 const pair = (g) => {
   const R = g.regions;
@@ -321,36 +548,6 @@ const dist = (a, b) => Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy);
   a.radar = true;
   const v1 = g.visFor(a.nat);
   t('radar revela setores', !far || (!was && v1[far.id] === 1));
-}
-// modo só bots termina (simulação longa: só no teste completo)
-if (!QUICK && LONGA !== 2)
-  seeded(99, () => {
-    const g = mk({botsOnly: true, goal: 100, seed: 99});
-    let w = null;
-    for (let i = 0; i < 4 * 3600 * 4 && !w; i++) w = g.step(0.25);
-    t('modo só bots tem vencedor', !!w && w.pct >= 0.999);
-  });
-// agressividade dos bots: todos usam mísseis/aviões; a alta usa mais que a baixa
-if (!QUICK && LONGA !== 1)
-  seeded(21, () => {
-    const run = (d) => {
-      const g = mk({seed: 21, diff: d});
-      let ms = 0;
-      for (let i = 0; i < 8000; i++) {
-        g.step(0.5);
-      }
-      for (const m of g.ev) if (m.t === 'ms') ms++;
-      const sh = g.nations.filter(Boolean).map((n) => n.share);
-      return {ms, max: Math.max(...sh)};
-    };
-    const e = run('easy'),
-      h = run('hard');
-    t('agressividade baixa: bots também lançam mísseis/aviões', e.ms > 0, e.ms);
-    t('agressividade alta: lançam mais que na baixa', h.ms > e.ms, h.ms + ' x ' + e.ms);
-  });
-if (LONGA) {
-  console.log((bad ? `\n${bad} falha(s), ${ok} ok` : `✔ ${ok} testes passaram`) + ' (longa ' + LONGA + ') em ' + ((Date.now() - T0) / 1000).toFixed(0) + 's');
-  process.exit(bad ? 1 : 0);
 }
 
 // população: setores quase desabitados mobilizam bem mais devagar que os populosos

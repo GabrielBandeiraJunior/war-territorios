@@ -29,6 +29,7 @@ Somente o que o jogo usa hoje. A aba **Créditos** (⚙ → Créditos) mostra a 
 | [flag-icons](https://github.com/lipis/flag-icons) | Panayiotis Lipiridis | [MIT](https://github.com/lipis/flag-icons/blob/main/LICENSE) | bandeiras atuais (`flags.js`) |
 | [Bandeiras históricas](https://commons.wikimedia.org) | Wikimedia Commons | Domínio público ou licença livre | `hflags.js`; arquivo por arquivo em `FLAGS-FONTES.md` |
 | [Oxanium](https://fonts.google.com/specimen/Oxanium) | The Oxanium Project Authors | [OFL 1.1](https://openfontlicense.org) | fonte da interface (`oxanium-*.woff2`) |
+| [game-icons.net](https://game-icons.net) | Lorc, Delapouite e colaboradores | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) | ícones de tanque, canhão, cavalaria, trigo, celeiro, carvão, petróleo, madeira e ferro (`arte.js`) |
 
 ## Dados do mapa
 
@@ -39,4 +40,8 @@ Somente o que o jogo usa hoje. A aba **Créditos** (⚙ → Créditos) mostra a 
 
 ## Origem não registrada
 
+- `telegrafo.mp3` (mensagem no chat fechado): arquivo enviado pelo dono do projeto; autor e licença a preencher.
+- `cerca.png` (arame farpado nas fronteiras em guerra): imagem enviada pelo dono do projeto; autor e licença a preencher.
 - `musica-menu.mp3` (música do menu): autor e licença não estão anotados no projeto. Preencher e acrescentar à lista acima.
+- `musica-partida.mp3` (música da partida): faixa gerada na ElevenLabs, enviada pelo dono do projeto.
+- `espada.mp3` (declarar guerra): efeito enviado pelo dono do projeto.

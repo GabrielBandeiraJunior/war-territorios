@@ -1556,7 +1556,7 @@ sec('ALIANÇAS REAIS: mundo atual');
     otan.every((x) => g.atWar(x, RU)),
     otan.length,
   );
-  t('não puxa os aliados dos aliados nem os do atacante', !g.atWar(BR, RU) && !g.atWar(EE, id('Bielorrússia')) && !g.atWar(EE, id('Coreia do Norte')));
+  t('não puxa os aliados dos aliados nem os do atacante', !g.atWar(BR, RU) && !g.atWar(EE, id('Cazaquistão')) && !g.atWar(EE, id('Coreia do Norte')));
   t('atacar país sem bloco não chama ninguém', g.declareWar(id('China'), IN) && g.foes(IN).length === 1);
   g.declareWar(IN, BR);
   t('quem tem tratado com o atacante fica de fora', g.atWar(US, IN));
