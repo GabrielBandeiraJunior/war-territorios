@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.84.1","d":"2026-12-28","t":"Tropas em marcha mostram ícone e quantidade de cada tipo"},
 {"v":"1.84.0","d":"2026-12-28","t":"Cards de Aliados e Continentes podem ser minimizados; dicas ao passar o mouse com o visual do jogo"},
 {"v":"1.83.1","d":"2026-12-28","t":"Cards curtos e custos com ícones"},
 {"v":"1.83.0","d":"2026-12-28","t":"Escolha de tanques e artilharia no envio e dano nos cards"},
