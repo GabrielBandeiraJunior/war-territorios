@@ -9,9 +9,11 @@ import {navyMethods} from './navy.js';
 import {peaceMethods} from './peace.js';
 import {vassalMethods} from './vassal.js';
 import {botMethods} from './bots.js';
+import {landMethods} from './land.js';
 import {motivoMethods} from './motivos.js';
 import {batalhaMethods} from './batalhas.js';
 import {durTxt} from '../public/vel.js';
+import {LAND_UNITS} from '../public/landdata.js';
 // agressividade dos bots (baixa, média, alta): muda só o quanto atacam. Produção, obras, pesquisa e diplomacia são iguais nas três.
 // iv: intervalo entre decisões; atk / civ: chance de a decisão poder ser militar / de gestão (a alta decide mais vezes, mas só para lutar)
 export const DIFF = {
@@ -444,7 +446,7 @@ export class Game {
     return o;
   }
   // tropas que não podem mais lutar voltam para casa: setor de origem, senão um vizinho do alvo, senão o setor próprio mais perto
-  sendHome(nat, n, from, to) {
+  sendHome(nat, n, from, to, eq = {}) {
     if (n < 1) return;
     const R = this.regions,
       o =
@@ -452,7 +454,10 @@ export class Game {
           ? from
           : to.adj.map((j) => R[j]).find((x) => x.nat === nat && !x.rebel) ||
             this.nations[nat].secs.filter((x) => !x.rebel).sort((x, y) => Math.hypot(wdx(x.cx, to.cx), x.cy - to.cy) - Math.hypot(wdx(y.cx, to.cx), y.cy - to.cy))[0];
-    if (o) o.armies += n;
+    if (o) {
+      o.armies += n;
+      this.landGive(o, eq);
+    }
   }
   // paz ou aliança: os combates entre os dois param e as tropas voltam para casa
   stopFights(a, b) {
@@ -460,7 +465,7 @@ export class Game {
       const t = this.regions[x.to];
       if (!((x.nat === a && t.nat === b) || (x.nat === b && t.nat === a))) return true;
       this.btlFim(x, t, 'parou: paz ou aliança');
-      this.sendHome(x.nat, x.n, this.regions[x.from], t);
+      this.sendHome(x.nat, x.n, this.regions[x.from], t, x);
       return false;
     });
   }
@@ -823,6 +828,8 @@ export class Game {
     old.cells -= r.wc;
     r.rebel = false;
     r.rarm = 0;
+    r.tk = r.art = 0; // tanques e canhões de quem perdeu o setor se perdem
+    r.supr = 0;
     if (r.q) r.q = []; // obras e treinos em andamento não passam para o novo dono
     r.nat = nid;
     const n = this.nations[nid];
@@ -892,9 +899,11 @@ export class Game {
       t: 0,
       dur: Math.max(
         0.5,
-        Math.hypot(wdx(r.cx, next.cx), r.cy - next.cy) / (14 * marchK(this.nations[m.nat].tech) * TER[next.ter].mv * (this.settings.eco ? this.ecoMove(next) : 1)),
+        Math.hypot(wdx(r.cx, next.cx), r.cy - next.cy) /
+          (14 * this.landSpeed(m) * marchK(this.nations[m.nat].tech) * TER[next.ter].mv * (this.settings.eco ? this.ecoMove(next) : 1)),
       ),
     };
+    this.landGive(nm, m);
     if (m.rest.length > 1) nm.rest = m.rest.slice(1);
     if (m.sd !== undefined) nm.sd = m.sd;
     this.marches.push(nm);
@@ -1205,6 +1214,7 @@ export class Game {
     const reb = !!(b.rebel && b.nat === a.nat && !(b.rarm > 0)); // retomar um setor seu em revolta é uma batalha
     if (b.nat === a.nat && !reb) {
       if (this.railConnected(a, b)) {
+        this.landGive(b, this.landTake(a, n, a.armies - 1));
         a.armies -= n;
         b.armies += n;
         if (sd !== undefined) this.sendTroops(b, R[sd], 0, n);
@@ -1215,6 +1225,7 @@ export class Game {
         // trilho só até parte do caminho: vai instantâneo até o último setor com trilho da rota e de lá segue na velocidade normal
         const c = this.railJump(a, b);
         if (c && c !== a) {
+          this.landGive(c, this.landTake(a, n, a.armies - 1));
           a.armies -= n;
           c.armies += n;
           return this.sendTroops(c, b, 0, n, sd) || true;
@@ -1255,10 +1266,13 @@ export class Game {
     }
     if ((b.nat !== a.nat || reb) && a.adj.includes(b.id)) {
       // ataque a setor inimigo vizinho: a luta começa NA HORA, na fronteira (sem marchar até o centro)
+      const eq = this.landTake(a, n, a.armies - 1);
       a.armies -= n;
       const ex = this.battles.find((x) => x.to === b.id && x.nat === a.nat);
-      if (ex) ex.n += n;
-      else this.battles.push({from: a.id, to: b.id, n, nat: a.nat, timer: ROUND});
+      if (ex) {
+        ex.n += n;
+        this.landGive(ex, eq);
+      } else this.battles.push({from: a.id, to: b.id, n, nat: a.nat, timer: ROUND, ...eq});
       return true;
     }
     a.armies -= n;
@@ -1270,7 +1284,8 @@ export class Game {
     const R = this.regions,
       air = rk === 'air',
       sp = rk === 'sea' ? seaPath(R, a, b) : null,
-      dd = sp ? sp.len : Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy); // mar: o trajeto é a rota real pela água
+      dd = sp ? sp.len : Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy), // mar: o trajeto é a rota real pela água
+      eq = this.landTake(a, n, a.armies + n - 1, air); // as tropas já saíram de a
     const m = {
       id: this.mid++,
       from: a.id,
@@ -1278,7 +1293,11 @@ export class Game {
       n,
       nat: a.nat,
       t: 0,
-      dur: Math.max(0.5, air ? dd / PARA.spd : dd / ((sp ? 9 : 14) * marchK(this.nations[a.nat].tech) * TER[b.ter].mv * (this.settings.eco && !air ? this.ecoMove(b) : 1))),
+      ...eq,
+      dur: Math.max(
+        0.5,
+        air ? dd / PARA.spd : dd / ((sp ? 9 : 14 * this.landSpeed(eq)) * marchK(this.nations[a.nat].tech) * TER[b.ter].mv * (this.settings.eco && !air ? this.ecoMove(b) : 1)),
+      ),
     };
     if (air) m.k = 'p';
     if (rest) m.rest = rest;
@@ -1332,6 +1351,7 @@ export class Game {
       if (!o) continue;
       this.btlFim(b, to, 'recuou');
       o.armies += b.n;
+      this.landGive(o, b);
       back += b.n;
       this.battles.splice(i, 1);
     }
@@ -1363,6 +1383,7 @@ export class Game {
     if (r.nat === m.nat && (!r.rebel || r.rarm > 0)) {
       if (m.rest && this.hop(m, r)) return;
       r.armies += m.n;
+      this.landGive(r, m);
       if (m.sd !== undefined && m.sd !== r.id) {
         // chegou ao porto (ou o caminho mudou): segue para o destino, mesmo que quem mandou já tenha saído da partida
         this.segue = true;
@@ -1373,16 +1394,21 @@ export class Game {
     }
     if (m.aid && this.allied(r.nat, m.nat)) {
       r.armies += m.n;
+      this.landGive(r, m);
       return;
     }
     if (r.nat !== m.nat && this.peace(r.nat, m.nat)) {
-      this.sendHome(m.nat, m.n, a, r);
+      this.sendHome(m.nat, m.n, a, r, m);
       return;
     }
     const ex = this.battles.find((b) => b.to === r.id && b.nat === m.nat);
-    if (ex) ex.n += m.n;
-    else
+    if (ex) {
+      ex.n += m.n;
+      this.landGive(ex, m);
+    } else
       this.battles.push({
+        tk: m.tk,
+        art: m.art,
         from: m.from,
         to: r.id,
         n: m.n,
@@ -1421,6 +1447,7 @@ export class Game {
     r.temper = 0.6 + this.rnd();
     r.trT = undefined;
     r.armies = Math.max(1, b.n);
+    this.landGive(r, b);
     r.acc = 0;
     // o trilho nunca é destruído: sobrevive à conquista e passa ao novo dono
     r.silo = false;
@@ -1467,6 +1494,7 @@ export class Game {
         if (x !== b) {
           this.btlFim(x, r, 'juntou-se a outro ataque do mesmo país');
           b.n += x.n;
+          this.landGive(b, x);
           x.n = 0;
         }
       this.btlSinc(b, r);
@@ -1535,12 +1563,13 @@ export class Game {
     if (b.rg && b.rg.dn !== r.nat) this.btlTroca(b, r);
     if (r.nat === b.nat && (!r.rebel || r.rarm > 0)) {
       r.armies += b.n;
+      this.landGive(r, b);
       b.n = 0;
       return;
     }
     if (r.nat !== b.nat && this.peace(r.nat, b.nat)) {
       this.btlFim(b, r, 'parou: paz ou aliança');
-      this.sendHome(b.nat, b.n, this.regions[b.from], r);
+      this.sendHome(b.nat, b.n, this.regions[b.from], r, b);
       b.n = 0;
       return;
     }
@@ -1556,7 +1585,7 @@ export class Game {
       rd0 = r.armies;
     const na = Math.min(3, b.n),
       nd = Math.min(3, Math.floor(r.armies)),
-      bonus = (r.fort ? 1 : 0) - (this.settings.botsOnly && b.nat === this.leadId ? this.leadBonus : 0); // modo só bots: o líder ganha vantagem crescente para fechar a partida
+      bonus = (this.fortUp(r) ? 1 : 0) - (this.settings.botsOnly && b.nat === this.leadId ? this.leadBonus : 0); // modo só bots: o líder ganha vantagem crescente para fechar a partida
     const ra = Array.from({length: na}, () => 1 + ((this.rnd() * 6) | 0)).sort((x, y) => y - x),
       rd = Array.from({length: nd}, () => 1 + ((this.rnd() * 6) | 0)).sort((x, y) => y - x);
     let la = 0,
@@ -1586,7 +1615,13 @@ export class Game {
     la = this.hurt(la, this.techSave(r, b.nat, true));
     ld = this.hurt(ld, this.techSave(r, r.nat, false));
     if (ld + la > 0) this.refugees(r, REF.round);
+    const choque = this.landEdge(b, r);
+    if (choque > 0) {
+      la = this.hurt(la, LAND_UNITS.save * choque);
+      ld = Math.min(Math.floor(r.armies), ld + Math.floor(ld * LAND_UNITS.hit * choque + this.rnd()));
+    }
     b.n -= la;
+    this.landLosses(b, la);
     r.armies -= ld;
     {
       const sa = this.st[b.nat],
@@ -2566,6 +2601,7 @@ export class Game {
     r.calm = 60;
     r.warned = 0;
     r.armies = Math.max(1, b.n);
+    this.landGive(r, b);
     r.acc = 0;
     r.sg = null;
     r.occ = OCC.t;
@@ -2719,6 +2755,7 @@ export class Game {
       civ = this.rnd() < D.civ;
     this.aiWar(n, war);
     if (civ && this.navyAI(n)) return;
+    if (war && this.aiLand(n)) return;
     if (secs.some((x) => x.rebel || x.rev >= 0.4) && this.rnd() < 0.9) {
       // reage a revoltas: retoma rebeldes, pacifica e reforça a guarnição
       for (const x of secs)
@@ -3196,6 +3233,7 @@ export class Game {
       }
     }
     for (const m of this.marches) m.t += dt;
+    this.landUpkeep(dt);
     this.navyStep(dt);
     if (this.missiles.length) {
       for (const q of this.missiles) q.t += dt;
@@ -3631,5 +3669,5 @@ export class Game {
     return o;
   }
 }
-Object.assign(Game.prototype, ecoMethods, navyMethods, peaceMethods, vassalMethods, partidaMethods, botMethods, motivoMethods, batalhaMethods);
+Object.assign(Game.prototype, ecoMethods, navyMethods, peaceMethods, vassalMethods, partidaMethods, botMethods, motivoMethods, batalhaMethods, landMethods);
 export {CAP_GOLD, sizeF};

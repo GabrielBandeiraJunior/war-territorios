@@ -55,6 +55,7 @@ watchEmojis(); // emojis dos textos viram ícones de linha (depois dos botões a
 
 import {SCN, SCN_LIST, REAIS, VAS_REAIS, scBan} from './scenarios.js';
 import {TECH, TECH_KEYS, noTech, startTech, techName, techTxt, unpackTech} from './techs.js';
+import {LAND_UNITS, landName} from './landdata.js';
 import {W, H, HIST_END, CONTS, genWorld, fbm, fineNations, linkOk as _linkOk, alliedRoute, seaLink, seaPath, seaPos, reach as _reach, wdx, pfOf, TER, fixPieces} from './world.js';
 import {blurWin, buildChains, contour, labelPath, upWin} from './mapgeom.js';
 import {drawCerca} from './cerca.js';
@@ -2851,6 +2852,17 @@ function drawWorld(now) {
           const sp = numSprite(String(Math.floor(r.armies)), rb * 1.05, CT);
           ctx.drawImage(sp.c, x - sp.w / 2, y - sp.h / 2, sp.w, sp.h);
         }
+        if ((r.tk || r.art) && rr >= 7) {
+          const tx = (r.tk ? '🛡' + r.tk : '') + (r.art ? '💥' + r.art : '');
+          ctx.font = `700 ${Math.max(9, rr * 0.65)}px system-ui`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = 'rgba(0,0,0,.75)';
+          ctx.strokeText(tx, x, y + rb + 7);
+          ctx.fillStyle = '#fff';
+          ctx.fillText(tx, x, y + rb + 7);
+        }
         ctx.fillStyle = CT;
         ctx.globalAlpha = 1;
         if (viewMode === 'troops' && rr >= 8 && Math.abs(r.gr || 0) >= 0.05) {
@@ -3307,6 +3319,38 @@ function repaintReg(r) {
   mapDirty = true;
   lastRender = 0;
 }
+// tanques e artilharia: [id, tanques, canhões, recarga que falta]; a lista vem inteira
+function landSet(L) {
+  for (const r of regions) r.tk = r.art = r.gcd = 0;
+  for (const [id, tk, art, cd] of L)
+    if (regions[id]) {
+      regions[id].tk = tk;
+      regions[id].art = art;
+      regions[id].gcd = cd ? gt + cd : 0;
+    }
+}
+function landRow(r, mine) {
+  if (!humanNat || spectOnly) return '';
+  const tk = landName('tk', curSc),
+    art = landName('art', curSc),
+    tem = r.tk || r.art ? `<div class="muted" style="font-size:var(--fs2)">${r.tk ? `🛡 ${tk}: <b>${r.tk}</b> ` : ''}${r.art ? `💥 ${art}: <b>${r.art}</b>` : ''}</div>` : '';
+  if (mine) {
+    const eco = ecoOn() ? ' e ferro' : '',
+      btn = (k, ic, nm, dica) =>
+        `<button class="alt" data-equip="${k}" ${r.rebel || (r[k] || 0) >= LAND_UNITS.max || Math.floor(myGold) < LAND_UNITS[k].gold ? 'disabled' : ''} title="${dica} Custa ${LAND_UNITS[k].gold} de ouro${eco ? ' e ' + LAND_UNITS[k].iron + ' de ferro' : ''}. Máximo ${LAND_UNITS.max} por setor.">${ic} ${nm} ${LAND_UNITS[k].gold}</button>`;
+    return (
+      tem +
+      `<div class="row">${btn('tk', '🛡', tk, 'Vai junto com as tropas enviadas e fortalece o ataque em terreno aberto.')}${btn('art', '💥', art, 'Vai junto com as tropas e bombardeia o setor inimigo vizinho.')}</div>`
+    );
+  }
+  const viz = r.adj.map((i) => regions[i]).filter((s) => s.nat === humanNat && s.art);
+  if (!viz.length || bloco(r.nat, humanNat)) return tem;
+  const falta = Math.ceil(Math.min(...viz.map((s) => (s.gcd || 0) - gt)));
+  return (
+    tem +
+    `<div class="row"><button data-bomb ${falta > 0 ? 'disabled' : ''} title="Mata parte das tropas e cala a fortaleza por um tempo.">💥 ${falta > 0 ? 'Recarregando ' + falta + 's' : 'Bombardear com ' + art.toLowerCase()}</button></div>`
+  );
+}
 function applyReg(e, instant) {
   if (e.length === 2) {
     // só as tropas mudaram (servidor manda [id,tropas])
@@ -3724,6 +3768,7 @@ function handle(m) {
       for (const [i, nm] of m.nn || []) renameNat(i, nm);
       gt = m.gt;
       for (const e of m.regs) applyReg(e, true);
+      landSet(m.lu || []);
       navySet(m.sh);
       for (const n of nations) if (n) n.allies.clear();
       allyExp.clear();
@@ -3776,6 +3821,7 @@ function handle(m) {
       gt = m.gt;
       lateUpd();
       if (m.r) for (const e of m.r) applyReg(e, false);
+      if (m.lu) landSet(m.lu);
       if (m.mk)
         for (const [id, from, to, n, nat, dur, k, rest, sd] of m.mk) {
           marches.push({id, from, to, n, nat, t: 0, dur, k, rest, sd});
@@ -3921,6 +3967,14 @@ function handle(m) {
       navySound(m);
       if (m.k !== 2 && m.n === humanNat) sfx('flak');
       break;
+    case 'arty': {
+      const a = regions[m.f],
+        b = regions[m.to];
+      if (a && b && (a.nat === humanNat || b.nat === humanNat)) sfx('launch');
+      if (a && a.nat === humanNat) a.gcd = gt + LAND_UNITS.cd;
+      if (b && visible(b)) spark(b.cx, b.cy, '#ffb03a', 14, 2.8, 0.7);
+      break;
+    }
     case 'ms': {
       if (regions[m.f] && regions[m.f].nat === humanNat) sfx('launch');
       if (regions[m.to] && regions[m.to].nat === humanNat && m.nat !== humanNat && m.k !== 's') {
@@ -4528,6 +4582,7 @@ function updSector() {
   <div class="muted" style="font-size:var(--fs2)">${r.rail ? iconImg('rail', 14) + ' Trilho ' : ''}${r.fort ? iconImg('fort', 14) + ' Fortaleza ' : ''}${r.port ? iconImg('port', 14) + ' Porto ' : ''}${r.silo ? iconImg('silo', 14) + ' Silo ' : ''}${r.aa ? iconImg('aa', 14) + ' Antiaéreo ' : ''}${r.radar ? iconImg('radar', 14) + ' Radar ' : ''}${r.air ? iconImg('air', 14) + ' Aeroporto ' : ''}${r.fab ? iconImg('fab', 14) + ' Fábrica estatal ' : ''}${r.uni ? iconImg('uni', 14) + ' Universidade ' : ''}${r.farm ? iconImg('farm', 14) + ' Fazenda ' : ''}${['mfe', 'mca', 'poc', 'ser'].map((k) => (r[k] ? iconImg(k, 14) + ' ' + MINE_NM[k] + ' ' : '')).join('')}${!r.fg && !r.farm && !r.mine && !r.rail && !r.fort && !r.port && !r.silo && !r.aa && !r.radar && !r.air && !r.fab && !r.uni ? 'Sem construções' : ''}</div>
   <div class="muted" style="font-size:var(--fs2)">${terTxt(r)}</div>
   ${EVUI.sectorLine(r)}
+  ${landRow(r, mine)}
   ${mine && !spectOnly && podeCriar.has(r.id) ? `<div class="row"><button class="alt" data-crv="${podeCriar.get(r.id)}" title="Devolve o território a ${nations[podeCriar.get(r.id)].name} como seu vassalo, que paga 20% de tributo">⛓ Criar vassalo: ${nations[podeCriar.get(r.id)].name}</button></div>` : ''}
   ${r.cerco ? `<div style="font-size:var(--fs2);color:#ffb03a">⛓ <b>Cercado</b>: sem litoral, sem aeroporto e rodeado por inimigos — rende metade e as tropas se esgotam aos poucos.</div>` : ''}
   ${r.rebel ? (r.rarm > 0 ? `<div style="font-size:var(--fs2);color:#ff6a5a">🔥 <b>Em revolta</b>: ${r.rarm} rebeldes lutam contra as suas ${Math.floor(r.armies)} tropas. Você pode retirá-las ou mandar reforços; sem sufocar a revolta a tempo, o setor vira país independente.</div>` : '<div style="font-size:var(--fs2);color:#ff6a5a">🔥 <b>Em revolta</b>: os rebeldes dominam o setor. Ataque com tropas vizinhas para retomar; se durar demais vira país independente.</div>') : r.revw ? `<div style="font-size:var(--fs2);color:#ffc24a">⚠ Agitação ${r.reva ? 'alta' : 'crescente'}: o povo resiste ao domínio estrangeiro. Guarnição, fortaleza e ouro (pacificar) seguram a revolta${mine ? ` · <button class="alt" data-pac style="padding:2px 8px;font-size:var(--fs1)" ${myGold < Math.ceil(50 * Math.max(0.6, Math.min(1.8, Math.sqrt(r.cells.length / SZ)))) ? 'disabled' : ''} title="Gasta ouro para acalmar o setor por ${realTxt(90)}">☮ Pacificar</button>` : ''}</div>` : ''}
@@ -4737,6 +4792,8 @@ function updSector() {
         }),
     );
     el.querySelectorAll('[data-recon]').forEach((b) => (b.onclick = () => reconAll(r)));
+    el.querySelectorAll('[data-equip]').forEach((b) => (b.onclick = () => send({t: 'equip', r: r.id, k: b.dataset.equip})));
+    el.querySelectorAll('[data-bomb]').forEach((b) => (b.onclick = () => send({t: 'bomb', r: r.id})));
     el.querySelectorAll('[data-ms]').forEach((b) => (b.onclick = () => send({t: 'missile', r: r.id})));
     el.querySelectorAll('[data-air]').forEach((b) => (b.onclick = () => send({t: 'air', r: r.id, k: b.dataset.air})));
 

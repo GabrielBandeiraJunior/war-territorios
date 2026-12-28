@@ -18,6 +18,7 @@ const files = [
   'src/game.js',
   'src/econ.js',
   'src/navy.js',
+  'src/land.js',
   ...fs
     .readdirSync('public')
     .filter((f) => f.endsWith('.js'))
@@ -85,6 +86,7 @@ S.push(
   s('registro de batalhas', ['batalhas']),
   s('velocidade e bots', ['velocidade']),
   s('marinha e petróleo', ['navy']),
+  s('tanques e artilharia', ['land']),
   s('movimento de tropas', ['move']),
   s('travessia automática por porto', ['porto']),
   s('ordens do servidor e rotas', ['orders'], 'rede'),

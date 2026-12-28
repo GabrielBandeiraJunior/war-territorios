@@ -22,6 +22,7 @@ const TELAS = [
   [/cerca/, ['guerra']],
   [/partidas|estado|rede\.js/, ['salvar', 'recarrega', 'pausa']],
   [/navy/, ['navio']],
+  [/land/, ['tropas']],
   [/eco|build(bar|fab)|recruit|motivos|climate/, ['construir', 'lote', 'petroleo', 'motivos']],
   [/painelsetor|panelsui|layout\.js|evui|conforto|index\.html/, ['layout', 'cards', 'celular', 'avisos', 'fim']],
   [/desenho/, ['desenho']],

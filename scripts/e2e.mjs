@@ -2664,6 +2664,35 @@ async function site() {
 }
 
 const SCS = ['nap', 'ww1', 'ww2', ''];
+// tanques e artilharia: botões no painel do setor, compra e marca no mapa
+async function tropas() {
+  const G = 'tropas',
+    ctx = await br.newContext({viewport: {width: 1300, height: 800}});
+  try {
+    const {pg, errs} = await boot(ctx, {sc: 'ww2', sandbox: true});
+    const id = await pg.evaluate(() => {
+      const d = window.__dbg,
+        r = d.regions.filter((r) => r.nat === d.humanNat).sort((a, b) => b.cells.length - a.cells.length)[0];
+      return r.id;
+    });
+    await focus(pg, id, 9);
+    await sleep(500);
+    await pg.mouse.click(650, 400); // o painel abre com um clique no setor
+    await sleep(500);
+    for (const k of ['tk', 'art']) {
+      const sel = `[data-equip="${k}"]`;
+      await pg.waitForSelector(sel, {timeout: 15000, state: 'attached'});
+      await pg.evaluate((s) => document.querySelector(s).click(), sel);
+      await pg.waitForFunction(([i, k]) => window.__dbg.regions[i][k] >= 1, [id, k], {timeout: 15000}).catch(() => {});
+      t(G, 'compra pelo painel: ' + k, (await pg.evaluate(([i, k]) => window.__dbg.regions[i][k], [id, k])) >= 1);
+    }
+    await sleep(600);
+    await pg.screenshot({path: OUT + 'tropas.png'});
+    t(G, 'sem erros na página', !errs.length, errs.join(' | '));
+  } finally {
+    await ctx.close();
+  }
+}
 try {
   if (!only || only === 'layout') await layout();
   if (!only || (only === 'layout' && NP === 1) || only === 'cards') await cards();
@@ -2693,6 +2722,7 @@ try {
   if (!only || only === 'velocidade') await velocidade();
   if (!only || only === 'recarrega') await recarrega();
   if (!only || only === 'porto') await porto();
+  if (!only || only === 'tropas') await tropas();
   if (!only || only === 'fim') await fim();
   if (!only || only === 'site') await site();
   if (!only || only === 'navio') await Promise.all(SCS.map(navio));

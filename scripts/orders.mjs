@@ -331,6 +331,17 @@ if (ships().length) {
   t('afundar o próprio navio', !g.ships.some((x) => x.id === s.id));
 }
 
+// tanques e artilharia
+base.tk = base.art = 0;
+me.iron = 1e6;
+rich();
+send(r, A, {t: 'equip', r: base.id, k: 'art'});
+t('comprar artilharia', base.art === 1, last(A, 'lg'));
+const viz = base.adj.map((i) => R()[i]).find((x) => x.nat === nb);
+if (viz) viz.armies = 100;
+send(r, A, {t: 'bomb', r: viz ? viz.id : foe.id});
+t('bombardear com artilharia', !viz || viz.armies < 100, last(A, 'lg'));
+
 // relações que não mudam a guerra
 send(r, A, {t: 'dip', k: 'pact', to: nb});
 send(r, B, {t: 'dpd', k: 'pact', from: na});

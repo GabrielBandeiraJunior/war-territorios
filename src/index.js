@@ -35,6 +35,8 @@ const SB_ACT = new Set([
   'retreat',
   'build',
   'air',
+  'equip',
+  'bomb',
   'tech',
   'ecoc',
   'ecoi',
@@ -45,6 +47,8 @@ const SB_ACT = new Set([
   'shipg',
   'shipx',
   'missile',
+  'equip',
+  'bomb',
   'recruit',
   'prop',
   'acc',
@@ -634,6 +638,7 @@ export class Room extends DurableObject {
       fog = this.fogOn(),
       v = fog && p.nat ? g.visFor(p.nat) : null;
     let L = null;
+    p.luSig = null;
     p.seen = v; // névoa: setores cuja população este cliente conhece
     if (fog) {
       p.last = new Int32Array(g.regions.length * 7).fill(-9);
@@ -653,6 +658,7 @@ export class Room extends DurableObject {
       vs: g.vassalList(),
       nb: g.newbieList(),
       mk,
+      lu: g.landRows(v),
       g: f ? Math.floor(g.nations[f].gold) : 0,
       inc: f ? +g.income(g.nations[f]).toFixed(2) : 0,
       tr: g.pactList(),
@@ -988,6 +994,18 @@ export class Room extends DurableObject {
         }
         break;
       }
+      case 'equip':
+        if (this.phase === 'play' && n && !g.over) {
+          const r = R[m.r | 0];
+          if (r && r.nat === p.nat && !g.buyUnit(p.nat, r.id, m.k) && (m.k === 'tk' || m.k === 'art')) {
+            const why = g.landWhy(r, m.k);
+            if (why) this.send(p, {t: 'lg', b: 1, x: '🛠 Não foi possível comprar: ' + why});
+          }
+        }
+        break;
+      case 'bomb':
+        if (this.phase === 'play' && n && !g.over) g.bombard(p.nat, m.r | 0);
+        break;
       case 'air':
         if (this.phase === 'play' && n && !g.over) g.launchAir(p.nat, m.r | 0, m.k);
         break;
@@ -1376,6 +1394,12 @@ export class Room extends DurableObject {
       if (mkp.length) base.mk = this.semRota(mkp, this.foco(p));
       if (ar.length) base.ar = ar;
       if (ppp.length) base.pp = ppp;
+      const lu = g.landRows(fog ? p.seen : null),
+        sig = JSON.stringify(lu);
+      if (sig !== p.luSig) {
+        p.luSig = sig;
+        base.lu = lu;
+      }
       if (this.pc % 30 === 0) base.techs = g.nations.map((n) => (n && n.tech ? packTech(n.tech) : 0));
       const f = this.foco(p),
         n = f ? g.nations[f] : null,
