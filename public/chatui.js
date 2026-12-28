@@ -2,7 +2,7 @@
 import {regAviso} from './registro.js';
 import {$, cv} from './dom.js';
 import {SCN} from './scenarios.js';
-import {AU, sfx, auCtx, setMusicVol, setSfxVol} from './audio.js';
+import {AU, sample, auCtx, setMusicVol, setSfxVol} from './audio.js';
 import {li} from './icons.js';
 import {CREDITS} from './credits.js';
 import {initVersoes} from './versoes.js';
@@ -212,7 +212,7 @@ function chAdd(m, hist) {
   } else if (!hist && m.from !== me.id) {
     chat.unread++;
     chBadge();
-    sfx('notify');
+    sample('/telegrafo.mp3', 0.8); // chat fechado: toque de telégrafo
   }
 }
 

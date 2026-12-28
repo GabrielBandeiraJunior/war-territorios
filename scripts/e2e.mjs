@@ -3032,6 +3032,16 @@ async function acordos() {
       await new Promise((r) => setTimeout(r, 300));
     }, i);
     t(G, 'corneta toca uma vez só em declarações seguidas', (await pg.evaluate(async () => (await import('./audio.js')).AU.cornetas)) === 1);
+    const toque = () => pg.evaluate(async () => (await import('./audio.js')).AU.t['/telegrafo.mp3'] || 0);
+    const chega = () => pg.evaluate((i) => window.__dbg.handle({t: 'chat', id: 9, from: 'outro', name: 'Outro', nat: i.outro, c: 'all', x: 'oi', ts: 1}), i);
+    await chega();
+    const t1 = await toque();
+    t(G, 'mensagem com o chat fechado toca o telégrafo', t1 > 0);
+    await pg.evaluate(() => document.querySelector('#bchat').click());
+    await sleep(300);
+    await chega();
+    t(G, 'com o chat aberto não toca', (await toque()) === t1);
+    await pg.evaluate(() => document.querySelector('#bchat').click());
     await pg.waitForSelector('#guerra', {state: 'hidden', timeout: 9000});
     t(G, 'aviso de guerra some sozinho', true);
     await pg.evaluate(async (i) => {
