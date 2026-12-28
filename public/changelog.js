@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.80.0","d":"2026-12-28","t":"Tanques e artilharia: apoiam o ataque e bombardeiam setores vizinhos (Cavalaria e Canhoes em 1803)"},
 {"v":"1.79.2","d":"2026-12-27","t":"Passar o mouse explica a vassalagem e a rebeliao conforme a sua situacao na partida"},
 {"v":"1.79.1","d":"2026-12-27","t":"Cerca de arame segue exatamente os degraus da fronteira em pixels"},
 {"v":"1.79.0","d":"2026-12-27","t":"Preset das opcoes da sala, ultimato de vassalagem, criar vassalo em pais dominado, exigir vassalagem na paz de pais maior e contraste da dica de construcao"},
