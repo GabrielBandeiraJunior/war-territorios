@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.81.9","d":"2026-12-28","t":"Ícone de infantaria no mapa"},
 {"v":"1.81.8","d":"2026-12-28","t":"Tanques e artilharia em vários setores"},
 {"v":"1.81.7","d":"2026-12-28","t":"Texto do vassalo legível no tema claro"},
 {"v":"1.81.6","d":"2026-12-28","t":"Opções avançadas reorganizadas"},
