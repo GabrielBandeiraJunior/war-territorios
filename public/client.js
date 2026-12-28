@@ -3,6 +3,7 @@ import {clk, realTxt, setVel, vel} from './vel.js';
 import {climate, tempAt, foodK, depOf, BUILD_RES} from './climate.js';
 import {holdPress, $, cv} from './dom.js';
 import {initA11y} from './a11y.js';
+import {initDica} from './dica.js';
 import {initModal} from './modal.js';
 import {makeWaterLayer} from './waterlayer.js';
 import {cardOuro, cardRec, cardTropas, initMot, motAlvo, motDe, motLimpa, motMapa, motMsg, motSai, pedeMot} from './motivos.js';
@@ -6805,3 +6806,4 @@ export {
 };
 
 initA11y();
+initDica();
