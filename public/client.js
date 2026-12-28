@@ -6253,6 +6253,9 @@ let propDx = 0,
 setInterval(() => {
   const p = document.getElementById('props');
   if (!p || p.offsetParent === null || !document.body.classList.contains('playing')) return;
+  const rk = document.getElementById('rank').getBoundingClientRect(),
+    pr = rk.width && rk.left > innerWidth / 2 ? Math.round(innerWidth - rk.left + 10) : 10;
+  p.style.setProperty('--pr', pr + 'px');
   const r = p.getBoundingClientRect(),
     [ax = 0, ay = 0] = getComputedStyle(p)
       .translate.split(' ')
@@ -6297,7 +6300,10 @@ setInterval(() => {
     c = $('#toasts'),
     si = $('#secinfo'),
     mi = $('#mini');
-  const top = larga && p.offsetParent !== null && p.getBoundingClientRect().right > innerWidth / 2 - 190 ? Math.round(propFim + 10) + 'px' : '';
+  const top =
+    larga && p.offsetParent !== null && p.getBoundingClientRect().right > innerWidth / 2 - 190 && p.getBoundingClientRect().left < innerWidth / 2 + 190
+      ? Math.round(propFim + 10) + 'px'
+      : '';
   if (c._top !== top) {
     c._top = top;
     if (top) c.style.setProperty('top', top, 'important');

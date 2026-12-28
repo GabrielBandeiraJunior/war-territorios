@@ -67,14 +67,17 @@ function shutDeal(key) {
   return true;
 }
 function renderProps() {
-  if (phase === 'menu' || !props.size) {
+  // trocas e paz têm o card grande (abre sozinho); a listinha fica só para o que não tem outro lugar para responder
+  const lista = [...props.values()].filter((p) => !temCard(p));
+  if (phase === 'menu' || !lista.length) {
     propBox.style.display = 'none';
     propBox.innerHTML = '';
+    if (phase !== 'menu') tickProps();
     return;
   }
   propBox.style.display = 'flex';
-  propBox.innerHTML = '<div class="ph">PROPOSTAS (' + props.size + ')</div>';
-  for (const p of props.values()) {
+  propBox.innerHTML = '<div class="ph">PROPOSTAS (' + lista.length + ')</div>';
+  for (const p of lista) {
     const d = document.createElement('div');
     d.className = 'pi';
     d.innerHTML =
@@ -90,7 +93,7 @@ function renderProps() {
     for (const [t, f, keep] of p.acts) {
       const b = document.createElement('button');
       b.textContent = t;
-      b.className = t === 'Aceitar' ? '' : 'alt';
+      b.className = t === 'Aceitar' ? '' : t === 'Recusar' ? 'alt nao' : 'alt';
       b.onclick = () => {
         f();
         if (!keep) dropProp(p.key);
@@ -114,10 +117,23 @@ function tickProps() {
     renderProps();
     return;
   }
-  propBox.querySelectorAll('.pt').forEach((e) => {
+  abrirCard();
+  document.querySelectorAll('#props .pt,#tradeov .pt').forEach((e) => {
     const p = props.get(e.dataset.k);
     if (p) e.textContent = Math.max(0, Math.ceil((p.exp - n) / 1000)) + 's';
   });
+}
+const temCard = (p) => p.acts.some((a) => a[0] === 'Ver');
+let abrindo = false; // card que abre sozinho não mexe na câmera
+// abre o card da proposta mais antiga ainda não vista, sem passar por cima de uma janela de troca ou paz aberta
+function abrirCard() {
+  if (phase !== 'play') return;
+  const p = [...props.values()].find((x) => temCard(x) && !x.visto);
+  if (!p || (tdlg.style.display === 'flex' && tradePick?.view !== p.key)) return;
+  p.visto = true;
+  abrindo = true;
+  p.acts.find((a) => a[0] === 'Ver')[1]();
+  abrindo = false;
 }
 const tdlg = document.createElement('div');
 function focusSecs(L, pad) {
@@ -633,7 +649,7 @@ function showDeal(key, title, cede, recebe, extra, buttons, outro) {
   const temMapa = cede.side.r.length || recebe.side.r.length;
   tdlg.classList.remove('previa');
   const col = (nome, cor, L) => (L.length ? `<div><h4><i style="background:${cor}"></i>${nome}</h4>${L.map((t) => `<div>${t}</div>`).join('')}</div>` : '');
-  tdlg.innerHTML = `<div class="card tcard"><h2>${title}</h2>
+  tdlg.innerHTML = `<div class="card tcard"><h2>${title} <small class="muted pt" data-k="${key}"></small></h2>
   <div class="tdeal">${col('VOCÊ CEDE', '#ff6a6a', dealItems(cede.side, cede.tmin))}${col('VOCÊ RECEBE', '#4dff8a', dealItems(recebe.side, recebe.tmin))}${extra}</div>
   <div class="tbtn" style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">${buttons}${temMapa ? '<button id="tprev" class="alt">🗺 Ver mapa do acordo</button>' : ''}<button id="tfechar" class="alt" title="A proposta continua na lista">Fechar</button></div></div>`;
   const draft = tradePick && (tradePick.view ? tradePick.draft : tradePick);
@@ -647,10 +663,11 @@ function showDeal(key, title, cede, recebe, extra, buttons, outro) {
   tradeBar();
   tdlg.classList.add('ver');
   tdlg.style.display = 'flex';
-  focusSecs(
-    [...cede.side.r, ...recebe.side.r, ...(recebe.side.t || []).map((e) => e[0])].map((id) => regions[id]),
-    matchMedia('(max-width:760px)').matches,
-  );
+  if (!abrindo)
+    focusSecs(
+      [...cede.side.r, ...recebe.side.r, ...(recebe.side.t || []).map((e) => e[0])].map((id) => regions[id]),
+      matchMedia('(max-width:760px)').matches,
+    );
   $('#tfechar').onclick = () => {
     tdlg.style.display = 'none';
     closeView();

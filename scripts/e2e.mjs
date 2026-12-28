@@ -315,6 +315,9 @@ const achaTextos = (sel) => {
       if ([a.e, b.e].some((x) => x.closest('#bpop')) && [a.e, b.e].some((x) => x.closest('#sendp,#mvbar,#ntf'))) continue;
       if (Math.min(a.b[2], b.b[2]) - Math.max(a.b[0], b.b[0]) > 2 && Math.min(a.b[3], b.b[3]) - Math.max(a.b[1], b.b[1]) > 2) ruim.add(`${a.nome} sobre ${b.nome}`);
     }
+  // no computador as propostas ficam do lado direito
+  const pp = document.getElementById('props');
+  if (!sel && pp?.offsetWidth && innerWidth > 760 && innerHeight > 520 && pp.getBoundingClientRect().left < innerWidth / 3) ruim.add('propostas do lado esquerdo');
   // painéis inteiros um por cima do outro
   if (!sel) {
     const P = ['hud', 'evbar', 'secinfo', 'props', 'toasts', 'side', 'tools', 'vmodes', 'mini', 'sendp', 'mvbar', 'bbar', 'bpop', 'ntf', 'fleet', 'bfab', 'chatbox']
@@ -1941,8 +1944,7 @@ async function avisos() {
         meu = d.regions.find((r) => r.nat === d.humanNat).id;
       document.querySelector('#tno').click();
       d.handle({t: 'tr', id: 999, from: o, give: {g: 50, r: [], x: {}}, get: {g: 0, r: [meu], x: {}}});
-      [...document.querySelectorAll('button')].find((b) => b.textContent === 'Ver').click();
-      await new Promise((r) => setTimeout(r, 200));
+      await new Promise((r) => setTimeout(r, 600)); // o card grande abre sozinho
       const v = document.querySelector('#tradeov'),
         out = [v.classList.contains('ver'), v.querySelectorAll('input, select').length, v.querySelector('.tdeal').textContent];
       document.querySelector('#tfechar').click();
@@ -3008,9 +3010,8 @@ async function acordos() {
     await pg.screenshot({path: OUT + 'acordo-troca.png'});
     await pg.click('#tno');
     await pg.evaluate((i) => window.__dbg.handle({t: 'tr', id: 1, from: i.outro, give: {g: 0, r: [i.dele], x: {}, t: [], p: 1}, get: {g: 200, r: [i.meu], x: {}, t: []}}), i);
-    await sleep(300);
-    await pg.getByRole('button', {name: 'Ver', exact: true}).first().click();
-    await sleep(600);
+    await sleep(900);
+    t(G, 'proposta de troca abre só o card grande', !(await pg.isVisible('#props .pi')) && (await pg.isVisible('#tradeov .tcard')));
     t(G, 'proposta mostra o que cedo e recebo', /VOCÊ CEDE[^]*VOCÊ RECEBE[^]*Passagem/.test(await pg.textContent('.tdeal')));
     await pg.screenshot({path: OUT + 'acordo-proposta.png'});
     await pg.click('#tprev');
