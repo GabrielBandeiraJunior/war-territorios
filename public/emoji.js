@@ -259,12 +259,20 @@ const svg = (e) => {
   return `<svg class="li em${c === '#c3cbd6' ? ' emc' : ''}" viewBox="0 0 24 24" width="${ARTE[n] ? '1.45em' : '1.15em'}" height="${ARTE[n] ? '1.45em' : '1.15em'}" aria-hidden="true"${c ? ` style="color:${c}"` : ''}>${G[n]}</svg>`;
 };
 
+// custos: "70 de ouro" ou "8 madeira" aparece como [ícone] 70, em qualquer texto da tela
+const RECS = {ouro: 'coin', ferro: 'iron', carvão: 'coal', petróleo: 'barrel', madeira: 'log', comida: 'wheat', alimento: 'wheat', alimentos: 'wheat'};
+const CUSTO = /([+\-−~]?)(\d+(?:[.,]\d+)*) (?:de )?(ouro|ferro|carvão|petróleo|madeira|comida|alimentos?)(?![\wà-ú])/;
+const CUSTOS = new RegExp(CUSTO, 'g');
+export const temCusto = (s) => CUSTO.test(s);
+export const recIc = (nome) =>
+  `<svg class="li rc" viewBox="0 0 24 24" width="1.3em" height="1.3em" role="img" aria-label="${nome}" style="color:${ARTE[RECS[nome]]?.c || '#f2b134'}">${G[RECS[nome]]}</svg>`;
+
 /* ----- tela (DOM) ----- */
 // não mexe no que o jogador digitou (chat) nem nas frases rápidas, que vão para a caixa de texto como estão
 const SKIP = 'script,style,textarea,svg,#chquick,#chlog .m:not(.sys)';
 function swap(t) {
-  const s = t.nodeValue;
-  if (!RE.test(s)) return;
+  let s = t.nodeValue;
+  if (!RE.test(s) && !temCusto(s)) return;
   const p = t.parentElement;
   if (!p || p.closest(SKIP)) return;
   if (p.tagName === 'OPTION' || p.tagName === 'TITLE') {
@@ -272,10 +280,15 @@ function swap(t) {
     if (v !== s) t.nodeValue = v;
     return;
   }
+  s = s.replace(/💰\s*(?=\d[\d.,]* (?:de )?ouro)/gu, ''); // o ícone do custo já é a moeda
   const box = document.createElement('template');
   box.innerHTML = s
     .split(REG)
-    .map((x, i) => (i % 2 ? svg(x) : x.replace(/[&<>]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'})[c])))
+    .map((x, i) =>
+      i % 2
+        ? svg(x)
+        : x.replace(/[&<>]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'})[c]).replace(CUSTOS, (_, sinal, n, r) => `<span class="cst">${recIc(r)} ${sinal}${n}</span>`),
+    )
     .join('');
   t.replaceWith(box.content);
 }

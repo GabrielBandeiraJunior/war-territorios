@@ -1970,7 +1970,7 @@ async function avisos() {
       await espera(400);
       const v = q('#tradeov'),
         c = v.querySelector('.tcard')?.getBoundingClientRect();
-      S.aberta = v.classList.contains('ver') && /60 de ouro/.test(v.textContent);
+      S.aberta = v.classList.contains('ver') && /(^|\D)60(\D|$)/.test(v.textContent) && !!v.querySelector('.cst');
       S.fundo = getComputedStyle(v).backgroundColor;
       S.lado = !!c && (innerWidth <= 760 || c.left > innerWidth / 2);
       d.handle({t: 'pzx', from: o});
@@ -1993,7 +1993,7 @@ async function avisos() {
     t(G, 'painel da proposta fica ao lado e não escurece o mapa', paz.lado && paz.fundo === 'rgba(0, 0, 0, 0)', JSON.stringify(paz));
     t(G, 'proposta respondida some e o rascunho no mapa volta', paz.fechou && paz.rascunho && paz.ouro === '7', JSON.stringify(paz));
     t(G, 'proposta vencida fecha o painel', paz.venceu, JSON.stringify(paz));
-    t(G, 'proposta recebida mostra só o pedido, sem campos vazios', rec[0] && rec[1] === 0 && /50 de ouro/.test(rec[2]) && !/Alimentos/.test(rec[2]), JSON.stringify(rec));
+    t(G, 'proposta recebida mostra só o pedido, sem campos vazios', rec[0] && rec[1] === 0 && /(^|\D)50(\D|$)/.test(rec[2]) && !/Alimentos/.test(rec[2]), JSON.stringify(rec));
     t(G, 'sem erros JS', !errs.length, errs[0]);
   } catch (e) {
     t(G, 'execução', false, e.message.slice(0, 120));
@@ -3003,7 +3003,7 @@ async function tropas() {
         const e = document.querySelector(s);
         return e.title || e.dataset.t0 || e.dataset.tip || '';
       }, sel);
-      t(G, 'card do mouse mostra dano e custo: ' + k, /Dano:[^]*Custa \d+ de ouro/.test(dica), dica);
+      t(G, 'card do mouse mostra dano e custo: ' + k, /baixas −|Dano: \d+%/.test(dica) && /Custo: \d+ de ouro/.test(dica) && dica.split('\n').every((l) => l.length < 70), dica);
       await pg.waitForSelector(sel, {timeout: 15000, state: 'attached'});
       await pg.evaluate((s) => document.querySelector(s).click(), sel);
       await pg.waitForFunction(([i, k]) => window.__dbg.regions[i][k] >= 1, [id, k], {timeout: 15000}).catch(() => {});
@@ -3015,7 +3015,36 @@ async function tropas() {
       await pg.hover(`#bpop [data-equip="${k}"]`, {force: true});
       await sleep(500);
       await pg.screenshot({path: OUT + `dica-${k}.png`});
+      const c = await pg.evaluate(() => [
+        document.querySelectorAll('#bbtip .cst').length,
+        /de (ouro|ferro)/.test(document.querySelector('#bbtip').textContent),
+        document.querySelectorAll('#bpop .bm svg').length,
+      ]);
+      t(G, 'custos com ícone no card e nos botões: ' + k, c[0] > 0 && !c[1] && c[2] > 0, c.join());
     }
+    // dicas do navegador com custo viram card do jogo, e o title volta ao sair
+    await pg.evaluate(() => {
+      const b = document.createElement('button');
+      b.id = 'tstc';
+      b.title = 'Integrar: 60 de ouro + 5 de ferro';
+      b.style.cssText = 'position:fixed;left:600px;top:300px;width:80px;height:40px;z-index:99';
+      document.body.appendChild(b);
+    });
+    await pg.mouse.move(640, 320);
+    await sleep(200);
+    const card = () =>
+      pg.evaluate(() =>
+        [document.querySelector('#cstip').offsetWidth > 0, document.querySelectorAll('#cstip .cst').length, document.querySelector('#tstc').title.length > 0].join(),
+      );
+    const dentro = await card();
+    await pg.mouse.move(650, 200);
+    await sleep(200);
+    const fora = await card();
+    t(G, 'dica com custo vira card com ícones', dentro === 'true,2,false' && fora.startsWith('false') && fora.endsWith('true'), dentro + ' / ' + fora);
+    await pg.evaluate(() => document.querySelector('#tstc').remove());
+    await pg.hover('#bbuild [data-rc]', {force: true}).catch(() => {});
+    await sleep(400);
+    await pg.screenshot({path: OUT + 'dica-rec.png'});
     await pg.mouse.move(650, 200);
     // barra de envio: desligar e escolher a quantidade
     const lv = () => pg.evaluate(() => [...document.querySelectorAll('#levar .lv')].map((e) => e.querySelector('b').textContent + (e.classList.contains('off') ? ' off' : '')));

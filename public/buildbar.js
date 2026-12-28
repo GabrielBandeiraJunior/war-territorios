@@ -60,7 +60,7 @@ function actFill() {
       ' Recrutar</b><small>' +
       (rc.title || '')
         .replace(/ — faltam.*/, '')
-        .split(/[;(]/)[0]
+        .split(/[;(\n]/)[0]
         .trim() +
       (rc.classList.contains('poor') ? ' — ' + (rc.title.match(/faltam.*/) || [''])[0] : '') +
       '</small>';
@@ -111,7 +111,7 @@ function bbShow(b) {
     b.removeAttribute('title');
   }
   const t = b.dataset.tip || '',
-    m = t.match(/^(.*?)( — faltam [^]*)?$/),
+    m = t.match(/^([^]*?)( — faltam [^]*)?$/),
     main = m ? m[1] : t,
     need = m && m[2] ? m[2].replace(/^ — /, '') : '',
     h = main.match(/^([^:.]*?)[:.]\s+([^]*)$/),

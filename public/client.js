@@ -17,7 +17,8 @@ import {AU, auCtx, SFX, sfx, sfxEspada, bindAudio} from './audio.js';
 import './musica.js';
 import {terrainGrid} from './terrain.js';
 import {drawIcon, iconImg, li} from './icons.js';
-import {watchEmojis, drawEmoji, arteSvg, drawArte} from './emoji.js';
+import {watchEmojis, drawEmoji, arteSvg, drawArte, recIc} from './emoji.js';
+import './custodica.js';
 import {drawInfantaria} from './arte.js';
 import {EVS} from './events.js';
 import {eventsUI} from './evui.js';
@@ -3453,30 +3454,49 @@ function ligaTerra(box, rb, alvo) {
 }
 // ícone de cada unidade: nos cenários antigos viram cavalaria e canhões
 const landIc = (k) => (/^Cav|^Can/.test(landName(k, curSc)) ? (k === 'tk' ? 'cavalry' : 'cannon') : k === 'tk' ? 'tank' : 'howitzer');
-// os números de combate de cada unidade, para o card do mouse
-function landDano(k) {
+// card do mouse de cada unidade: itens curtos com os números das regras
+function landDica(k) {
   const U = LAND_UNITS,
     pc = (v) => Math.round(v * 100) + '%',
     nap = curSc === 'nap',
-    eco = ecoOn();
-  if (k === 'art')
-    return `Dano: cada peça mata ${pc(U.kill)} do setor bombardeado (mínimo ${U.min} soldados) e deixa a fortaleza fora de combate por ${U.supr} s. Recarga: ${U.cd} s${eco ? `; cada tiro gasta ${U.ammo} de ferro por peça` : ''}. Marcha ${pc(1 - U.slow)} mais lenta.`;
-  const gasto = eco ? ` Manutenção: ${((nap ? U.feed : U.oil) * 60).toLocaleString('pt-BR')} de ${nap ? 'comida' : 'petróleo'} por minuto.` : '';
-  return `Dano: cada um apoia ${U.cover} soldados; com apoio total o atacante perde ${pc(U.save)} menos e o defensor ${pc(U.hit)} mais. Apoio inteiro na planície e no deserto, metade na floresta e na tundra, um quarto na montanha; fortaleza corta pela metade. Sozinhos, marcham ${pc(U.fast - 1)} mais rápido.${gasto}`;
+    eco = ecoOn(),
+    apoio = (v) => `suas baixas −${pc(U.save * v)}, inimigas +${pc(U.hit * v)}`,
+    outra = landName('art', curSc).toLowerCase(),
+    L =
+      k === 'art'
+        ? [
+            `Dano: ${pc(U.kill)} do setor vizinho por peça (mín. ${U.min})`,
+            `Fortaleza: anulada por ${U.supr} s`,
+            `Recarga: ${U.cd} s`,
+            eco && `Tiro: ${U.ammo} de ferro por peça`,
+            `Marcha: −${pc(1 - U.slow)}`,
+          ]
+        : [
+            `Apoio: 1 para cada ${U.cover} soldados no ataque`,
+            `Planície e deserto: ${apoio(U.ter[0])}`,
+            `Floresta e tundra: ${apoio(U.ter[1])}`,
+            `Montanha: ${apoio(U.ter[2])}`,
+            'Fortaleza: metade do efeito',
+            `Marcha: +${pc(U.fast - 1)} (sem ${outra})`,
+            eco && `Gasto: ${((nap ? U.feed : U.oil) * 60).toLocaleString('pt-BR')} de ${nap ? 'comida' : 'petróleo'}/min`,
+          ];
+  L.push('Mover: escolha quantos na barra de envio', `Custo: ${U[k].gold} de ouro${eco ? ' ' + U[k].iron + ' de ferro' : ''} (máx. ${U.max} por setor)`);
+  return (
+    landName(k, curSc) +
+    ': ' +
+    L.filter(Boolean)
+      .map((x) => '• ' + x)
+      .join('\n')
+  );
 }
 // botões de comprar (setor seu) e de bombardear (vizinho inimigo): ficam na categoria Ataque da barra de baixo
 function landBtns(r, mine) {
   if (!humanNat || spectOnly) return [];
   if (mine) {
-    const eco = ecoOn() ? ' e ferro' : '';
-    return [
-      ['tk', 'Vai junto com as tropas enviadas e fortalece o ataque.'],
-      ['art', 'Vai junto com as tropas e bombardeia o setor inimigo vizinho.'],
-    ].map(([k, texto]) => {
-      const nm = landName(k, curSc),
-        dica = nm + ': ' + texto + '\n' + landDano(k).replace(/\. (?=[A-ZÀ-Ú])/g, '.\n');
+    return ['tk', 'art'].map((k) => {
+      const nm = landName(k, curSc);
       const cheio = selAll().length < 2 && (r[k] || 0) >= LAND_UNITS.max;
-      return `<button data-equip="${k}" ${r.rebel || cheio || Math.floor(myGold) < LAND_UNITS[k].gold ? 'disabled' : ''} title="${dica}&#10;Custa ${LAND_UNITS[k].gold} de ouro${eco ? ' e ' + LAND_UNITS[k].iron + ' de ferro' : ''}. Máximo ${LAND_UNITS.max} por setor.">${arteSvg(landIc(k), 15)}<span class="n"> ${nm}</span>${r[k] ? ` <small>×${r[k]}</small>` : ''}${cheio ? '<span class="bdone">✔ Máximo no setor</span>' : `<span class="bmats" data-mk="${k}"></span>`}</button>`;
+      return `<button data-equip="${k}" ${r.rebel || cheio || Math.floor(myGold) < LAND_UNITS[k].gold ? 'disabled' : ''} title="${landDica(k)}">${arteSvg(landIc(k), 15)}<span class="n"> ${nm}</span>${r[k] ? ` <small>×${r[k]}</small>` : ''}${cheio ? '<span class="bdone">✔ Máximo no setor</span>' : `<span class="bmats" data-mk="${k}"></span>`}</button>`;
     });
   }
   const viz = r.adj.map((i) => regions[i]).filter((s) => s.nat === humanNat && s.art);
@@ -4814,7 +4834,7 @@ function updSector() {
       RQ0 = recQ(rb, 0),
       RQ = RQ0 && {...RQ0, w: RP.w, fr: RP.fr, fc: RP.fc, cost: RP.cost};
     bh =
-      `<span class="st" class="muted" style="font-size:var(--fs2)">${li('pin', 14)} ${rn(rb)}</span><div class="row"><select id="rcsel" title="Quantas tropas recrutar por clique"><option value="0">Auto</option>${RECRUIT.opts.map((o) => `<option value="${o}" ${o === recSel ? 'selected' : ''}>+${o}</option>`).join('')}</select><button data-rc ${RP.n ? '' : 'disabled'} title="Recrutar ${RP.n} tropas por ${Math.ceil(RP.cost)} de ouro${RP.n < RP.w ? ` (pedido: ${RP.w}; ${RP.why})` : ''}. ${RQ ? recTip(RQ) : RECRUIT.gold + ' de ouro cada, sem limite por setor'}. Combate: a cada 0,6 s cada lado joga até 3 dados e quem perde a comparação perde tropa; o terreno decide os empates, a fortaleza dá +1 ao defensor e quem ataca com mais de 3 vezes o defensor perde menos. Auto = depende da população do setor; ou escolha +10 a +2000 (limitado por reservistas, civis, ouro e comida).">${li('swords', 15)}<span class="n"> Recrutar</span> +${RP.n} · ${EVUI.recMul() < 1 ? `<b style="color:#6ee787" title="Corrida armamentista">${Math.ceil(RP.cost)} ▼30%</b>` : Math.ceil(RP.cost)} ${li('coin', 14)}</button></div>${RQ ? recLine(RQ) : ''}${(() => {
+      `<span class="st" class="muted" style="font-size:var(--fs2)">${li('pin', 14)} ${rn(rb)}</span><div class="row"><select id="rcsel" title="Quantas tropas recrutar por clique"><option value="0">Auto</option>${RECRUIT.opts.map((o) => `<option value="${o}" ${o === recSel ? 'selected' : ''}>+${o}</option>`).join('')}</select><button data-rc ${RP.n ? '' : 'disabled'} title="Recrutar ${RP.n} tropas: ${Math.ceil(RP.cost)} de ouro${RP.n < RP.w ? ` (pedido: ${RP.w}; ${RP.why})` : ''}&#10;• ${RQ ? recTip(RQ) : RECRUIT.gold + ' de ouro cada, sem limite por setor'}&#10;• Combate: até 3 dados por lado a cada 0,6 s&#10;• Terreno: decide os empates&#10;• Fortaleza: +1 no dado do defensor&#10;• Ataque acima de 3 para 1: menos baixas&#10;• Auto: conforme a população do setor">${li('swords', 15)}<span class="n"> Recrutar</span> +${RP.n} · ${EVUI.recMul() < 1 ? `<b style="color:#6ee787" title="Corrida armamentista">${Math.ceil(RP.cost)} ▼30%</b>` : Math.ceil(RP.cost)} ${li('coin', 14)}</button></div>${RQ ? recLine(RQ) : ''}${(() => {
         const dm = (mOn ? mSel : [rb]).filter((x) => x.dam),
           qt = mOn ? ` ${dm.length} danificado${dm.length > 1 ? 's' : ''}` : '',
           de = mOn && dm.length < mSel.length ? `(de ${mSel.length}) · ` : '';
@@ -5053,12 +5073,12 @@ function updSector() {
         gold = ship ? navyCfg().cost : un ? un.gold : COST[k] || {farm: 60, mfe: 90, mca: 90, poc: 100, ser: 70}[k] || 0,
         res = ecoOn() ? (ship ? navyCfg().eco : un ? {iron: un.iron} : BUILD_RES[k]) || {} : {},
         have = ECOS && ECOS.f ? {iron: ECOS.f[1], coal: ECOS.f[2], wood: ECOS.f[3], oil: ECOS.f[12] ?? 0} : {iron: 0, coal: 0, wood: 0, oil: 0},
-        nm = {gold: 'ouro', iron: 'ferro', coal: 'carvão', wood: 'madeira', oil: 'petróleo'},
+        nm = {gold: 'ouro', iron: 'ferro', coal: 'carvão', wood: 'madeira', oil: 'petróleo'}, // vira ícone
         it = [['gold', gold, gg], ...Object.entries(res).map(([m, v]) => [m, v, have[m]])];
       const ft = fitTxt(k),
         html =
           (ft ? `<span class="bqt${ft[2] ? '' : ' no'}">${ft[0]}</span>` : '') +
-          it.map(([m, v, h]) => `<span class="bm${h < v ? ' bad' : ''}">${nm[m]} ${h}/${v}${h < v ? ` <b>falta ${v - h}</b>` : ''}</span>`).join('');
+          it.map(([m, v, h]) => `<span class="bm${h < v ? ' bad' : ''}">${recIc(nm[m])} ${h}/${v}${h < v ? ` <b>falta ${v - h}</b>` : ''}</span>`).join('');
       if (sp._h !== html) {
         sp._h = html;
         sp.innerHTML = html;
