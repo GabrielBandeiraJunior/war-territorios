@@ -112,7 +112,10 @@ export const landMethods = {
         k = cav ? 'food' : 'oil',
         dry = q > 0 && !(n[k] > 0);
       if (q) n[k] = Math.max(0, n[k] - q * (cav ? U.feed : U.oil) * dt);
-      if (dry && !n.dry && n.human) this.emit([n.id], {t: 'lg', b: 1, x: cav ? '🐎 Sem comida: a cavalaria parou de ajudar' : '🛢 Sem petróleo: os tanques pararam de ajudar'});
+      // a produção pinga no estoque e ele zera de novo a cada passo: só avisa se ficou um minuto sem faltar
+      const avisa = dry && !(this.gt - n.dryGt < 60);
+      if (dry) n.dryGt = this.gt;
+      if (avisa && n.human) this.emit([n.id], {t: 'lg', b: 1, x: cav ? '🐎 Sem comida: a cavalaria parou de ajudar' : '🛢 Sem petróleo: os tanques pararam de ajudar'});
       n.dry = dry;
     }
   },

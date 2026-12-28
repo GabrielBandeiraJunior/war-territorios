@@ -98,6 +98,17 @@ const par = (g) => {
   A.oil = 0;
   g.landUpkeep(1);
   t('fica sem combustível', A.dry === true);
+  let avisos = 0;
+  g.emit = () => avisos++;
+  A.human = true;
+  A.dry = false;
+  A.dryGt = undefined;
+  for (let i = 0; i < 40; i++) {
+    A.oil = i % 2 ? 0.001 : 0; // o poço pinga e o tanque bebe
+    g.gt += 0.25;
+    g.landUpkeep(0.25);
+  }
+  t('estoque pingando avisa uma vez só', avisos === 1, avisos);
 }
 {
   const g = mk(),

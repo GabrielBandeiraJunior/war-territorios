@@ -149,10 +149,10 @@ export function eventsUI(dep) {
   }
   function paint(ctx, l, a, px) {
     const i = evInfo(l.k);
-    ctx.fillStyle = l.k === 'oil' ? `rgba(255,216,74,${0.22 * a})` : `rgba(${i.veil},${(l.k === 'winter' ? 0.45 : 0.48) * a})`;
+    ctx.fillStyle = l.k === 'oil' ? `rgba(255,216,74,${0.12 * a})` : `rgba(${i.veil},${(l.k === 'winter' ? 0.18 : 0.14) * a})`;
     ctx.fill(l.fill);
     if (l.k !== 'oil') {
-      ctx.globalAlpha = a * 0.75;
+      ctx.globalAlpha = a * 0.45;
       ctx.fillStyle = dots(ctx, l.k, px);
       ctx.fill(l.fill);
     }
