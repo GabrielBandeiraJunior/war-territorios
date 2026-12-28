@@ -2334,7 +2334,8 @@ function drawWorld(now) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const k = cam.k;
-  const numeros = []; // desenhados no fim do quadro
+  const numeros = [], // desenhados no fim do quadro
+    marcas = []; // [x, y, meia largura, meia altura] de números, bandeiras e ícones: os nomes desviam deles
   if (phase !== 'select' || true) {
     // marchas
     for (const m of marches) {
@@ -2714,6 +2715,7 @@ function drawWorld(now) {
             y = pe - Math.min(14, k * Math.sqrt(r.cells.length) * 0.32) - fh * 0.5 - 2;
           if (!flagR.some((o) => Math.abs(o[0] - x) < (o[2] + fw) / 2 + 2 && Math.abs(o[1] - y) < (o[3] + fh) / 2 + 2)) {
             flagR.push([x, y, fw, fh]);
+            marcas.push([x, y, fw / 2, fh / 2]);
             noMapa.band.add(r.nat);
             ctx.save();
             ctx.strokeStyle = '#e8e2d0';
@@ -2763,6 +2765,13 @@ function drawWorld(now) {
       )
         continue; // Baixo: sem números nos setores distantes
       noMapa.num.add(r.nat);
+      const icones = temIcones(r, rr);
+      {
+        const x = r.cx * k + cam.x,
+          y = r.cy * k + cam.y;
+        marcas.push([x, y, rr + 1, rr + 1]);
+        if (icones || r.tk || r.art) marcas.push([x, y + rr + 7, 22, 9 + (icones && (r.tk || r.art) ? 16 : 0)]);
+      }
       numeros.push(() => {
         const x = r.cx * k + cam.x,
           y = r.cy * k + cam.y;
@@ -2870,7 +2879,7 @@ function drawWorld(now) {
           ctx.strokeStyle = 'rgba(0,0,0,.75)';
           ctx.fillStyle = '#fff';
           const larg = un.map((k) => s + ctx.measureText(String(r[k])).width + 4),
-            yy = y + rb + s / 2 + 1,
+            yy = y + rb + s / 2 + 1 + (icones ? Math.max(rr * 0.95, 13) + 5 : 0), // abaixo da fileira de construções
             tot = larg.reduce((a, b) => a + b, 0);
           let xx = x - tot / 2;
           // fundo escuro para o ícone aparecer sobre qualquer país
@@ -2910,11 +2919,7 @@ function drawWorld(now) {
           ctx.fillText(tx, x, y - rr - 6);
           ctx.fillStyle = CT;
         }
-        if (
-          GOV.bicons &&
-          rr >= 9 &&
-          (r.wxk || r.farm || r.mine || r.rail || r.fort || r.port || r.silo || r.aa || r.radar || r.air || r.fab || r.uni || r.dam || r.occ || r.rebel || r.revw || r.cerco)
-        ) {
+        if (icones) {
           const ks = BLD.filter((b) => r[b[0]]),
             isz = Math.max(rr * 0.95, 13),
             fl = [r.cerco ? '⛓' : '', r.rebel ? '🔥' : r.reva ? '❗' : r.revw ? '⚠' : '', r.occ ? '🏴' : '', r.dam ? '💥' : '', r.wxk ? WX_ICON[r.wxk] : ''].filter(Boolean),
@@ -3023,7 +3028,7 @@ function drawWorld(now) {
     }
     ctx.globalAlpha = 1;
   }
-  if (GOV.geo) drawGeo(k);
+  if (GOV.geo) drawGeo(k, marcas);
   noMapa.nomes.clear();
   if (k < 10 && GOV.labels) {
     // só os maiores países aparecem com o mapa afastado; quanto mais zoom, mais nomes. Rótulos que colidem são omitidos.
@@ -3031,6 +3036,7 @@ function drawWorld(now) {
       placed = [],
       list = [];
     _lfBudget = 3;
+    _lpBudget = 4;
     for (let id = 1; id <= NN; id++) {
       const n = nations[id];
       if (!n.secs.length || (focusNat && id !== focusNat)) continue; // país em foco: só o nome dele
@@ -3045,17 +3051,26 @@ function drawWorld(now) {
       list.push([n, sz, x, y, lf]);
     }
     list.sort((p, q) => q[0].cells - p[0].cells);
-    for (const [n, sz, x, y, lf] of list) {
+    for (const [n, sz0, x0, y0, lf] of list) {
+      const lu = marcas.length ? lugarNome(n, lf, sz0, minSz, x0, y0, k, marcas) : {dx: 0, dy: 0, sz: sz0};
+      if (!lu) continue; // só caberia por cima dos números
+      const sz = lu.sz,
+        x = x0 + lu.dx,
+        y = y0 + lu.dy,
+        alt = lf.lines.length * 1.05 * sz;
       ctx.font = mapTheme === 'atlas' ? `700 ${sz}px Georgia,'Times New Roman',serif` : `700 ${sz}px system-ui`;
       if (mapTheme === 'atlas') ctx.letterSpacing = Math.max(1, sz * 0.12) * 0.5 + 'px';
       let mw = 0;
       for (const ln of lf.lines) mw = Math.max(mw, measureCached(ctx.font + ctx.letterSpacing, ln));
       const w = mw / 2 + 2,
-        h = (lf.hh * k) / 2;
-      if (placed.some((r) => Math.abs(r[0] - x) < r[2] + w && Math.abs(r[1] - y) < r[3] + h)) continue;
+        h = alt / 2;
+      if (placed.some((r) => Math.abs(r[0] - x) < r[2] + w && Math.abs(r[1] - y) < r[3] + h)) {
+        if (mapTheme === 'atlas') ctx.letterSpacing = '0px';
+        continue;
+      }
       placed.push([x, y, w, h]);
       noMapa.nomes.add(n.id);
-      const top = y - (lf.hh * k) / 2,
+      const top = y - alt / 2,
         lh = 1.05 * sz;
       lf.lines.forEach((ln, i) => {
         const yy = top + (i + 0.5) * lh,
@@ -3083,9 +3098,61 @@ function drawWorld(now) {
   ctx.textBaseline = 'middle';
   for (const numero of numeros) numero();
 }
+// setor com fileira de ícones (estados e construções) embaixo do número
+const temIcones = (r, rr) =>
+  GOV.bicons &&
+  rr >= 9 &&
+  (r.wxk || r.farm || r.mine || r.rail || r.fort || r.port || r.silo || r.aa || r.radar || r.air || r.fab || r.uni || r.dam || r.occ || r.rebel || r.revw || r.cerco);
+// lugar do nome do país que não encosta em números, bandeiras e ícones: o mais perto do centro, sem sair do território; se preciso, letra menor
+function lugarNome(n, lf, sz, minSz, x, y, k, marcas) {
+  const c = n._lp;
+  if (c && c.lf === lf && now0() - c.t < 1500 && c.k === k) return c.v;
+  if (c && now0() - camT < 200) return c.v; // durante o zoom fica como estava; recalcula ao parar
+  if (_lpBudget <= 0) return c ? c.v : null;
+  _lpBudget--; // poucos cálculos por quadro
+  let v = null;
+  const perto = marcas.filter((m) => Math.abs(m[0] - x) < 260 && Math.abs(m[1] - y) < 200),
+    dentro = (px, py) => {
+      const cx = (((Math.floor((px - cam.x) / k) % W) + W) % W) | 0,
+        cy = Math.floor((py - cam.y) / k);
+      return cy >= 0 && cy < H && disp[cy * W + cx] === n.id;
+    };
+  for (const f of [1, 0.8, 0.62]) {
+    const s = f === 1 ? sz : Math.round(sz * f * 2) / 2;
+    if (s < Math.min(minSz, 10)) break;
+    let mw = 0;
+    const ft = mapTheme === 'atlas' ? `700 ${s}px Georgia,'Times New Roman',serif` : `700 ${s}px system-ui`;
+    ctx.font = ft;
+    for (const ln of lf.lines) mw = Math.max(mw, measureCached(ft, ln));
+    if (mapTheme === 'atlas') mw *= 1.12;
+    const hw = mw / 2 + 1,
+      jog = n.pl && s >= 10 ? s * 0.75 : 0,
+      hh = (lf.lines.length * s * 1.05) / 2,
+      livre = (dx, dy) => {
+        const X = x + dx,
+          Y = y + dy;
+        if (dx || dy || f < 1) for (const a of [-0.95, 0, 0.95]) for (const b of [-0.7, 0.7]) if (!dentro(X + a * hw, Y + b * hh)) return false;
+        return !perto.some((m) => Math.abs(m[0] - X) < m[2] + hw && m[1] + m[3] > Y - hh * 0.8 && m[1] - m[3] < Y + hh * 0.8 + jog);
+      };
+    let best = 1e9;
+    for (let dy = -120; dy <= 120; dy += 6)
+      for (let dx = -160; dx <= 160; dx += 10) {
+        const d = Math.abs(dx) + Math.abs(dy) * 1.4;
+        if (d < best && livre(dx, dy)) {
+          best = d;
+          v = {dx, dy, sz: s};
+        }
+      }
+    if (v) break;
+  }
+  n._lp = {k, lf, t: now0(), v};
+  return v;
+}
+const now0 = () => performance.now();
 /* ---------- rótulos dos países: o maior texto que cabe DENTRO do território (1 ou 2 linhas) ---------- */
 let _lfS = null;
 let _lfBudget = 3;
+let _lpBudget = 4;
 function labelFit(n) {
   const cells = n.cells,
     ok = n._lf !== undefined && n._lfs === n.secs.length && n._lfp === !!n.pl && n._lft === mapTheme && Math.abs(cells - n._lfc) <= Math.max(2, n._lfc * 0.04);
@@ -3225,7 +3292,7 @@ function geoBox() {
   }
   return _gb;
 }
-function drawGeo(k) {
+function drawGeo(k, marcas = []) {
   if (k < 0.5) return;
   const B = geoBox();
   ctx.save();
@@ -3252,6 +3319,11 @@ function drawGeo(k) {
           2,
           (t === 's' ? sz * 0.18 : sz * 0.08) + 'px',
         );
+      const co = Math.abs(Math.cos((an * Math.PI) / 180)),
+        se = Math.abs(Math.sin((an * Math.PI) / 180)),
+        gw = (sp.w * co + sp.h * se) / 2 - 3,
+        gh = (sp.w * se + sp.h * co) / 2 - 3;
+      if (marcas.some((m) => Math.abs(m[0] - x) < m[2] + gw && Math.abs(m[1] - y) < m[3] + gh)) continue; // por cima dos números não
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate((an * Math.PI) / 180);
@@ -3372,7 +3444,8 @@ function landBtns(r, mine) {
       ['art', 'Vai junto com as tropas e bombardeia o setor inimigo vizinho.'],
     ].map(([k, dica]) => {
       const nm = landName(k, curSc);
-      return `<button class="alt" data-equip="${k}" ${r.rebel || (r[k] || 0) >= LAND_UNITS.max || Math.floor(myGold) < LAND_UNITS[k].gold ? 'disabled' : ''} title="${dica} Custa ${LAND_UNITS[k].gold} de ouro${eco ? ' e ' + LAND_UNITS[k].iron + ' de ferro' : ''}. Máximo ${LAND_UNITS.max} por setor.">${arteSvg(landIc(k), 18)}<span class="n"> ${nm}</span> ${LAND_UNITS[k].gold}${r[k] ? ` <small>×${r[k]}</small>` : ''}</button>`;
+      const cheio = (r[k] || 0) >= LAND_UNITS.max;
+      return `<button data-equip="${k}" ${r.rebel || cheio || Math.floor(myGold) < LAND_UNITS[k].gold ? 'disabled' : ''} title="${dica} Custa ${LAND_UNITS[k].gold} de ouro${eco ? ' e ' + LAND_UNITS[k].iron + ' de ferro' : ''}. Máximo ${LAND_UNITS.max} por setor.">${arteSvg(landIc(k), 15)}<span class="n"> ${nm}</span>${r[k] ? ` <small>×${r[k]}</small>` : ''}${cheio ? '<span class="bdone">✔ Máximo no setor</span>' : `<span class="bmats" data-mk="${k}"></span>`}</button>`;
     });
   }
   const viz = r.adj.map((i) => regions[i]).filter((s) => s.nat === humanNat && s.art);
@@ -3380,7 +3453,7 @@ function landBtns(r, mine) {
   const falta = Math.ceil(Math.min(...viz.map((s) => (s.gcd || 0) - gt))),
     nm = landName('art', curSc).toLowerCase();
   return [
-    `<button class="alt" data-bomb ${falta > 0 ? 'disabled' : ''} title="Bombardear com ${nm}: mata parte das tropas e cala a fortaleza por um tempo.">${arteSvg(landIc('art'), 18)}<span class="n"> ${falta > 0 ? 'Recarregando ' + falta + 's' : 'Bombardear'}</span></button>`,
+    `<button data-bomb ${falta > 0 ? 'disabled' : ''} title="Bombardear com ${nm}: mata parte das tropas e cala a fortaleza por um tempo.">${arteSvg(landIc('art'), 18)}<span class="n"> ${falta > 0 ? 'Recarregando ' + falta + 's' : 'Bombardear'}</span></button>`,
   ];
 }
 function landRow(r, mine) {
@@ -4719,7 +4792,7 @@ function updSector() {
       })()}` +
       (() => {
         const B = (k, tip, dis, c, lbl, ic = iconImg(k, 15)) =>
-          `<button data-b="${k}" ${dis ? 'disabled' : ''} title="${tip}">${ic}<span class="n"> ${lbl}</span> ${has(k) ? '' : c}${has(k) ? '<span class="bdone">✔ Construído</span>' : `<span class="bmats" data-mk="${k}"></span>`}</button>`;
+          `<button data-b="${k}" ${dis ? 'disabled' : ''} title="${tip}">${ic}<span class="n"> ${lbl}</span>${has(k) ? '<span class="bdone">✔ Construído</span>' : `<span class="bmats" data-mk="${k}"></span>`}</button>`;
         const dep = (k, c, x, d) => B(k, `${MINE_NM[k]} ${c} de ouro + ${x}: ${d}`, has(k) || g < c, c, MINE_NM[k]);
         // categorias da barra de baixo: clicar numa mostra só as construções dela
         const CATS = [
@@ -4903,6 +4976,7 @@ function updSector() {
       pop._h = pk;
       pop.innerHTML = bPopHtml;
       ligaTerra(pop, rb, r);
+      pop.querySelectorAll('[data-equip]').forEach((b) => (b.dataset.t0 = b.title || ''));
       if (BAN.size) {
         pop.querySelectorAll('[data-b]').forEach((b) => {
           if (BAN.has(b.dataset.b)) b.remove();
@@ -4943,8 +5017,9 @@ function updSector() {
     document.querySelectorAll('#bpop .bmats').forEach((sp) => {
       const k = sp.dataset.mk,
         ship = k === 'ship',
-        gold = ship ? navyCfg().cost : COST[k] || {farm: 60, mfe: 90, mca: 90, poc: 100, ser: 70}[k] || 0,
-        res = ecoOn() ? (ship ? navyCfg().eco : BUILD_RES[k]) || {} : {},
+        un = k === 'tk' || k === 'art' ? LAND_UNITS[k] : null,
+        gold = ship ? navyCfg().cost : un ? un.gold : COST[k] || {farm: 60, mfe: 90, mca: 90, poc: 100, ser: 70}[k] || 0,
+        res = ecoOn() ? (ship ? navyCfg().eco : un ? {iron: un.iron} : BUILD_RES[k]) || {} : {},
         have = ECOS && ECOS.f ? {iron: ECOS.f[1], coal: ECOS.f[2], wood: ECOS.f[3], oil: ECOS.f[12] ?? 0} : {iron: 0, coal: 0, wood: 0, oil: 0},
         nm = {gold: 'ouro', iron: 'ferro', coal: 'carvão', wood: 'madeira', oil: 'petróleo'},
         it = [['gold', gold, gg], ...Object.entries(res).map(([m, v]) => [m, v, have[m]])];
@@ -4957,8 +5032,12 @@ function updSector() {
         sp.innerHTML = html;
       }
     });
-    document.querySelectorAll('#bbuild [data-b],#bbuild [data-rc],#bpop [data-b]').forEach((b) => {
-      const c = b.dataset.b ? COST[b.dataset.b] || {farm: 60, mfe: 90, mca: 90, poc: 100, ser: 70}[b.dataset.b] || 0 : Math.ceil(recQ(rb, 0)?.u || recG()),
+    document.querySelectorAll('#bbuild [data-b],#bbuild [data-rc],#bpop [data-b],#bpop [data-equip]').forEach((b) => {
+      const c = b.dataset.equip
+          ? LAND_UNITS[b.dataset.equip].gold
+          : b.dataset.b
+            ? COST[b.dataset.b] || {farm: 60, mfe: 90, mca: 90, poc: 100, ser: 70}[b.dataset.b] || 0
+            : Math.ceil(recQ(rb, 0)?.u || recG()),
         poor = b.disabled && gg < c;
       b.classList.toggle('poor', poor);
       // seleção múltipla: vale a seleção inteira, não só o setor de referência (basta um poder receber)
@@ -6149,7 +6228,8 @@ addEventListener('keydown', (e) => {
 // garante que a lista de propostas não cubra a faixa do evento nem o painel do setor (o tamanho dos dois varia com o texto/tela).
 // A conta parte do lugar sem o desvio: desfazer e medir de novo fazia o card pular quando o sistema reduz animações (a medida vinha atrasada)
 let propDx = 0,
-  propDy = 0;
+  propDy = 0,
+  propFim = 0;
 setInterval(() => {
   const p = document.getElementById('props');
   if (!p || p.offsetParent === null || !document.body.classList.contains('playing')) return;
@@ -6162,25 +6242,53 @@ setInterval(() => {
     dy = 0;
   const bate = (id) => {
     const o = document.getElementById(id);
-    if (!o || o.offsetParent === null) return null;
+    if (!o) return null;
     const q = o.getBoundingClientRect(),
       x = base.left + dx,
       y = base.top + dy;
     return q.height && x < q.right + 6 && x + base.w > q.left && y < q.bottom + 6 && y + base.h > q.top ? q : null;
   };
-  // primeiro para a direita do painel do setor, se couber ao lado da lista de nações
-  const h = bate('secinfo');
-  if (h) {
-    const d = h.right + 12 - base.left;
-    if (base.left + d + base.w < innerWidth - 300) dx = d;
-    else dy = h.bottom + 8 - base.top;
+  // abaixo da faixa do evento e à direita do painel do setor; duas voltas porque desviar de um pode cair no outro
+  for (let volta = 0; volta < 2; volta++) {
+    for (const id of ['evbar', 'tools']) {
+      const e = bate(id);
+      if (e) dy = e.bottom + 8 - base.top;
+    }
+    const h = bate('secinfo');
+    if (h) {
+      const d = h.right + 12 - base.left;
+      if (base.left + d + base.w < innerWidth - 300) dx = d;
+      else dy = h.bottom + 8 - base.top;
+    }
+    const m = bate('mini');
+    if (m) dx = m.right + 12 - base.left;
   }
-  const e = bate('evbar');
-  if (e) dy = e.bottom + 8 - base.top;
+  propFim = base.top + dy + base.h;
   if (Math.abs(dx - propDx) < 1 && Math.abs(dy - propDy) < 1) return;
   propDx = dx;
   propDy = dy;
   p.style.translate = dx + 'px ' + dy + 'px';
+}, 400);
+// avisos do centro abaixo do card de propostas, e painel do setor terminando antes do minimapa
+setInterval(() => {
+  const B = document.body,
+    larga = B.classList.contains('playing') && B.classList.contains('art') && !B.classList.contains('tmv') && !B.classList.contains('sheet'),
+    p = $('#props'),
+    c = $('#toasts'),
+    si = $('#secinfo'),
+    mi = $('#mini');
+  const top = larga && p.offsetParent !== null && p.getBoundingClientRect().right > innerWidth / 2 - 190 ? Math.round(propFim + 10) + 'px' : '';
+  if (c._top !== top) {
+    c._top = top;
+    if (top) c.style.setProperty('top', top, 'important');
+    else c.style.removeProperty('top');
+  }
+  const max = larga && si.offsetParent !== null && mi.offsetHeight ? Math.max(90, Math.round(mi.getBoundingClientRect().top - si.getBoundingClientRect().top - 10)) + 'px' : '';
+  if (si._max !== max) {
+    si._max = max;
+    if (max) si.style.setProperty('max-height', max, 'important');
+    else si.style.removeProperty('max-height');
+  }
 }, 400);
 function syncPct() {
   document.querySelectorAll('#pcts button').forEach((b) => b.classList.toggle('on', +b.dataset.p / 100 === pct));

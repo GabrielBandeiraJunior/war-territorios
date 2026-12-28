@@ -237,6 +237,208 @@ async function layout() {
       }
 }
 
+/* ---------- textos: nenhum texto da interface por cima de outro, coberto por outro painel ou cortado ---------- */
+// roda dentro da página: olha cada pedaço de texto visível (já recortado pelos painéis que rolam)
+const achaTextos = (sel) => {
+  const L = [],
+    ruim = new Set(),
+    tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT),
+    raiz = (e) => {
+      let r = e;
+      for (let x = e; x && x !== document.body; x = x.parentElement) if (x.id) r = x;
+      return r.id || r.className || r.tagName;
+    },
+    preso = (e) => {
+      for (let x = e; x; x = x.parentElement) if (getComputedStyle(x).position === 'sticky') return x; // rodapé fixo da janela: o resto rola por trás dele
+      return null;
+    },
+    dono = (e) => (e.closest('[id]') || e).id || e.className || e.tagName;
+  while (tw.nextNode()) {
+    const n = tw.currentNode,
+      tx = n.nodeValue.trim(),
+      e = n.parentElement;
+    if (!tx || /^(SCRIPT|STYLE|OPTION|SELECT|TITLE|TEXTAREA)$/.test(e.tagName) || e.closest('svg') || (sel && !e.closest(sel))) continue;
+    const st = getComputedStyle(e);
+    if (st.visibility === 'hidden' || !parseFloat(st.fontSize) || !e.checkVisibility({opacityProperty: true})) continue;
+    const g = document.createRange();
+    g.selectNodeContents(n);
+    let corte = '';
+    const nome = `${dono(e)}"${tx.slice(0, 22)}"`;
+    for (const q of g.getClientRects()) {
+      let [x0, y0, x1, y1] = [q.left, q.top, q.right, q.bottom];
+      if (x1 - x0 < 2) continue;
+      const folga = (y1 - y0) * 0.18; // a caixa da letra é maior que a letra
+      y0 += folga;
+      y1 -= folga;
+      let fora = false;
+      for (let a = e; a && a !== document.documentElement; a = a.parentElement) {
+        const s = getComputedStyle(a);
+        if (s.overflowX === 'visible' && s.overflowY === 'visible') {
+          if (s.position === 'fixed') break;
+          continue;
+        }
+        const b = a.getBoundingClientRect(),
+          rolaX = /auto|scroll/.test(s.overflowX),
+          rolaY = /auto|scroll/.test(s.overflowY);
+        if (x0 >= b.right - 1 || x1 <= b.left + 1 || y0 >= b.bottom - 1 || y1 <= b.top + 1) fora = true;
+        if (!fora && !rolaX && s.textOverflow !== 'ellipsis' && (x1 > b.right + 3 || x0 < b.left - 3)) corte = 'cortado na lateral';
+        if (!fora && !rolaY && (y1 > b.bottom + 3 || y0 < b.top - 3)) corte = 'cortado na altura';
+        x0 = Math.max(x0, b.left);
+        x1 = Math.min(x1, b.right);
+        y0 = Math.max(y0, b.top);
+        y1 = Math.min(y1, b.bottom);
+        if (s.position === 'fixed') break;
+      }
+      if (fora || x1 - x0 < 2 || y1 - y0 < 2) continue;
+      if (x1 > innerWidth + 2 || x0 < -2 || y1 > innerHeight + 2 || y0 < -2) corte = 'fora da tela';
+      // texto que sai do próprio botão
+      const bt = e.closest('button');
+      if (bt) {
+        const b = bt.getBoundingClientRect();
+        if (x1 > b.right + 1 || x0 < b.left - 1 || y1 > b.bottom + 1 || y0 < b.top - 1) corte = 'sai do botão';
+      }
+      L.push({e, r: raiz(e), nome, b: [x0, y0, x1, y1], p: preso(e)});
+      // coberto por outro painel
+      for (const f of [0.1, 0.5, 0.9]) {
+        const p = document.elementFromPoint(x0 + (x1 - x0) * f, (y0 + y1) / 2);
+        if (p && p !== e && !e.contains(p) && !p.contains(e) && raiz(p) !== raiz(e) && !(p.closest('#bpop') && e.closest('#sendp,#mvbar,#ntf')))
+          ruim.add(`${nome} coberto por ${dono(p)}`);
+      }
+    }
+    if (corte) ruim.add(nome + ' ' + corte);
+  }
+  for (let i = 0; i < L.length; i++)
+    for (let j = i + 1; j < L.length; j++) {
+      const a = L[i],
+        b = L[j];
+      if (a.e === b.e || a.p !== b.p) continue;
+      if ([a.e, b.e].some((x) => x.closest('#bpop')) && [a.e, b.e].some((x) => x.closest('#sendp,#mvbar,#ntf'))) continue;
+      if (Math.min(a.b[2], b.b[2]) - Math.max(a.b[0], b.b[0]) > 2 && Math.min(a.b[3], b.b[3]) - Math.max(a.b[1], b.b[1]) > 2) ruim.add(`${a.nome} sobre ${b.nome}`);
+    }
+  // painéis inteiros um por cima do outro
+  if (!sel) {
+    const P = ['hud', 'evbar', 'secinfo', 'props', 'toasts', 'side', 'tools', 'vmodes', 'mini', 'sendp', 'mvbar', 'bbar', 'bpop', 'ntf', 'fleet', 'bfab', 'chatbox']
+      .map((i) => document.getElementById(i))
+      .filter((e) => e && e.offsetWidth && e.offsetHeight && getComputedStyle(e).visibility !== 'hidden' && e.checkVisibility({opacityProperty: true}))
+      .map((e) => [e.id, e.id === 'side' ? document.getElementById('rank').getBoundingClientRect() : e.getBoundingClientRect(), e]);
+    for (const [a, A, ea] of P)
+      for (const [b, B, eb] of P)
+        if (
+          a < b &&
+          !ea.contains(eb) &&
+          !eb.contains(ea) &&
+          !(a === 'hud' && b === 'vmodes') &&
+          !(a === 'bpop' && /^(sendp|mvbar|ntf)$/.test(b)) &&
+          Math.min(A.right, B.right) - Math.max(A.left, B.left) > 3 &&
+          Math.min(A.bottom, B.bottom) - Math.max(A.top, B.top) > 3
+        )
+          ruim.add(`painel ${a} sobre ${b}`);
+  }
+  return [...ruim];
+};
+async function textos() {
+  const sizes = [
+    [1920, 1080],
+    [1600, 900],
+    [1366, 768],
+    [1280, 720],
+    [1100, 640],
+    [1000, 700],
+    [936, 428, 1],
+    [740, 360, 1],
+    [412, 860, 1],
+    [360, 740, 1],
+  ];
+  const um = async ([w, h, m]) => {
+    const ctx = await br.newContext({viewport: {width: w, height: h}, hasTouch: !!m, isMobile: !!m}),
+      G = `textos ${w}x${h}`;
+    try {
+      const {pg, errs} = await boot(ctx, {eco: true, longo: true}),
+        ve = async (nome, sel) => {
+          const r = await pg.evaluate(achaTextos, sel);
+          t(G, nome, !r.length, '\n      ' + r.slice(0, 30).join('\n      '));
+          if (r.length || process.env.FOTO) await pg.screenshot({path: `${OUT}${r.length ? 'FALHA-' : ''}textos_${w}x${h}_${nome.replace(/ /g, '-')}.png`});
+        };
+      await pg.evaluate(() => document.body.classList.add('rotok')); // celular em pé: 'Jogar assim mesmo'
+      await ve('sem setor');
+      await pg.evaluate(() => {
+        const d = window.__dbg;
+        d.selReg = d.inspectReg = d.regions[d.nations[d.humanNat].secs[0].id];
+      });
+      await focus(pg, await pg.evaluate(() => window.__dbg.nations[window.__dbg.humanNat].secs[0].id), 6);
+      await sleep(1200);
+      await ve('setor meu');
+      // faixa de evento e propostas abertas ao mesmo tempo
+      await pg.addStyleTag({content: '#evbar.tst{display:flex!important}#props.tst{display:flex!important}'});
+      await pg.evaluate(() => {
+        const e = document.querySelector('#evbar'),
+          p = document.querySelector('#props');
+        e.querySelector('.evtx').innerHTML = '<b>Inverno rigoroso</b> · −25% de tropas · Europa e Ásia · <b>1:39</b> restantes';
+        p.innerHTML =
+          '<div class="ph">PROPOSTAS (1)</div><div class="pi"><div class="pn"><i style="background:#f0f"></i><span>São Vicente e Granadinas propõe um tratado de não agressão (30 min)</span><span class="pt">21s</span></div><div class="pb"><button>Aceitar</button><button class="alt">Recusar</button></div></div>';
+        e.classList.add('tst');
+        p.classList.add('tst');
+      });
+      await sleep(1000);
+      await ve('evento e proposta');
+      await pg.evaluate(() => document.querySelectorAll('.tst').forEach((e) => e.classList.remove('tst')));
+      for (const c of ['inf', 'atk', 'rec']) {
+        const tem = await pg.evaluate((c) => {
+          const b = document.querySelector(`#bbuild [data-cat="${c}"]`);
+          if (!b?.offsetWidth) return false;
+          b.click();
+          return true;
+        }, c);
+        if (!tem) continue;
+        await sleep(600);
+        await ve('categoria ' + c);
+        await pg.evaluate((c) => document.querySelector(`#bbuild [data-cat="${c}"].on`)?.click(), c);
+      }
+      // setor de outro país
+      await pg.evaluate(() => {
+        const d = window.__dbg;
+        d.selReg = null;
+        d.inspectReg = d.regions.find((r) => r.nat > 0 && r.nat !== d.humanNat);
+      });
+      await sleep(900);
+      await ve('setor alheio');
+      // janelas: só o texto de dentro delas
+      for (const [nome, abre, sel] of [
+        ['pesquisa', '#bres', '#resov'],
+        ['diplomacia', '#bdip2', '#dipov'],
+        ['economia', '#ecobtn', '.card'],
+        ['modos', '#vmtog', '#vmodes'],
+      ]) {
+        const abriu = await pg.evaluate((q) => {
+          const b = document.querySelector(q);
+          if (!b?.offsetWidth) return false;
+          b.click();
+          return true;
+        }, abre);
+        if (!abriu) continue;
+        await sleep(500);
+        await ve(nome, sel);
+        await pg.evaluate(
+          ([q, sel]) => (sel === '#vmodes' || sel === '.card' ? document.querySelector(q).click() : (document.querySelector(sel).style.display = 'none')),
+          [abre, sel],
+        );
+        await sleep(200);
+      }
+      t(G, 'sem erros JS', !errs.length, errs[0]);
+    } catch (e) {
+      t(G, 'fluxo', false, e.message.slice(0, 160));
+    }
+    await ctx.close();
+  };
+  // de três em três: rápido sem afogar o computador
+  const fila = sizes.filter((_, i) => i % NP === PT - 1);
+  await Promise.all(
+    [0, 1, 2].map(async () => {
+      while (fila.length) await um(fila.shift());
+    }),
+  );
+}
+
 /* ---------- barras: Modos não cobre nada, construir fica numa linha, Sair sempre na tela (país de nome comprido) ---------- */
 async function barra() {
   const um = async (w, h) => {
@@ -2708,6 +2910,21 @@ async function tropas() {
     }
     const lugares = [...new Set(pos.map((v) => v.join()))];
     t(G, 'card de propostas não pula nem cobre o painel', lugares.length === 1 && !pos[0][2], lugares.join(' / '));
+    // com a faixa do evento aberta: nem em cima dela, nem em cima do painel
+    await pg.addStyleTag({content: '#evbar{display:flex!important}'});
+    await pg.evaluate(
+      () => (document.querySelector('#evbar').innerHTML = '<b>Inverno rigoroso</b> · tropas -25% · Europa e Ásia · <b>1:39</b> restantes <button class="alt">Ver no mapa</button>'),
+    );
+    await sleep(900);
+    const cob = await pg.evaluate(() => {
+      const a = document.querySelector('#props').getBoundingClientRect();
+      return ['#evbar', '#secinfo', '#hud'].filter((q) => {
+        const b = document.querySelector(q).getBoundingClientRect();
+        return b.height && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+      });
+    });
+    t(G, 'card de propostas não cobre a faixa do evento', !cob.length, cob.join(' '));
+    await pg.screenshot({path: OUT + 'propostas-pos.png'});
     t(G, 'sem erros na página', !errs.length, errs.join(' | '));
   } finally {
     await ctx.close();
@@ -2831,6 +3048,7 @@ try {
   if (!only || only === 'recarrega') await recarrega();
   if (!only || only === 'porto') await porto();
   if (!only || only === 'tropas') await tropas();
+  if (!only || only === 'textos') await textos();
   if (!only || only === 'fim') await fim();
   if (!only || only === 'site') await site();
   if (!only || only === 'navio') await Promise.all(SCS.map(navio));

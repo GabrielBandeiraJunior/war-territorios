@@ -6,6 +6,7 @@ import {hudEco} from './ecoui.js';
 import {TER, CONTS} from './world.js';
 import {navyCfg} from './navyui.js';
 import {BUILD_RES} from './climate.js';
+import {LAND_UNITS} from './landdata.js';
 import {setFocusCont} from './diplomacia.js';
 import {renderPlayers} from './panelsui.js';
 import {specUpd} from './worldfx.js';
@@ -236,6 +237,24 @@ function ntfPlace() {
     n.style.bottom = b + 'px';
     $('#ntfp').style.bottom = b + 42 + 'px';
   }
+  // o sino sai da frente do painel de construção, do botão Construir e das propostas
+  const r = n.getBoundingClientRect(),
+    ax = parseFloat(getComputedStyle(n).translate) || 0,
+    y0 = innerHeight - b - r.height;
+  let dx = 0;
+  if (r.width)
+    for (let volta = 0; volta < 2; volta++)
+      for (const id of ['bbuild', 'props', 'bfab']) {
+        const e = document.getElementById(id),
+          q = e && e.getBoundingClientRect(),
+          x = r.left - ax + dx;
+        if (q && q.width && x < q.right + 4 && x + r.width > q.left - 4 && y0 < q.bottom && y0 + r.height > q.top) dx = Math.round(q.left - 8 - r.width - (r.left - ax));
+      }
+  const tr = dx ? dx + 'px' : '';
+  if (n.dataset.x !== tr) {
+    n.dataset.x = tr;
+    n.style.translate = tr;
+  }
 }
 const phoneMq = matchMedia('(max-height:520px) and (pointer:coarse)'),
   sheetMq = matchMedia('(max-width:760px) and (min-height:521px)'),
@@ -298,13 +317,14 @@ function bMenuGet() {
     const box = document.createElement('div');
     box.innerHTML = html.join('');
     eraText(box);
-    const items = [...box.querySelectorAll('[data-b],[data-ship]')]
+    const items = [...box.querySelectorAll('[data-b],[data-ship],[data-equip]')]
       .filter((b) => !BAN.has(b.dataset.b))
       .map((b) => {
-        const k = b.dataset.b || 'ship',
+        const k = b.dataset.equip || b.dataset.b || 'ship',
           ship = k === 'ship',
-          cost = ship ? navyCfg().cost : COST[k] || EXTRA_COST[k],
-          res = Object.entries((ecoOn() && (ship ? navyCfg().eco : BUILD_RES[k])) || {}),
+          un = b.dataset.equip ? LAND_UNITS[k] : null,
+          cost = ship ? navyCfg().cost : un ? un.gold : COST[k] || EXTRA_COST[k],
+          res = Object.entries((ecoOn() && (ship ? navyCfg().eco : un ? {iron: un.iron} : BUILD_RES[k])) || {}),
           lack = res.filter(([m, v]) => have[m] < v).map(([m, v]) => `${v - have[m]} de ${nm[m]}`),
           ouro = gg < cost ? cost - gg : 0,
           S = many ? L : [rb];
@@ -315,7 +335,7 @@ function bMenuGet() {
         else if (MINE_RES[k] && ecoOn() && S.every((x) => !mineOkC(x, k)))
           [why, short] = k === 'ser' ? ['só em setor de floresta', 'sem floresta'] : ['sem depósito neste setor', 'sem depósito'];
         else if (lack.length) [why, short] = ['faltam ' + lack.join(', '), ouro ? 'faltam ' + ouro : 'falta material'];
-        const fit = many && !ship ? buildFit(L, k) : null;
+        const fit = many && !ship && !un ? buildFit(L, k) : null;
         if (fit && !why && !fit.ok.length) [why, short] = ['nenhum setor selecionado pode receber', 'nenhum'];
         const ic = b.querySelector('.bi,img,svg');
         return {
@@ -337,15 +357,30 @@ function bMenuGet() {
 function buildFrom(k) {
   if (!bMenu) return;
   if (k === 'ship') shipClick(bMenu.rb);
+  else if (LAND_UNITS[k]?.gold) send({t: 'equip', r: bMenu.rb.id, k});
   else build(bMenu.rb, k);
 }
 function bPopPlace() {
   const p = $('#bpop'),
     b = $('#bbuild [data-cat].on');
   if (!b || !p.classList.contains('on')) return;
-  const r = b.getBoundingClientRect();
-  p.style.left = Math.max(8, Math.min(innerWidth - p.offsetWidth - 8, r.left)) + 'px';
-  p.style.bottom = innerHeight - r.top + 6 + 'px';
+  const r = b.getBoundingClientRect(),
+    w = p.offsetWidth,
+    rk = $('#rank').getBoundingClientRect(),
+    col = b.closest('#bbar') ? null : $('#bbuild').getBoundingClientRect(), // janela estreita: as categorias ficam numa coluna à direita
+    base = Math.min(r.top, $('#bbar').getBoundingClientRect().top); // acima da barra inteira, mesmo em duas linhas
+  let x = Math.min(innerWidth - w - 8, r.left);
+  if (col && col.left > w + 16) x = Math.min(x, col.left - w - 8);
+  if (rk.width && rk.bottom > base - 6 - p.scrollHeight) x = Math.min(x, rk.left - w - 8); // não cobre a lista de nações
+  x = Math.max(8, x);
+  let teto = 8;
+  for (const id of ['hud', 'evbar', 'secinfo', 'tools', 'props']) {
+    const q = document.getElementById(id).getBoundingClientRect();
+    if (q.width && x < q.right && x + w > q.left && q.bottom < base - 130) teto = Math.max(teto, q.bottom);
+  }
+  p.style.maxHeight = base - teto - 14 + 'px';
+  p.style.left = x + 'px';
+  p.style.bottom = innerHeight - base + 6 + 'px';
 }
 // navio de guerra da era (marinha, branch futuro): construído em setor com porto; depois o jogador escolhe o setor que ele guarda (painel Frota)
 function shipBtn(rb, g) {
@@ -357,7 +392,7 @@ function shipBtn(rb, g) {
           .map(([a, b]) => b + ' ' + {iron: 'ferro', coal: 'carvão', wood: 'madeira', oil: 'petróleo'}[a])
           .join(' + ')
       : '';
-  return `<div class="row"><button data-ship ${g < c.cost ? 'disabled' : ''} title="${c.name} (${c.ship}) ${c.cost} de ouro${ex}. Guarda um setor litorâneo à sua escolha: afunda navios inimigos e tropas que cruzam o mar dentro do alcance (${c.R}); não ataca terra firme.">⚓<span class="n"> ${c.name}</span> ${c.cost}<span class="bmats" data-mk="ship"></span></button></div>`;
+  return `<div class="row"><button data-ship ${g < c.cost ? 'disabled' : ''} title="${c.name} (${c.ship}) ${c.cost} de ouro${ex}. Guarda um setor litorâneo à sua escolha: afunda navios inimigos e tropas que cruzam o mar dentro do alcance (${c.R}); não ataca terra firme.">⚓<span class="n"> ${c.name}</span><span class="bmats" data-mk="ship"></span></button></div>`;
 }
 function updConts() {
   const box = $('#conts');
