@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.81.6","d":"2026-12-28","t":"Opções avançadas reorganizadas"},
 {"v":"1.81.5","d":"2026-12-28","t":"Telas sem sobreposição e custos embaixo do nome"},
 {"v":"1.81.4","d":"2026-12-28","t":"Card de propostas não fica mais pulando de um lado para o outro"},
 {"v":"1.81.3","d":"2026-12-28","t":"Ícone novo para o ferro e card de propostas sem cobrir o painel do setor"},
