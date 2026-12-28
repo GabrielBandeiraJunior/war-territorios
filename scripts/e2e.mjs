@@ -907,6 +907,21 @@ async function lote() {
     await ctx.close();
   }
 }
+// a trilha da partida toca em loop (arquivo em public/)
+async function musica() {
+  const G = 'música da partida',
+    ctx = await br.newContext({viewport: {width: 1280, height: 720}});
+  try {
+    const {pg, errs} = await boot(ctx, {eco: true, nat: 'oil'});
+    await pg.mouse.click(640, 360);
+    await sleep(2500);
+    const n = await pg.evaluate(() => performance.getEntriesByType('resource').filter((e) => e.name.endsWith('/musica-partida.mp3')).length);
+    t(G, 'a faixa é carregada ao jogar', n > 0, n);
+    t(G, 'sem erro de script', !errs.length, errs[0] || '');
+  } finally {
+    await ctx.close();
+  }
+}
 // desenhar no mapa para selecionar: risco por cima, contorno em volta, tecla, Esc, Shift; no celular, um dedo desenha e dois movem
 async function desenho() {
   const um = async (nome, vp, toque) => {
@@ -3019,6 +3034,13 @@ async function acordos() {
     t(G, 'corneta toca uma vez só em declarações seguidas', (await pg.evaluate(async () => (await import('./audio.js')).AU.cornetas)) === 1);
     await pg.waitForSelector('#guerra', {state: 'hidden', timeout: 9000});
     t(G, 'aviso de guerra some sozinho', true);
+    await pg.evaluate(async (i) => {
+      const d = window.__dbg;
+      d.handle({t: 'lg', x: '⚔ ' + d.nations[i.outro].name + ' declarou guerra a ' + d.nations[i.eu].name});
+      d.handle({t: 'lg', x: '⚔ ' + d.nations[i.eu].name + ' declarou guerra a ' + d.nations[i.outro].name});
+      await new Promise((r) => setTimeout(r, 800));
+    }, i);
+    t(G, 'espada toca quando sou eu que declaro', (await pg.evaluate(async () => (await import('./audio.js')).AU.espadas)) === 1);
     await pg.evaluate((i) => {
       const d = window.__dbg;
       d.handle({t: 'ms', f: i.dele, to: i.meu, nat: i.outro, dur: 30, hit: 1});
@@ -3064,6 +3086,7 @@ try {
   if (!only || only === 'motivos') await motivos();
   if (!only || only === 'construir') await construir();
   if (!only || only === 'lote') await lote();
+  if (!only || only === 'musica') await musica();
   if (!only || only === 'desenho') await desenho();
   if (!only || only === 'janelas') await janelas();
   if (!only || only === 'claro') await claro();

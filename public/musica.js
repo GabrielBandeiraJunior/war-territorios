@@ -5,7 +5,7 @@ import {AU, auCtx, bindAudio} from './audio.js';
 
 export const FAIXAS = {
   menu: ['musica-menu.mp3'],
-  partida: [],
+  partida: ['musica-partida.mp3'], // trilha gerada na ElevenLabs
 };
 const ligada = {menu: () => AU.musMenu, partida: () => AU.mus};
 const FADE = 0.6; // segundos para entrar e sair

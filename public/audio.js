@@ -4,12 +4,12 @@ const ctl = {atk: () => 0, sc: () => '', synth: () => true};
 export const bindAudio = (o) => Object.assign(ctl, o);
 /* ---------- áudio (sintetizado, sem arquivos) ---------- */
 // mus = música na partida; musMenu = trilha do menu; vol = volume da música (0 a 1), separado dos efeitos
-export const AU = {ctx: null, master: null, music: null, sfx: true, mus: false, musMenu: true, vol: 1, sfxVol: 1, t: {}, ch: 0};
+export const AU = {ctx: null, master: null, music: null, sfx: true, mus: true, musMenu: true, vol: 1, sfxVol: 1, t: {}, ch: 0};
 const MUSGAIN = 0.55;
 const SFXGAIN = 0.55; // sfxVol vai até 1.5 (150%)
 try {
   AU.sfx = localStorage.getItem('war_sfx') !== '0';
-  AU.mus = localStorage.getItem('war_mus') === '1';
+  AU.mus = localStorage.getItem('war_mus') !== '0';
   AU.musMenu = localStorage.getItem('war_musmenu') !== '0';
   const v = parseFloat(localStorage.getItem('war_musvol'));
   if (v >= 0 && v <= 1) AU.vol = v;
@@ -289,6 +289,23 @@ addEventListener(
   {once: true},
 );
 
+// espada de quando o jogador declara guerra (public/espada.mp3)
+let espada = null;
+export async function sfxEspada() {
+  if (!AU.sfx) return;
+  const c = auCtx();
+  if (!c) return;
+  try {
+    espada ||= await c.decodeAudioData(await (await fetch('/espada.mp3')).arrayBuffer());
+    const s = c.createBufferSource();
+    s.buffer = espada;
+    s.connect(AU.master);
+    s.start();
+    AU.espadas = (AU.espadas || 0) + 1; // contagem para os testes de tela
+  } catch (err) {
+    regAviso('som de declarar guerra', err);
+  }
+}
 // corneta da declaração de guerra (public/guerra.mp3). Só toca de novo 6 s depois de a anterior TERMINAR.
 let corneta = null,
   cornetaLivre = 0;
