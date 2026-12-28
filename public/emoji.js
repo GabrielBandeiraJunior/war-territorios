@@ -1,5 +1,6 @@
 // Troca os emojis da interface por ícones de linha (os mesmos de icons.js): na tela (DOM) e no mapa (canvas).
 // Os textos do jogo e do servidor continuam iguais; a troca é feita só na hora de mostrar.
+import {ARTE} from './arte.js';
 const P = (d) => `<path d="${d}"/>`,
   C = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}"/>`;
 export const G = {
@@ -214,10 +215,47 @@ export const MAP = {
 };
 const RE = new RegExp('(' + Object.keys(MAP).join('|') + ')\\uFE0F?', 'u'),
   REG = new RegExp(RE.source, 'gu');
+// ícones preenchidos (arte.js) entram na mesma tabela, reduzidos para a caixa 24x24 dos ícones de linha
+const ESCURO = '#14170f';
+for (const [n, a] of Object.entries(ARTE))
+  G[n] = `<g transform="scale(.046875)" stroke="none">${a.p.map(([d, e]) => `<path fill="${e ? ESCURO : 'currentColor'}" d="${d}"/>`).join('')}</g>`;
+for (const [e, n] of [
+  ['🌾', 'wheat'],
+  ['🏡', 'barn'],
+  ['⚫', 'coal'],
+  ['🛢', 'barrel'],
+  ['🪵', 'log'],
+])
+  MAP[e] = [n, ARTE[n].c];
+// ícone colorido avulso para os textos HTML (tanques, cavalaria, artilharia, canhões)
+export const arteSvg = (n, px = 16) => `<svg class="li bi" viewBox="0 0 24 24" width="${px}" height="${px}" aria-hidden="true" style="color:${ARTE[n].c}">${G[n]}</svg>`;
+// o mesmo no mapa (canvas), centrado em (x,y)
+const artes = new Map();
+export function drawArte(ctx, n, x, y, size) {
+  let c = artes.get(n);
+  if (!c) {
+    c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d');
+    g.translate(2, 2);
+    g.scale(60 / 512, 60 / 512);
+    g.lineJoin = 'round';
+    g.lineWidth = 30;
+    g.strokeStyle = 'rgba(0,0,0,.8)';
+    for (const [d] of ARTE[n].p) g.stroke(new Path2D(d));
+    for (const [d, e] of ARTE[n].p) {
+      g.fillStyle = e ? ESCURO : ARTE[n].c;
+      g.fill(new Path2D(d));
+    }
+    artes.set(n, c);
+  }
+  ctx.drawImage(c, x - size / 2, y - size / 2, size, size);
+}
+
 export const noEmoji = (s) => String(s).replace(REG, '').replace(/ {2,}/g, ' ').trim();
 const svg = (e) => {
   const [n, c] = MAP[e];
-  return `<svg class="li em${c === '#c3cbd6' ? ' emc' : ''}" viewBox="0 0 24 24" width="1.15em" height="1.15em" aria-hidden="true"${c ? ` style="color:${c}"` : ''}>${G[n]}</svg>`;
+  return `<svg class="li em${c === '#c3cbd6' ? ' emc' : ''}" viewBox="0 0 24 24" width="${ARTE[n] ? '1.45em' : '1.15em'}" height="${ARTE[n] ? '1.45em' : '1.15em'}" aria-hidden="true"${c ? ` style="color:${c}"` : ''}>${G[n]}</svg>`;
 };
 
 /* ----- tela (DOM) ----- */
@@ -292,9 +330,14 @@ function sprite(e, m, size, color) {
   c = document.createElement('canvas');
   c.width = c.height = px;
   const g = c.getContext('2d'),
-    p = path(m[0]);
+    p = ARTE[m[0]] ? null : path(m[0]);
   g.scale(px / (24 + 2 * EM), px / (24 + 2 * EM));
   g.translate(EM, EM);
+  if (!p) {
+    drawArte(g, m[0], 12, 12, 26);
+    spr.set(key, c);
+    return c;
+  }
   g.lineCap = g.lineJoin = 'round';
   g.strokeStyle = 'rgba(0,0,0,.75)';
   g.lineWidth = 4.5;

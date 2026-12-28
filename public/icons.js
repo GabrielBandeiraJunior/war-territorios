@@ -251,7 +251,7 @@ export function drawIcon(ctx, name, x, y, px, ang = 0, shadow = true) {
 const BI = {
   fab: 'factory',
   uni: 'cap',
-  farm: 'wheat',
+  farm: 'barn',
   mine: 'pick',
   mfe: 'pick',
   mca: 'pick',
@@ -272,7 +272,7 @@ const BI = {
 const BC = {
   fab: '#ffb347',
   uni: '#7fd0ff',
-  farm: '#8fe36a',
+  farm: '#d8705c',
   mine: '#d2a86a',
   mfe: '#b9c7d6',
   mca: '#c08a5a',

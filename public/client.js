@@ -17,7 +17,7 @@ import {AU, auCtx, SFX, sfx, bindAudio} from './audio.js';
 import './musica.js';
 import {terrainGrid} from './terrain.js';
 import {drawIcon, iconImg, li} from './icons.js';
-import {watchEmojis, drawEmoji} from './emoji.js';
+import {watchEmojis, drawEmoji, arteSvg, drawArte} from './emoji.js';
 import {EVS} from './events.js';
 import {eventsUI} from './evui.js';
 import {navyInit, navyLoad, navySet, navyShot, navyDraw, navyPanel, navyPicking, navyPickAt, navyHover, navySound, navyCancel, navyCfg, navyDbg} from './navyui.js';
@@ -2089,7 +2089,7 @@ const BLD = [
   ['aa', '📡', 'Antiaéreo'],
   ['radar', '📻', 'Radar'],
   ['air', '🛫', 'Base aérea'],
-  ['farm', '🌾', 'Fazenda'],
+  ['farm', '🏡', 'Fazenda'],
   ['mfe', '⛏', 'Mina de ferro'],
   ['mca', '⛏', 'Mina de carvão'],
   ['poc', '🛢', 'Poço de petróleo'],
@@ -2861,15 +2861,31 @@ function drawWorld(now) {
           ctx.drawImage(sp.c, x - sp.w / 2, y - sp.h / 2, sp.w, sp.h);
         }
         if ((r.tk || r.art) && rr >= 7) {
-          const tx = (r.tk ? '🛡' + r.tk : '') + (r.art ? '💥' + r.art : '');
+          const s = Math.max(19, rr * 1.2),
+            un = ['tk', 'art'].filter((k) => r[k]);
           ctx.font = `700 ${Math.max(9, rr * 0.65)}px system-ui`;
-          ctx.textAlign = 'center';
+          ctx.textAlign = 'left';
           ctx.textBaseline = 'middle';
           ctx.lineWidth = 3;
           ctx.strokeStyle = 'rgba(0,0,0,.75)';
-          ctx.strokeText(tx, x, y + rb + 7);
           ctx.fillStyle = '#fff';
-          ctx.fillText(tx, x, y + rb + 7);
+          const larg = un.map((k) => s + ctx.measureText(String(r[k])).width + 4),
+            yy = y + rb + s / 2 + 1,
+            tot = larg.reduce((a, b) => a + b, 0);
+          let xx = x - tot / 2;
+          // fundo escuro para o ícone aparecer sobre qualquer país
+          ctx.fillStyle = 'rgba(20,23,15,.85)';
+          ctx.beginPath();
+          ctx.roundRect(xx - 4, yy - s / 2, tot + 6, s, 4);
+          ctx.fill();
+          ctx.fillStyle = '#fff';
+          un.forEach((k, i) => {
+            drawArte(ctx, landIc(k), xx + s / 2, yy, s);
+            ctx.strokeText(String(r[k]), xx + s + 1, yy);
+            ctx.fillText(String(r[k]), xx + s + 1, yy);
+            xx += larg[i];
+          });
+          ctx.textAlign = 'center';
         }
         ctx.fillStyle = CT;
         ctx.globalAlpha = 1;
@@ -3339,27 +3355,38 @@ function landSet(L) {
       regions[id].gcd = cd ? gt + cd : 0;
     }
 }
-function landRow(r, mine) {
-  if (!humanNat || spectOnly) return '';
-  const tk = landName('tk', curSc),
-    art = landName('art', curSc),
-    tem = r.tk || r.art ? `<div class="muted" style="font-size:var(--fs2)">${r.tk ? `🛡 ${tk}: <b>${r.tk}</b> ` : ''}${r.art ? `💥 ${art}: <b>${r.art}</b>` : ''}</div>` : '';
+// liga os botões de tanques/artilharia (compra no setor seu, bombardeio no inimigo aberto)
+function ligaTerra(box, rb, alvo) {
+  box.querySelectorAll('[data-equip]').forEach((b) => (b.onclick = () => send({t: 'equip', r: rb.id, k: b.dataset.equip})));
+  box.querySelectorAll('[data-bomb]').forEach((b) => (b.onclick = () => send({t: 'bomb', r: alvo.id})));
+}
+// ícone de cada unidade: nos cenários antigos viram cavalaria e canhões
+const landIc = (k) => (/^Cav|^Can/.test(landName(k, curSc)) ? (k === 'tk' ? 'cavalry' : 'cannon') : k === 'tk' ? 'tank' : 'howitzer');
+// botões de comprar (setor seu) e de bombardear (vizinho inimigo): ficam na categoria Ataque da barra de baixo
+function landBtns(r, mine) {
+  if (!humanNat || spectOnly) return [];
   if (mine) {
-    const eco = ecoOn() ? ' e ferro' : '',
-      btn = (k, ic, nm, dica) =>
-        `<button class="alt" data-equip="${k}" ${r.rebel || (r[k] || 0) >= LAND_UNITS.max || Math.floor(myGold) < LAND_UNITS[k].gold ? 'disabled' : ''} title="${dica} Custa ${LAND_UNITS[k].gold} de ouro${eco ? ' e ' + LAND_UNITS[k].iron + ' de ferro' : ''}. Máximo ${LAND_UNITS.max} por setor.">${ic} ${nm} ${LAND_UNITS[k].gold}</button>`;
-    return (
-      tem +
-      `<div class="row">${btn('tk', '🛡', tk, 'Vai junto com as tropas enviadas e fortalece o ataque em terreno aberto.')}${btn('art', '💥', art, 'Vai junto com as tropas e bombardeia o setor inimigo vizinho.')}</div>`
-    );
+    const eco = ecoOn() ? ' e ferro' : '';
+    return [
+      ['tk', 'Vai junto com as tropas enviadas e fortalece o ataque em terreno aberto.'],
+      ['art', 'Vai junto com as tropas e bombardeia o setor inimigo vizinho.'],
+    ].map(([k, dica]) => {
+      const nm = landName(k, curSc);
+      return `<button class="alt" data-equip="${k}" ${r.rebel || (r[k] || 0) >= LAND_UNITS.max || Math.floor(myGold) < LAND_UNITS[k].gold ? 'disabled' : ''} title="${dica} Custa ${LAND_UNITS[k].gold} de ouro${eco ? ' e ' + LAND_UNITS[k].iron + ' de ferro' : ''}. Máximo ${LAND_UNITS.max} por setor.">${arteSvg(landIc(k), 18)}<span class="n"> ${nm}</span> ${LAND_UNITS[k].gold}${r[k] ? ` <small>×${r[k]}</small>` : ''}</button>`;
+    });
   }
   const viz = r.adj.map((i) => regions[i]).filter((s) => s.nat === humanNat && s.art);
-  if (!viz.length || bloco(r.nat, humanNat)) return tem;
-  const falta = Math.ceil(Math.min(...viz.map((s) => (s.gcd || 0) - gt)));
-  return (
-    tem +
-    `<div class="row"><button data-bomb ${falta > 0 ? 'disabled' : ''} title="Mata parte das tropas e cala a fortaleza por um tempo.">💥 ${falta > 0 ? 'Recarregando ' + falta + 's' : 'Bombardear com ' + art.toLowerCase()}</button></div>`
-  );
+  if (!viz.length || bloco(r.nat, humanNat)) return [];
+  const falta = Math.ceil(Math.min(...viz.map((s) => (s.gcd || 0) - gt))),
+    nm = landName('art', curSc).toLowerCase();
+  return [
+    `<button class="alt" data-bomb ${falta > 0 ? 'disabled' : ''} title="Bombardear com ${nm}: mata parte das tropas e cala a fortaleza por um tempo.">${arteSvg(landIc('art'), 18)}<span class="n"> ${falta > 0 ? 'Recarregando ' + falta + 's' : 'Bombardear'}</span></button>`,
+  ];
+}
+function landRow(r, mine) {
+  if (!humanNat || spectOnly || !(r.tk || r.art)) return '';
+  const item = (k) => (r[k] ? `${arteSvg(landIc(k), 18)} ${landName(k, curSc)}: <b>${r[k]}</b> ` : '');
+  return `<div class="muted" style="font-size:var(--fs2)">${item('tk')}${item('art')}</div>`;
 }
 function applyReg(e, instant) {
   if (e.length === 2) {
@@ -4741,6 +4768,8 @@ function updSector() {
               B('silo', `Silo ${COST.silo}. Lança mísseis que destroem construções (alcance ${tkR(humanNat, 'm')})`, has('silo') || g < COST.silo, COST.silo, 'Silo'),
               B('air', `Aeroporto ${COST.air}. Lança bombardeiros e aviões espiões (alcance ${AIR.R})`, has('air') || g < COST.air, COST.air, 'Aeroporto'),
               shipBtn(rb, g),
+              ...landBtns(rb, true),
+              ...(r !== rb && !mine ? landBtns(r, false) : []),
             ],
           ],
         ];
@@ -4750,7 +4779,7 @@ function updSector() {
             '⛏',
             'Recursos',
             [
-              B('farm', 'Fazenda 60 de ouro + 6 madeira: produz bastante alimento e faz a população do setor crescer 1,5x mais rápido', has('farm') || g < 60, 60, 'Fazenda', '🌾'),
+              B('farm', 'Fazenda 60 de ouro + 6 madeira: produz bastante alimento e faz a população do setor crescer 1,5x mais rápido', has('farm') || g < 60, 60, 'Fazenda'),
               dep('mfe', 90, '8 madeira', 'extrai ferro (precisa de depósito de ferro)'),
               dep('mca', 90, '8 madeira', 'extrai carvão (precisa de depósito de carvão)'),
               dep('poc', 100, '6 ferro', 'extrai petróleo (precisa de depósito de petróleo)'),
@@ -4822,8 +4851,6 @@ function updSector() {
         }),
     );
     el.querySelectorAll('[data-recon]').forEach((b) => (b.onclick = () => reconAll(r)));
-    el.querySelectorAll('[data-equip]').forEach((b) => (b.onclick = () => send({t: 'equip', r: r.id, k: b.dataset.equip})));
-    el.querySelectorAll('[data-bomb]').forEach((b) => (b.onclick = () => send({t: 'bomb', r: r.id})));
     el.querySelectorAll('[data-ms]').forEach((b) => (b.onclick = () => send({t: 'missile', r: r.id})));
     el.querySelectorAll('[data-air]').forEach((b) => (b.onclick = () => send({t: 'air', r: r.id, k: b.dataset.air})));
 
@@ -4852,6 +4879,7 @@ function updSector() {
         }),
     );
     bb.querySelectorAll('[data-rc]').forEach((b) => (b.onclick = () => recruit(rb)));
+    ligaTerra(bb, rb, r);
     bb.querySelectorAll('[data-recall]').forEach((b) => (b.onclick = () => reconAll(rb)));
     const rs = bb.querySelector('#rcsel');
     if (rs)
@@ -4874,6 +4902,7 @@ function updSector() {
     if (show && pop._h !== pk) {
       pop._h = pk;
       pop.innerHTML = bPopHtml;
+      ligaTerra(pop, rb, r);
       if (BAN.size) {
         pop.querySelectorAll('[data-b]').forEach((b) => {
           if (BAN.has(b.dataset.b)) b.remove();

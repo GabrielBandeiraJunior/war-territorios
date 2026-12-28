@@ -2679,12 +2679,14 @@ async function tropas() {
     await sleep(500);
     await pg.mouse.click(650, 400); // o painel abre com um clique no setor
     await sleep(500);
+    await pg.waitForSelector('[data-cat="atk"]', {timeout: 15000, state: 'attached'});
+    await pg.evaluate(() => document.querySelector('[data-cat="atk"]').click());
     for (const k of ['tk', 'art']) {
       const sel = `[data-equip="${k}"]`;
       await pg.waitForSelector(sel, {timeout: 15000, state: 'attached'});
       await pg.evaluate((s) => document.querySelector(s).click(), sel);
       await pg.waitForFunction(([i, k]) => window.__dbg.regions[i][k] >= 1, [id, k], {timeout: 15000}).catch(() => {});
-      t(G, 'compra pelo painel: ' + k, (await pg.evaluate(([i, k]) => window.__dbg.regions[i][k], [id, k])) >= 1);
+      t(G, 'compra pela categoria Ataque: ' + k, (await pg.evaluate(([i, k]) => window.__dbg.regions[i][k], [id, k])) >= 1);
     }
     await sleep(600);
     await pg.screenshot({path: OUT + 'tropas.png'});
