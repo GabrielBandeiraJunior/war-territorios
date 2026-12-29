@@ -2032,6 +2032,30 @@ async function avisos() {
       q('#tpok').click();
       S.ouro = q('#tgg').value;
       q('#tno').click();
+      // cláusula de guerra: escolhe um país, volta do mapa com ele marcado e o envio leva a exigência
+      {
+        const send0 = WebSocket.prototype.send,
+          saiu = [];
+        d.openTrade(o);
+        const cx = q('#tradeov [data-wr]');
+        if (cx) {
+          const alvo = +cx.dataset.wr;
+          cx.checked = true;
+          q('#tmapg').click();
+          q('#tpok').click();
+          S.guerraVolta = !!q(`#tradeov [data-wr="${alvo}"]`)?.checked && q('#tradeov .tguerra[open]') !== null;
+          WebSocket.prototype.send = function (x) {
+            saiu.push(String(x));
+          };
+          q('#tok').click();
+          WebSocket.prototype.send = send0;
+          S.guerraVai = saiu.some((x) => x.includes('"t":"trade"') && x.includes(`"w":[${alvo}]`));
+          d.handle({t: 'tr', id: 996, from: o, give: {g: 50, r: [], x: {}}, get: {g: 0, r: [], x: {}, w: [alvo]}});
+          ver();
+          S.guerraVem = q('#tradeov').textContent.includes('Declarar guerra a ' + d.nations[alvo].name) && /declarar guerra/.test(q('#tok').textContent);
+          q('#tno').click();
+        }
+      }
       d.handle({t: 'tr', id: 997, from: o, give: {g: 50, r: [], x: {}}, get: {g: 0, r: [meu], x: {}}});
       ver();
       const p = performance.now.bind(performance);
@@ -2044,6 +2068,7 @@ async function avisos() {
     t(G, 'exigência de paz recebida abre no painel (e não vira pausa)', paz.aberta && !paz.pausou, JSON.stringify(paz));
     t(G, 'painel da proposta fica ao lado e não escurece o mapa', paz.lado && paz.fundo === 'rgba(0, 0, 0, 0)', JSON.stringify(paz));
     t(G, 'proposta respondida some e o rascunho no mapa volta', paz.fechou && paz.rascunho && paz.ouro === '7', JSON.stringify(paz));
+    t(G, 'troca com exigência de guerra: escolhe, envia e aparece para quem recebe', paz.guerraVolta && paz.guerraVai && paz.guerraVem, JSON.stringify(paz));
     t(G, 'proposta vencida fecha o painel', paz.venceu, JSON.stringify(paz));
     t(G, 'proposta recebida mostra só o pedido, sem campos vazios', rec[0] && rec[1] === 0 && /(^|\D)50(\D|$)/.test(rec[2]) && !/Alimentos/.test(rec[2]), JSON.stringify(rec));
     t(G, 'sem erros JS', !errs.length, errs[0]);

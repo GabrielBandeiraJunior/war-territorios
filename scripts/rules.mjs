@@ -1830,6 +1830,76 @@ for (const seed of [3, 17]) {
   }
   t('simulação com bots (seed ' + seed + '): invariantes de armies/ouro/população/posse', !bad1, bad1);
 }
+sec('TROCA COM GUERRA: um lado se compromete a declarar guerra a outros países');
+{
+  const novo = () => {
+      const g = mk({seed: 11, warRule: true}),
+        logs = [];
+      g.gt = 1000;
+      g.shield = () => false;
+      g.defensores = () => [];
+      g.emit = (q, m) => m.x && logs.push(m.x);
+      const [A, B, C, D] = g.nations.filter((n) => n && n.id && !n.neutral && n.secs.length > 3);
+      A.human = 1;
+      B.human = 2;
+      A.gold = B.gold = 1000;
+      return {g, logs, A, B, C, D, ult: () => logs.at(-1) || ''};
+    },
+    nada = {g: 0, r: []};
+  {
+    const {g, A, B, C, D} = novo();
+    g.proposeTrade(A.id, B.id, {g: 200, r: []}, {...nada, w: [C.id, D.id, C.id, 99999]});
+    const o = [...g.trades.values()][0];
+    t('troca com guerra entra em espera, sem repetidos nem países inexistentes', !!o && o.get.w.join() === [C.id, D.id].join(), o && o.get.w);
+    t('nenhuma guerra antes de aceitar', !g.atWar(B.id, C.id));
+    g.answerTrade(o.id, B.id, true);
+    t('ao aceitar, declara guerra a todos os pedidos', g.atWar(B.id, C.id) && g.atWar(B.id, D.id));
+    t('quem pediu não entra na guerra e paga o ouro', !g.atWar(A.id, C.id) && Math.round(B.gold) === 1200, B.gold);
+  }
+  {
+    const {g, A, B, C} = novo();
+    g.proposeTrade(A.id, B.id, {...nada, w: [C.id]}, {...nada, w: [C.id]});
+    g.answerTrade(g.tid - 1, B.id, true);
+    t('os dois lados podem se comprometer com o mesmo inimigo', g.atWar(A.id, C.id) && g.atWar(B.id, C.id));
+  }
+  {
+    const {g, A, B, C} = novo();
+    g.proposeTrade(A.id, B.id, {g: 200, r: []}, {...nada, w: [C.id]});
+    g.ally(B.id, C.id);
+    g.answerTrade(g.tid - 1, B.id, true);
+    t('virou aliado antes de aceitar: troca cancelada e o ouro fica', !g.atWar(B.id, C.id) && Math.round(A.gold) === 1000, A.gold);
+  }
+  const recusa = (nome, prep, re) => {
+    const s = novo(),
+      alvo = prep(s) || s.C.id;
+    s.g.proposeTrade(s.A.id, s.B.id, {g: 200, r: []}, {...nada, w: [alvo]});
+    t('troca com guerra recusada: ' + nome, !s.g.trades.size && re.test(s.ult()), s.ult());
+  };
+  recusa('alvo é quem propõe', (s) => s.A.id, /do lado de/);
+  recusa('alvo é aliado de quem propõe', (s) => void s.g.ally(s.A.id, s.C.id), /do lado de/);
+  recusa('já está em guerra', (s) => void s.g.startWar(s.B.id, s.C.id), /já está em guerra/);
+  recusa('tratado em vigor', (s) => void s.g.truces.set(s.g.allyKey(s.B.id, s.C.id), 1e9), /tratado/);
+  recusa('começo da partida', (s) => void (s.g.gt = 10), /primeiros/);
+  recusa('vassalo', (s) => void (s.B.lord = s.D.id), /vassalo/);
+  {
+    // bot: cobra pela guerra, diz o preço e não aceita contra inimigo forte demais
+    const {g, A, B, C, ult} = novo();
+    B.human = 0;
+    B.ai = true;
+    for (const r of B.secs) r.armies = 50;
+    for (const r of C.secs) r.armies = 10;
+    const preco = g.warPrice(B.id, [C.id]);
+    A.gold = 1e5;
+    g.proposeTrade(A.id, B.id, nada, {...nada, w: [C.id]});
+    t('bot não declara guerra de graça e diz quanto quer', !g.atWar(B.id, C.id) && ult().includes('cerca de ' + Math.ceil(preco * 1.1)), ult());
+    for (const r of C.secs) r.armies = 9000;
+    g.proposeTrade(A.id, B.id, {g: 90000, r: []}, {...nada, w: [C.id]});
+    t('bot recusa inimigo forte demais por qualquer preço', !g.atWar(B.id, C.id) && /forte demais/.test(ult()), ult());
+    for (const r of C.secs) r.armies = 10;
+    g.proposeTrade(A.id, B.id, {g: Math.ceil(preco * 1.1) + 1, r: []}, {...nada, w: [C.id]});
+    t('bot aceita pelo preço e entra na guerra', g.atWar(B.id, C.id), ult());
+  }
+}
 sec('CERCO DE GRUPO: setores ligados sem nenhuma saída sofrem juntos (regra de guerra ligada)');
 {
   const g = mk({seed: 11, warRule: true}),
