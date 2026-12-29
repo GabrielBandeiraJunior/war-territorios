@@ -109,13 +109,11 @@ const LONGE = ['40+ tropas sem transporte perto: +30% de comida', 'Perto de rio 
 export function cardRec(m, k) {
   const e = m.e && m.e[k];
   if (!e) return '';
-  const mul = vel() * 60,
-    cheio = e.have >= e.max - 1;
+  const mul = vel() * 60;
   let dica = REC[k][1];
-  if (cheio) dica = 'Estoque cheio: o que passar disso se perde.';
-  else if (k === 'food') dica = (e.t < 0 ? '<div>Construa fazendas ou reduza o exército.</div>' : '') + (tem(e, 'longe') ? LONGE : '') || 'Fazendas aumentam a colheita.';
+  if (k === 'food') dica = (e.t < 0 ? '<div>Construa fazendas ou reduza o exército.</div>' : '') + (tem(e, 'longe') ? LONGE : '') || 'Fazendas aumentam a colheita.';
   else if (tem(e, 'occ')) dica = 'Setor ocupado rende metade até ser integrado.';
-  return card(REC[k][0], num(e.t * mul, 1) + '/min', linhas(e, mul, 1, false, m.ev) + neutra('Estoque', e.have + ' de ' + e.max), dica, e.t < 0);
+  return card(REC[k][0], num(e.t * mul, 1) + '/min', linhas(e, mul, 1, false, m.ev) + neutra('Estoque', e.have.toLocaleString('pt-BR')), dica, e.t < 0);
 }
 
 /* ---------- controle: pede as parcelas ao servidor e mostra o card junto ao mouse ---------- */

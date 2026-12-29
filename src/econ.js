@@ -10,10 +10,9 @@ export const ECO = {
   res: {perPf: 60, regen: 1 / 240, civ: 1.5, civRegen: 1 / 600, occVol: 0.4}, // reserva proporcional à população (ver ecoResK); enche em 4 min; civis 1,5 x a reserva, 10 min
   rec: {res: [1.5, 0.03], civ: [3, 0.08], civGold: 2.2, occGold: 1.5, occTime: 1.5, food: 0.2, max: 4, railTime: 0.7, pop: 0.001, popBack: 1800, underFire: 0.5}, // tempo = a + b*tropas (s); civis custam 2,2x e demoram mais; ocupado: +50%
   // pop: milhões de habitantes que cada tropa tira do setor; popBack: segundos em que essa perda vai sendo reposta; underFire: ritmo do treino sob ataque ou cerco
-  food: {warn: 0.2, prod: 0.05, cons: 0.0006, farm: 0.4, start: 140, cap: 260, att: 0.0012, floor: 12},
+  food: {warn: 0.2, prod: 0.05, cons: 0.0006, farm: 0.4, start: 140, ref: 260, att: 0.0012, floor: 12},
   integ: {cost: 60, iron: 5, cut: 0.25, maxRev: 0.5, occT: 240, minAge: 0.9}, // pagar a integração encerra a ocupação
   res0: {iron: 40, coal: 30, wood: 50, oil: 20, per: 3}, // estoque inicial: base + 3 por setor
-  cap: {iron: 2500, coal: 2500, wood: 2500, oil: 2500},
   mineRate: 0.2,
   oilEv: 0.25, // petróleo extra por segundo de cada setor com jorro (evento Petróleo)
   wood: {forest: 0.03, base: 0.004, mill: 0.08}, // mill: madeira extra da serraria (só em floresta)
@@ -77,7 +76,7 @@ export const ecoMethods = {
     for (const n of this.nations) {
       if (!n) continue;
       const k = n.secs.length;
-      n.food = Math.min(ECO.food.cap * k, ECO.food.start * k);
+      n.food = ECO.food.start * k;
       n.iron = ECO.res0.iron + ECO.res0.per * k;
       n.coal = ECO.res0.coal + ECO.res0.per * k;
       n.wood = ECO.res0.wood + ECO.res0.per * k;
@@ -100,7 +99,7 @@ export const ecoMethods = {
   },
   // sandbox com recursos infinitos: mantém os estoques e as reservas cheios para quem joga
   sbEco(n) {
-    n.food = Math.max(n.food, ECO.food.cap * Math.max(1, n.secs.length) * 0.9);
+    n.food = Math.max(n.food, ECO.food.ref * Math.max(1, n.secs.length) * 0.9);
     for (const k of RK) if (n[k] < 5000) n[k] = 5000;
     for (const r of n.secs) {
       r.res = Math.max(r.res, this.ecoResMax(r));
@@ -245,13 +244,13 @@ export const ecoMethods = {
         k = n.secs.length,
         net = f.prod - f.cons;
       n.fnet = net;
-      n.food = Math.max(0, Math.min(ECO.food.cap * Math.max(1, k), n.food + net * dt));
-      n.iron = Math.min(ECO.cap.iron, n.iron + f.iron * dt);
-      n.coal = Math.min(ECO.cap.coal, n.coal + f.coal * dt);
-      n.wood = Math.min(ECO.cap.wood, n.wood + f.wood * dt);
-      n.oil = Math.min(ECO.cap.oil, n.oil + f.oil * dt);
+      n.food = Math.max(0, n.food + net * dt); // os estoques não têm limite
+      n.iron += f.iron * dt;
+      n.coal += f.coal * dt;
+      n.wood += f.wood * dt;
+      n.oil += f.oil * dt;
       // fome: sem estoque, as tropas grandes se desgastam (menos onde há ferrovia, porto ou aeroporto)
-      const capN = ECO.food.cap * Math.max(1, k);
+      const capN = ECO.food.ref * Math.max(1, k); // reserva de referência (260 por setor): só define quando a comida está acabando
       n.scarce = net < 0 && n.food < capN * ECO.food.warn; // estoque baixo e caindo: recrutar custa mais
       n.starve = n.food <= 0.01 && net < 0;
       if (n.starve)
@@ -259,7 +258,10 @@ export const ecoMethods = {
       if (n.human) {
         if (n.scarce && !n.starve && !n.lowW) {
           n.lowW = 1;
-          this.emit([n.id], {t: 'lg', x: '⚠ Alimentos acabando (menos de 20% do estoque e caindo): recrutar custa +50%. Construa fazendas ou reduza o exército'});
+          this.emit([n.id], {
+            t: 'lg',
+            x: '⚠ Alimentos acabando (menos de ' + ECO.food.ref * ECO.food.warn + ' por setor e caindo): recrutar custa +50%. Construa fazendas ou reduza o exército',
+          });
         } else if (!n.scarce && n.food > capN * ECO.food.warn * 1.5) n.lowW = 0;
         if (n.starve && !n.starveW) {
           n.starveW = 1;
@@ -451,7 +453,7 @@ export const ecoMethods = {
     n._bt = (n._bt || 0) - dt;
     if (n._bt > 0) return;
     n._bt = 8 + this.rnd() * 6;
-    const low = n.fnet < 0 && n.food < ECO.food.cap * n.secs.length * 0.4;
+    const low = n.fnet < 0 && n.food < ECO.food.ref * n.secs.length * 0.4;
     if (low && n.gold > 90) {
       const c = n.secs.filter((r) => !r.farm && !r.rebel && !r.q.some((x) => x.b === 'farm')).sort((a, b) => b.pf - a.pf)[0];
       if (c) this.ecoBuild(c, 'farm', ECO_COST);
@@ -552,7 +554,7 @@ export const ecoMethods = {
           Math.floor(n.coal),
           Math.floor(n.wood),
           +n.fnet.toFixed(2),
-          ECO.food.cap * Math.max(1, n.secs.length),
+          0, // [5] sem uso (era o limite de alimentos)
           n.starve ? 1 : 0,
           ...['iron', 'coal', 'wood'].map((k) => +((n._f ? n._f[k] : 0) * 60).toFixed(1)),
           +((n._f ? n._f.prod : 0) * 60).toFixed(1),

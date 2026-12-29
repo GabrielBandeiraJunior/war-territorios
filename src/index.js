@@ -944,10 +944,11 @@ export class Room extends DurableObject {
         break;
       case 'send':
         if (this.phase === 'play' && n && !g.over) {
-          const a = R[m.from | 0],
-            b = R[m.to | 0],
+          // rs: vários setores para o mesmo destino numa mensagem só
+          const b = R[m.to | 0],
             pc = +m.p;
-          if (a && b && a.nat === p.nat) {
+          for (const a of b ? g.manyRegs(p.nat, Array.isArray(m.rs) ? m.rs.slice(0, 400) : [m.from]) : []) {
+            if (a === b) continue;
             // tanques e artilharia que o jogador escolheu levar (sem escolha: proporcional)
             const esc = {};
             for (const k of ['tk', 'art']) if (Number.isInteger(m[k]) && m[k] >= 0 && m[k] <= 100) esc[k] = m[k];
