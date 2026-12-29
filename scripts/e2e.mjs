@@ -609,6 +609,19 @@ async function motivos() {
           if (k === 'food') await print('comida');
           t(G, 'card de ' + n, x.startsWith(n) && /Estoque/.test(x), x);
         }
+      if (eco) {
+        await em('#heco [data-mot="food"]');
+        const x = await pg.evaluate(() => {
+          const l = [
+            ['cons', -1.4, 1],
+            ['longe', -0.01, 1],
+          ];
+          window.__dbg.handle({t: 'mot', r: -1, ev: '', g: {t: 1, l: []}, a: {t: 0, l: [], secs: 1}, e: {food: {t: 6, l, have: 900, max: 3000}}});
+          return document.querySelector('#motcard').innerText;
+        });
+        await print('longe');
+        t(G, 'card de Alimentos explica tropas longe de transporte', /Tropas longe de transporte/.test(x) && /40\+ tropas/.test(x) && /\+30%/.test(x) && /\+15%/.test(x), x);
+      }
       // número no mapa: só depois de um instante, e some ao sair
       const c = await pg.evaluate((id) => {
         const d = window.__dbg,

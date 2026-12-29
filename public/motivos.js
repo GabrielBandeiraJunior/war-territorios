@@ -27,7 +27,7 @@ const NOME = {
   farm: (c) => pl(c, 'fazenda', 'fazendas'),
   clima: () => 'Clima ruim',
   cons: () => 'Consumo das tropas',
-  longe: () => 'Tropas mal abastecidas',
+  longe: () => 'Tropas longe de transporte',
   flor: (c) => pl(c, 'setor de floresta', 'setores de floresta'),
   resto: () => 'Demais setores',
   mfe: (c) => pl(c, 'mina de ferro', 'minas de ferro'),
@@ -102,6 +102,10 @@ export function cardTropas(m, x = {}) {
     );
   return card(tit, ritmo(v), rows, `Cresce sozinho até ${a.lim}. Depois, só recrutando.${x.rail ? '' : ' Ferrovia: +50%.'}`);
 }
+// regra em ecoSupply (src/econ.js)
+const LONGE = ['40+ tropas sem transporte perto: +30% de comida', 'Perto de rio ou lago: +15%', 'Ferrovia, porto ou aeroporto no setor ou ao lado: sem gasto extra']
+  .map((t) => `<div>• ${t}</div>`)
+  .join('');
 export function cardRec(m, k) {
   const e = m.e && m.e[k];
   if (!e) return '';
@@ -109,9 +113,7 @@ export function cardRec(m, k) {
     cheio = e.have >= e.max - 1;
   let dica = REC[k][1];
   if (cheio) dica = 'Estoque cheio: o que passar disso se perde.';
-  else if (k === 'food')
-    dica =
-      e.t < 0 ? 'Construa fazendas ou reduza o exército.' : tem(e, 'longe') ? 'Ferrovia, porto ou aeroporto perto acabam com o consumo extra.' : 'Fazendas aumentam a colheita.';
+  else if (k === 'food') dica = (e.t < 0 ? '<div>Construa fazendas ou reduza o exército.</div>' : '') + (tem(e, 'longe') ? LONGE : '') || 'Fazendas aumentam a colheita.';
   else if (tem(e, 'occ')) dica = 'Setor ocupado rende metade até ser integrado.';
   return card(REC[k][0], num(e.t * mul, 1) + '/min', linhas(e, mul, 1, false, m.ev) + neutra('Estoque', e.have + ' de ' + e.max), dica, e.t < 0);
 }
