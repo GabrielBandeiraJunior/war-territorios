@@ -8,6 +8,7 @@ import {ecoMethods, ECO, ECO_COST, BUILD_NAMES, climOf} from './econ.js';
 import {navyMethods} from './navy.js';
 import {peaceMethods} from './peace.js';
 import {vassalMethods} from './vassal.js';
+import {ultimatoMethods} from './ultimato.js';
 import {botMethods} from './bots.js';
 import {landMethods} from './land.js';
 import {motivoMethods} from './motivos.js';
@@ -110,7 +111,7 @@ const ROUND = 0.6,
     nap: 'Proposta de tratado de não agressão',
     aid: 'Pedido de ajuda militar',
     vas: 'Pedido para ser seu vassalo',
-    ult: 'Ultimato de vassalagem',
+    ult: 'Ultimato',
     pact: 'Presente',
   },
   AID_CD = 90,
@@ -169,6 +170,7 @@ export class Game {
     this.tribs = []; // tributos em andamento
     this.peaces = new Map(); // exigências de paz aguardando resposta
     this.tribs = []; // tributos em andamento
+    this.ults = new Map(); // ultimatos a jogadores, esperando resposta: 'de>para' -> exigência (o prazo fica em pend)
     this.fant = new Map(); // país derrotado -> {by, exp}: o vencedor ainda pode criar um governo fantoche
     this.tid = 1;
     this.truces = new Map();
@@ -550,6 +552,7 @@ export class Game {
     this.allyExp.clear();
     this.allyAt.clear();
     this.trades.clear();
+    this.ults.clear();
     this.peaces.clear();
     this.fant.clear();
     this.tribs = [];
@@ -1403,7 +1406,7 @@ export class Game {
       }
       return;
     }
-    if (m.aid && this.allied(r.nat, m.nat)) {
+    if (m.aid && this.friendly(r.nat, m.nat)) {
       r.armies += m.n;
       this.landGive(r, m);
       return;
@@ -2173,7 +2176,7 @@ export class Game {
     if (k === 'vas') {
       if (!this.offerWhy(from, to)) this.vassalize(from, to);
     } else if (k === 'ult') {
-      if (!this.ultWhy(from, to)) this.vassalize(to, from);
+      this.ultAceito(from, to);
     } else if (this.nations[from].lord || this.nations[to].lord) return;
     else if (k === 'truce') this.truce(from, to);
     else if (k === 'nap') {
@@ -3752,6 +3755,7 @@ export class Game {
       for (const [id, t] of d.ct.tr || []) if (this.regions[id]) this.regions[id].trT = t;
     }
     this.pend.clear();
+    this.ults.clear();
     this.trades.clear();
     this.peaces.clear();
     this.tribs = d.tribs || [];
@@ -3774,5 +3778,5 @@ export class Game {
     return o;
   }
 }
-Object.assign(Game.prototype, ecoMethods, navyMethods, peaceMethods, vassalMethods, partidaMethods, botMethods, motivoMethods, batalhaMethods, landMethods);
+Object.assign(Game.prototype, ecoMethods, navyMethods, peaceMethods, vassalMethods, ultimatoMethods, partidaMethods, botMethods, motivoMethods, batalhaMethods, landMethods);
 export {CAP_GOLD, sizeF};

@@ -1830,6 +1830,27 @@ async function cards() {
     await pg.setViewportSize({width: 1440, height: 860});
     await sleep(800);
 
+    // a frota não muda de tamanho quando o card do setor e as barras aparecem ou somem
+    const tam = [];
+    for (let i = 0; i < 6; i++) {
+      if (i % 2) await pg.keyboard.press('Escape');
+      else await pg.mouse.click(720, 430);
+      await sleep(900);
+      const q = await rect('fleet');
+      tam.push([q.x, q.y, q.w, q.h].map(Math.round).join());
+      if (i < 2) await pg.screenshot({path: `${OUT}frota-${i}.png`});
+    }
+    t(G, 'frota fica do mesmo tamanho com e sem o setor aberto', new Set(tam).size === 1, tam.join(' | '));
+
+    // botão fixo do título: minimiza para uma linha e volta
+    const alto = (await rect('fleet')).h;
+    await pg.click('#fleetmin');
+    await sleep(600);
+    const curto = (await rect('fleet')).h;
+    await pg.screenshot({path: `${OUT}frota-min.png`});
+    await pg.click('#fleetmin');
+    t(G, 'botão do título minimiza e maximiza a frota', curto < 60 && (await rect('fleet')).h === alto, `${alto} → ${curto}`);
+
     // minimizar pelo botão do canto e maximizar pelo nome
     const f = await rect('fleet');
     await pg.mouse.move(f.x + f.w / 2, f.y + 10);
@@ -3402,6 +3423,23 @@ async function acordos() {
     await pg.evaluate(() => document.querySelector('#bchat').click());
     await pg.waitForSelector('#guerra', {state: 'hidden', timeout: 9000});
     t(G, 'aviso de guerra some sozinho', true);
+    // ultimato: a janela aceita qualquer exigência e o recebido abre o card grande
+    await pg.evaluate((o) => window.__dbg.openUlt(o), i.outro);
+    await sleep(700);
+    t(G, 'ultimato lista as exigências', /Ajuda militar[^]*DECLARAR GUERRA A[^]*Ouro/.test(await pg.textContent('#tradeov')));
+    await pg.screenshot({path: OUT + 'ultimato.png'});
+    await pg.check('#pev');
+    t(G, 'com vassalagem somem as opções que não se somam', !(await pg.isVisible('#uac')) && (await pg.isVisible('#uaj')));
+    await pg.click('#tno');
+    await pg.evaluate((i) => window.__dbg.handle({t: 'ult', from: i.outro, get: {g: 30, r: [], x: {}, aj: 1, w: [i.eu === 1 ? 2 : 1]}, tmin: 5, s: 60}), i);
+    await sleep(900);
+    t(
+      G,
+      'ultimato recebido abre o card grande',
+      /VOCÊ CEDE[^]*Ajuda militar[^]*Declarar guerra a[^]*30/.test(await pg.textContent('.tdeal')) && (await pg.isVisible('#tradeov.ver #tno')),
+    );
+    await pg.screenshot({path: OUT + 'ultimato-recebido.png'});
+    await pg.click('#tfechar');
     await pg.evaluate(async (i) => {
       const d = window.__dbg;
       d.handle({t: 'lg', x: '⚔ ' + d.nations[i.outro].name + ' declarou guerra a ' + d.nations[i.eu].name});

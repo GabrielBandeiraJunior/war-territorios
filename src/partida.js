@@ -8,6 +8,7 @@ export const partidaMethods = {
       ms: this.missiles.map((m) => ({...m})),
       pz: [...this.peaces],
       pd: [...this.pend],
+      ul: [...this.ults],
       tr: [...this.trades],
       ps: [...this.passes],
       fa: [...this.fant],
@@ -31,6 +32,7 @@ export const partidaMethods = {
     for (const [id, tk, art, gcd, supr] of d.lu || []) if (this.regions[id]) Object.assign(this.regions[id], {tk, art, gcd, supr});
     this.peaces = new Map(d.pz || []);
     this.pend = new Map(d.pd || []);
+    this.ults = new Map(d.ul || []);
     this.trades = new Map(d.tr || []);
     this.passes = new Map(d.ps || []);
     this.spy = d.sp || [];
@@ -54,7 +56,9 @@ export const partidaMethods = {
     for (const o of this.trades.values()) if (o.to === id && o.exp > this.gt) manda({t: 'tr', id: o.id, from: o.from, give: o.give, get: o.get});
     for (const [k, e] of this.pend) {
       const m = /^(?:(\w+):)?(\d+)>(\d+)$/.exec(k);
-      if (m && +m[3] === id && e > this.gt) manda(m[1] ? {t: 'dprop', k: m[1], from: +m[2]} : {t: 'prop', from: +m[2]});
+      if (!m || +m[3] !== id || e <= this.gt) continue;
+      if (m[1] === 'ult') manda(this.ultMsg(this.ults.get(m[2] + '>' + m[3]) || this.ultClean(+m[2], id), e));
+      else manda(m[1] ? {t: 'dprop', k: m[1], from: +m[2]} : {t: 'prop', from: +m[2]});
     }
   },
 };

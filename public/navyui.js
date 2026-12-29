@@ -311,16 +311,7 @@ export function navyDraw(ctx, o) {
 
 // lugar padrão: o maior vão livre de uma coluna (à esquerda; se não couber, ao lado do card do setor), sem cobrir nenhum card
 const AROUND = ['#hud', '#evbar', '#secinfo', '#props', '#mini', '#tools', '#chatbox', '#gearbox', '#mvbar', '#sendp', '#bbar', '#ntf', '#side', '.lchip'];
-function autoPlace(el) {
-  const boxes = [...document.querySelectorAll(AROUND.join())]
-      .filter((o) => o.offsetWidth && o.offsetHeight && getComputedStyle(o).visibility !== 'hidden')
-      .map((o) => o.getBoundingClientRect()),
-    w = Math.min(250, innerWidth - 20),
-    cols = [10];
-  for (const id of ['secinfo', 'props']) {
-    const o = document.getElementById(id);
-    if (o && o.offsetWidth) cols.push(Math.round(o.getBoundingClientRect().right) + 8);
-  }
+function maiorVao(boxes, cols, w) {
   let best = null;
   for (const x of cols) {
     if (x + w > innerWidth - 8) continue;
@@ -335,6 +326,51 @@ function autoPlace(el) {
     }
     if (innerHeight > y) gap(innerHeight);
   }
+  return best;
+}
+// cards que aparecem e somem: o lugar deles fica sempre reservado (o maior tamanho já visto), senão a frota mudaria de tamanho a cada clique
+const VAIVEM = ['secinfo', 'mvbar', 'sendp', 'bbar'];
+let reserva = new Map(),
+  reservaTela = '';
+function reservar() {
+  const tela = innerWidth + 'x' + innerHeight;
+  if (tela !== reservaTela) reserva = new Map();
+  reservaTela = tela;
+  for (const id of VAIVEM) {
+    const o = document.getElementById(id);
+    if (!o || !o.offsetWidth || !o.offsetHeight || getComputedStyle(o).visibility === 'hidden') continue;
+    const b = o.getBoundingClientRect(),
+      a = reserva.get(id);
+    reserva.set(
+      id,
+      a && !a.palpite
+        ? {left: Math.min(a.left, b.left), top: Math.min(a.top, b.top), right: Math.max(a.right, b.right), bottom: Math.max(a.bottom, b.bottom)}
+        : {left: b.left, top: b.top, right: b.right, bottom: b.bottom},
+    );
+  }
+  // ainda não apareceram nesta tela: vale o tamanho comum deles
+  const hud = document.getElementById('hud')?.getBoundingClientRect(),
+    barra = reserva.get('bbar');
+  if (!reserva.has('secinfo')) {
+    const top = hud && hud.height ? hud.bottom + 10 : 10;
+    reserva.set('secinfo', {left: 10, top, right: 358, bottom: top + 272, palpite: 1});
+  }
+  if (!reserva.has('mvbar') && barra) reserva.set('mvbar', {left: 0, top: barra.top - 50, right: 330, bottom: barra.top, palpite: 1});
+  return [...reserva.values()];
+}
+function autoPlace(el) {
+  const boxes = [...document.querySelectorAll(AROUND.join())]
+      .filter((o) => o.offsetWidth && o.offsetHeight && getComputedStyle(o).visibility !== 'hidden')
+      .map((o) => o.getBoundingClientRect()),
+    w = Math.min(250, innerWidth - 20),
+    props = document.getElementById('props'),
+    direita = props && props.offsetWidth ? [Math.round(props.getBoundingClientRect().right) + 8] : [],
+    sec = document.getElementById('secinfo'),
+    grande = innerWidth > 760 && innerHeight > 520 && !document.body.classList.contains('sheet'),
+    fixos = grande ? reservar() : [];
+  let best = grande ? maiorVao([...boxes, ...fixos], [10, Math.round(reserva.get('secinfo').right) + 8, ...direita], w) : null;
+  // tela pequena demais para reservar: usa só o que está à vista
+  if (!best || best.h < 150) best = maiorVao(boxes, [10, ...(sec && sec.offsetWidth ? [Math.round(sec.getBoundingClientRect().right) + 8] : []), ...direita], w);
   if (!best) return;
   el.classList.toggle('tight', best.h < 90); // sem espaço: fica só o título
   el.style.left = best.x + 'px';
@@ -344,11 +380,13 @@ function autoPlace(el) {
 
 // o modo de personalizar layout (e restaurar/minimizar) pede para redesenhar o painel
 addEventListener('war:layout', () => {
+  reserva = new Map(); // os cards mudaram de lugar
   panelSig = '';
   if (H) navyPanel();
 });
 
 // painel "Frota" (só mostra quando o jogador tem navio, está escolhendo o posto ou personalizando o layout)
+const frotaMin = () => !!localStorage.getItem('war.fleetcol'); // minimizada pelo botão do título: a escolha fica guardada
 export function navyPanel() {
   if (H && !['play', 'over'].includes(H.phase())) navyReset();
   let el = document.getElementById('fleet');
@@ -373,7 +411,7 @@ export function navyPanel() {
   panelSig = sig;
   const key = navyKey(H.sc());
   el.innerHTML =
-    `<div style="font-weight:700;margin-bottom:6px">⚓ Frota <small style="opacity:.7">${mine.length}</small></div>` +
+    `<div class="fh"><span>⚓ Frota <small style="opacity:.7">${mine.length}</small></span><button id="fleetmin" class="alt" aria-label="Minimizar ou maximizar a frota" aria-expanded="${!frotaMin()}" title="${frotaMin() ? 'Maximizar' : 'Minimizar'}">${frotaMin() ? '+' : '–'}</button></div>` +
     mine
       .map((s) => {
         const st = s.sail ? '⛵ a caminho do posto' : '🛡 protegendo a área do círculo',
@@ -390,6 +428,14 @@ export function navyPanel() {
     (pickId
       ? '<div style="color:#8ec5ff">Clique em qualquer ponto do mar (ou num setor litorâneo): o navio protege o círculo ao redor e atira em tropas e navios inimigos que entrarem. Esc cancela.</div>'
       : '');
+  el.classList.toggle('col', frotaMin());
+  el.querySelector('#fleetmin').onclick = () => {
+    localStorage.setItem('war.fleetcol', frotaMin() ? '' : '1');
+    panelSig = '';
+    panelHover = 0;
+    H.dirty();
+    navyPanel();
+  };
   el.querySelectorAll('.gs').forEach((c, i) => {
     c.onmouseenter = () => {
       panelHover = mine[i].id;

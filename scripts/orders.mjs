@@ -192,6 +192,8 @@ g.wars.add(g.allyKey(na, nb));
 g.nations[nb].gold = 300;
 send(r, A, {t: 'pzq', to: nb, get: {g: 10}});
 t('prévia das exigências', last(A, 'pzq')?.max >= 0, last(A, 'pzq'));
+send(r, A, {t: 'ultq', to: nb, get: {g: 10}});
+t('prévia do ultimato', /paz/.test(last(A, 'ultq')?.e || ''), last(A, 'ultq'));
 const exigir = () => {
   send(r, A, {t: 'pz', to: nb, get: {g: 100}, dur: 10});
   return last(B, 'pz')?.id;

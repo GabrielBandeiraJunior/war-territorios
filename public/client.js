@@ -88,7 +88,10 @@ import {
   dropProp,
   hideMenu,
   openTrade,
+  openUlt,
   peaceQuote,
+  ultQuote,
+  showUlt,
   propBox,
   props,
   renderProps,
@@ -4293,6 +4296,12 @@ function handle(m) {
     case 'pzq':
       peaceQuote(m);
       break;
+    case 'ultq':
+      ultQuote(m);
+      break;
+    case 'ult':
+      addProp('ult' + m.from, m.from, `${nations[m.from].name} enviou um ultimato`, m.s, [['Ver', () => showUlt(m), true]]);
+      break;
     case 'lg':
       {
         const mg = /Saque em .*?\+(\d+) de ouro/.exec(m.x || '');
@@ -4393,17 +4402,15 @@ function handle(m) {
       addProp(
         m.k + m.from,
         m.from,
-        m.k === 'ult'
-          ? `${f.name} exige que você vire vassalo. Recusar ou não responder é guerra`
-          : m.k === 'aid'
-            ? `${f.name} pede ajuda militar`
-            : m.k === 'vas'
-              ? `${f.name} quer ser seu vassalo (paga 20% de tributo e você o defende)`
-              : m.k === 'pact'
-                ? `${f.name} enviou um presente (+10% de ouro, ${realTxt(360)})`
-                : m.k === 'nap'
-                  ? `${f.name} propõe um tratado de não agressão (${realTxt(1800)})`
-                  : `${f.name} propõe um tratado de paz (${realTxt(600)} sem guerra)`,
+        m.k === 'aid'
+          ? `${f.name} pede ajuda militar`
+          : m.k === 'vas'
+            ? `${f.name} quer ser seu vassalo (paga 20% de tributo e você o defende)`
+            : m.k === 'pact'
+              ? `${f.name} enviou um presente (+10% de ouro, ${realTxt(360)})`
+              : m.k === 'nap'
+                ? `${f.name} propõe um tratado de não agressão (${realTxt(1800)})`
+                : `${f.name} propõe um tratado de paz (${realTxt(600)} sem guerra)`,
         30,
         [
           ['Aceitar', () => send({t: 'dpa', k: m.k, from: m.from})],
@@ -7170,6 +7177,7 @@ window.__dbg = {
   replayInit,
   showNatCard,
   openTrade,
+  openUlt,
   alertScan,
   setPaused,
   get inspectReg() {

@@ -119,6 +119,8 @@ function ordem(g, nat) {
     () => ({t: 'trn', id: um(id(g.trades)) ?? 1}),
     () => ({t: 'pz', to: outro, get: {g: talvez(50), r: [viz.id]}, give: {g: talvez(10), r: []}, dur: 600}),
     () => ({t: 'pzq', to: outro}),
+    () => ({t: 'ultq', to: outro, get: {g: talvez(50), r: [viz.id], w: [talvez(3)], x: 7}}),
+    () => ({t: 'dip', k: 'ult', to: outro, get: um([{g: talvez(50)}, {w: [talvez(3)], aj: 1}, {r: 'x'}, {v: 1, r: [viz.id]}])}),
     () => ({t: um(['pza', 'pzn']), id: um(id(g.peaces)) ?? 1}),
     () => ({t: 'chat', x: talvez('oi', 0.3), c: um(['all', 'ally', 'x']), to: 2}),
     () => ({t: 'pvote', v: 1}),

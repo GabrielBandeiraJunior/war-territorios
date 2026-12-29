@@ -430,6 +430,69 @@ for (const sc of ['nap', 'ww1', 'ww2']) {
   t('cerca: segue a divisa de terra', JSON.stringify(linhas((r) => r.nat === 2)) === '[[[2,0],[2,2]]]');
   t('cerca: sem guerra não há cerca', linhas(() => false).length === 0);
 }
+// ultimato com qualquer exigência
+{
+  const novo = (hum) => {
+    const g = mk(),
+      [a, b] = pair(g),
+      eu = a.nat,
+      ele = b.nat,
+      alvo = g.nations.find((n) => n && n.alive && !n.neutral && !n.lord && n.id !== eu && n.id !== ele && !g.friendly(n.id, eu) && !g.friendly(n.id, ele)).id;
+    g.gt = 700;
+    g.settings.warRule = true;
+    for (const r of g.nations[eu].secs) r.armies = 900;
+    for (const r of g.nations[ele].secs) r.armies = 20;
+    for (const r of g.nations[alvo].secs) r.armies = 2;
+    g.nations[eu].cells = g.nations[ele].cells * 4;
+    g.nations[ele].gold = 500;
+    g.nations[eu].human = 5;
+    if (hum) g.nations[ele].human = 7;
+    return {g, eu, ele, alvo, E: g.nations[ele], F: g.nations[eu]};
+  };
+  let {g, eu, ele, alvo, E, F} = novo();
+  const ouro = F.gold;
+  g.ultimato(eu, ele, {get: {g: 50}});
+  t('ultimato: recebe ouro e fica em trégua, sem guerra', F.gold === ouro + 50 && E.gold === 450 && !g.atWar(eu, ele) && g.friendly(eu, ele) && !E.lord);
+  ({g, eu, ele, alvo, E, F} = novo());
+  g.ultimato(eu, ele, {get: {w: [alvo], aj: 1}});
+  t('ultimato: declara guerra a outro país', g.atWar(ele, alvo) && !g.atWar(eu, alvo) && !g.atWar(eu, ele));
+  const m = g.marches.find((x) => x.nat === ele && x.aid);
+  t('ultimato: manda ajuda militar', !!m);
+  if (m) {
+    const r = g.regions[m.to],
+      n = r.armies;
+    g.arrive(m);
+    t('ultimato: a ajuda entra no país de quem exigiu', r.nat === eu && r.armies >= n + m.n);
+  }
+  ({g, eu, ele, alvo, E, F} = novo());
+  g.ultimato(eu, ele, {get: {al: 1, pct: 10}, tmin: 5});
+  t('ultimato: aliança e tributo', g.allied(eu, ele) && g.tribs.some((x) => x.from === ele && x.to === eu && x.pct === 10));
+  ({g, eu, ele, alvo, E, F} = novo());
+  g.ultimato(eu, ele, {get: {w: [eu]}});
+  g.ultimato(eu, ele, {get: {}});
+  t('ultimato: exigência inválida ou vazia não vale nem começa guerra', !g.atWar(eu, ele) && !g.friendly(eu, ele));
+  for (const r of E.secs) r.armies = 9999;
+  g.ultimato(eu, ele, {get: {g: 50}});
+  t('ultimato: país forte recusa até ouro, e é guerra', g.atWar(eu, ele) && E.gold === 500);
+  ({g, eu, ele, alvo, E, F} = novo(1));
+  const ev = [],
+    emit = g.emit;
+  g.emit = (q, x) => (ev.push(x), emit.call(g, q, x));
+  g.ultimato(eu, ele, {get: {g: 50, w: [alvo]}});
+  t(
+    'ultimato: o jogador recebe a lista de exigências',
+    ev.some((x) => x.t === 'ult' && x.get.g === 50 && x.get.w[0] === alvo),
+  );
+  const h = mk();
+  h.load(JSON.parse(JSON.stringify(g.dump())));
+  t('ultimato: pendente é salvo', h.ults.size === 1);
+  g.dipAccept('ult', eu, ele);
+  t('ultimato: o jogador cede e cumpre', g.atWar(ele, alvo) && E.gold === 450 && !g.atWar(eu, ele));
+  ({g, eu, ele, alvo, E, F} = novo(1));
+  g.ultimato(eu, ele, {get: {g: 50}});
+  g.dipDecline('ult', eu, ele);
+  t('ultimato: o jogador recusa e é guerra', g.atWar(eu, ele) && E.gold === 500 && !g.ults.size);
+}
 // ultimato sem guerra e vassalo criado em país dominado
 {
   const g = mk(),

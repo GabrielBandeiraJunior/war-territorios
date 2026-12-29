@@ -61,6 +61,7 @@ const SB_ACT = new Set([
   'trn',
   'pz',
   'pzq',
+  'ultq',
   'pza',
   'pzn',
   'mot',
@@ -1129,7 +1130,8 @@ export class Room extends DurableObject {
           ['war', 'truce', 'nap', 'aid', 'pact', 'vas', 'free', 'rebel', 'ind', 'anq', 'anx', 'fund', 'fan', 'fanx', 'ult', 'crv'].includes(m.k)
         ) {
           const to = m.to | 0;
-          if (to !== p.nat) g.dip(m.k, p.nat, to, Array.isArray(m.r) ? m.r.slice(0, 2000) : null);
+          if (m.k === 'ult') g.ultimato(p.nat, to, m);
+          else if (to !== p.nat) g.dip(m.k, p.nat, to, Array.isArray(m.r) ? m.r.slice(0, 2000) : null);
         }
         break;
       case 'dpa':
@@ -1140,6 +1142,9 @@ export class Room extends DurableObject {
         break;
       case 'pzq':
         if (this.phase === 'play' && n && !g.over) g.peaceQuote(p.nat, m.to | 0, m);
+        break;
+      case 'ultq':
+        if (this.phase === 'play' && n && !g.over) g.ultQuote(p.nat, m.to | 0, m);
         break;
       case 'pza':
       case 'pzn':

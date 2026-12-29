@@ -88,7 +88,7 @@ body.playing #tools{bottom:66px}body.playing #mini{bottom:112px}body.playing #ch
 #rank{flex:1;overflow:auto;min-height:0}
 /* a coluna vai até o pé da tela: só os cards pegam o mouse, o vazio deixa arrastar o mapa */
 #side{pointer-events:none}body:not(.layedit) #side>*{pointer-events:auto}
-:is(#rank,#allies,#conts) h3{display:flex!important;justify-content:space-between;align-items:center;gap:8px}:is(#rankmin,#alliesmin,#contsmin){min-width:28px;min-height:24px;padding:0 8px;line-height:1}
+:is(#rank,#allies,#conts) h3{display:flex!important;justify-content:space-between;align-items:center;gap:8px}:is(#rankmin,#alliesmin,#contsmin,#fleetmin){min-width:28px;min-height:24px;padding:0 8px;line-height:1}
 :is(#rank,#allies,#conts).col>:not(h3){display:none!important}:is(#rank,#allies,#conts).col h3{margin-bottom:0}
 .rk{display:flex;align-items:center;gap:6px;padding:3px 0;font-size:var(--fs2);cursor:pointer}
 .rk:hover{background:#191d17}.rk i{width:10px;height:10px;border-radius:2px;flex:none}
@@ -1124,7 +1124,7 @@ body.layedit #secinfo{display:block!important;min-height:44px}
 body.layedit #secinfo.empty #secbody{display:block!important}
 body.layedit .lfree,body.layedit #side,body.layedit #bbar{pointer-events:none}
 #fleet{position:absolute;left:10px;bottom:232px;z-index:7;width:250px;padding:8px;font-size:var(--fs2);display:none;overflow:auto;box-sizing:border-box}
-#fleet.tight:not(.lfree)>:not(:first-child){display:none!important}
+#fleet.tight:not(.lfree)>:not(:first-child),#fleet.col>:not(:first-child){display:none!important}#fleet.col{height:auto!important}#fleet .fh{display:flex;align-items:center;justify-content:space-between;font-weight:700;margin-bottom:6px;padding-right:14px}#fleet.col .fh{margin-bottom:0}
 .lmin,.lmin *{visibility:hidden!important;pointer-events:none!important}
 .lchip{position:fixed;z-index:9;padding:4px 10px;font:700 var(--fs2) Agdasima,sans-serif;background:#151913;border:1px solid #747870;border-radius:4px;color:#e0e4da;min-height:0}
 #lminbtn{position:fixed;z-index:60;width:22px;height:22px;min-width:0!important;min-height:0!important;padding:0;line-height:18px;font-weight:700;background:#151913;border:1px solid #747870;border-radius:50%;color:#e0e4da}

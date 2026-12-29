@@ -245,7 +245,7 @@ function showNatMenu(nid, x, y) {
                         ? '<button data-o="truce">🕊 Enviar tratado de paz</button>'
                         : cfg?.tutorial
                           ? ''
-                          : `<button data-o="ult" title="Exige que ele seja seu vassalo. Se recusar, começa a guerra." ${wait > 0 ? 'disabled' : ''}>📜 Ultimato: seja meu vassalo</button><div class="cwsep"></div><button data-o="war" title="Segure por 1 segundo para declarar guerra" ${wait > 0 ? 'disabled' : ''}>⚔ Declarar guerra${wait > 0 ? '' : ' <small>(segure 1 s)</small>'}${wait > 0 ? ' · libera em ' + clk(wait) : ''}</button>${avisoDefesa(nid)}`;
+                          : `<button data-o="ult" title="Exigir ouro, recursos, setores, ajuda militar, guerra a outro país, vassalagem… Se recusar, começa a guerra." ${wait > 0 ? 'disabled' : ''}>📜 Enviar ultimato…</button><div class="cwsep"></div><button data-o="war" title="Segure por 1 segundo para declarar guerra" ${wait > 0 ? 'disabled' : ''}>⚔ Declarar guerra${wait > 0 ? '' : ' <small>(segure 1 s)</small>'}${wait > 0 ? ' · libera em ' + clk(wait) : ''}</button>${avisoDefesa(nid)}`;
                   // a guerra fica por último, separada das opções pacíficas, e só vale segurando o botão
                   return `${tl > 0 || war ? '' : '<button data-o="nap" title="Tratado de não agressão: nenhum dos dois pode atacar o outro por ' + realTxt(1800) + '. Não dá passagem de tropas nem visão (isso é da aliança).">📜 Propor não agressão (' + realTxt(1800) + ')</button>'}${vassalOffer(nid)}${main}`;
                 })())));
@@ -260,17 +260,9 @@ function showNatMenu(nid, x, y) {
     send({t: 'prop', to: nid});
     hideMenu();
   });
-  cmenu.querySelector('[data-o=ult]')?.addEventListener('click', async () => {
+  cmenu.querySelector('[data-o=ult]')?.addEventListener('click', () => {
     hideMenu();
-    if (
-      await pergunta({
-        titulo: 'Enviar ultimato a ' + nations[nid].name + '?',
-        texto: 'Você exige que ele vire seu vassalo. Se recusar ou não responder, a guerra começa na hora, com os aliados dele.',
-        sim: 'Enviar ultimato',
-        perigo: true,
-      })
-    )
-      send({t: 'dip', k: 'ult', to: nid});
+    openUlt(nid);
   });
   for (const k of ['free', 'ind', 'anq', 'fund', 'vas'])
     cmenu.querySelector('[data-o=' + k + ']')?.addEventListener('click', async () => {
@@ -566,23 +558,23 @@ function peaceSide(pre, n, v, pode) {
       .join('')}</div>`
   );
 }
-function peaceRead() {
-  const side = (pre) => {
-    const x = {};
-    tdlg.querySelectorAll('[data-p' + pre + ']').forEach((i) => {
-      const v = Math.max(0, Math.floor(+i.value || 0));
-      if (v) x[i.dataset['p' + pre]] = v;
-    });
-    return {
-      g: Math.max(0, Math.floor(+$('#p' + pre + 'g').value || 0)),
-      x,
-      pct: +$('#p' + pre + 't').value,
-      v: $('#p' + pre + 'v')?.checked ? 1 : 0,
-      r: [...tdlg.querySelectorAll('[data-s' + pre + ']:checked')].map((i) => +i.getAttribute('data-s' + pre)),
-    };
+const ladoPaz = (pre) => {
+  const x = {};
+  tdlg.querySelectorAll('[data-p' + pre + ']').forEach((i) => {
+    const v = Math.max(0, Math.floor(+i.value || 0));
+    if (v) x[i.dataset['p' + pre]] = v;
+  });
+  return {
+    g: Math.max(0, Math.floor(+$('#p' + pre + 'g').value || 0)),
+    x,
+    pct: +$('#p' + pre + 't').value,
+    v: $('#p' + pre + 'v')?.checked ? 1 : 0,
+    r: [...tdlg.querySelectorAll('[data-s' + pre + ']:checked')].map((i) => +i.getAttribute('data-s' + pre)),
   };
+};
+function peaceRead() {
   // e = exijo (get), v = ofereço (give)
-  return {get: side('e'), give: side('v'), dur: +$('#pdur').value, tmin: +$('#ptmin').value, cid: peaceRef && peaceRef.cid};
+  return {get: ladoPaz('e'), give: ladoPaz('v'), dur: +$('#pdur').value, tmin: +$('#ptmin').value, cid: peaceRef && peaceRef.cid};
 }
 let quoteT = 0;
 function peaceAsk() {
@@ -645,6 +637,10 @@ function dealItems(side, tmin) {
   return [
     side.v ? '⛓ Vassalagem (tributo de 20%, sem prazo)' : '',
     side.p ? '🚶 Passagem de tropas e portos (30 min)' : '',
+    side.aj ? '🛡 Ajuda militar (envio de tropas)' : '',
+    side.al ? '🤝 Aliança (' + realTxt(1800) + ')' : '',
+    side.na ? '📜 Não agressão (' + realTxt(1800) + ')' : '',
+    ...(side.w || []).map((i) => '⚔ Declarar guerra a ' + esc(nations[i].name)),
     ...side.r.map((id) => '📍 ' + rn(regions[id])),
     side.g ? '💰 ' + side.g + ' de ouro' : '',
     ...PTR.filter(([k]) => side.x && side.x[k]).map(([k, nm]) => nm + ': ' + side.x[k]),
@@ -722,6 +718,110 @@ function showDeal(key, title, cede, recebe, extra, buttons, outro) {
     tdlg.style.display = 'none';
     closeView();
   };
+}
+/* ----- ultimato: exigir qualquer coisa sem estar em guerra; recusar é guerra (regras em src/ultimato.js) ----- */
+let ultRef = 0, // país da janela aberta
+  ultT = 0;
+function ultRead() {
+  const on = (id) => ($(id)?.checked ? 1 : 0),
+    ac = $('#uac').value;
+  return {
+    get: {
+      ...ladoPaz('e'),
+      p: on('#upa'),
+      aj: on('#uaj'),
+      al: ac === 'al' ? 1 : 0,
+      na: ac === 'na' ? 1 : 0,
+      w: [...tdlg.querySelectorAll('[data-uw]:checked')].map((i) => +i.dataset.uw),
+    },
+    tmin: +$('#utm').value,
+  };
+}
+function ultAsk() {
+  // o vassalo já segue as guerras e a paz do suserano: essas opções não se somam
+  const v = $('#pev').checked;
+  for (const e of tdlg.querySelectorAll('.semv')) e.style.display = v ? 'none' : '';
+  $('#pet').closest('label').style.display = v ? 'none' : '';
+  clearTimeout(ultT);
+  ultT = setTimeout(() => {
+    if (ultRef && $('#uchance') && tdlg.style.display !== 'none') send({t: 'ultq', to: ultRef, ...ultRead()});
+  }, 250);
+}
+// resposta do servidor: o que impede o envio, chance estimada e o que o outro tem
+function ultQuote(m) {
+  if (ultRef !== m.to || !$('#uchance')) return;
+  $('#tok').disabled = !!m.e;
+  $('#uchance').innerHTML = m.e ? '⚠ ' + esc(m.e) : m.c ? 'Chance de ceder: <b>' + m.c + '</b>' : 'Um jogador decide, em até 1 minuto';
+  $('#umax').textContent = 'Setores exigidos: no máximo ' + m.max;
+  tdlg.querySelectorAll('[data-has^=e]').forEach((e) => {
+    const k = e.dataset.has.slice(1);
+    e.textContent = '(tem ' + m.has[k === 'g' ? 'gold' : k] + ')';
+  });
+}
+function openUlt(other, draft, tmin = 5) {
+  const ot = nations[other];
+  if (!humanNat || !ot || !ot.alive) return;
+  closeView(true);
+  peaceRef = null;
+  ultRef = other;
+  const d = draft || {},
+    ck = (id, v, txt) => `<label class="semv"><input type="checkbox" id="${id}" ${v ? 'checked' : ''}> ${txt}</label>`,
+    alvos = nations
+      .filter((n) => n && n.alive && !n.neutral && n.id !== other && n.id !== humanNat && !friendlyC(other, n.id) && !friendlyC(humanNat, n.id) && !wars.has(akey(other, n.id)))
+      .sort((a, b) => wars.has(akey(b.id, humanNat)) - wars.has(akey(a.id, humanNat)) || b.cells - a.cells),
+    w = d.w || [];
+  tdlg.innerHTML = `<div class="card tcard"><h2>Ultimato a ${esc(ot.name)}</h2>
+  <div class="tcols"><div><h4>EU EXIJO</h4>
+  <label><input type="checkbox" id="uaj" ${d.aj ? 'checked' : ''}> 🛡 Ajuda militar (envia tropas agora)</label>
+  ${BAN.has('allypass') ? '' : ck('upa', d.p, '🚶 Passagem de tropas e portos (30 min)')}
+  <label class="semv">Acordo<select class="tx" id="uac"><option value="">nenhum</option><option value="na" ${d.na ? 'selected' : ''}>📜 Não agressão (${realTxt(1800)})</option><option value="al" ${d.al ? 'selected' : ''}>🤝 Aliança (${realTxt(1800)})</option></select></label>
+  <div class="semv"><h4 style="margin-top:10px">⚔ DECLARAR GUERRA A</h4><input class="tx ts" type="search" placeholder="Buscar país"><div class="tl">${alvos.map((n) => `<label><input type="checkbox" data-uw="${n.id}" ${w.includes(n.id) ? 'checked' : ''}> ${esc(n.name)}${wars.has(akey(n.id, humanNat)) ? ' · seu inimigo' : ''}</label>`).join('')}</div></div></div>
+  <div><h4>BENS E SETORES</h4>${mapBtn('tmapr', 'Marcar no mapa o que ' + esc(ot.name) + ' cede')}${peaceSide('e', ot, d, true)}
+  <label class="semv">Tributo por <select class="tx" id="utm">${[5, 10].map((n) => `<option value="${n}" ${n === tmin ? 'selected' : ''}>${realTxt(n * 60)}</option>`).join('')}</select></label></div></div>
+  <small class="muted" id="umax"></small><div id="uchance" class="muted"></div>
+  <div class="defm">⚔ Se recusar ou não responder, a guerra começa na hora.</div>${avisoDefesa(other)}
+  <div class="tbtn" style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button id="tno" class="alt">Cancelar</button><button id="tok" disabled>Enviar ultimato</button></div></div>`;
+  tdlg.style.display = 'flex';
+  tdlg.querySelectorAll('.ts').forEach((i) => {
+    i.oninput = () => {
+      const q = i.value.trim().toLowerCase();
+      i.nextElementSibling.querySelectorAll('label').forEach((l) => (l.style.display = !q || l.textContent.toLowerCase().includes(q) ? '' : 'none'));
+    };
+  });
+  tdlg.querySelector('.tcard').addEventListener('input', (e) => {
+    if (!e.target.classList.contains('ts')) ultAsk();
+  });
+  $('#tmapr').onclick = () => {
+    const u = ultRead();
+    pickOnMap({other, side: 'get', ult: u.get, tmin: u.tmin, give: new Set(), get: new Set(u.get.r)});
+  };
+  $('#tok').onclick = () => {
+    send({t: 'dip', k: 'ult', to: other, ...ultRead()});
+    tdlg.style.display = 'none';
+  };
+  $('#tno').onclick = () => (tdlg.style.display = 'none');
+  ultAsk();
+}
+// ultimato recebido
+function showUlt(m) {
+  const key = 'ult' + m.from,
+    fim = (t) => () => {
+      send({t, k: 'ult', from: m.from});
+      dropProp(key);
+      tdlg.style.display = 'none';
+      closeView();
+    };
+  showDeal(
+    key,
+    'Ultimato de ' + esc(nations[m.from].name),
+    {side: m.get, tmin: m.tmin},
+    {side: {g: 0, r: [], x: {}}, tmin: m.tmin},
+    '<div class="muted">⚔ Recusar ou não responder é guerra.</div>',
+    '<button id="tok">Ceder</button><button id="tno" class="alt">Recusar (guerra)</button>',
+    m.from,
+  );
+  $('#tok').onclick = fim('dpa');
+  $('#tno').onclick = fim('dpd');
 }
 // exigências recebidas: m.get é o que o outro quer de mim, m.give o que ele oferece
 function showPeace(m) {
@@ -924,6 +1024,7 @@ function tradeBar() {
     const t = tradePick;
     tradePick = null;
     tradeBar();
+    if (t.ult) return openUlt(t.other, {...t.ult, r: [...t.get]}, t.tmin);
     if (t.peace) return openPeace(t.other, {...t.peace, get: {...t.peace.get, r: [...t.get]}, give: {...t.peace.give, r: [...t.give]}});
     openTrade(t.other, {g: [...t.give], r: [...t.get], gg: t.gg, gr: t.gr, xg: t.xg, xr: t.xr, t: t.t, pg: t.pg, pr: t.pr});
   };
@@ -944,6 +1045,9 @@ export {
   dropProp,
   hideMenu,
   openPeace,
+  openUlt,
+  ultQuote,
+  showUlt,
   openTrade,
   peaceQuote,
   showPeace,
