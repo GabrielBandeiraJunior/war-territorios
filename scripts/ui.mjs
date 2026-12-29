@@ -272,7 +272,7 @@ try {
     await pg.keyboard.up('Alt');
     await sleep(900);
     const after = await Promise.all(fr.own.map(arm));
-    const sent = fr.own.filter((id) => ordens.some((o) => o.t === 'send' && o.from === id && o.to === fr.b)).length;
+    const sent = fr.own.filter((id) => ordens.some((o) => o.t === 'send' && (o.from === id || o.rs?.includes(id)) && o.to === fr.b)).length;
     t(
       'Alt+arrastar envia de TODOS os setores da fronteira (' + fr.own.length + ' elegíveis)',
       sent === fr.own.length,
