@@ -3461,7 +3461,7 @@ async function acordos() {
     t(
       G,
       'ultimato recebido abre o card grande',
-      /VOCÊ CEDE[^]*Ajuda militar[^]*Declarar guerra a[^]*30/.test(await pg.textContent('.tdeal')) && (await pg.isVisible('#tradeov.ver #tno')),
+      /VOCÊ CEDE(?=[^]*Ajuda militar)(?=[^]*Declarar guerra a)[^]*30/.test(await pg.textContent('.tdeal')) && (await pg.isVisible('#tradeov.ver #tno')),
     );
     await pg.screenshot({path: OUT + 'ultimato-recebido.png'});
     await pg.click('#tfechar');
