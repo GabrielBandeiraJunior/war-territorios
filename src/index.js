@@ -1129,7 +1129,7 @@ export class Room extends DurableObject {
           ['war', 'truce', 'nap', 'aid', 'pact', 'vas', 'free', 'rebel', 'ind', 'anq', 'anx', 'fund', 'fan', 'fanx', 'ult', 'crv'].includes(m.k)
         ) {
           const to = m.to | 0;
-          if (to !== p.nat) g.dip(m.k, p.nat, to);
+          if (to !== p.nat) g.dip(m.k, p.nat, to, Array.isArray(m.r) ? m.r.slice(0, 2000) : null);
         }
         break;
       case 'dpa':

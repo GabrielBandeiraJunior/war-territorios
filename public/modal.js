@@ -26,7 +26,8 @@ let stack = [], // janelas abertas, a de cima por último: {id, from, last}
   lastBtn = null,
   lastBtnT = 0;
 
-const isOpen = (id) => seen(get(id));
+// o card lateral de proposta (.ver) não prende o teclado: o mapa e os atalhos continuam valendo
+const isOpen = (id) => seen(get(id)) && !(id === 'tradeov' && get(id).classList.contains('ver'));
 function sync() {
   const was = stack.length ? stack[stack.length - 1] : null,
     gone = stack.filter((s) => !isOpen(s.id));

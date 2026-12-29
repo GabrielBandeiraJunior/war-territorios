@@ -366,7 +366,7 @@ let S = 4,
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const COST = {rail: 40, fort: 90, port: 70, silo: 120, aa: 100, radar: 80, air: 110, fab: 130, uni: 150},
   AIR = {R: 55, cost: {b: 60, s: 25}, max: 6},
-  MISS = {cost: 40, R: 60, AAR: 30, radarR: 35, max: 4},
+  MISS = {cost: 40, R: 60, AAR: 14, radarR: 35, max: 4},
   missiles = [],
   RECRUIT = {n: 10, gold: 3, opts: [10, 50, 100, 500, 1000, 2000]},
   SZ = 30,
@@ -2648,6 +2648,9 @@ function drawWorld(now) {
           [sr.radar, tkR(humanNat, 'r'), '120,235,140', 'radar'],
         ].filter((x) => x[0]);
         ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, cam.y, cw, H * k); // o alcance não passa do polo: corta na borda desta cópia do mundo
+        ctx.clip();
         ctx.font = '700 11px system-ui';
         ctx.textAlign = 'center';
         for (const [, R0, c, nm] of RG) {
@@ -2664,7 +2667,7 @@ function drawWorld(now) {
           ctx.fill();
           ctx.lineWidth = 3;
           ctx.strokeStyle = 'rgba(0,0,0,.7)';
-          const ty = cy0 - R0 * k - 4;
+          const ty = Math.max(cam.y + 12, cy0 - R0 * k - 4);
           ctx.strokeText(nm + ' · ' + R0, cx0, ty);
           ctx.fillStyle = 'rgba(' + c + ',1)';
           ctx.fillText(nm + ' · ' + R0, cx0, ty);
@@ -6136,6 +6139,7 @@ cv.addEventListener('pointerup', (e) => {
     return;
   }
   if (!r) return;
+  if (tradePick && tradePick.toca && tradePick.toca(r.id)) return;
   if (tradePick && !tradePick.view) {
     const mine = tradePick.side === 'give';
     const s = r.nat !== (mine ? humanNat : tradePick.other) ? null : mine ? tradePick.give : tradePick.get;
@@ -6332,6 +6336,8 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (k === 'escape') {
+    // card lateral aberto: Esc fecha só ele
+    if (tdlg.style.display === 'flex' && tdlg.classList.contains('ver')) return void (tdlg.style.display = 'none');
     if (navyCancel()) return;
     if (focusNat || focusCont >= 0) setFocus(0);
     mvReset();
@@ -6556,7 +6562,7 @@ function updLevar() {
       if (!i) return '';
       const nm = landName(k, curSc),
         off = levar[k] === 0;
-      return `<span class="lv${off ? ' off' : ''}"><button class="alt" data-lv="${k}" data-a="liga" aria-pressed="${!off}" title="${nm}: ${off ? 'não vão junto (clique para levar)' : 'vão junto (clique para deixar no setor)'}">${arteSvg(landIc(k), 18)}</button><button class="alt" data-lv="${k}" data-a="-1" title="Levar menos" aria-label="Levar menos ${nm}">−</button><b title="Quantos vão${multi.size > 1 ? ', por setor' : ''} / quantos há">${i.vao}/${i.tem}</b><button class="alt" data-lv="${k}" data-a="1" title="Levar mais" aria-label="Levar mais ${nm}">+</button></span>`;
+      return `<span class="lv${off ? ' off' : ''}"><button class="alt" data-lv="${k}" data-a="liga" aria-pressed="${!off}" title="${nm}: ${off ? 'não vão junto (clique para levar)' : 'vão junto, por terra ou mar; não vão de avião (clique para deixar no setor)'}">${arteSvg(landIc(k), 18)}</button><button class="alt" data-lv="${k}" data-a="-1" title="Levar menos" aria-label="Levar menos ${nm}">−</button><b title="Quantos vão${multi.size > 1 ? ', por setor' : ''} / quantos há">${i.vao}/${i.tem}</b><button class="alt" data-lv="${k}" data-a="1" title="Levar mais" aria-label="Levar mais ${nm}">+</button></span>`;
     })
     .join('');
   if (levarBox._h !== h) levarBox.innerHTML = levarBox._h = h;
@@ -7414,3 +7420,7 @@ export {
 
 initA11y();
 initDica();
+
+export function redesenhar() {
+  mapDirty = true;
+}

@@ -2691,9 +2691,9 @@ async function vassalo() {
     t(G, 'independência mostra o que falta e o apoio', /40 tropas e precisa de 120[^]*crise[^]*20%[^]*rivais/.test(await texto()));
     await pg.keyboard.press('Escape');
     await pg.evaluate(() => (document.querySelector('#ctxmenu').style.display = 'none'));
-    await h({t: 'fan', v: eu.o, n: 3, s: 60});
+    await h({t: 'fan', v: eu.o, r: await pg.evaluate((o) => window.__dbg.nations[o].secs.slice(0, 3).map((r) => r.id), eu.o), s: 60});
     await sleep(200);
-    t(G, 'escolha entre fantoche e anexar', /Governo fantoche[^]*Anexar tudo/.test(await texto()));
+    t(G, 'escolha entre fantoche e anexar', /Criar vassalo[^]*Anexar tudo/.test(await pg.textContent('#tradeov')));
     await pg.locator('button', {hasText: 'Anexar tudo'}).click();
     await h({t: 'vs', a: eu.v, b: eu.l, k: 2});
     await pg.evaluate((e) => window.__dbg.showNatMenu(e.v, 420, 150), eu);
@@ -3380,6 +3380,15 @@ async function acordos() {
     t(G, 'proposta de troca abre só o card grande', !(await pg.isVisible('#props .pi')) && (await pg.isVisible('#tradeov .tcard')));
     t(G, 'proposta mostra o que cedo e recebo', /VOCÊ CEDE[^]*VOCÊ RECEBE[^]*Passagem/.test(await pg.textContent('.tdeal')));
     await pg.screenshot({path: OUT + 'acordo-proposta.png'});
+    // o card lateral não prende o teclado: Espaço continua recrutando no setor selecionado
+    await focus(pg, i.meu, 5);
+    await pg.mouse.click(650, 400);
+    await sleep(300);
+    const ouroDe = () => pg.evaluate(async () => (await import('/client.js')).myGold),
+      ouro = await ouroDe();
+    await pg.keyboard.press('Space');
+    await sleep(700);
+    t(G, 'com o card aberto, Espaço recruta', (await ouroDe()) < ouro);
     await pg.click('#tprev');
     await sleep(600);
     t(G, 'mapa do acordo', !(await pg.isVisible('.tdeal')) && !!(await pg.$('#tpver')));
@@ -3392,6 +3401,13 @@ async function acordos() {
     t(G, 'aviso de guerra na tela', await pg.isVisible('#guerra'));
     await pg.screenshot({path: OUT + 'acordo-guerra.png'});
     const cartao = await pg.locator('#guerra .card').boundingBox();
+    await pg.evaluate((i) => window.__dbg.handle({t: 'fan', v: i.outro, r: window.__dbg.nations[i.outro].secs.slice(0, 3).map((r) => r.id), s: 60}), i);
+    await sleep(900);
+    t(G, 'país dominado abre o card grande', (await pg.isVisible('#tradeov [data-fica]')) && !/dominou/.test(await pg.textContent('#props')));
+    await pg.check('#tradeov [data-fica] >> nth=0');
+    t(G, 'marcar um setor deixa os outros para o vassalo', /2 setores/.test(await pg.textContent('#tok')));
+    await pg.screenshot({path: OUT + 'acordo-dominio.png'});
+    await pg.click('#tfechar');
     t(G, 'aviso de guerra pequeno e no alto', cartao.width <= 240 && cartao.height <= 210 && cartao.y < 140, JSON.stringify(cartao));
     // segunda declaração logo em seguida: o som não repete
     await pg.evaluate(async (i) => {

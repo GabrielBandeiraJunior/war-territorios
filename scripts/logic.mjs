@@ -474,6 +474,12 @@ for (const sc of ['nap', 'ww1', 'ww2']) {
   g.nations[ele].cells = g.nations[eu].cells * 3;
   const o = g.peaceClean(eu, ele, {get: {v: 1}});
   t('paz: dá para exigir vassalagem de um país maior', !g.peaceError(o));
+  {
+    const ids = g.nations[ele].secs.map((r) => r.id),
+      pede = (r, v) => g.peaceError(g.peaceClean(eu, ele, {get: {v, r}}));
+    t('paz: com vassalagem dá para exigir todos os setores menos um', !pede(ids.slice(1), 1) && !!pede(ids, 1));
+    t('paz: sem vassalagem continua valendo a metade', ids.length < 2 || !!pede(ids.slice(0, Math.floor(ids.length / 2) + 1), 0));
+  }
   g.peaceExecute(o);
   g.vassalCheck();
   t('paz: o vassalo maior continua vassalo', g.nations[ele].lord === eu);

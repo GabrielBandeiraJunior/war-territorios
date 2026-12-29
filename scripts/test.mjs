@@ -125,11 +125,6 @@ if (LONGA) {
     );
     g.gt = 700;
     g.truces.clear();
-    g.declareWar(de, uk);
-    t(
-      'domínios entram na guerra do Reino Unido',
-      dom.every((d) => g.atWar(d, de)),
-    );
     // independência: suserano em crise e ouro de rivais baixam a exigência
     const c = dom[0],
       f0 = g.rebelFrac(c);
@@ -138,6 +133,13 @@ if (LONGA) {
     t('rival financia: ouro chega e a exigência cai', g.financiar(de, c) && g.nations[c].gold > og && g.rebelFrac(c) < f0);
     t('o mesmo país espera para financiar de novo', !g.financiar(de, c));
     t('aliado do suserano não financia', !!g.fundWhy(id(g, 'França'), c));
+    g.declareWar(de, uk);
+    t(
+      'domínios entram na guerra do Reino Unido',
+      dom.every((d) => g.atWar(d, de)),
+    );
+    g.propCd.clear();
+    t('quem está em guerra com o vassalo não financia', /em guerra com você/.test(g.fundWhy(de, c)));
     const f1 = g.rebelFrac(c);
     for (const r of [...g.nations[uk].secs].slice(0, 30)) g.setOwner(r, de);
     t('suserano que perde a terra natal facilita a independência', g.rebelFrac(c) < f1 && g.rebelFrac(c) >= 0.05 - 1e-9);
@@ -181,7 +183,7 @@ if (LONGA) {
     };
     let [g, a, b] = derrota(3);
     const n = g.fantSecs(b, a).length;
-    t('vencedor recebe a escolha', !g.nations[b].alive && g.ev.some((m) => m.t === 'fan' && m.v === b && m.n === n) && g.fant.has(b));
+    t('vencedor recebe a escolha', !g.nations[b].alive && g.ev.some((m) => m.t === 'fan' && m.v === b && m.r.length === n) && g.fant.has(b));
     const h = novo({hb: false});
     h.load(JSON.parse(JSON.stringify(g.dump())));
     t('a escolha pendente é salva', h.fant.has(b));
@@ -192,6 +194,18 @@ if (LONGA) {
       g.nations[b].alive && g.nations[b].lord === a && g.nations[b].vk === 2 && g.nations[b].secs.length === n && !g.nations[b].human,
     );
     t('as tropas voltam ao vencedor e sobra guarnição', g.armyOf(b) <= 6 * n && Math.abs(g.armyOf(a) + g.armyOf(b) - tropas) <= 1);
+    [g, a, b] = derrota(3);
+    const fica = g.fantSecs(b, a)[0].id;
+    g.dip(
+      'fan',
+      a,
+      b,
+      g
+        .fantSecs(b, a)
+        .slice(1)
+        .map((r) => r.id),
+    );
+    t('o vencedor fica com os setores marcados e o resto vira vassalo', g.regions[fica].nat === a && g.nations[b].lord === a && g.nations[b].secs.length === n - 1);
     [g, a, b] = derrota(3);
     g.dip('fanx', a, b);
     t('anexar tudo mantém como está', !g.nations[b].alive && !g.fant.size);
