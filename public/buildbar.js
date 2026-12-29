@@ -269,6 +269,7 @@ function updMv() {
   const show = t && !MV.to && (MV.on || MV.sel || alvo || (own && TOUCH));
   bar.classList.toggle('on', !!show);
   bar.classList.toggle('rd', !!MV.rd);
+  bar.classList.toggle('idle', !MV.on && !MV.sel && !MV.rd); // nada em andamento: em tela baixa o nome do setor sai da barra
   $('#rdnext').style.display = MV.rd === 'from' ? '' : 'none';
   $('#rdgo').style.display = MV.rd === 'to' ? '' : 'none';
   $('#alvgo').style.display = alvo && MV.alv.size ? '' : 'none';
