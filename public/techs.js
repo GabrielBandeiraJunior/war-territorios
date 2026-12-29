@@ -9,7 +9,7 @@ export const TECH = {
   f: {name: 'Indústria militar', cost: [60, 140, 260], k: 0.05}, // recrutar custa menos ouro
   m: {name: 'Mísseis', cost: [60, 140, 260], R: [60, 72, 86, 100], cd: [25, 21, 17, 13]},
   r: {name: 'Radar', cost: [60, 140, 260], R: [35, 45, 58, 72]},
-  a: {name: 'Antiaéreo', cost: [60, 140, 260], R: [45, 57, 69, 83], chance: [0, 0.075, 0.15, 0.225]}, // +50% (v1.19)
+  a: {name: 'Antiaéreo', cost: [60, 140, 260], R: [14, 18, 22, 28], chance: [0, 0.075, 0.15, 0.225]}, // +50% (v1.19); alcance em células de 0,5° (~55 km): defesa regional, não continental
 };
 export const TECH_KEYS = Object.keys(TECH);
 

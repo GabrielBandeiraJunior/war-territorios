@@ -69,8 +69,10 @@ export const POP = {
 };
 export const PACT = {t: 360, bonus: 0.1, max: 3}; // PRESENTE (antigo acordo comercial; só com aliado ou tratado, sem aceitar): +10% de ouro para cada lado (até 3 acordos), dura 6 min
 export const AIR = {R: 55, spd: 40, cd: 12, cost: {b: 60, s: 25}, chance: 0.7, spyDur: 25, spyR: 14, kill: 0.4, maxKill: 25, max: 6}; // aeroporto lança bombardeiros (b) e aviões espiões (s)
+const AA_SECS = 10; // bots: um antiaéreo a cada tantos setores
+const temAA = (s) => s.aa || (s.q && s.q.some((x) => x.b === 'aa')); // pronto ou em obra
 export const PARA = {R: AIR.R, spd: 30, aa: 0.35, max: 0.9}; // paraquedistas: saem de um aeroporto até um setor INTERIOR inimigo (alcance R); antiaéreo na região abate aa+nível das tropas (máx. 90%)
-export const MISS = {oil: 15, cost: 40, R: 60, AAR: 30, cd: 25, spd: 25, chance: 0.8, max: 4, win: 60, radarR: 35}; // míssil: custo, alcance máx. (células), alcance do antiaéreo, recarga do silo (s), velocidade, chance de abate
+export const MISS = {oil: 15, cost: 40, R: 60, AAR: 14, cd: 25, spd: 25, chance: 0.8, max: 4, win: 60, radarR: 35}; // míssil: custo, alcance máx. (células), alcance do antiaéreo, recarga do silo (s), velocidade, chance de abate
 // recompensa por continente (opção da sala): prêmio único ao dominar (por setor do continente; metade dos setores iniciais de cada um não conta),
 // bônus em ouro a cada 2 min de domínio; setor recebido por troca só conta após 5 min; aliança só soma se tiver 60 s
 export const CONT = {prize: 30, per: 10, tick: 120, trade: 300, ally: 60, every: 2, ai: {from: 0.15, margin: 1.5, after: 300}}; // ai (bots): alvo = continente em que já têm 15%; folga de tropas no ataque; campanha só após 5 min (chance por decisão: DIFF.camp)
@@ -1758,7 +1760,7 @@ export class Game {
     for (const r of this.manyRegs(nat, ids)) if (this.reconstruct(r)) done++;
     return done;
   }
-  /* ----- mísseis: silo lança (alcance MISS.R), antiaéreo do alvo/aliados (alcance MISS.AAR) abate ----- */
+  /* ----- mísseis: silo lança (alcance TECH.m.R), antiaéreo do alvo/aliados (alcance TECH.a.R) abate ----- */
   siloReady(a) {
     return a.silo && !a.rebel && (a.cd || 0) <= this.gt;
   }
@@ -2775,7 +2777,16 @@ export class Game {
   // próxima pesquisa do bot: a mais útil para ele por ponto gasto; se ainda não dá para pagar, guarda os pontos
   aiTech(n) {
     const P = this.pz(n),
-      w = {i: 3, b: 2 * P.agg, d: 2.4 / P.agg, l: 1, f: 1.6, m: n.secs.some((x) => x.silo) ? 3 : 0.9, r: 0.8, a: n.secs.some((x) => x.aa) ? 1.6 : 1};
+      w = {
+        i: 3,
+        b: 2 * P.agg,
+        d: 2.4 / P.agg,
+        l: 1,
+        f: 1.6,
+        m: n.secs.some((x) => x.silo) ? 3 : 0.9,
+        r: 0.8,
+        a: n.secs.some((x) => x.aa) ? 1.6 : n.secs.length >= 2 * AA_SECS ? 2.6 : 1,
+      }; // país grande pesquisa antiaéreo cedo
     let best = null,
       bs = 0;
     for (const k of TECH_KEYS) {
@@ -3041,11 +3052,35 @@ export class Game {
     }
     return false;
   }
+  // onde o bot põe o próximo antiaéreo: o setor descoberto que protege mais do que ainda está sem cobertura (null = já tem o bastante)
+  aaSite(n) {
+    if (this.ban.has('aa') || !this.tl(n, 'a')) return null;
+    const own = n.secs.filter((s) => !s.rebel),
+      has = own.filter(temAA);
+    if (has.length >= Math.ceil(own.length / AA_SECS)) return null;
+    const R = TECH.a.R[this.tl(n, 'a')],
+      perto = (a, b) => Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy) <= R,
+      nus = own.filter((s) => !has.some((a) => perto(a, s))),
+      peso = (s) => 1 + Math.min(s.armies, 60) / 20 + (s.cap ? 4 : 0) + (s.silo || s.air || s.fab || s.uni || s.port ? 2 : 0),
+      passo = Math.ceil(nus.length / 60); // país enorme: testa uma amostra dos lugares
+    let best = null,
+      bs = 0;
+    for (let i = 0; i < nus.length; i += passo) {
+      let v = 0;
+      for (const s of nus) if (perto(nus[i], s)) v += peso(s);
+      if (v > bs) {
+        bs = v;
+        best = nus[i];
+      }
+    }
+    return best;
+  }
   aiMissile(n) {
     if (this.gt < 240 || this.rnd() > 0.5 * this.D.mis) return false;
     const R = this.regions;
-    if (n.gold >= COST.aa + 60 && !n.secs.some((s) => s.aa)) {
-      const c = n.secs.filter((s) => !s.aa).sort((x, y) => y.armies - x.armies)[0];
+    // o primeiro antiaéreo sai cedo; os seguintes só com ouro sobrando (o silo, mais barato que isso, vem antes)
+    if (n.gold >= COST.aa + (n.secs.some((s) => temAA(s)) ? 160 : 60)) {
+      const c = this.aaSite(n);
       if (c && this.build(c, 'aa')) return true;
     }
     if (n.gold >= COST.silo + 80 && n.secs.filter((s) => s.silo).length < 2) {

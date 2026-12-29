@@ -366,7 +366,7 @@ let S = 4,
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const COST = {rail: 40, fort: 90, port: 70, silo: 120, aa: 100, radar: 80, air: 110, fab: 130, uni: 150},
   AIR = {R: 55, cost: {b: 60, s: 25}, max: 6},
-  MISS = {cost: 40, R: 60, AAR: 30, radarR: 35, max: 4},
+  MISS = {cost: 40, R: 60, AAR: 14, radarR: 35, max: 4},
   missiles = [],
   RECRUIT = {n: 10, gold: 3, opts: [10, 50, 100, 500, 1000, 2000]},
   SZ = 30,
@@ -2648,6 +2648,9 @@ function drawWorld(now) {
           [sr.radar, tkR(humanNat, 'r'), '120,235,140', 'radar'],
         ].filter((x) => x[0]);
         ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, cam.y, cw, H * k); // o alcance não passa do polo: corta na borda desta cópia do mundo
+        ctx.clip();
         ctx.font = '700 11px system-ui';
         ctx.textAlign = 'center';
         for (const [, R0, c, nm] of RG) {
@@ -2664,7 +2667,7 @@ function drawWorld(now) {
           ctx.fill();
           ctx.lineWidth = 3;
           ctx.strokeStyle = 'rgba(0,0,0,.7)';
-          const ty = cy0 - R0 * k - 4;
+          const ty = Math.max(cam.y + 12, cy0 - R0 * k - 4);
           ctx.strokeText(nm + ' · ' + R0, cx0, ty);
           ctx.fillStyle = 'rgba(' + c + ',1)';
           ctx.fillText(nm + ' · ' + R0, cx0, ty);
