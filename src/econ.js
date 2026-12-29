@@ -483,7 +483,7 @@ export const ecoMethods = {
       ['uni', Math.ceil(ns / 16), 520, () => free('uni')],
       ['fort', Math.ceil(ns / 5), 600, () => free('fort')],
       ['radar', Math.ceil(ns / 20), 800, () => free('radar')],
-      ['aa', Math.ceil(ns / 20), 900, () => free('aa')],
+      ['aa', ns, 900, () => [this.aaSite(n)].filter((r) => r && r.q.length < 2)],
       ['air', Math.ceil(ns / 30), 1200, () => free('air')],
       ['silo', Math.ceil(ns / 30), 1500, () => free('silo')],
     ];

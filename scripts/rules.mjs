@@ -983,6 +983,24 @@ const near2 = (g, a, maxd) => g.regions.find((b) => b.nat !== a.nat && Math.hypo
   t('míssil abatido não faz efeito', b.rail === true);
 }
 {
+  // bots espalham antiaéreos conforme o tamanho do país
+  const g = mk(),
+    N = g.nations.filter((n) => n && n.alive && n.secs.length).sort((x, y) => y.secs.length - x.secs.length),
+    enche = (n) => {
+      n.tech = {...n.tech, a: 1};
+      for (let c, k = 0; k < 500 && (c = g.aaSite(n)); k++) c.aa = true;
+      return n.secs.filter((s) => s.aa).length;
+    },
+    cob = (n) => n.secs.filter((s) => g.shieldAt(s, n.id) >= 0).length / n.secs.length,
+    G = N[0],
+    P = N.find((n) => n.secs.length <= 10);
+  for (const n of [G, P]) for (const s of n.secs) s.aa = false;
+  const q = enche(G),
+    um = enche(P);
+  t('bot de país grande constrói vários antiaéreos (' + G.name + ': ' + q + ' em ' + G.secs.length + ' setores, cobre ' + Math.round(cob(G) * 100) + '%)', q >= 5 && cob(G) > 0.6);
+  t('bot de país pequeno fica com um só (' + P.name + ')', um === 1);
+}
+{
   // antiaéreo: alcance e chance por nível
   const g = mk(),
     a = g.regions.find((r) => r.nat && near2(g, r, 25)),
