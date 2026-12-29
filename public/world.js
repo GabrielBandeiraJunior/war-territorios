@@ -758,6 +758,7 @@ export function genWorld(seed, wl = 3, sc = '') {
   for (const g of regions) {
     g.adj = [...adj[g.id]].sort((a, b) => a - b);
     g.coastal = g.coast.length > 0 && !LANDLOCKED.has(NAMES[g.mod - 1]);
+    if (g.coastal && !g.strait && puddleShore(reg, g)) g.coastal = false; // só encosta em água isolada entre vizinhos (furo da grade ou lago pequeno): não é litoral
     if (g.coast.length && !g.coastal && lakeShore(reg, g)) g.coastal = g.lake = true; // margem de lago: porto e travessia só dentro do próprio lago (sem navio de guerra)
     let sx = 0,
       sy = 0;
@@ -1487,7 +1488,7 @@ const compsOf = (wg, a) => {
 };
 // setor de país sem mar que encosta só em água fechada (lago), nunca no oceano nem em mar ligado a ele; o lago precisa levar a um setor que não seja vizinho por terra
 let LK = null;
-const lakeShore = (reg, g) => {
+const lakeData = (reg) => {
   if (!LK || LK.reg !== reg) {
     const comp = waterFlood({reg, lc: landLabels(reg)}, true),
       n = new Map();
@@ -1502,6 +1503,9 @@ const lakeShore = (reg, g) => {
           }
     LK = {reg, comp, tc, sea: [...n].sort((a, b) => b[1] - a[1])[0][0]};
   }
+};
+const lakeShore = (reg, g) => {
+  lakeData(reg);
   let ok = false;
   for (const i of g.cells)
     for (const j of nb4(i))
@@ -1510,6 +1514,19 @@ const lakeShore = (reg, g) => {
         if (!ok) for (const r of LK.tc.get(LK.comp[j])) if (r !== g.id && !g.adj.includes(r)) ok = true;
       }
   return ok;
+};
+// setor que encosta em água, mas só em água fechada cuja margem inteira é dele e de vizinhos por terra (vale para todos os países)
+const puddleShore = (reg, g) => {
+  lakeData(reg);
+  let any = false;
+  for (const i of g.cells)
+    for (const j of nb4(i))
+      if (j >= 0 && reg[j] < 0) {
+        if (LK.comp[j] === LK.sea) return false;
+        for (const r of LK.tc.get(LK.comp[j])) if (r !== g.id && !g.adj.includes(r)) return false;
+        any = true;
+      }
+  return any;
 };
 const straitTo = (a, b) => a.strait && a.strait.find((s) => s.to === b.id);
 export const seaAccess = (regions, a, b) => {

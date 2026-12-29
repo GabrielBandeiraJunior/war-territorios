@@ -21,5 +21,18 @@ const forgotten = NAMES.filter((nm) => {
   return rs.length && rs.every((r) => r.coast.length === 0) && !SEM_MAR.includes(nm);
 });
 if (forgotten.length) console.log('ℹ sem costa nos dados e fora da lista (confirme se realmente têm mar): ' + forgotten.join(', '));
+// água isolada que só toca setores vizinhos não é litoral; mar e lago que leva mais longe continuam sendo
+const setor = (n, pais) => R.find((r) => r.name === n && r.mod === NAMES.indexOf(pais) + 1);
+for (const [n, pais, quer] of [
+  ['Northern Areas', 'Paquistão', false],
+  ['K.P.', 'Paquistão', false],
+  ['Sind (Sul)', 'Paquistão', true],
+  ['Malta', 'Malta', true],
+  ['Semnan', 'Irã', true],
+]) {
+  const r = setor(n, pais);
+  if (!r) fail('setor não encontrado: ' + n);
+  else if (!!r.coastal !== quer) fail(n + (quer ? ' deveria' : ' não deveria') + ' ser litoral');
+}
 console.log(bad ? `\n${bad} problema(s)` : '✔ lista de países sem mar ok (' + SEM_MAR.length + ' países)');
 process.exit(bad ? 1 : 0);

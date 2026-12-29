@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.84.9","d":"2026-12-29","t":"Porto só em setor com acesso real à água: poça isolada entre vizinhos não conta mais como litoral\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>"},
 {"v":"1.84.8","d":"2026-12-29","t":"Botão de disparar artilharia volta a aparecer no painel do setor inimigo"},
 {"v":"1.84.7","d":"2026-12-29","t":"Cerco vale para o grupo inteiro de setores sem saída"},
 {"v":"1.84.6","d":"2026-12-29","t":"Visões coloridas com contorno e nome dos países; mapa de recursos sem tropas"},
