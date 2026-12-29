@@ -594,6 +594,7 @@ function dealItems(side, tmin) {
   const troops = (side.t || []).filter((e) => e[1] > 0);
   return [
     side.v ? '⛓ Vassalagem (tributo de 20%, sem prazo)' : '',
+    ...(side.w || []).map((i) => '⚔ Declarar guerra a ' + esc(nations[i] ? nations[i].name : '?')),
     side.p ? '🚶 Passagem de tropas e portos (30 min)' : '',
     ...side.r.map((id) => '📍 ' + rn(regions[id])),
     side.g ? '💰 ' + side.g + ' de ouro' : '',
@@ -728,7 +729,7 @@ function showTrade(m) {
     {side: m.get},
     {side: m.give},
     destino,
-    '<button id="tok">Aceitar</button><button id="tno" class="alt">Recusar</button>',
+    `<button id="tok">${(m.get.w || []).length ? 'Aceitar e declarar guerra' : 'Aceitar'}</button><button id="tno" class="alt">Recusar</button>`,
     m.from,
   );
   $('#tok').onclick = () => {
@@ -783,11 +784,23 @@ function openTrade(other, keep) {
       : allied(humanNat, other)
         ? '<small class="muted">✔ Passagem e portos já liberados (aliados)</small>'
         : `<label><input type="checkbox" id="${id}" ${v ? 'checked' : ''}> 🚶 ${txt} (30 min)</label>`;
+  // cláusula de guerra: países a quem `quem` pode declarar guerra (o servidor confere tudo de novo)
+  const warRow = (pre, quem, outro, sel, txt) => {
+    if (lords.has(quem)) return ''; // vassalo não declara guerra
+    const L = nations
+      .filter((n) => n && n.alive && !n.neutral && n.id !== quem && n.id !== outro && !friendlyC(quem, n.id) && !friendlyC(outro, n.id) && !wars.has(akey(quem, n.id)))
+      .sort((a, b) => b.cells - a.cells);
+    return !L.length
+      ? ''
+      : `<details class="tguerra" ${sel && sel.length ? 'open' : ''}><summary>⚔ ${txt}</summary><input class="tx ts" data-ts="${pre}" placeholder="Buscar país…"><div class="tl">${L.map(
+          (n) => `<label><input type="checkbox" data-${pre}="${n.id}" ${sel && sel.includes(n.id) ? 'checked' : ''}> ${esc(n.name)}</label>`,
+        ).join('')}</div></details>`;
+  };
   const mineSel = keep ? keep.g : [],
     theirSel = keep ? keep.r : [];
   tdlg.innerHTML = `<div class="card tcard"><h2>Troca com ${ot.name}</h2>
-  <div class="tcols"><div><h4>VOCÊ DÁ</h4>${mapBtn('tmapg', 'Marcar no mapa o que eu cedo')}<label>Ouro (você tem ${Math.floor(myGold)})<input id="tgg" class="tx" type="number" min="0" value="${keep ? keep.gg : 0}"></label>${resRow('g', keep && keep.xg, true)}${passRow('tpg', 'Dar passagem pelo meu país', keep && keep.pg)}<input class="tx ts" data-ts="g" placeholder="Buscar setor…"><div class="tl">${regList(me2, 'g', mineSel, tKeep)}</div><small class="muted">🪖 Tropas: digite quantas saem de cada setor seu; quem recebe escolhe para quais setores dele elas vão.</small></div>
-  <div><h4>VOCÊ RECEBE</h4>${mapBtn('tmapr', 'Marcar no mapa o que ' + ot.name + ' cede')}<label>Ouro<input id="tgr" class="tx" type="number" min="0" value="${keep ? keep.gr : 0}"></label>${resRow('r', keep && keep.xr, false)}${passRow('tpr', 'Pedir passagem e portos', keep && keep.pr)}<input class="tx ts" data-ts="r" placeholder="Buscar setor…"><div class="tl">${regList(ot, 'r', theirSel)}</div></div></div>
+  <div class="tcols"><div><h4>VOCÊ DÁ</h4>${mapBtn('tmapg', 'Marcar no mapa o que eu cedo')}<label>Ouro (você tem ${Math.floor(myGold)})<input id="tgg" class="tx" type="number" min="0" value="${keep ? keep.gg : 0}"></label>${resRow('g', keep && keep.xg, true)}${passRow('tpg', 'Dar passagem pelo meu país', keep && keep.pg)}${warRow('wg', humanNat, other, keep && keep.wg, 'Eu declaro guerra a…')}<input class="tx ts" data-ts="g" placeholder="Buscar setor…"><div class="tl">${regList(me2, 'g', mineSel, tKeep)}</div><small class="muted">🪖 Tropas: digite quantas saem de cada setor seu; quem recebe escolhe para quais setores dele elas vão.</small></div>
+  <div><h4>VOCÊ RECEBE</h4>${mapBtn('tmapr', 'Marcar no mapa o que ' + ot.name + ' cede')}<label>Ouro<input id="tgr" class="tx" type="number" min="0" value="${keep ? keep.gr : 0}"></label>${resRow('r', keep && keep.xr, false)}${passRow('tpr', 'Pedir passagem e portos', keep && keep.pr)}${warRow('wr', other, humanNat, keep && keep.wr, ot.name + ' declara guerra a…')}<input class="tx ts" data-ts="r" placeholder="Buscar setor…"><div class="tl">${regList(ot, 'r', theirSel)}</div></div></div>
   <div class="tbtn" style="display:flex;gap:8px;justify-content:flex-end"><button id="tok">Enviar proposta</button><button id="tno" class="alt">Cancelar</button></div></div>`;
   tdlg.style.display = 'flex';
   tdlg.querySelectorAll('.ts').forEach((i) => {
@@ -826,14 +839,16 @@ function openTrade(other, keep) {
       t: Object.fromEntries(troopsOf()),
       pg: $('#tpg')?.checked,
       pr: $('#tpr')?.checked,
+      wg: pick('wg'),
+      wr: pick('wr'),
     });
   };
   $('#tmapg').onclick = () => draft('give');
   $('#tmapr').onclick = () => draft('get');
   $('#tok').onclick = () => {
     const pick = (k) => [...tdlg.querySelectorAll('[data-' + k + ']:checked')].map((i) => +i.dataset[k]);
-    const give = {g: Math.max(0, Math.floor(+$('#tgg').value || 0)), r: pick('g'), x: resOf('g'), t: troopsOf(), p: $('#tpg')?.checked ? 1 : 0},
-      get = {g: Math.max(0, Math.floor(+$('#tgr').value || 0)), r: pick('r'), x: resOf('r'), p: $('#tpr')?.checked ? 1 : 0};
+    const give = {g: Math.max(0, Math.floor(+$('#tgg').value || 0)), r: pick('g'), x: resOf('g'), t: troopsOf(), p: $('#tpg')?.checked ? 1 : 0, w: pick('wg')},
+      get = {g: Math.max(0, Math.floor(+$('#tgr').value || 0)), r: pick('r'), x: resOf('r'), p: $('#tpr')?.checked ? 1 : 0, w: pick('wr')};
     send({t: 'trade', to: other, give, get});
     tdlg.style.display = 'none';
   };
@@ -875,7 +890,7 @@ function tradeBar() {
     tradePick = null;
     tradeBar();
     if (t.peace) return openPeace(t.other, {...t.peace, get: {...t.peace.get, r: [...t.get]}, give: {...t.peace.give, r: [...t.give]}});
-    openTrade(t.other, {g: [...t.give], r: [...t.get], gg: t.gg, gr: t.gr, xg: t.xg, xr: t.xr, t: t.t, pg: t.pg, pr: t.pr});
+    openTrade(t.other, {g: [...t.give], r: [...t.get], gg: t.gg, gr: t.gr, xg: t.xg, xr: t.xr, t: t.t, pg: t.pg, pr: t.pr, wg: t.wg, wr: t.wr});
   };
   $('#tpno').onclick = () => {
     tradePick = null;

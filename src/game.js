@@ -86,6 +86,7 @@ const ROUND = 0.6,
   ALLY_TIME = 1800, // aliança: 30 min
   NAP_TIME = 1800, // tratado de não agressão: 30 min (proíbe atacar; não dá passagem nem visão)
   TRADE_TTL = 40,
+  TRADE_WARS = 5, // países, no máximo, na cláusula de guerra de cada lado de uma troca
   TRADE_TROOP_VAL = 3, // valor em ouro de cada tropa oferecida numa troca (o custo de recrutar), para os bots avaliarem
   MAX_TRADE_REGS = 40,
   MAX_TRADE_GOLD = 1000000,
@@ -2301,6 +2302,46 @@ export class Game {
     }
     return {g, r, x, t, p: s && s.p && !this.ban.has('allypass') ? 1 : 0};
   }
+  // cláusula de guerra da troca (s.w): países a quem o lado `quem` se compromete a declarar guerra
+  cleanWars(s) {
+    const w = [...new Set(Array.isArray(s && s.w) ? s.w.slice(0, 50).map((x) => x | 0) : [])];
+    return w.filter((i) => this.nations[i]).slice(0, TRADE_WARS);
+  }
+  // por que `quem` não pode declarar guerra a `alvo` numa troca com `outro` (null: pode)
+  tradeWarError(quem, alvo, outro) {
+    const Q = this.nations[quem],
+      A = this.nations[alvo];
+    if (!this.settings.warRule) return 'esta partida não tem declaração de guerra';
+    if (!A || !A.alive || A.neutral) return 'o alvo da guerra não existe mais';
+    if (alvo === quem || alvo === outro || this.bloco(quem, alvo)) return A.name + ' é do lado de ' + Q.name;
+    if (this.bloco(outro, alvo) || this.defensores(quem, alvo).includes(outro)) return A.name + ' é do lado de ' + this.nations[outro].name;
+    if (this.gt < WAR_GRACE) return 'ninguém pode declarar guerra nos primeiros ' + this.tx(WAR_GRACE);
+    if (Q.lord) return Q.name + ' é vassalo e não declara guerra';
+    if (this.atWar(quem, alvo)) return Q.name + ' já está em guerra com ' + A.name;
+    if (this.friendly(quem, alvo)) return Q.name + ' tem um tratado com ' + A.name;
+    if (this.shield(quem) || this.shield(alvo) || this.shield(this.lordOf(alvo))) return 'há um jogador que acabou de entrar: sem guerra por enquanto';
+    return null;
+  }
+  // forças que entrariam contra `quem` se ele atacasse `alvo`: o bloco do alvo e quem o defende
+  inimigosDe(quem, alvo) {
+    return [...new Set([...this.group(alvo), ...this.defensores(quem, alvo)])].reduce((s, i) => s + this.armyOf(i), 0);
+  }
+  // quanto o bot `quem` cobra, em ouro, para declarar as guerras; Infinity: não aceita por preço nenhum
+  warPrice(quem, alvos) {
+    let v = 0,
+      soma = 0;
+    const eu = Math.max(1, this.armyOf(quem));
+    for (const a of alvos) {
+      const f = this.inimigosDe(quem, a);
+      soma += f;
+      v += 150 + TRADE_TROOP_VAL * f * Math.max(0.3, Math.min(2, f / eu));
+    }
+    return soma > eu * 3 ? Infinity : Math.round(v * (1 + 0.5 * this.foes(quem).length));
+  }
+  // quanto vale para `quem` que `outro` entre em guerra com os alvos: só interessa contra inimigos dele
+  warGain(quem, outro, alvos) {
+    return alvos.filter((a) => this.atWar(quem, a)).reduce((s, a) => s + Math.min(300, Math.round(TRADE_TROOP_VAL * 0.3 * Math.min(this.armyOf(outro), this.armyOf(a)))), 0);
+  }
   // redistribui tropas paradas; setores em revolta ou em combate ficam como estão. Sem listas: o país todo.
   // Com listas: tira das origens e divide entre os destinos. Origem que não é destino fica com 1 tropa;
   // origem que também é destino entra com tudo na conta; destino que não é origem soma a sua parte ao que já tem.
@@ -2337,6 +2378,14 @@ export class Game {
     if (!F || !T || o.from === o.to || !F.alive || !T.alive) return 'nação inválida';
     const busy = (r) => r.sg || this.battles.some((b) => b.to === r.id);
     if ((o.give.p || o.get.p) && this.atWar(o.from, o.to)) return 'não há passagem entre países em guerra';
+    for (const [s, quem, outro] of [
+      [o.give, o.from, o.to],
+      [o.get, o.to, o.from],
+    ])
+      for (const a of s.w || []) {
+        const e = this.tradeWarError(quem, a, outro);
+        if (e) return e;
+      }
     for (const id of o.give.r) {
       const r = this.regions[id];
       if (r.nat !== o.from) return 'setor oferecido não pertence ao ofertante';
@@ -2365,7 +2414,20 @@ export class Game {
     if (o.get.g > Math.floor(T.gold)) return 'ouro insuficiente de ' + T.name;
     if (F.secs.length - o.give.r.length + o.get.r.length < 1 || T.secs.length - o.get.r.length + o.give.r.length < 1) return 'uma nação ficaria sem setores';
     const nx = (s) => Object.keys(s.x).length;
-    if (!o.give.p && !o.get.p && !o.give.r.length && !o.give.g && !o.get.r.length && !o.get.g && !nx(o.give) && !nx(o.get) && !(o.give.t || []).length && !(o.get.t || []).length)
+    if (
+      !(o.give.w || []).length &&
+      !(o.get.w || []).length &&
+      !o.give.p &&
+      !o.get.p &&
+      !o.give.r.length &&
+      !o.give.g &&
+      !o.get.r.length &&
+      !o.get.g &&
+      !nx(o.give) &&
+      !nx(o.get) &&
+      !(o.give.t || []).length &&
+      !(o.get.t || []).length
+    )
       return 'troca vazia';
     return null;
   }
@@ -2382,6 +2444,13 @@ export class Game {
       T = N[to];
     if (!F || !T) return;
     const o = {id: this.tid++, from, to, give: this.cleanSide(give), get: this.cleanSide(get), exp: this.gt + this.rt(TRADE_TTL)};
+    for (const [s, m] of [
+      [o.give, give],
+      [o.get, get],
+    ]) {
+      const w = this.cleanWars(m);
+      if (w.length) s.w = w;
+    }
     const err = this.tradeError(o);
     if (err) {
       this.emit([from], {t: 'lg', d: 1, x: '❌ Troca inválida: ' + err});
@@ -2395,11 +2464,21 @@ export class Game {
       return;
     }
     // bot: aceita se receber pelo menos 10% mais valor do que entrega
-    const recv = this.tradeValue(o.give),
-      gives = this.tradeValue(o.get);
+    const custo = o.get.w ? this.warPrice(to, o.get.w) : 0,
+      recv = this.tradeValue(o.give) + this.warGain(to, from, o.give.w || []),
+      gives = this.tradeValue(o.get) + custo;
     if (T.ai && recv >= gives * 1.1 && recv > 0) {
       this.executeTrade(o);
-    } else this.emit([from], {t: 'lg', d: 1, x: '❌ ' + T.name + ' recusou a troca'});
+    } else
+      this.emit([from], {
+        t: 'lg',
+        d: 1,
+        x:
+          '❌ ' +
+          T.name +
+          ' recusou a troca' +
+          (custo === Infinity ? ': o inimigo é forte demais para ele' : custo ? ': pela guerra ele quer receber cerca de ' + Math.ceil(gives * 1.1) + ' em ouro ou bens' : ''),
+      });
   }
   answerTrade(id, to, ok, dst) {
     const o = this.trades.get(id);
@@ -2493,6 +2572,11 @@ export class Game {
         T[k] = (T[k] || 0) - d;
       }
     }
+    for (const [s, quem] of [
+      [o.give, o.from],
+      [o.get, o.to],
+    ])
+      for (const a of s.w || []) if (this.declareWar(quem, a)) this.nations[quem].warT = this.gt;
     for (const b of this.battles) if (b.rg && b.rg.dn !== this.regions[b.to].nat) this.btlTroca(b, this.regions[b.to]);
     this.battles = this.battles.filter((b) => this.regions[b.to].nat !== b.nat);
     const desc = (s) =>
@@ -2500,6 +2584,7 @@ export class Game {
         s.r.length ? s.r.length + ' setor(es)' : '',
         s.g ? s.g + ' de ouro' : '',
         s.p ? 'passagem de tropas' : '',
+        s.w ? 'guerra a ' + s.w.map((i) => this.nations[i].name).join(', ') : '',
         s === o.give && tg ? tg + ' tropas' : '',
         s === o.get && tr ? tr + ' tropas' : '',
         ...TRADE_RES.filter((k) => s.x[k]).map((k) => s.x[k] + ' de ' + TRADE_RES_NAME[k]),
