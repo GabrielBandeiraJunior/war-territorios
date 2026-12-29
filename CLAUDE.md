@@ -18,6 +18,7 @@ Usamos `MAJOR.MINOR.PATCH`. **Leia `VERSIONING.md` antes de publicar** e escolha
 - `npm run test:quick` (~10 s, o que rodar sempre), `npm test` (completo, ~3 min; as simulações longas de bots usam semente fixa), `node scripts/logic.mjs`, `node scripts/scen.mjs` (cenários, ~4 min), `npm run fuzz`.
 - `npm run lifecycle`: ciclo de vida do servidor local com processos reais (assumir a porta sem fechar salas, encerrar/religar, reiniciar, avisos, log). `npm run semmar`: confere a lista de países sem mar.
 - `node scripts/ui.mjs` abre o jogo no Edge/Chrome (precisa do Edge ou Chrome); é um pouco instável (sala aleatória: os testes de arrastar e o do celular falham de vez em quando).
+- **Testes extremos no navegador:** `node scripts/caos.mjs <1..8> [guerra]` (25 s de cliques, atalhos, janelas, arrastos, quedas de conexão; `VER=1` abre a janela no monitor secundário, `PERFIL=1` mostra o que pesou). Com `guerra`, roda dentro da partida salva "Guerra total" (`scripts/cenarios/`: tudo construído, todos em guerra, centenas de mísseis no ar). Se ela não abrir porque o mapa ou o formato mudou, refaça com `node scripts/guerra.mjs`.
 - O CI (`.github/workflows/ci.yml`) roda sintaxe, Prettier, semmar, logic, test:quick e lifecycle a cada push; o completo (test + scen) só na main.
 
 ## Notas técnicas
