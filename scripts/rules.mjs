@@ -1812,6 +1812,46 @@ for (const seed of [3, 17]) {
   }
   t('simulação com bots (seed ' + seed + '): invariantes de armies/ouro/população/posse', !bad1, bad1);
 }
+sec('CERCO DE GRUPO: setores ligados sem nenhuma saída sofrem juntos (regra de guerra ligada)');
+{
+  const g = mk({seed: 11, warRule: true}),
+    R = g.regions,
+    seco = (r) => !(r.coastal && !r.lake) && !r.air,
+    pais = g.nations.find((n) => n && n.id && !n.neutral && n.secs.length > 3 && n.secs.every(seco)),
+    S = [...pais.secs],
+    viz = [...new Set(S.flatMap((r) => r.adj.map((j) => R[j].nat)))].filter((n) => n !== pais.id),
+    cercados = () => (g.calcCerco(), S.filter((r) => r.cerco).length),
+    avisos = [];
+  g.gt = 1000;
+  g.shield = () => false;
+  for (const n of viz) g.nations[n].neutral = false;
+  t('cerco: em paz com todos, nenhum setor cercado', cercados() === 0);
+  for (const n of viz.slice(1)) g.wars.add(g.allyKey(pais.id, n));
+  t('cerco: um vizinho sem guerra é saída', cercados() === 0);
+  g.emit = (q, m) => /CERCADO/.test(m.x || '') && avisos.push(m.x);
+  g.wars.add(g.allyKey(pais.id, viz[0]));
+  t('cerco: em guerra com todos, o país inteiro é cercado', cercados() === S.length, S.length);
+  t('cerco: um aviso só para o país inteiro', avisos.length === 1 && /Seu país/.test(avisos[0]), avisos);
+  cercados();
+  t('cerco: o aviso não se repete', avisos.length === 1);
+  S[0].coastal = true;
+  t('cerco: um setor com mar salva o grupo', cercados() === 0);
+  S[0].lake = 1;
+  t('cerco: margem de lago não é saída', cercados() === S.length);
+  S[0].coastal = false;
+  S[1].air = true;
+  t('cerco: um aeroporto salva o grupo', cercados() === 0);
+  S[1].air = false;
+  g.nations[viz[0]].neutral = true;
+  t('cerco: terra sem dono é saída', cercados() === 0);
+  g.nations[viz[0]].neutral = false;
+  for (const r of S.slice(1)) g.setOwner(r, viz[0]);
+  S[0].coastal = true;
+  S[0].lake = 0;
+  t('cerco: país de um setor só com mar não é cercado', cercados() === 0);
+  S[0].coastal = false;
+  t('cerco: país de um setor só sem saída é cercado', cercados() === 1);
+}
 sec('CERCO: setor sem litoral e sem aeroporto, rodeado por nações em guerra com ele, rende 50% e perde tropas');
 {
   const g = mk({seed: 11});

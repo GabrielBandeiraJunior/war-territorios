@@ -22,7 +22,7 @@ export const DIFF = {
   hard: {iv: 0.6, atk: 1, civ: 0.6, dom: 1.6, minDiff: 1, ratio: 0.85, mis: 1.6, camp: 0.2},
 };
 export const COST = {rail: 40, fort: 90, port: 70, silo: 120, aa: 100, radar: 80, air: 110, fab: 130, uni: 150};
-export const SIEGE = {mul: 0.5, drain: 0.003, min: 2, every: 2}; // cerco: setor sem litoral e sem aeroporto rodeado só por setores de nações em guerra com ele rende 50% e perde 0,3%/s das tropas (mínimo 2)
+export const SIEGE = {mul: 0.5, drain: 0.003, min: 2, every: 2}; // cerco: grupo de setores ligados sem litoral, sem aeroporto e só com vizinhos em guerra com ele: cada setor rende 50% e perde 0,3%/s das tropas (mínimo 2)
 export const ENC = {mul: 0.6, max: 2}; // enclaves: setor conquistado fora do bloco da capital rende 60%; bots limitam-se a 2 enclaves
 // recompensa de extinção (opção da sala): quando uma nação é extinta, cada nação ganha ouro por setor que tomou dela em combate
 export const EXT = {per: 15};
@@ -3131,21 +3131,47 @@ export class Game {
     return false;
   }
   /* ----- passo ----- */
+  // cerco: o grupo inteiro de setores ligados do mesmo país sofre quando não tem nenhuma saída.
+  // Saída = litoral (margem de lago não conta), aeroporto, ou vizinho com quem não há guerra (terra sem dono também).
+  // Sem a regra de guerra (tutorial) todos são hostis desde o início: aí só vale para um setor sozinho.
   calcCerco() {
-    const R = this.regions;
-    for (const r of R) {
-      const c =
-        r.adj.length > 0 &&
-        !(r.coastal && !r.lake) && // com ligação com o mar não há cerco (margem de lago não conta)
-        !r.air && // com aeroporto o setor é abastecido pelo ar
-        !r.rebel &&
-        r.adj.every((j) => {
+    const R = this.regions,
+      guerra = !!this.settings.warRule,
+      visto = new Uint8Array(R.length);
+    for (const s of R) {
+      if (visto[s.id]) continue;
+      visto[s.id] = 1;
+      const g = [s];
+      let saida = false,
+        borda = false;
+      for (let k = 0; k < g.length; k++) {
+        const r = g[k];
+        if ((r.coastal && !r.lake) || r.air) saida = true;
+        for (const j of r.adj) {
           const o = R[j];
-          return o.nat !== r.nat && !this.allied(o.nat, r.nat) && !this.peace(o.nat, r.nat);
-        });
-      if (c && !r.cerco && this.gt > 20)
-        this.emit([r.nat], {t: 'lg', x: '🪖 ' + rn(r) + ' está CERCADO: rende metade e as tropas vão se esgotando. Abra caminho (ataque um vizinho) ou construa um aeroporto.'});
-      r.cerco = c;
+          if (o.nat === s.nat) {
+            if (!visto[j]) {
+              visto[j] = 1;
+              g.push(o);
+            }
+            continue;
+          }
+          borda = true;
+          if (!saida && ((guerra && this.nations[o.nat]?.neutral) || this.allied(o.nat, s.nat) || this.peace(o.nat, s.nat))) saida = true;
+        }
+      }
+      const cercado = borda && !saida && (guerra || g.length === 1),
+        novos = [];
+      for (const r of g) {
+        const c = cercado && !r.rebel;
+        if (c && !r.cerco) novos.push(r);
+        r.cerco = c;
+      }
+      if (novos.length && this.gt > 20) {
+        const todo = g.length === this.nations[s.nat].secs.length && g.length > 1,
+          quem = todo ? 'Seu país está CERCADO' : g.length > 1 ? `${rn(novos[0])} e mais ${g.length - 1} setor${g.length > 2 ? 'es' : ''} estão CERCADOS` : rn(s) + ' está CERCADO';
+        this.emit([s.nat], {t: 'lg', x: `🪖 ${quem}: sem saída, rende metade e as tropas vão se esgotando. Faça paz com um vizinho, abra caminho ou construa um aeroporto.`});
+      }
     }
   }
   stepEcon(dt) {
