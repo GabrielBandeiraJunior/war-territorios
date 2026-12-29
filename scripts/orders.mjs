@@ -398,6 +398,30 @@ send(r, A, {t: 'again'});
 t('jogar de novo não vale no meio da partida', r.phase === 'play');
 send(r, A, {t: 'sb', k: 'gold', nat: na, n: 5});
 t('comando de sandbox é recusado em sala normal', me.gold !== 5);
+send(r, A, {t: 'cont'});
+t('continuar não vale no meio da partida', r.phase === 'play' && !g.livre);
+{
+  // vitória de verdade (meta mínima), depois segue jogando sem novo vencedor
+  const meta = g.settings.goal,
+    fim = () => {
+      for (let i = 0; i < 12 && r.phase === 'play'; i++) {
+        r.lastT = Date.now() - 250;
+        r.tick();
+      }
+    };
+  g.settings.goal = 0.001;
+  fim();
+  t('a meta termina a partida', r.phase === 'over' && g.over, r.phase);
+  send(r, B, {t: 'cont'});
+  t('só o anfitrião continua a partida', r.phase === 'over');
+  send(r, A, {t: 'cont'});
+  t('continua depois da vitória e avisa todos', r.phase === 'play' && !g.over && !!last(A, 'cont') && !!last(B, 'cont'));
+  const antes = g.gt;
+  fim();
+  t('segue jogando sem terminar de novo', r.phase === 'play' && g.gt > antes + 1, [r.phase, g.gt - antes]);
+  t('partida salva lembra que ninguém mais vence', g.dump().livre === true);
+  g.settings.goal = meta;
+}
 g.over = true;
 r.phase = 'over';
 send(r, A, {t: 'again'});

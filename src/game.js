@@ -187,6 +187,7 @@ export class Game {
     this.winAcc = 0;
     this.started = false;
     this.over = false;
+    this.livre = false; // continuaram jogando depois da vitória: ninguém mais vence
     this.last = new Int32Array(this.regions.length * 7).fill(-9);
     this.revInit();
   }
@@ -3393,7 +3394,7 @@ export class Game {
     return best && {win: [best.id, ...this.socios(best.id)], lead: best.id, pct: best.share, tempo: true};
   }
   checkWin() {
-    if (this.gt < 10 || this.settings.sandbox) return null;
+    if (this.gt < 10 || this.settings.sandbox || this.livre) return null;
     const goal = this.settings.goal / 100; // sandbox: ninguém vence
     if (this.settings.tl && this.gt >= this.rt(this.settings.tl * 60)) return this.timeWin();
     for (let id = 1; id <= this.NN; id++) {
@@ -3686,6 +3687,7 @@ export class Game {
       winAcc: this.winAcc,
       started: this.started,
       over: this.over,
+      livre: this.livre || undefined,
       ev: this.evs,
       reg: this.regions.map((r) => [
         r.nat,
@@ -3764,6 +3766,7 @@ export class Game {
     if (d.ev) this.evs = d.ev;
     this.started = d.started;
     this.over = d.over;
+    this.livre = !!d.livre;
     for (const n of this.nations)
       if (n) {
         n.secs = [];

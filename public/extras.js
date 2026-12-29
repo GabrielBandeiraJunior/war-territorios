@@ -326,6 +326,7 @@ function replayInit() {
   $('#rplgo').textContent = '▶';
   rplDraw(true);
 }
+const replayPara = () => (rpl.play = false);
 function rplDraw(full) {
   const cvs = $('#rplcv'),
     g = cvs.getContext('2d');
@@ -440,6 +441,7 @@ export {
   recReset,
   renameNat,
   replayInit,
+  replayPara,
   rpl,
   rplFrame,
   rplSeek,

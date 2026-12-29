@@ -213,6 +213,7 @@ import {
   recReset,
   renameNat,
   replayInit,
+  replayPara,
   rpl,
   rplFrame,
   rplSeek,
@@ -4439,6 +4440,18 @@ function handle(m) {
       $('#lost').style.display = 'flex';
       break;
     }
+    case 'cont': // a partida segue depois da vitória
+      if (phase !== 'over') break;
+      phase = 'play';
+      replayPara();
+      showOverlay('');
+      updKeys();
+      saveMark();
+      aquiMarca(spectOnly);
+      mapDirty = true;
+      updSector();
+      toast('▶ A partida continua: agora ninguém mais vence');
+      break;
     case 'end': {
       phase = 'over';
       updKeys();
@@ -4464,6 +4477,7 @@ function handle(m) {
       podium();
       replayInit();
       $('#again').style.display = isHost ? '' : 'none';
+      $('#endcont').style.display = isHost && !cfg.tutorial ? '' : 'none';
       $('#waithost').style.display = isHost ? 'none' : '';
       showOverlay('end');
       break;
@@ -6744,6 +6758,7 @@ $('#menu').onclick = async () => {
 $('#leave').onclick = () => toMenu();
 $('#endmenu').onclick = () => toMenu();
 $('#again').onclick = () => send({t: 'again'});
+$('#endcont').onclick = () => send({t: 'cont'});
 $('#joincode').onclick = () => {
   if (!semNome(() => $('#joincode').click())) join($('#code').value);
 };

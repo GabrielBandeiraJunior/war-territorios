@@ -2369,6 +2369,29 @@ async function fim() {
           return r.bottom <= innerHeight + 1;
         }),
       );
+      t(G, nome + ': Continuar jogando à vista sem rolar', await vis('endcont'));
+      const pede = await pg.evaluate(() => {
+        const env = window.__ws.send,
+          M = [];
+        window.__ws.send = (x) => M.push(JSON.parse(x).t);
+        document.querySelector('#endcont').click();
+        window.__ws.send = env;
+        window.__ws.onmessage({data: JSON.stringify({t: 'cont'})});
+        return M.includes('cont');
+      });
+      await sleep(700);
+      t(
+        G,
+        nome + ': continuar volta para a partida',
+        pede &&
+          (await pg.evaluate(
+            () => window.__dbg.phase === 'play' && !document.body.classList.contains('fim') && getComputedStyle(document.getElementById('bbar')).visibility === 'visible',
+          )) &&
+          !(await pg.isVisible('#end')),
+      );
+      await pg.screenshot({path: OUT + 'continua-' + vp.width + '.png'});
+      await acaba();
+      await sleep(400);
       await pg.click('#endmenu');
       await sleep(400);
       t(G, nome + ': volta ao menu', (await pg.isVisible('#create')) && !(await pg.isVisible('#end')) && (await pg.evaluate(() => window.__dbg.phase)) === 'menu');
