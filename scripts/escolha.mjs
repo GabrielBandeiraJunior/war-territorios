@@ -18,6 +18,7 @@ function doServidor() {
 const BASE = ['barra', 'janelas', 'claro', 'teclas', 'aliancas', 'vassalo', 'foco'];
 const TELAS = [
   [/preset/, ['preset']],
+  [/viewfill/, ['mapadip']],
   [/diplomacia|vassal/, ['vassalo']],
   [/diplomacia|alianca/, ['acordos']],
   [/cerca|folha|arte|divisas|client\.js|navyui/, ['desempenho']],

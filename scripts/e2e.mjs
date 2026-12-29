@@ -2317,6 +2317,40 @@ async function salvar() {
   for (const x of [ctxA, ctxB, ctxC]) await x.close();
 }
 
+/* ---------- mapa diplomático visto pelo jogador: uma cor para cada relação ---------- */
+async function mapadip() {
+  const G = 'mapadip',
+    ctx = await br.newContext({viewport: {width: 1400, height: 860}});
+  try {
+    const {pg, errs} = await boot(ctx, {eco: true});
+    const r = await pg.evaluate(async () => {
+      const {viewFill} = await import('./viewfill.js'),
+        {lords, wars, akey} = await import('./estado.js'),
+        d = window.__dbg,
+        me = d.humanNat,
+        [al, vas, ini, iniv, neu] = d.nations.filter((n) => n && n.id && n.id !== me && !n.neutral && n.secs.length).map((n) => n.id);
+      lords.clear();
+      wars.clear();
+      for (const n of d.nations) n?.allies.clear();
+      d.nations[me].allies.add(al);
+      d.nations[al].allies.add(me);
+      lords.set(vas, me);
+      lords.set(iniv, ini);
+      wars.add(akey(me, ini));
+      d.setView('dip');
+      const cor = (nat) => viewFill({nat}, {});
+      return {cores: [me, al, vas, ini, iniv, neu].map(cor), legenda: document.querySelector('#terleg').innerText};
+    });
+    t(G, 'seis relações, seis cores', new Set(r.cores).size === 6, r.cores.join(' '));
+    t(G, 'legenda explica as cores', /Você[^]*Aliados[^]*Seus vassalos[^]*Inimigos[^]*Vassalos de inimigo[^]*Sem guerra/.test(r.legenda), r.legenda);
+    await sleep(800);
+    await pg.screenshot({path: OUT + 'mapadip.png'});
+    t(G, 'sem erros na tela', !errs.length, errs.join(' | '));
+  } finally {
+    await ctx.close();
+  }
+}
+
 /* ---------- fim de partida: Voltar ao menu à vista, no PC e no celular, para o anfitrião e para quem só entrou ---------- */
 async function fim() {
   const G = 'fim';
@@ -3830,6 +3864,7 @@ try {
   if (!only || only === 'icones') await icones();
   if (!only || only === 'textos') await textos();
   if (!only || only === 'fim') await fim();
+  if (!only || only === 'mapadip') await mapadip();
   if (!only || only === 'site') await site();
   if (!only || only === 'navio') await Promise.all(SCS.map(navio));
   if (!only || only === 'petroleo') await Promise.all(SCS.map(petroleo));
