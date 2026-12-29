@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.84.10","d":"2026-12-29","t":"Antiaéreo com alcance regional, mais perto da vida real; bots de países grandes constroem vários; círculos de alcance param na borda do mapa"},
 {"v":"1.84.9","d":"2026-12-29","t":"Porto só em setor com acesso real à água: poça isolada entre vizinhos não conta mais como litoral"},
 {"v":"1.84.8","d":"2026-12-29","t":"Botão de disparar artilharia volta a aparecer no painel do setor inimigo"},
 {"v":"1.84.7","d":"2026-12-29","t":"Cerco vale para o grupo inteiro de setores sem saída"},
