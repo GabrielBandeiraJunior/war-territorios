@@ -20,7 +20,7 @@ const TELAS = [
   [/preset/, ['preset']],
   [/diplomacia|vassal/, ['vassalo']],
   [/diplomacia|alianca/, ['acordos']],
-  [/cerca|folha|arte/, ['desempenho']],
+  [/cerca|folha|arte|divisas/, ['desempenho']],
   [/audio|sons|chatui/, ['sons']],
   [/partidas|estado|rede\.js/, ['salvar', 'recarrega', 'pausa']],
   [/navy/, ['navio']],

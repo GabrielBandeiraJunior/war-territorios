@@ -211,7 +211,7 @@ export const cercaInfo = () => ({versao, trechos: linhas.length, copias: copias.
 // a placa de vídeo pode descartar as imagens com a janela escondida: refaz ao voltar
 export const cercaLimpa = () => copias.clear();
 
-function caixaCelulas(r, w) {
+export function caixaCelulas(r, w) {
   if (!r.cxa) {
     let x0 = Infinity,
       y0 = Infinity,

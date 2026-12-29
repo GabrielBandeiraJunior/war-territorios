@@ -2436,6 +2436,16 @@ async function desempenho() {
           () => false,
         ),
     );
+    // visão que pinta os setores: cada país ganha contorno e nome
+    await pg.evaluate(() => window.__dbg.setView('rec'));
+    await vai(3);
+    await sleep(2500);
+    const v = await pg.evaluate(() => ({c: window.__dbg.divisasInfo().paises, n: window.__dbg.noMapa.nomes.size}));
+    t(G, 'visão de recursos: contorno dos países', v.c > 100, JSON.stringify(v));
+    t(G, 'visão de recursos: nome em cima dos países', v.n > 8, JSON.stringify(v));
+    t(G, 'visão de recursos: sem tropas no mapa', await pg.evaluate(() => window.__dbg.noMapa.num.size === 0));
+    await pg.screenshot({path: OUT + 'visao-recursos.png'});
+    await pg.evaluate(() => window.__dbg.setView('normal'));
     await guerra(false);
     await sleep(1000);
     t(G, 'fim da guerra: a cerca some', await pg.evaluate(() => ((i) => i.trechos === 0 && i.copias === 0)(window.__dbg.cercaInfo())));
