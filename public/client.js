@@ -338,6 +338,82 @@ function boom(r, big) {
     fxSpr(r.cx + 2, r.cy, 0, 6, 0.8, 0.6, -0.2, 3);
   }
 }
+// artilharia: a granada voa em arco do setor que atira até o alvo e levanta fumaça rápida onde cai
+const tiros = [],
+  TIRO_MS = 650;
+function impacto(r) {
+  noMapa.impactos++;
+  spark(r.cx, r.cy, '#ffb03a', 14, 2.8, 0.7);
+  fxSpr(r.cx, r.cy, 3, 4, 0.3, 0, 0, 2);
+  fxSpr(r.cx, r.cy, 0, 3.6, 0.55, 0, 0, 3);
+  // fumaça cinza, visível sobre qualquer cor do mapa (o tipo 1 só escurece e quase some)
+  for (let i = 0; i < 5; i++)
+    fxSpr(r.cx + Math.random() * 3 - 1.5, r.cy + Math.random() * 2 - 1, 1, 3.4, 0.8 + Math.random() * 0.6, Math.random() - 0.5, -0.7 - Math.random() * 0.5, 3);
+}
+function tirosDraw(k, now) {
+  for (let i = tiros.length - 1; i >= 0; i--) {
+    const s = tiros[i],
+      a = regions[s.f],
+      b = regions[s.to],
+      f = (now - s.t0) / TIRO_MS;
+    if (!a || !b || f >= 1) {
+      tiros.splice(i, 1);
+      if (b && visible(b)) impacto(b);
+      continue;
+    }
+    const ax = a.cx * k + cam.x,
+      ay = a.cy * k + cam.y,
+      dx = wdx(a.cx, b.cx) * k,
+      dy = (b.cy - a.cy) * k,
+      alt = Math.min(70, Math.hypot(dx, dy) * 0.35) + 12,
+      x = ax + dx * f,
+      y = ay + dy * f - alt * 4 * f * (1 - f),
+      ang = Math.atan2(dy - alt * 4 * (1 - 2 * f), dx);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(ang);
+    ctx.scale(1.4, 1.4);
+    ctx.strokeStyle = 'rgba(255,200,90,.6)'; // rastro
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(-18, 0);
+    ctx.lineTo(-6, 0);
+    ctx.stroke();
+    ctx.beginPath(); // granada: corpo de latão com ogiva
+    ctx.moveTo(-6, -3.5);
+    ctx.lineTo(2, -3.5);
+    ctx.quadraticCurveTo(7, -3, 9, 0);
+    ctx.quadraticCurveTo(7, 3, 2, 3.5);
+    ctx.lineTo(-6, 3.5);
+    ctx.closePath();
+    ctx.fillStyle = '#d9a640';
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#1d1a12';
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+// disparo automático: depois do clique, a bateria repete a cada recarga até mandar parar ou o alvo deixar de valer
+const autoTiro = new Map(); // setor alvo -> hora do último pedido
+function tiroAuto(id) {
+  if (autoTiro.delete(id)) return;
+  autoTiro.set(id, performance.now());
+  send({t: 'bomb', r: id});
+}
+setInterval(() => {
+  for (const [id, t] of autoTiro) {
+    const r = regions[id],
+      semFerro = ecoOn() && ECOS && ECOS.f && ECOS.f[1] < LAND_UNITS.ammo;
+    if (phase !== 'play' || !humanNat || !r || bloco(r.nat, humanNat) || peaceC(r.nat, humanNat) || cdRem('g', r) === Infinity || semFerro) {
+      autoTiro.delete(id);
+      if (inspectReg === r) updSector();
+    } else if (cdRem('g', r) <= 0 && performance.now() - t > 1500) {
+      autoTiro.set(id, performance.now());
+      send({t: 'bomb', r: id});
+    }
+  }
+}, 400);
 function ring(x, y, col, size) {
   if (!fxMax()) return;
   fxp.push({x, y, t: 0, l: 0.9, c: col, ring: size, vx: 0, vy: 0});
@@ -790,7 +866,7 @@ function buildStatic() {
 /* ---------- modo Pixels: mapa em pixels finos (1/S de célula), partição exata sem vãos ----------
    Cada pixel pertence a exatamente uma província (voto ponderado das 4 células vizinhas) e a uma nação (idem, pelo dono exibido).
    Bordas = pixels cujo vizinho pertence a outra província/nação/mar; o que se vê é exatamente o que se clica. */
-const noMapa = {nomes: new Set(), band: new Set(), num: new Set(), marcha: new Set()}; // países com nome, bandeira e número de tropas desenhados no último quadro (testes)
+const noMapa = {nomes: new Set(), band: new Set(), num: new Set(), marcha: new Set(), impactos: 0}; // países com nome, bandeira e número de tropas desenhados no último quadro (testes)
 let focusNat = 0,
   focusCont = -1; // foco num continente (quadro Continentes): o resto do mapa fica cinza
 const outF = (r) => (focusNat ? r.nat !== focusNat : focusCont >= 0 && r.cont !== focusCont);
@@ -2665,6 +2741,7 @@ function drawWorld(now) {
         if (placa) placas.push(() => marchaPlaca(m, x, y + (para ? rr + 17 : sp ? -Math.max(16, rr * 1.4) - 6 : -rr - 16), rr, mine)); // por cima de tudo no mapa
       }
     }
+    tirosDraw(k, now);
     navyDraw(ctx, {k, cam, now, cw, ch, hoverReg});
     {
       const sr = inspectReg || selReg;
@@ -3680,10 +3757,14 @@ function bombRow(r) {
       `Recarga: ${U.cd} s`,
       ecoOn() && `Tiro: ${U.ammo} de ferro por peça`,
     ];
-  return `<div class="row"><button data-bomb ${falta > 0 ? 'disabled' : ''} title="${dica
+  const auto = autoTiro.has(r.id);
+  if (!auto) dica.push('Depois do clique, repete sozinha a cada recarga');
+  return `<div class="row"><button data-bomb ${falta > 0 && !auto ? 'disabled' : ''} aria-pressed="${auto}" title="${dica
     .filter(Boolean)
     .map((x) => '• ' + x)
-    .join('\n')}">${arteSvg(landIc('art'), 18)} Disparar ${nm}</button></div><div class="muted cdline" data-cd="g" style="font-size:var(--fs1)">${cdTxt('g', r)}</div>`;
+    .join(
+      '\n',
+    )}">${arteSvg(landIc('art'), 18)} ${auto ? 'Parar ' + nm : 'Disparar ' + nm}</button></div><div class="muted cdline" data-cd="g" style="font-size:var(--fs1)">${cdTxt('g', r)}</div>`;
 }
 function landRow(r, mine) {
   if (!humanNat || spectOnly || !(r.tk || r.art)) return '';
@@ -4323,7 +4404,10 @@ function handle(m) {
         b = regions[m.to];
       if (a && b && (a.nat === humanNat || b.nat === humanNat)) sfx('launch');
       if (a && a.nat === humanNat) a.gcd = gt + LAND_UNITS.cd;
-      if (b && visible(b)) spark(b.cx, b.cy, '#ffb03a', 14, 2.8, 0.7);
+      if (a && b && (visible(a) || visible(b))) {
+        if (visible(a)) fxSpr(a.cx, a.cy, 1, 2.2, 0.5, 0, -0.5, 1); // fumaça da boca do canhão
+        tiros.push({f: m.f, to: m.to, t0: performance.now()});
+      }
       if (b && b.nat === humanNat && m.nat !== humanNat) toast(`💥 Artilharia de ${pais(m.nat)} atingiu <b>${rn(b)}</b> (−${m.mortos} tropas)`, null, 'artilharia', m.to);
       break;
     }
@@ -5181,7 +5265,13 @@ function updSector() {
         }),
     );
     el.querySelectorAll('[data-recon]').forEach((b) => (b.onclick = () => reconAll(r)));
-    el.querySelectorAll('[data-bomb]').forEach((b) => (b.onclick = () => send({t: 'bomb', r: r.id})));
+    el.querySelectorAll('[data-bomb]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          tiroAuto(r.id);
+          updSector();
+        }),
+    );
     el.querySelectorAll('[data-ms]').forEach((b) => (b.onclick = () => send({t: 'missile', r: r.id})));
     el.querySelectorAll('[data-air]').forEach((b) => (b.onclick = () => send({t: 'air', r: r.id, k: b.dataset.air})));
 

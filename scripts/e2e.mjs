@@ -3635,10 +3635,14 @@ async function tropas() {
       await pg.evaluate(() => {
         const env = WebSocket.prototype.send;
         WebSocket.prototype.send = function (x) {
-          if (/"bomb"/.test(x)) window.__tiro = x;
+          if (/"bomb"/.test(x)) {
+            window.__tiro = x;
+            window.__tiros = (window.__tiros || 0) + 1;
+          }
           return env.call(this, x);
         };
       });
+      await pg.evaluate((o) => window.__dbg.handle({t: 'wr', a: window.__dbg.humanNat, b: o, v: 1}), alvo.o); // só na tela: há trégua no começo
       await pg.click('#secinfo [data-bomb]');
       await sleep(300);
       t(G, 'o clique pede o tiro no setor certo', await pg.evaluate((v) => JSON.parse(window.__tiro || '{}').r === v, alvo.v));
@@ -3646,10 +3650,21 @@ async function tropas() {
       await sleep(900);
       t(
         G,
-        'depois do tiro mostra a recarga',
-        await pg.evaluate(() => document.querySelector('#secinfo [data-bomb]')?.disabled && /Recarregando/.test(document.querySelector('#secinfo').innerText)),
+        'depois do tiro mostra a recarga e o botão de parar',
+        await pg.evaluate(() => /Parar/.test(document.querySelector('#secinfo [data-bomb]')?.textContent) && /Recarregando/.test(document.querySelector('#secinfo').innerText)),
       );
       await pg.screenshot({path: OUT + 'disparar2.png'});
+      await sleep(600);
+      t(G, 'a granada cai no alvo com impacto', (await pg.evaluate(() => window.__dbg.noMapa.impactos)) > 0);
+      const antes = await pg.evaluate(() => window.__tiros);
+      await pg.evaluate((i) => (window.__dbg.regions[i].gcd = 0), id);
+      await sleep(2500);
+      t(G, 'recarregou: dispara de novo sozinha', (await pg.evaluate(() => window.__tiros)) > antes);
+      await pg.click('#secinfo [data-bomb]');
+      const parou = await pg.evaluate(() => window.__tiros);
+      await pg.evaluate((i) => (window.__dbg.regions[i].gcd = 0), id);
+      await sleep(2500);
+      t(G, 'Parar encerra o disparo automático', (await pg.evaluate(() => window.__tiros)) === parou);
     }
     // tropas em movimento: bandeira do país no mapa, número com os ícones em cima
     const eu = await pg.evaluate(() => {
