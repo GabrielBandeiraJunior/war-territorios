@@ -61,6 +61,7 @@ import {LAND_UNITS, landName} from './landdata.js';
 import {W, H, HIST_END, CONTS, genWorld, fbm, fineNations, linkOk as _linkOk, alliedRoute, seaLink, seaPath, seaPos, reach as _reach, wdx, pfOf, TER, fixPieces} from './world.js';
 import {blurWin, buildChains, contour, labelPath, upWin} from './mapgeom.js';
 import {cercaInfo, cercaLimpa, drawCerca} from './cerca.js';
+import {divisas, divisasInfo} from './divisas.js';
 import {folhaInfo, folhaLimpa, folhaPede, folhaPoe, folhaTem} from './folha.js';
 import {guardaVins, vassalDica} from './vassaldica.js';
 import {aliancaDica} from './aliancadica.js';
@@ -2268,6 +2269,8 @@ function drawWorld(now) {
     CF = atl ? 'rgba(242,232,206,.93)' : 'rgba(11,15,10,.82)',
     CF2 = atl ? 'rgba(242,232,206,.95)' : 'rgba(11,15,10,.88)',
     CT = atl ? '#3a2a1e' : '#fff'; // desenha uma cópia do mundo (cam.x já deslocado para a cópia)
+  // visões que cobrem a cor dos países: precisam de contorno e nome de cada um
+  const coberta = (viewMode === 'dip' || viewMode === 'popgr' || viewMode === 'pop' || viewMode === 'clim' || viewMode === 'rec') && (phase === 'play' || phase === 'over');
   ctx.setTransform(dpr * cam.k, 0, 0, dpr * cam.k, dpr * cam.x, dpr * cam.y);
   ctx.lineJoin = ctx.lineCap = 'round';
   const px = 1 / cam.k,
@@ -2378,7 +2381,7 @@ function drawWorld(now) {
       if (f) hl(r, f);
     }
   }
-  if ((viewMode === 'dip' || viewMode === 'popgr' || viewMode === 'pop' || viewMode === 'clim' || viewMode === 'rec') && (phase === 'play' || phase === 'over')) {
+  if (coberta) {
     const st = viewMode === 'dip' ? dipGroups() : viewMode === 'pop' ? {max: popMax()} : {sc: popgrScale()};
     for (const r of regions) {
       if (!visible(r) || r.armies < 0) continue;
@@ -2389,6 +2392,19 @@ function drawWorld(now) {
   }
   // rios e lagos reais (camada só visual; as divisas dos setores não mudam)
   if (phase === 'play' || phase === 'over' || phase === 'select') drawWaters();
+  if (coberta) {
+    const fino = style === 'pixels' && fReg,
+      linhas = divisas({grid: fino ? fReg : reg, w: fino ? FW : W, h: fino ? FH : H, escala: fino ? S : 1, regions, nations, NN, now, cam, cw, ch});
+    ctx.lineJoin = 'bevel';
+    ctx.lineCap = 'butt';
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = px * 3.2;
+    for (const l of linhas) ctx.stroke(l);
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = px * 1.4;
+    for (const l of linhas) ctx.stroke(l);
+    ctx.lineJoin = ctx.lineCap = 'round';
+  }
   // textos / marcadores em tela
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   // em guerra, no Mundo atual: arame farpado nas divisas de terra com o inimigo
@@ -2414,7 +2430,8 @@ function drawWorld(now) {
     marcas = []; // [x, y, meia largura, meia altura] de números, bandeiras e ícones: os nomes desviam deles
   if (phase !== 'select' || true) {
     // marchas
-    for (const m of marches) {
+    // no mapa de recursos não aparecem tropas
+    for (const m of viewMode === 'rec' ? [] : marches) {
       if (focusNat && m.nat !== focusNat && regions[m.to].nat !== focusNat) continue; // país em foco: só as tropas dele e as que vão contra ele
       const a = regions[m.from],
         b = regions[m.to],
@@ -2805,6 +2822,17 @@ function drawWorld(now) {
         continue;
       }
       if (viewMode === 'terrain' || viewMode === 'dip') continue; // visão de terrenos: sem números, para ver o mapa limpo
+      if (viewMode === 'rec') {
+        // só as minas (poços) e fazendas, sem tropas
+        const ks = BLD.filter((b) => (b[0] === 'mine' || b[0] === 'farm') && r[b[0]]),
+          isz = Math.max(13, Math.min(20, k * Math.sqrt(r.cells.length) * 0.32));
+        if (ks.length && k * Math.sqrt(r.cells.length) >= 14) {
+          const o = stripSprite([], ks, isz, outF(r)),
+            sk = isz / o.S;
+          ctx.drawImage(o.c, r.cx * k + cam.x - (o.n * isz) / 2 - o.P * sk, r.cy * k + cam.y - isz / 2 - o.P * sk, (o.n * o.S + 2 * o.P) * sk, (o.S + 2 * o.P) * sk);
+        }
+        continue;
+      }
       const rr = Math.min(14, k * Math.sqrt(r.cells.length) * 0.32);
       if (rr < (gfx === 'baixo' ? 8 : 6) || ((gfx === 'alto' || gfx === 'ultra') && k < fitK * 1.3)) continue; // no Alto, com a visão mais ampla (zoom mínimo) as quantidades de tropas somem e voltam com um pouco mais de zoom
       if (
@@ -3073,9 +3101,11 @@ function drawWorld(now) {
   }
   if (GOV.geo) drawGeo(k, marcas);
   noMapa.nomes.clear();
-  if (k < 10 && GOV.labels) {
+  const nomes = () => {
+    if (!(k < 10 && GOV.labels)) return;
     // só os maiores países aparecem com o mapa afastado; quanto mais zoom, mais nomes. Rótulos que colidem são omitidos.
-    const minSz = k < 2 ? 15 : k < 3 ? 12 : k < 5 ? 10 : 9,
+    // nas visões cobertas o nome vai por cima dos números, em todo país que couber
+    const minSz = coberta ? 9 : k < 2 ? 15 : k < 3 ? 12 : k < 5 ? 10 : 9,
       placed = [],
       list = [];
     _lfBudget = 3;
@@ -3095,7 +3125,7 @@ function drawWorld(now) {
     }
     list.sort((p, q) => q[0].cells - p[0].cells);
     for (const [n, sz0, x0, y0, lf] of list) {
-      const lu = marcas.length ? lugarNome(n, lf, sz0, minSz, x0, y0, k, marcas) : {dx: 0, dy: 0, sz: sz0};
+      const lu = !coberta && marcas.length ? lugarNome(n, lf, sz0, minSz, x0, y0, k, marcas) : {dx: 0, dy: 0, sz: sz0};
       if (!lu) continue; // só caberia por cima dos números
       const sz = lu.sz,
         x = x0 + lu.dx,
@@ -3135,11 +3165,17 @@ function drawWorld(now) {
         }
       }
     }
-  }
+  };
   // números de tropas por último: bandeiras, estrelas e nomes de países nunca os cobrem
+  if (!coberta) nomes();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   for (const numero of numeros) numero();
+  if (coberta) {
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    nomes();
+  }
   for (const placa of placas) placa();
 }
 // tropa em marcha, do jeito que o servidor manda (mkFim em src/game.js)
@@ -7083,6 +7119,9 @@ $('#layrst').onclick = layoutResetAll;
 initPanelsui(); // entrada direta vinda da lista de salas de outro PC da rede
 window.__dbg = {
   folhaInfo,
+  divisasInfo,
+  setView,
+  noMapa,
   cercaInfo,
   showNatMenu,
   allied,

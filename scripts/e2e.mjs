@@ -609,6 +609,19 @@ async function motivos() {
           if (k === 'food') await print('comida');
           t(G, 'card de ' + n, x.startsWith(n) && /Estoque/.test(x), x);
         }
+      if (eco) {
+        await em('#heco [data-mot="food"]');
+        const x = await pg.evaluate(() => {
+          const l = [
+            ['cons', -1.4, 1],
+            ['longe', -0.01, 1],
+          ];
+          window.__dbg.handle({t: 'mot', r: -1, ev: '', g: {t: 1, l: []}, a: {t: 0, l: [], secs: 1}, e: {food: {t: 6, l, have: 900, max: 3000}}});
+          return document.querySelector('#motcard').innerText;
+        });
+        await print('longe');
+        t(G, 'card de Alimentos explica tropas longe de transporte', /Tropas longe de transporte/.test(x) && /40\+ tropas/.test(x) && /\+30%/.test(x) && /\+15%/.test(x), x);
+      }
       // número no mapa: só depois de um instante, e some ao sair
       const c = await pg.evaluate((id) => {
         const d = window.__dbg,
@@ -2436,6 +2449,16 @@ async function desempenho() {
           () => false,
         ),
     );
+    // visão que pinta os setores: cada país ganha contorno e nome
+    await pg.evaluate(() => window.__dbg.setView('rec'));
+    await vai(3);
+    await sleep(2500);
+    const v = await pg.evaluate(() => ({c: window.__dbg.divisasInfo().paises, n: window.__dbg.noMapa.nomes.size}));
+    t(G, 'visão de recursos: contorno dos países', v.c > 100, JSON.stringify(v));
+    t(G, 'visão de recursos: nome em cima dos países', v.n > 8, JSON.stringify(v));
+    t(G, 'visão de recursos: sem tropas no mapa', await pg.evaluate(() => window.__dbg.noMapa.num.size === 0));
+    await pg.screenshot({path: OUT + 'visao-recursos.png'});
+    await pg.evaluate(() => window.__dbg.setView('normal'));
     await guerra(false);
     await sleep(1000);
     t(G, 'fim da guerra: a cerca some', await pg.evaluate(() => ((i) => i.trechos === 0 && i.copias === 0)(window.__dbg.cercaInfo())));

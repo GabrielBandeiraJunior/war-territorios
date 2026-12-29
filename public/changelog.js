@@ -1,5 +1,7 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.84.6","d":"2026-12-29","t":"Visões coloridas com contorno e nome dos países; mapa de recursos sem tropas"},
+{"v":"1.84.5","d":"2026-12-29","t":"Card de Alimentos explica o gasto extra das tropas longe de transporte"},
 {"v":"1.84.4","d":"2026-12-28","t":"Abertura do jogo: carrega o desenho do mapa antecipadamente"},
 {"v":"1.84.3","d":"2026-12-28","t":"Mapa bem mais leve: tropas, bandeiras e cerca de guerra sem quedas de fps no zoom"},
 {"v":"1.84.2","d":"2026-12-28","t":"Teste da caixa de quantidade do Recrutar atualizado para a largura atual"},
