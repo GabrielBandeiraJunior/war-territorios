@@ -3284,6 +3284,43 @@ async function tropas() {
     });
     t(G, 'card de propostas não cobre a faixa do evento', !cob.length, cob.join(' '));
     await pg.screenshot({path: OUT + 'propostas-pos.png'});
+    // clicar no setor inimigo vizinho da artilharia mostra o botão de disparar, e o tiro sai
+    const alvo = await pg.evaluate((id) => {
+      const d = window.__dbg,
+        v = d.regions[id].adj[0],
+        o = d.nations.find((n) => n && n.id !== d.humanNat && n.alive !== false && !n.neutral && n.secs.length > 3 && !d.allied(n.id, d.humanNat)).id;
+      d.send({t: 'sb', k: 'own', r: v, nat: o});
+      d.send({t: 'sb', k: 'arm', r: v, n: 200});
+      return {v, o};
+    }, id);
+    await pg.waitForFunction((a) => window.__dbg.regions[a.v].nat === a.o && window.__dbg.regions[a.v].armies > 150, alvo, {timeout: 15000});
+    await focus(pg, alvo.v, 9);
+    await sleep(500);
+    await pg.mouse.click(650, 400);
+    const bt = await pg.waitForSelector('#secinfo [data-bomb]', {timeout: 8000}).catch(() => null);
+    t(G, 'setor inimigo vizinho mostra Disparar artilharia', !!bt && (await bt.isEnabled()));
+    await pg.screenshot({path: OUT + 'disparar.png'});
+    if (bt) {
+      // no começo ninguém pode atacar: confere o pedido enviado e simula a resposta do servidor (a regra é testada em land.mjs)
+      await pg.evaluate(() => {
+        const env = WebSocket.prototype.send;
+        WebSocket.prototype.send = function (x) {
+          if (/"bomb"/.test(x)) window.__tiro = x;
+          return env.call(this, x);
+        };
+      });
+      await pg.click('#secinfo [data-bomb]');
+      await sleep(300);
+      t(G, 'o clique pede o tiro no setor certo', await pg.evaluate((v) => JSON.parse(window.__tiro || '{}').r === v, alvo.v));
+      await pg.evaluate(([f, to]) => window.__dbg.handle({t: 'arty', f, to, nat: window.__dbg.humanNat, mortos: 10}), [id, alvo.v]);
+      await sleep(900);
+      t(
+        G,
+        'depois do tiro mostra a recarga',
+        await pg.evaluate(() => document.querySelector('#secinfo [data-bomb]')?.disabled && /Recarregando/.test(document.querySelector('#secinfo').innerText)),
+      );
+      await pg.screenshot({path: OUT + 'disparar2.png'});
+    }
     t(G, 'sem erros na página', !errs.length, errs.join(' | '));
   } finally {
     await ctx.close();

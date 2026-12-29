@@ -3552,9 +3552,8 @@ function equipar(rb, k) {
     );
   else send({t: 'equip', r: rb.id, k});
 }
-function ligaTerra(box, rb, alvo) {
+function ligaTerra(box, rb) {
   box.querySelectorAll('[data-equip]').forEach((b) => (b.onclick = () => equipar(rb, b.dataset.equip)));
-  box.querySelectorAll('[data-bomb]').forEach((b) => (b.onclick = () => send({t: 'bomb', r: alvo.id})));
 }
 // ícone de cada unidade: nos cenários antigos viram cavalaria e canhões
 const landIc = (k) => (/^Cav|^Can/.test(landName(k, curSc)) ? (k === 'tk' ? 'cavalry' : 'cannon') : k === 'tk' ? 'tank' : 'howitzer');
@@ -3603,13 +3602,25 @@ function landBtns(r, mine) {
       return `<button data-equip="${k}" ${r.rebel || cheio || Math.floor(myGold) < LAND_UNITS[k].gold ? 'disabled' : ''} title="${landDica(k)}">${arteSvg(landIc(k), 15)}<span class="n"> ${nm}</span>${r[k] ? ` <small>×${r[k]}</small>` : ''}${cheio ? '<span class="bdone">✔ Máximo no setor</span>' : `<span class="bmats" data-mk="${k}"></span>`}</button>`;
     });
   }
-  const viz = r.adj.map((i) => regions[i]).filter((s) => s.nat === humanNat && s.art);
-  if (!viz.length || bloco(r.nat, humanNat)) return [];
-  const falta = Math.ceil(Math.min(...viz.map((s) => (s.gcd || 0) - gt))),
-    nm = landName('art', curSc).toLowerCase();
-  return [
-    `<button data-bomb ${falta > 0 ? 'disabled' : ''} title="Bombardear com ${nm}: mata parte das tropas e cala a fortaleza por um tempo.">${arteSvg(landIc('art'), 18)}<span class="n"> ${falta > 0 ? 'Recarregando ' + falta + 's' : 'Bombardear'}</span></button>`,
-  ];
+  return [];
+}
+// setor inimigo vizinho de artilharia sua: botão de disparar no painel do próprio setor
+function bombRow(r) {
+  if (!humanNat || spectOnly || bloco(r.nat, humanNat)) return '';
+  const falta = cdRem('g', r);
+  if (falta === Infinity) return '';
+  const nm = landName('art', curSc).toLowerCase(),
+    U = LAND_UNITS,
+    dica = [
+      `Mata ${Math.round(U.kill * 100)}% das tropas por peça (mín. ${U.min})`,
+      `Fortaleza: anulada por ${U.supr} s`,
+      `Recarga: ${U.cd} s`,
+      ecoOn() && `Tiro: ${U.ammo} de ferro por peça`,
+    ];
+  return `<div class="row"><button data-bomb ${falta > 0 ? 'disabled' : ''} title="${dica
+    .filter(Boolean)
+    .map((x) => '• ' + x)
+    .join('\n')}">${arteSvg(landIc('art'), 18)} Disparar ${nm}</button></div><div class="muted cdline" data-cd="g" style="font-size:var(--fs1)">${cdTxt('g', r)}</div>`;
 }
 function landRow(r, mine) {
   if (!humanNat || spectOnly || !(r.tk || r.art)) return '';
@@ -4923,6 +4934,7 @@ function updSector() {
     b.style.display = S.length > 1 && dm.length && !spectOnly ? '' : 'none';
     b.textContent = `🛠 Reconstruir ${dm.length} de ${S.length}`;
   }
+  if (!mine) h = h.replace('</div><div class="scard sc2', bombRow(r) + '</div><div class="scard sc2'); // no 1º card, fora da parte que recolhe
   if (seldmBtn()) h = h.replace('<div class="scard sc2', `<div class="row">${seldmBtn()}</div><div class="scard sc2`);
   // seleção múltipla: o painel vale para os setores que PODEM (os em revolta são ignorados); botão some só se nenhum puder
   const mSel = selAll(),
@@ -4999,7 +5011,6 @@ function updSector() {
               B('air', `Aeroporto ${COST.air}. Lança bombardeiros e aviões espiões (alcance ${AIR.R})`, has('air') || g < COST.air, COST.air, 'Aeroporto'),
               shipBtn(rb, g),
               ...landBtns(rb, true),
-              ...(r !== rb && !mine ? landBtns(r, false) : []),
             ],
           ],
         ];
@@ -5081,6 +5092,7 @@ function updSector() {
         }),
     );
     el.querySelectorAll('[data-recon]').forEach((b) => (b.onclick = () => reconAll(r)));
+    el.querySelectorAll('[data-bomb]').forEach((b) => (b.onclick = () => send({t: 'bomb', r: r.id})));
     el.querySelectorAll('[data-ms]').forEach((b) => (b.onclick = () => send({t: 'missile', r: r.id})));
     el.querySelectorAll('[data-air]').forEach((b) => (b.onclick = () => send({t: 'air', r: r.id, k: b.dataset.air})));
 
@@ -5109,7 +5121,7 @@ function updSector() {
         }),
     );
     bb.querySelectorAll('[data-rc]').forEach((b) => (b.onclick = () => recruit(rb)));
-    ligaTerra(bb, rb, r);
+    ligaTerra(bb, rb);
     bb.querySelectorAll('[data-recall]').forEach((b) => (b.onclick = () => reconAll(rb)));
     const rs = bb.querySelector('#rcsel');
     if (rs)
@@ -5132,7 +5144,7 @@ function updSector() {
     if (show && pop._h !== pk) {
       pop._h = pk;
       pop.innerHTML = bPopHtml;
-      ligaTerra(pop, rb, r);
+      ligaTerra(pop, rb);
       pop.querySelectorAll('[data-equip]').forEach((b) => (b.dataset.t0 = b.title || ''));
       if (BAN.size) {
         pop.querySelectorAll('[data-b]').forEach((b) => {

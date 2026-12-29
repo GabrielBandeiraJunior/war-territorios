@@ -216,6 +216,7 @@ function showOverlay(id) {
 function cdRem(kind, r) {
   if (kind === 'oc') return integWait(r, gt);
   if (kind === 'sm' || kind === 'sa') return Math.max(0, (r[kind === 'sm' ? 'cd' : 'acd'] || 0) - gt); // o próprio setor
+  if (kind === 'g') return Math.min(...r.adj.map((i) => regions[i]).map((s) => (humanNat && s.nat === humanNat && s.art && !s.rebel ? Math.max(0, (s.gcd || 0) - gt) : Infinity))); // artilharia vizinha
   const L = humanNat ? nations[humanNat].secs.filter((s) => (kind === 'm' ? s.silo : s.air)) : [],
     R = kind === 'm' ? MISS.R : AIR.R,
     k = kind === 'm' ? 'cd' : 'acd';
@@ -231,6 +232,7 @@ function cdTxt(kind, r) {
     return t > 0
       ? `⏳ ${kind === 'sm' ? 'Silo' : 'Aeroporto'} recarregando: <b>${Math.ceil(real(t))} s</b> para o próximo ${kind === 'sm' ? 'míssil' : 'avião'}`
       : `✔ ${kind === 'sm' ? 'Silo' : 'Aeroporto'} pronto para lançar`;
+  if (kind === 'g') return t > 0 ? `⏳ Recarregando: <b>${Math.ceil(real(t))} s</b>` : '✔ Pronta para disparar';
   const w = kind === 'm' ? 'míssil' : 'avião';
   return t > 0 ? `⏳ Próximo ${w} em <b>${Math.ceil(real(t))} s</b> (recarga)` : `✔ ${kind === 'm' ? 'Míssil' : 'Aeroporto'} pronto — alvo dentro do alcance`;
 }
