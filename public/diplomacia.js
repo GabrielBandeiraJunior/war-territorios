@@ -32,6 +32,7 @@ import {
   pacts,
   BAN,
   phase,
+  redesenhar,
   refreshColors,
   regions,
   rn,
@@ -181,7 +182,7 @@ function vassalMenu(nid) {
     (lordK.get(nid) === 2 ? 'Governo fantoche de ' : 'Vassalo de ') +
     nations[theirs].name +
     ': trate com o suserano</div>' +
-    (friendlyC(nid, humanNat) || cfg?.tutorial
+    (war || friendlyC(nid, humanNat) || cfg?.tutorial
       ? ''
       : `<button data-o="fund" ${myGold < custo ? 'disabled' : ''} title="O ouro vai para ${nations[nid].name}, que passa a precisar de menos tropas para se rebelar. ${nations[theirs].name} pode descobrir.">💰 Financiar a independência (${custo} de ouro)</button>`) +
     (war || friendlyC(nid, humanNat) || cfg?.tutorial || gt < 600
@@ -345,18 +346,67 @@ async function anexDlg(m) {
     ' O povo dos setores anexados pode se revoltar depois.';
   if (await pergunta({titulo: 'Anexar ' + v + '?', texto, sim: 'Anexar', perigo: true})) send({t: 'dip', k: 'anx', to: m.v});
 }
-// você tomou o último setor de um país: anexar tudo (o padrão) ou devolver a terra natal dele como governo fantoche
+// você tomou o último setor de um país: card grande para anexar tudo (o padrão) ou ficar com parte e fazer do resto um vassalo
 function fanProp(m) {
-  addProp(
-    'fan' + m.v,
-    m.v,
-    `Você derrotou ${nations[m.v].name}. Anexar tudo ou criar um governo fantoche com ${m.n > 1 ? 'os ' + m.n + ' setores' : 'o setor'} da terra dele? O fantoche paga 20% e luta ao seu lado.`,
-    m.s,
-    [
-      ['Governo fantoche', () => send({t: 'dip', k: 'fan', to: m.v})],
-      ['Anexar tudo', () => send({t: 'dip', k: 'fanx', to: m.v})],
-    ],
-  );
+  addProp('fan' + m.v, m.v, `Você dominou ${nations[m.v].name}`, m.s, [['Ver', () => showFan(m), 1]]);
+}
+function showFan(m) {
+  const ot = nations[m.v],
+    key = 'fan' + m.v;
+  if (!humanNat || !ot) return;
+  const fica = new Set(),
+    done = () => {
+      dropProp(key);
+      tdlg.style.display = 'none';
+      closeView();
+    };
+  tdlg.classList.remove('previa');
+  tdlg.innerHTML = `<div class="card tcard"><h2>Você dominou ${esc(ot.name)} <small class="muted pt" data-k="${key}"></small></h2>
+  <div class="tdeal"><div class="muted">Marque os setores que ficam com você (aqui ou no mapa). O resto vira ${esc(ot.name)}, seu vassalo: paga 20% de tributo e luta ao seu lado.</div>
+  <div class="tl">${m.r.map((id) => `<label style="display:block"><input type="checkbox" data-fica="${id}"> ${rn(regions[id])}${regions[id].cap ? ' ★' : ''}</label>`).join('')}</div></div>
+  <div class="tbtn" style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap"><button id="tok"></button><button id="tanx" class="alt">Anexar tudo</button><button id="tfechar" class="alt" title="Sem resposta, tudo fica com você">Fechar</button></div></div>`;
+  const draft = tradePick && (tradePick.view ? tradePick.draft : tradePick);
+  const upd = () => {
+    tradePick.give = new Set(m.r.filter((id) => !fica.has(id)));
+    tradePick.get = fica;
+    for (const c of tdlg.querySelectorAll('[data-fica]')) c.checked = fica.has(+c.dataset.fica);
+    const n = tradePick.give.size;
+    $('#tok').textContent = n ? `Criar vassalo (${n} ${n > 1 ? 'setores' : 'setor'})` : 'Criar vassalo';
+    $('#tok').disabled = !n;
+    mapa();
+  };
+  const toca = (id) => {
+    if (!m.r.includes(id)) return false;
+    fica.has(id) ? fica.delete(id) : fica.add(id);
+    upd();
+    return true;
+  };
+  tradePick = {view: key, outro: m.v, draft, give: new Set(m.r), get: fica, toca};
+  const mapa = () => {
+    tradeBar();
+    redesenhar();
+  };
+  for (const c of tdlg.querySelectorAll('[data-fica]')) c.onchange = () => toca(+c.dataset.fica);
+  $('#tok').onclick = () => {
+    send({t: 'dip', k: 'fan', to: m.v, r: [...tradePick.give]});
+    done();
+  };
+  $('#tanx').onclick = () => {
+    send({t: 'dip', k: 'fanx', to: m.v});
+    done();
+  };
+  $('#tfechar').onclick = () => {
+    tdlg.style.display = 'none';
+    closeView();
+  };
+  upd();
+  tdlg.classList.add('ver');
+  tdlg.style.display = 'flex';
+  if (!abrindo)
+    focusSecs(
+      m.r.map((id) => regions[id]),
+      matchMedia('(max-width:760px)').matches,
+    );
 }
 // quem começa (ou entra) num país vassalo fica sabendo, uma vez por partida
 let vasAv = '';
@@ -545,7 +595,7 @@ function peaceAsk() {
 function peaceQuote(m) {
   if (!peaceRef || peaceRef.other !== m.to || !$('#pchance')) return;
   $('#pchance').innerHTML = m.c ? 'Chance de aceitar: <b>' + m.c + '</b>' : 'Um jogador decide: ele pode aceitar, recusar ou fazer contraproposta';
-  $('#pmax').textContent = 'Setores exigidos: no máximo ' + m.max + ' (metade)';
+  $('#pmax').textContent = 'Setores exigidos: no máximo ' + m.max + (m.v ? ' (o vassalo fica com pelo menos um)' : ' (metade; com vassalagem, todos menos um)');
   tdlg.querySelectorAll('[data-has^=e]').forEach((e) => {
     const k = e.dataset.has.slice(1);
     e.textContent = '(tem ' + m.has[k === 'g' ? 'gold' : k] + ')';

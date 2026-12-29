@@ -12,9 +12,10 @@ export const PEACE = {
 const keys = () => ['gold', ...TRADE_RES]; // função: game.js e peace.js se importam um ao outro
 
 export const peaceMethods = {
-  // metade dos setores (arredondada para baixo): ninguém é eliminado por um tratado
-  peaceMax(nat) {
-    return Math.floor(this.nations[nat].secs.length / 2);
+  // metade dos setores (arredondada para baixo); quem vira vassalo pode ceder todos menos um. Ninguém é eliminado por um tratado
+  peaceMax(nat, vassalo) {
+    const n = this.nations[nat].secs.length;
+    return vassalo ? Math.max(0, n - 1) : Math.floor(n / 2);
   },
   peaceClean(from, to, m) {
     const side = (s, who) => {
@@ -51,12 +52,16 @@ export const peaceMethods = {
     if (!this.atWar(o.from, o.to)) return 'exigências só durante uma guerra';
     if (F.lord || T.lord) return 'vassalos não negociam: trate com o suserano';
     if (o.give.v && F.cells >= T.cells) return 'só dá para virar vassalo de um país maior que o seu';
-    for (const [sd, who] of [
-      [o.give, o.from],
-      [o.get, o.to],
+    for (const [sd, who, vas] of [
+      [o.give, o.from, o.give.v],
+      [o.get, o.to, o.get.v],
     ]) {
       if (sd.r.some((id) => this.regions[id].nat !== who)) return 'um dos setores já mudou de dono';
-      if (sd.r.length > this.peaceMax(who)) return 'no máximo metade dos setores de ' + this.nations[who].name + ' (' + this.peaceMax(who) + ')';
+      const max = this.peaceMax(who, vas);
+      if (sd.r.length > max)
+        return (
+          (vas ? 'o vassalo precisa ficar com um setor: no máximo ' + max + ' de ' : 'no máximo metade dos setores de ') + this.nations[who].name + (vas ? '' : ' (' + max + ')')
+        );
     }
     const has = (s) => s.r.length || s.g || s.pct || s.v || Object.keys(s.x).length;
     if (!has(o.get) && !has(o.give)) return 'escolha ao menos uma exigência ou oferta';
@@ -99,7 +104,8 @@ export const peaceMethods = {
       t: 'pzq',
       to,
       c: p < 0 ? '' : p < 0.3 ? 'baixa' : p < 0.65 ? 'média' : 'alta',
-      max: this.peaceMax(to),
+      max: this.peaceMax(to, o.get.v),
+      v: o.get.v,
       has: Object.fromEntries(keys().map((k) => [k, Math.max(0, Math.floor(T[k] || 0))])),
     });
   },

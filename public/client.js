@@ -6136,6 +6136,7 @@ cv.addEventListener('pointerup', (e) => {
     return;
   }
   if (!r) return;
+  if (tradePick && tradePick.toca && tradePick.toca(r.id)) return;
   if (tradePick && !tradePick.view) {
     const mine = tradePick.side === 'give';
     const s = r.nat !== (mine ? humanNat : tradePick.other) ? null : mine ? tradePick.give : tradePick.get;
@@ -6332,6 +6333,8 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (k === 'escape') {
+    // card lateral aberto: Esc fecha só ele
+    if (tdlg.style.display === 'flex' && tdlg.classList.contains('ver')) return void (tdlg.style.display = 'none');
     if (navyCancel()) return;
     if (focusNat || focusCont >= 0) setFocus(0);
     mvReset();
@@ -7414,3 +7417,7 @@ export {
 
 initA11y();
 initDica();
+
+export function redesenhar() {
+  mapDirty = true;
+}

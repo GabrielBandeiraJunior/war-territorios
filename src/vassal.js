@@ -318,6 +318,7 @@ export const vassalMethods = {
       V = this.nations[v];
     if (!V.lord) return V.name + ' não é vassalo';
     if (F.lord) return 'Como vassalo, quem faz a diplomacia é o seu suserano';
+    if (this.atWar(from, v)) return 'Não dá para financiar a independência de quem está em guerra com você';
     if (this.friendly(from, V.lord)) return 'Só um rival de ' + this.nations[V.lord].name + ' financia a independência: vocês têm vínculo, aliança ou tratado';
     const cd = (this.propCd.get('fund:' + from + '>' + v) || 0) - this.gt;
     if (cd > 0) return 'Espere ' + this.tx(cd) + ' para financiar ' + V.name + ' de novo';
@@ -427,7 +428,8 @@ export const vassalMethods = {
     return this.nations[by].secs.filter((r) => r.home === v && !r.rebel);
   },
   fantMsg(v, o) {
-    return {t: 'fan', v, n: this.fantSecs(v, o.by).length, s: Math.ceil((o.exp - this.gt) / this.vel)};
+    const r = this.fantSecs(v, o.by).map((x) => x.id);
+    return {t: 'fan', v, r, s: Math.ceil((o.exp - this.gt) / this.vel)};
   },
   fantOferta(v, by) {
     const B = this.nations[by],
@@ -439,17 +441,19 @@ export const vassalMethods = {
     this.fant.set(v, o);
     this.emit([by], this.fantMsg(v, o));
   },
-  fantResposta(by, v, sim) {
+  // `ids`: setores que vão para o vassalo (sem a lista, a terra natal toda); o resto fica com o vencedor
+  fantResposta(by, v, sim, ids) {
     const o = this.fant.get(v);
     if (!o || o.by !== by) return;
     this.fant.delete(v);
-    if (sim && o.exp >= this.gt && !this.fantoche(v, by))
+    if (sim && o.exp >= this.gt && !this.fantoche(v, by, ids))
       this.emit([by], {t: 'lg', d: 1, x: '⛓ Não dá mais para criar o governo fantoche: você perdeu os setores ou virou vassalo'});
   },
-  fantoche(v, by) {
+  fantoche(v, by, ids) {
     const V = this.nations[v],
       B = this.nations[by],
-      L = this.fantSecs(v, by);
+      quer = Array.isArray(ids) ? new Set(ids) : null,
+      L = this.fantSecs(v, by).filter((r) => !quer || quer.has(r.id));
     if (V.alive || !B.alive || B.lord || !L.length || L.length >= B.secs.length) return false;
     V.alive = true;
     V.human = 0;

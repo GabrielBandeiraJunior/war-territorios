@@ -2027,11 +2027,11 @@ export class Game {
     this.ally(from, to);
   }
   /* ----- diplomacia: guerra, tratados, ajuda militar ----- */
-  dip(k, from, to) {
+  dip(k, from, to, secs) {
     const N = this.nations,
       F = N[from],
       T = N[to];
-    if (k === 'fan' || k === 'fanx') return void this.fantResposta(from, to, k === 'fan'); // o país derrotado ainda está fora do mapa
+    if (k === 'fan' || k === 'fanx') return void this.fantResposta(from, to, k === 'fan', secs); // o país derrotado ainda está fora do mapa
     if (k === 'crv') return void (F && F.alive && T && this.criarVassalo(from, to)); // também fora do mapa
     if (!F || !T || from === to || !F.alive || !T.alive || T.neutral) return;
     if (k === 'ult') return void this.ultimato(from, to);
