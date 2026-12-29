@@ -398,6 +398,30 @@ send(r, A, {t: 'again'});
 t('jogar de novo não vale no meio da partida', r.phase === 'play');
 send(r, A, {t: 'sb', k: 'gold', nat: na, n: 5});
 t('comando de sandbox é recusado em sala normal', me.gold !== 5);
+send(r, A, {t: 'cont'});
+t('continuar não vale no meio da partida', r.phase === 'play' && !g.livre);
+{
+  // vitória de verdade (meta mínima), depois segue jogando sem novo vencedor
+  const meta = g.settings.goal,
+    fim = () => {
+      for (let i = 0; i < 12 && r.phase === 'play'; i++) {
+        r.lastT = Date.now() - 250;
+        r.tick();
+      }
+    };
+  g.settings.goal = 0.001;
+  fim();
+  t('a meta termina a partida', r.phase === 'over' && g.over, r.phase);
+  send(r, B, {t: 'cont'});
+  t('só o anfitrião continua a partida', r.phase === 'over');
+  send(r, A, {t: 'cont'});
+  t('continua depois da vitória e avisa todos', r.phase === 'play' && !g.over && !!last(A, 'cont') && !!last(B, 'cont'));
+  const antes = g.gt;
+  fim();
+  t('segue jogando sem terminar de novo', r.phase === 'play' && g.gt > antes + 1, [r.phase, g.gt - antes]);
+  t('partida salva lembra que ninguém mais vence', g.dump().livre === true);
+  g.settings.goal = meta;
+}
 g.over = true;
 r.phase = 'over';
 send(r, A, {t: 'again'});
@@ -464,6 +488,28 @@ t('sandbox: velocidade inválida vira 1', s.cfg.sb.spd === 1);
   s.lastT = Date.now() - 250;
   s.tick();
   t('sandbox: recebe o ouro do país em foco', last(H, 'd')?.g >= 777 && last(H, 'd')?.g < 900 && last(H, 'd')?.inc > 0, last(H, 'd'));
+  // construção avariada chega a quem joga e some da tela depois do reparo
+  const passo = () => {
+    H.inbox.length = 0;
+    s.pc = 2;
+    s.lastT = Date.now() - 250;
+    s.tick();
+    return last(H, 'd')?.du;
+  };
+  a.fort = true;
+  sg.obraDano(a, 40, ['fort']);
+  const du1 = passo();
+  t(
+    'avaria chega à tela',
+    du1?.some(([i, d]) => i === a.id && d.fort === 60),
+    du1,
+  );
+  t('sem mudança não reenvia', passo() === undefined);
+  a.rebel = false;
+  sg.nations[a.nat].gold = 777;
+  send(s, H, {t: 'recon', r: a.id, as: a.nat});
+  const du2 = passo();
+  t('reparo chega à tela', Array.isArray(du2) && !du2.some(([i]) => i === a.id) && !a.dur, du2);
   for (let i = 0; i < 8; i++) {
     s.lastT = Date.now() - 250;
     s.tick();

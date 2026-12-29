@@ -1,5 +1,6 @@
 // Bateria profunda de REGRAS do jogo: confere números e comportamentos contra o que o jogo promete. Uso: node scripts/rules.mjs
 import {TECH_KEYS} from '../public/techs.js';
+import {OBRAS, durOf} from '../public/obras.js';
 import {Game, COST, MISS, AIR, PARA, RECRUIT, OCC, TECH, PACT, DAMG, REV, FAB, UNI, ENC, REF, SIEGE} from '../src/game.js';
 import {TER, wdx, SZ, seaPath} from '../public/world.js';
 let ok = 0,
@@ -975,12 +976,36 @@ const near2 = (g, a, maxd) => g.regions.find((b) => b.nat !== a.nat && Math.hypo
   b.armies = 50;
   b.dam = 0;
   g.missileLand(ms);
-  t('míssil destrói todas as construções', !b.rail && !b.fort && !b.port && !b.silo && !b.aa && !b.radar && !b.air && !b.fab && !b.uni);
+  const inteiras = () => OBRAS.filter((k) => b[k]).length;
+  t('1º míssil: todas as construções ficam de pé, com 60%', inteiras() === 9 && OBRAS.every((k) => durOf(b, k) === 60), JSON.stringify(b.dur));
   t('míssil causa dano de 55%', near(b.dam, DAMG.missile, 0.01), b.dam);
   t('míssil não mata tropas', b.armies === 50);
-  b.rail = true;
+  // reparar: custa menos que construir de novo e volta a 100%
+  const nb = g.nations[b.nat],
+    preco = g.reconCost(b),
+    novo = OBRAS.reduce((s, k) => s + COST[k], 0);
+  nb.gold = preco - 1;
+  t('sem ouro não repara', !g.reconstruct(b) && durOf(b, 'fort') === 60);
+  nb.gold = preco;
+  t('reparar deixa tudo com 100% e zera o dano', g.reconstruct(b) && !b.dur && !b.dam && nb.gold === 0 && preco < novo * 0.4, preco + ' de ' + novo);
+  g.missileLand(ms);
+  g.missileLand(ms);
+  t('2 mísseis seguidos: 20%', inteiras() === 9 && durOf(b, 'fort') === 20);
   g.missileLand({...ms, hit: false});
-  t('míssil abatido não faz efeito', b.rail === true);
+  t('míssil abatido não faz efeito', durOf(b, 'fort') === 20);
+  // a avaria sobrevive a salvar e continuar
+  const volta = new Game(+g.seed || 11, {bots: false, goal: 40}, {emit() {}, elim() {}});
+  volta.extraLoad(JSON.parse(JSON.stringify(g.extraDump())));
+  t('partida salva guarda a durabilidade', volta.regions[b.id].dur?.fort === 20);
+  g.missileLand(ms);
+  t('3º míssil destrói as construções', inteiras() === 0 && !b.dur);
+  nb.gold = 1e4;
+  t('destruída não se repara, só construindo de novo', g.reconstruct(b) && !b.fort && g.build(b, 'fort') && durOf(b, 'fort') === 100);
+  // na conquista, o que sobrevive mantém a avaria e o que se perde não deixa rastro
+  b.silo = true;
+  g.missileLand(ms);
+  g.conquer({nat: A.id, n: 700, from: a.id, to: b.id, timer: 0}, b);
+  t('conquista: fortaleza segue avariada e o silo perdido some', !b.silo && !b.dur?.silo && (!b.fort || durOf(b, 'fort') === 60), JSON.stringify(b.dur));
 }
 {
   // bots espalham antiaéreos conforme o tamanho do país
@@ -1089,10 +1114,13 @@ const near2 = (g, a, maxd) => g.regions.find((b) => b.nat !== a.nat && Math.hypo
   for (let i = 0; i < 400; i++) {
     b.fab = true;
     b.uni = false;
+    b.dur = null;
     g.missileLand(q);
-    if (!b.fab) lost++;
+    if (durOf(b, 'fab') === 60) lost++;
   }
-  t('bombardeio destrói fábrica/universidade ~50%', Math.abs(lost / 400 - 0.5) < 0.1, lost / 400);
+  t('bombardeio avaria fábrica/universidade ~50% das vezes, sem destruir de uma vez', b.fab && Math.abs(lost / 400 - 0.5) < 0.1, lost / 400);
+  for (let i = 0; i < 60 && b.fab; i++) g.missileLand(q);
+  t('bombardeios seguidos acabam destruindo a fábrica', !b.fab && !b.dur);
   t(
     'espião: custa ' + AIR.cost.s,
     (() => {

@@ -71,6 +71,7 @@ import {initLayout, layoutEdit, layoutResetAll} from './layout.js';
 import {copyText, renderPlayers, renderRes, showNews, toggleDip, togglePlayers, initPanelsui} from './panelsui.js';
 import {MV, SBT, bbTipRefresh, mvReset, sbRender, sbSend, toggleHud, updMv, initBuildbar} from './buildbar.js';
 import {initBuildfab} from './buildfab.js';
+import {DUR, avarias, durCusto, durOf} from './obras.js';
 import {drawCancel, drawEnd, drawMove, drawOn, drawPan, drawStart, initDesenho} from './desenho.js';
 import {initConforto, vibra} from './conforto.js';
 import {chAdd, chEsc, chOpen, chRender, chat, gearShow, qr, toggleHelp, initChatui} from './chatui.js';
@@ -213,6 +214,7 @@ import {
   recReset,
   renameNat,
   replayInit,
+  replayPara,
   rpl,
   rplFrame,
   rplSeek,
@@ -369,7 +371,7 @@ let S = 4,
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const COST = {rail: 40, fort: 90, port: 70, silo: 120, aa: 100, radar: 80, air: 110, fab: 130, uni: 150},
   AIR = {R: 55, cost: {b: 60, s: 25}, max: 6},
-  MISS = {cost: 40, R: 60, AAR: 14, radarR: 35, max: 4},
+  MISS = {cost: 40, max: 4}, // o alcance depende da pesquisa: tkR(humanNat, 'm')
   missiles = [],
   RECRUIT = {n: 10, gold: 3, opts: [10, 50, 100, 500, 1000, 2000]},
   SZ = 30,
@@ -3574,6 +3576,15 @@ function landSet(L) {
       regions[id].gcd = cd ? gt + cd : 0;
     }
 }
+// construções avariadas: [id, {construção: %}]; a lista vem inteira
+function obraSet(L) {
+  for (const r of regions) r.dur = null;
+  for (const [id, dur] of L) if (regions[id]) regions[id].dur = dur;
+}
+const avariado = (r) => !!(r.dam || avarias(r).length);
+// durabilidade ao lado do nome, só quando avariada
+const durTag = (r, k) =>
+  durOf(r, k) < DUR.max ? `<b style="color:${durOf(r, k) <= 40 ? '#ff8a7a' : '#ffb86b'}" title="Durabilidade: em 0% a construção é destruída">${durOf(r, k)}%</b> ` : '';
 // liga os botões de tanques/artilharia (compra no setor seu, bombardeio no inimigo aberto)
 // com vários setores selecionados, compra em todos (até onde o ouro e o ferro derem)
 function equipar(rb, k) {
@@ -4079,6 +4090,7 @@ function handle(m) {
       gt = m.gt;
       for (const e of m.regs) applyReg(e, true);
       landSet(m.lu || []);
+      obraSet(m.du || []);
       navySet(m.sh);
       for (const n of nations) if (n) n.allies.clear();
       allyExp.clear();
@@ -4134,6 +4146,7 @@ function handle(m) {
       lateUpd();
       if (m.r) for (const e of m.r) applyReg(e, false);
       if (m.lu) landSet(m.lu);
+      if (m.du) obraSet(m.du);
       if (m.mk)
         for (const e of m.mk) {
           const [, , to, n, nat, , k] = e;
@@ -4467,6 +4480,18 @@ function handle(m) {
       $('#lost').style.display = 'flex';
       break;
     }
+    case 'cont': // a partida segue depois da vitória
+      if (phase !== 'over') break;
+      phase = 'play';
+      replayPara();
+      showOverlay('');
+      updKeys();
+      saveMark();
+      aquiMarca(spectOnly);
+      mapDirty = true;
+      updSector();
+      toast('▶ A partida continua: agora ninguém mais vence');
+      break;
     case 'end': {
       phase = 'over';
       updKeys();
@@ -4492,6 +4517,7 @@ function handle(m) {
       podium();
       replayInit();
       $('#again').style.display = isHost ? '' : 'none';
+      $('#endcont').style.display = isHost && !cfg.tutorial ? '' : 'none';
       $('#waithost').style.display = isHost ? 'none' : '';
       showOverlay('end');
       break;
@@ -4822,9 +4848,10 @@ $('#mvok').onclick = () => {
 keepClicks($('#bbuild'));
 keepClicks($('#secbody'));
 // custo aproximado para reconstruir (o servidor sabe o dano exato; aqui só há dois níveis)
-const reconEst = (L) => L.reduce((a, x) => a + Math.ceil(60 * (x.dam > 1 ? 0.7 : 0.3) * Math.max(0.6, Math.min(1.8, Math.sqrt(x.cells.length / SZ)))), 0);
+const reconEst = (L) =>
+  L.reduce((a, x) => a + (x.dam ? Math.ceil(60 * (x.dam > 1 ? 0.7 : 0.3) * Math.max(0.6, Math.min(1.8, Math.sqrt(x.cells.length / SZ)))) : 0) + durCusto(x, COST), 0);
 // atalho: marca todos os setores seus com dano
-const damAll = () => (humanNat ? regions.filter((x) => x.nat === humanNat && x.dam) : []);
+const damAll = () => (humanNat ? regions.filter((x) => x.nat === humanNat && avariado(x)) : []);
 function selDamaged() {
   const L = damAll();
   if (!L.length) return;
@@ -4836,7 +4863,7 @@ function selDamaged() {
 const seldmBtn = () => {
   const L = damAll(),
     S = selAll();
-  return !L.length || spectOnly || (S.length === L.length && S.every((x) => x.dam))
+  return !L.length || spectOnly || (S.length === L.length && S.every(avariado))
     ? ''
     : `<button class="alt" data-seldm title="Marca todos os seus setores danificados de uma vez">⛶ Selecionar danificados (${L.length})</button>`;
 };
@@ -4912,7 +4939,7 @@ function updSector() {
         })()
       : ''
   }
-  <div class="muted" style="font-size:var(--fs2)">${r.rail ? iconImg('rail', 14) + ' Trilho ' : ''}${r.fort ? iconImg('fort', 14) + ' Fortaleza ' : ''}${r.port ? iconImg('port', 14) + ' Porto ' : ''}${r.silo ? iconImg('silo', 14) + ' Silo ' : ''}${r.aa ? iconImg('aa', 14) + ' Antiaéreo ' : ''}${r.radar ? iconImg('radar', 14) + ' Radar ' : ''}${r.air ? iconImg('air', 14) + ' Aeroporto ' : ''}${r.fab ? iconImg('fab', 14) + ' Fábrica estatal ' : ''}${r.uni ? iconImg('uni', 14) + ' Universidade ' : ''}${r.farm ? iconImg('farm', 14) + ' Fazenda ' : ''}${['mfe', 'mca', 'poc', 'ser'].map((k) => (r[k] ? iconImg(k, 14) + ' ' + MINE_NM[k] + ' ' : '')).join('')}${!r.fg && !r.farm && !r.mine && !r.rail && !r.fort && !r.port && !r.silo && !r.aa && !r.radar && !r.air && !r.fab && !r.uni ? 'Sem construções' : ''}</div>
+  <div class="muted" style="font-size:var(--fs2)">${r.rail ? iconImg('rail', 14) + ' Trilho ' + durTag(r, 'rail') : ''}${r.fort ? iconImg('fort', 14) + ' Fortaleza ' + durTag(r, 'fort') : ''}${r.port ? iconImg('port', 14) + ' Porto ' + durTag(r, 'port') : ''}${r.silo ? iconImg('silo', 14) + ' Silo ' + durTag(r, 'silo') : ''}${r.aa ? iconImg('aa', 14) + ' Antiaéreo ' + durTag(r, 'aa') : ''}${r.radar ? iconImg('radar', 14) + ' Radar ' + durTag(r, 'radar') : ''}${r.air ? iconImg('air', 14) + ' Aeroporto ' + durTag(r, 'air') : ''}${r.fab ? iconImg('fab', 14) + ' Fábrica estatal ' + durTag(r, 'fab') : ''}${r.uni ? iconImg('uni', 14) + ' Universidade ' + durTag(r, 'uni') : ''}${r.farm ? iconImg('farm', 14) + ' Fazenda ' : ''}${['mfe', 'mca', 'poc', 'ser'].map((k) => (r[k] ? iconImg(k, 14) + ' ' + MINE_NM[k] + ' ' : '')).join('')}${!r.fg && !r.farm && !r.mine && !r.rail && !r.fort && !r.port && !r.silo && !r.aa && !r.radar && !r.air && !r.fab && !r.uni ? 'Sem construções' : ''}</div>
   <div class="muted" style="font-size:var(--fs2)">${terTxt(r)}</div>
   ${EVUI.sectorLine(r)}
   ${landRow(r, mine)}
@@ -4920,7 +4947,7 @@ function updSector() {
   ${r.cerco ? `<div style="font-size:var(--fs2);color:#ffb03a">⛓ <b>Cercado</b>: este setor e os ligados a ele não têm saída (mar, aeroporto ou vizinho sem guerra) — rende metade e as tropas se esgotam aos poucos.</div>` : ''}
   ${r.rebel ? (r.rarm > 0 ? `<div style="font-size:var(--fs2);color:#ff6a5a">🔥 <b>Em revolta</b>: ${r.rarm} rebeldes lutam contra as suas ${Math.floor(r.armies)} tropas. Você pode retirá-las ou mandar reforços; sem sufocar a revolta a tempo, o setor vira país independente.</div>` : '<div style="font-size:var(--fs2);color:#ff6a5a">🔥 <b>Em revolta</b>: os rebeldes dominam o setor. Ataque com tropas vizinhas para retomar; se durar demais vira país independente.</div>') : r.revw ? `<div style="font-size:var(--fs2);color:#ffc24a">⚠ Agitação ${r.reva ? 'alta' : 'crescente'}: o povo resiste ao domínio estrangeiro. Guarnição, fortaleza e ouro (pacificar) seguram a revolta${mine ? ` · <button class="alt" data-pac style="padding:2px 8px;font-size:var(--fs1)" ${myGold < Math.ceil(50 * Math.max(0.6, Math.min(1.8, Math.sqrt(r.cells.length / SZ)))) ? 'disabled' : ''} title="Gasta ouro para acalmar o setor por ${realTxt(90)}">☮ Pacificar</button>` : ''}</div>` : ''}
   ${mine && !spectOnly && r.silo ? `<div class="muted cdline" data-cd="sm" style="font-size:var(--fs2)">${cdTxt('sm', r)}</div>` : ''}${mine && !spectOnly && r.air ? `<div class="muted cdline" data-cd="sa" style="font-size:var(--fs2)">${cdTxt('sa', r)}</div>` : ''}
-  ${r.occ ? '<div style="font-size:var(--fs2);color:#ffb86b">🏴 Setor ocupado: rende pouco até a ocupação acabar</div>' : ''}${sectorEco(r, mine, ecoOn(), gt, true, selAll().length > 1)}${r.dam ? `<div style="font-size:var(--fs2);color:#ff8a7a">💥 Setor ${r.dam > 1 ? 'muito ' : ''}danificado: produção reduzida${mine ? ` · <button class="alt" data-recon style="padding:2px 8px;font-size:var(--fs1)" ${myGold < Math.ceil(60 * (r.dam > 1 ? 0.7 : 0.3) * Math.max(0.6, Math.min(1.8, Math.sqrt(r.cells.length / SZ)))) ? 'disabled' : ''}>🛠 Reconstruir</button>` : ''}</div>` : ''}`;
+  ${r.occ ? '<div style="font-size:var(--fs2);color:#ffb86b">🏴 Setor ocupado: rende pouco até a ocupação acabar</div>' : ''}${sectorEco(r, mine, ecoOn(), gt, true, selAll().length > 1)}${avariado(r) ? `<div style="font-size:var(--fs2);color:#ff8a7a">💥 ${r.dam ? `Setor ${r.dam > 1 ? 'muito ' : ''}danificado: produção reduzida` : 'Construções avariadas'}${mine ? ` · <button class="alt" data-recon style="padding:2px 8px;font-size:var(--fs1)" ${myGold < reconEst([r]) ? 'disabled' : ''} title="Recupera a produção e deixa as construções com 100%: cerca de ${reconEst([r])} de ouro">🛠 Reconstruir</button>` : ''}</div>` : ''}`;
   if (!mine && humanNat && !spectOnly) {
     const bs = nations[humanNat].secs.filter((s) => s.air);
     if (bs.length) {
@@ -4936,9 +4963,10 @@ function updSector() {
     const sil = nations[humanNat].secs.filter((s) => s.silo);
     if (sil.length) {
       const dm = Math.min(...sil.map((s) => Math.hypot(wdx(s.cx, r.cx), s.cy - r.cy)));
-      const ok = dm <= MISS.R,
-        rd = sil.some((s) => (s.cd || 0) <= gt && Math.hypot(wdx(s.cx, r.cx), s.cy - r.cy) <= MISS.R);
-      h += `<div class="row"><button data-ms ${!ok || !rd || Math.floor(myGold) < MISS.cost ? 'disabled' : ''} title="Destrói as construções do setor (antiaéreo inimigo pode abater). Alcance ${MISS.R}.">${iconImg('missile', 15)} Lançar míssil ${MISS.cost}</button></div><div class="muted" style="font-size:var(--fs1)">${ok ? `<span class="cdline" data-cd="m" data-x="${r.cx}" data-y="${r.cy}">${cdTxt('m', r)}</span>` : 'Fora do alcance do seu silo mais próximo (' + Math.round(dm) + ' > ' + MISS.R + ').'}</div>`;
+      const alc = tkR(humanNat, 'm'),
+        ok = dm <= alc,
+        rd = sil.some((s) => (s.cd || 0) <= gt && Math.hypot(wdx(s.cx, r.cx), s.cy - r.cy) <= alc);
+      h += `<div class="row"><button data-ms ${!ok || !rd || Math.floor(myGold) < MISS.cost ? 'disabled' : ''} title="Tira ${DUR.missile}% da durabilidade de cada construção do setor; em 0% ela é destruída (antiaéreo inimigo pode abater). Alcance ${alc}.">${iconImg('missile', 15)} Lançar míssil ${MISS.cost}</button></div><div class="muted" style="font-size:var(--fs1)">${ok ? `<span class="cdline" data-cd="m" data-x="${r.cx}" data-y="${r.cy}">${cdTxt('m', r)}</span>` : 'Fora do alcance do seu silo mais próximo (' + Math.round(dm) + ' > ' + alc + ').'}</div>`;
     }
   }
   h += '</div></div>' + queueCards(r, mine, ecoOn());
@@ -4964,7 +4992,7 @@ function updSector() {
   {
     // celular (sem a barra de construção): reconstruir os danificados da seleção
     const S = selAll(),
-      dm = S.filter((x) => x.dam),
+      dm = S.filter(avariado),
       b = $('#mvrec');
     b.style.display = S.length > 1 && dm.length && !spectOnly ? '' : 'none';
     b.textContent = `🛠 Reconstruir ${dm.length} de ${S.length}`;
@@ -4987,7 +5015,7 @@ function updSector() {
       RQ = RQ0 && {...RQ0, w: RP.w, fr: RP.fr, fc: RP.fc, cost: RP.cost};
     bh =
       `<span class="st" class="muted" style="font-size:var(--fs2)">${li('pin', 14)} ${rn(rb)}</span><div class="row"><select id="rcsel" title="Quantas tropas recrutar por clique"><option value="0">Auto</option>${RECRUIT.opts.map((o) => `<option value="${o}" ${o === recSel ? 'selected' : ''}>+${o}</option>`).join('')}</select><button data-rc ${RP.n ? '' : 'disabled'} title="Recrutar ${RP.n} tropas: ${Math.ceil(RP.cost)} de ouro${RP.n < RP.w ? ` (pedido: ${RP.w}; ${RP.why})` : ''}&#10;• ${RQ ? recTip(RQ) : RECRUIT.gold + ' de ouro cada, sem limite por setor'}&#10;• Combate: até 3 dados por lado a cada 0,6 s&#10;• Terreno: decide os empates&#10;• Fortaleza: +1 no dado do defensor&#10;• Ataque acima de 3 para 1: menos baixas&#10;• Auto: conforme a população do setor">${li('swords', 15)}<span class="n"> Recrutar</span> +${RP.n} · ${EVUI.recMul() < 1 ? `<b style="color:#6ee787" title="Corrida armamentista">${Math.ceil(RP.cost)} ▼30%</b>` : Math.ceil(RP.cost)} ${li('coin', 14)}</button></div>${RQ ? recLine(RQ) : ''}${(() => {
-        const dm = (mOn ? mSel : [rb]).filter((x) => x.dam),
+        const dm = (mOn ? mSel : [rb]).filter(avariado),
           qt = mOn ? ` ${dm.length} danificado${dm.length > 1 ? 's' : ''}` : '',
           de = mOn && dm.length < mSel.length ? `(de ${mSel.length}) · ` : '';
         return dm.length
@@ -4996,7 +5024,7 @@ function updSector() {
       })()}` +
       (() => {
         const B = (k, tip, dis, c, lbl, ic = iconImg(k, 15)) =>
-          `<button data-b="${k}" ${dis ? 'disabled' : ''} title="${tip}">${ic}<span class="n"> ${lbl}</span>${has(k) ? '<span class="bdone">✔ Construído</span>' : `<span class="bmats" data-mk="${k}"></span>`}</button>`;
+          `<button data-b="${k}" ${dis ? 'disabled' : ''} title="${tip}">${ic}<span class="n"> ${lbl}</span>${has(k) ? `<span class="bdone">✔ ${durOf(rb, k) && durOf(rb, k) < DUR.max ? durOf(rb, k) + '%' : 'Construído'}</span>` : `<span class="bmats" data-mk="${k}"></span>`}</button>`;
         const dep = (k, c, x, d) => B(k, `${MINE_NM[k]} ${c} de ouro + ${x}: ${d}`, has(k) || g < c, c, MINE_NM[k]);
         // categorias da barra de baixo: clicar numa mostra só as construções dela
         const CATS = [
@@ -5042,7 +5070,13 @@ function updSector() {
             '⚔',
             'Ataque',
             [
-              B('silo', `Silo ${COST.silo}. Lança mísseis que destroem construções (alcance ${tkR(humanNat, 'm')})`, has('silo') || g < COST.silo, COST.silo, 'Silo'),
+              B(
+                'silo',
+                `Silo ${COST.silo}. Lança mísseis que tiram ${DUR.missile}% da durabilidade das construções (alcance ${tkR(humanNat, 'm')})`,
+                has('silo') || g < COST.silo,
+                COST.silo,
+                'Silo',
+              ),
               B('air', `Aeroporto ${COST.air}. Lança bombardeiros e aviões espiões (alcance ${AIR.R})`, has('air') || g < COST.air, COST.air, 'Aeroporto'),
               shipBtn(rb, g),
               ...landBtns(rb, true),
@@ -6778,6 +6812,7 @@ $('#menu').onclick = async () => {
 $('#leave').onclick = () => toMenu();
 $('#endmenu').onclick = () => toMenu();
 $('#again').onclick = () => send({t: 'again'});
+$('#endcont').onclick = () => send({t: 'cont'});
 $('#joincode').onclick = () => {
   if (!semNome(() => $('#joincode').click())) join($('#code').value);
 };

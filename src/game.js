@@ -11,6 +11,8 @@ import {vassalMethods} from './vassal.js';
 import {ultimatoMethods} from './ultimato.js';
 import {botMethods} from './bots.js';
 import {landMethods} from './land.js';
+import {obraMethods} from './obras.js';
+import {DUR, avarias, durCusto} from '../public/obras.js';
 import {motivoMethods} from './motivos.js';
 import {batalhaMethods} from './batalhas.js';
 import {durTxt} from '../public/vel.js';
@@ -187,6 +189,7 @@ export class Game {
     this.winAcc = 0;
     this.started = false;
     this.over = false;
+    this.livre = false; // continuaram jogando depois da vitória: ninguém mais vence
     this.last = new Int32Array(this.regions.length * 7).fill(-9);
     this.revInit();
   }
@@ -591,6 +594,7 @@ export class Game {
       r.acc = this.rnd();
       r.sg = null;
       r.dam = 0;
+      r.dur = null;
       r.occ = 0;
       r.fab = false;
       r.uni = false;
@@ -1099,16 +1103,21 @@ export class Game {
   damage(r, d) {
     r.dam = Math.min(0.9, (r.dam || 0) + d);
   }
+  // há o que reconstruir: produção danificada ou construção avariada
+  avariado(r) {
+    return r.dam >= 0.03 || avarias(r).length > 0;
+  }
   reconCost(r) {
-    return Math.ceil(DAMG.cost * (r.dam || 0) * sizeF(r));
+    return (r.dam >= 0.03 ? Math.ceil(DAMG.cost * r.dam * sizeF(r)) : 0) + durCusto(r, COST);
   }
   reconstruct(r) {
     const n = this.nations[r.nat];
-    if (!n || !r.dam || r.dam < 0.03) return false;
+    if (!n || !this.avariado(r)) return false;
     const c = this.reconCost(r);
     if (n.gold < c) return false;
     n.gold -= c;
     r.dam = 0;
+    r.dur = null;
     return true;
   }
   // enclaves: blocos de setores sem ligação por terra com o bloco da capital (ou o maior bloco, sem capital). Território de origem nunca é enclave.
@@ -1481,6 +1490,7 @@ export class Game {
     r.air = false;
     r.fab = false;
     r.uni = false;
+    this.obraLimpa(r);
     r.sg = null;
     r.occ = OCC.t;
     r.res = r.civ = 0; // o povo ocupado não se alista de imediato (economia avançada)
@@ -1913,10 +1923,8 @@ export class Game {
       this.damage(r, DAMG.bomb);
       this.refugees(r, REF.bomb);
       if ((r.fab || r.uni) && this.rnd() < 0.5) {
-        const w = r.fab ? 'fábrica estatal' : 'universidade';
-        r.fab = false;
-        r.uni = false;
-        this.emit([ms.nat, ms.def], {t: 'lg', v: ms.def, al: ms.to, x: '🏭 O bombardeio destruiu a ' + w + ' em ' + rn(r)});
+        const x = this.obraDano(r, DUR.bomb, ['fab', 'uni']);
+        this.emit([ms.nat, ms.def], {t: 'lg', v: ms.def, al: ms.to, x: '🏭 O bombardeio ' + this.obraTxt(r, x) + ' em ' + rn(r)});
       }
       return;
     }
@@ -1925,13 +1933,19 @@ export class Game {
       this.emit([ms.nat, ms.def], {t: 'lg', v: ms.def, al: ms.to, x: '🛡 Antiaéreo de ' + this.nations[ms.def].name + ' abateu um míssil de ' + this.nations[ms.nat].name});
       return;
     }
-    const had = r.rail || r.fort || r.port || r.silo || r.aa || r.radar || r.air || r.fab || r.uni;
-    this.btlAto('míssil', ms.nat, ms.def, r, had ? 'destruiu as construções' : 'acertou (não havia construções)');
-    r.rail = r.fort = r.port = r.silo = r.aa = r.radar = r.air = r.fab = r.uni = false; // míssil destrói tudo, inclusive o trilho (a conquista por tropas não destrói o trilho)
+    // cada míssil tira uma parte da durabilidade de todas as construções, inclusive do trilho
+    const x = this.obraDano(r, DUR.missile),
+      had = x.fim.length + x.resta.length > 0;
+    this.btlAto('míssil', ms.nat, ms.def, r, had ? this.obraTxt(r, x) : 'acertou (não havia construções)');
     this.damage(r, DAMG.missile);
     this.refugees(r, REF.missile);
     if (had)
-      this.emit([ms.nat, ms.def], {t: 'lg', v: ms.def, al: ms.to, x: '💥 Míssil de ' + this.nations[ms.nat].name + ' destruiu as construções de ' + this.nations[ms.def].name});
+      this.emit([ms.nat, ms.def], {
+        t: 'lg',
+        v: ms.def,
+        al: ms.to,
+        x: '💥 Míssil de ' + this.nations[ms.nat].name + ' ' + this.obraTxt(r, x) + ' em ' + rn(r) + ', de ' + this.nations[ms.def].name,
+      });
   }
   build(r, type) {
     if (this.settings.eco) return this.ecoBuild(r, type, {...COST, ...ECO_COST});
@@ -1950,6 +1964,7 @@ export class Game {
       return false;
     n.gold -= COST[type];
     r[type] = true;
+    this.obraNova(r, type);
     return true;
   }
   allyKey(a, b) {
@@ -3006,7 +3021,7 @@ export class Game {
         const k = this.aiTech(n);
         if (k && this.buyTech(n.id, k)) return true;
       }
-      const dm = secs.filter((x) => x.dam > 0.15).sort((x, y) => y.dam - x.dam)[0];
+      const dm = secs.filter((x) => x.dam > 0.15 || avarias(x).length).sort((x, y) => this.reconCost(y) - this.reconCost(x))[0];
       if (dm && this.reconstruct(dm)) return true;
       if (n.gold >= COST.radar + 60 && this.tl(n, 'r') > 0 && !secs.some((x) => x.radar)) {
         const c = secs.filter((x) => x.adj.some((i) => R[i].nat !== n.id)).sort((x, y) => y.armies - x.armies)[0];
@@ -3393,7 +3408,7 @@ export class Game {
     return best && {win: [best.id, ...this.socios(best.id)], lead: best.id, pct: best.share, tempo: true};
   }
   checkWin() {
-    if (this.gt < 10 || this.settings.sandbox) return null;
+    if (this.gt < 10 || this.settings.sandbox || this.livre) return null;
     const goal = this.settings.goal / 100; // sandbox: ninguém vence
     if (this.settings.tl && this.gt >= this.rt(this.settings.tl * 60)) return this.timeWin();
     for (let id = 1; id <= this.NN; id++) {
@@ -3686,6 +3701,7 @@ export class Game {
       winAcc: this.winAcc,
       started: this.started,
       over: this.over,
+      livre: this.livre || undefined,
       ev: this.evs,
       reg: this.regions.map((r) => [
         r.nat,
@@ -3764,6 +3780,7 @@ export class Game {
     if (d.ev) this.evs = d.ev;
     this.started = d.started;
     this.over = d.over;
+    this.livre = !!d.livre;
     for (const n of this.nations)
       if (n) {
         n.secs = [];
@@ -3873,5 +3890,18 @@ export class Game {
     return o;
   }
 }
-Object.assign(Game.prototype, ecoMethods, navyMethods, peaceMethods, vassalMethods, ultimatoMethods, partidaMethods, botMethods, motivoMethods, batalhaMethods, landMethods);
+Object.assign(
+  Game.prototype,
+  ecoMethods,
+  navyMethods,
+  peaceMethods,
+  vassalMethods,
+  ultimatoMethods,
+  partidaMethods,
+  botMethods,
+  motivoMethods,
+  batalhaMethods,
+  landMethods,
+  obraMethods,
+);
 export {CAP_GOLD, sizeF};

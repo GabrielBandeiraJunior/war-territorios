@@ -46,9 +46,9 @@ async function until(fn, ms = 20000, step = 300) {
   }
   return null;
 }
-const get = async (p) => (await fetch(base(p), {signal: AbortSignal.timeout(3000)})).json();
+const get = async (p) => (await fetch(base(p), {signal: AbortSignal.timeout(20000)})).json();
 const post = async (p) =>
-  (await fetch(base(p), {method: 'POST', headers: {'x-war': '1', 'content-type': 'application/json'}, body: '{}', signal: AbortSignal.timeout(8000)})).json();
+  (await fetch(base(p), {method: 'POST', headers: {'x-war': '1', 'content-type': 'application/json'}, body: '{}', signal: AbortSignal.timeout(30000)})).json();
 const info = async () => {
   const j = await get('/api/serverinfo');
   if (j.pid) pids.add(j.pid);

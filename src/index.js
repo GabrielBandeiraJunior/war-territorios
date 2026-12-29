@@ -660,6 +660,7 @@ export class Room extends DurableObject {
       nb: g.newbieList(),
       mk,
       lu: g.landRows(v),
+      du: g.obraRows(v),
       g: f ? Math.floor(g.nations[f].gold) : 0,
       inc: f ? +g.income(g.nations[f]).toFixed(2) : 0,
       tr: g.pactList(),
@@ -932,6 +933,18 @@ export class Room extends DurableObject {
           this.selT = 0;
         }
         break;
+      case 'cont': // continuar a mesma partida depois da vitória, sem nova checagem de vencedor
+        if (p.host && this.phase === 'over' && !this.cfg.tutorial) {
+          g.over = false;
+          g.livre = true;
+          this.phase = 'play';
+          this.lastT = Date.now();
+          this.all({t: 'cont'});
+          this.broadcastPl();
+          this.reportLobby();
+          this.save();
+        }
+        break;
       case 'again':
         if (p.host && this.phase === 'over') {
           this.newGame();
@@ -1072,7 +1085,7 @@ export class Room extends DurableObject {
         if (this.phase === 'play' && n && !g.over) {
           if (Array.isArray(m.rs)) {
             const ids = m.rs.slice(0, 400),
-              dm = g.manyRegs(p.nat, ids).filter((r) => r.dam >= 0.03).length,
+              dm = g.manyRegs(p.nat, ids).filter((r) => g.avariado(r)).length,
               done = g.reconMany(p.nat, ids);
             if (done < dm) this.send(p, {t: 'lg', x: '🛠 Reconstruídos ' + done + ' de ' + dm + ' setores danificados: faltou ouro para ' + (dm - done)});
           } else {
@@ -1413,6 +1426,12 @@ export class Room extends DurableObject {
       if (sig !== p.luSig) {
         p.luSig = sig;
         base.lu = lu;
+      }
+      const du = g.obraRows(fog ? p.seen : null),
+        dsig = JSON.stringify(du);
+      if (dsig !== p.duSig) {
+        p.duSig = dsig;
+        base.du = du;
       }
       if (this.pc % 30 === 0) base.techs = g.nations.map((n) => (n && n.tech ? packTech(n.tech) : 0));
       const f = this.foco(p),

@@ -18,6 +18,7 @@ export const partidaMethods = {
       n: this.nations.map((n) => (n ? NAT.map((k) => n[k] ?? null) : 0)),
       g: {},
       lu: this.regions.filter((r) => r.tk || r.art).map((r) => [r.id, r.tk || 0, r.art || 0, r.gcd || 0, r.supr || 0]), // tanques e artilharia
+      du: this.regions.filter((r) => r.dur).map((r) => [r.id, {...r.dur}]), // construções avariadas
     };
     for (const k of GERAL) if (this[k] !== undefined) o.g[k] = this[k];
     return o;
@@ -30,6 +31,8 @@ export const partidaMethods = {
     this.missiles = d.ms || [];
     for (const r of this.regions) r.tk = r.art = r.gcd = r.supr = 0;
     for (const [id, tk, art, gcd, supr] of d.lu || []) if (this.regions[id]) Object.assign(this.regions[id], {tk, art, gcd, supr});
+    for (const r of this.regions) r.dur = null;
+    for (const [id, dur] of d.du || []) if (this.regions[id]) this.regions[id].dur = {...dur};
     this.peaces = new Map(d.pz || []);
     this.pend = new Map(d.pd || []);
     this.ults = new Map(d.ul || []);

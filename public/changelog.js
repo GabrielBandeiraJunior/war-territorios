@@ -1,5 +1,8 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.89.0","d":"2026-12-29","t":"Construções têm durabilidade: cada míssil tira 40%, dá para reparar em Reconstruir e só no fim precisa construir de novo; bombardeiro também avaria em vez de destruir de uma vez; botão do míssil respeita o alcance da pesquisa"},
+{"v":"1.88.1","d":"2026-12-29","t":"Ícones coloridos no lugar dos últimos emojis"},
+{"v":"1.88.0","d":"2026-12-29","t":"Botão Continuar jogando na tela de vitória: a partida segue sem novo vencedor"},
 {"v":"1.87.1","d":"2026-12-29","t":"Iraque, Saara Ocidental, Jordânia, Eslovênia, Gâmbia e Palestina ganham saída para o mar"},
 {"v":"1.87.0","d":"2026-12-29","t":"Ultimato com qualquer exigência; card da frota de tamanho fixo e com botão de minimizar"},
 {"v":"1.86.0","d":"2026-12-29","t":"Estoque de recursos sem limite; enviar de muitos setores para um só agora leva todos"},
