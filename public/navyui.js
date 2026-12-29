@@ -178,7 +178,7 @@ const pos = (s, now) => {
   const dx = wdx(s.x, s.tx),
     dy = s.ty - s.y,
     d = Math.hypot(dx, dy) || 1,
-    st = Math.min(d, (navyCfg().spd * vel() * (now - s.t0)) / 1000);
+    st = Math.min(d, (navyCfg().spd * vel() * Math.max(0, now - s.t0)) / 1000);
   return [s.x + (dx / d) * st, s.y + (dy / d) * st];
 };
 
@@ -280,7 +280,7 @@ export function navyDraw(ctx, o) {
   // salvas
   shots = shots.filter((q) => now - q.t0 < 700);
   for (const q of shots) {
-    const t = (now - q.t0) / 700;
+    const t = Math.max(0, now - q.t0) / 700; // o tiro pode chegar depois do início deste quadro: sem isto o raio ficava negativo
     if (q.k === 2) {
       ctx.beginPath();
       ctx.arc(q.a[0] * k + cam.x, q.a[1] * k + cam.y, (6 + t * 26) * 1, 0, 7);

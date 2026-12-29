@@ -455,9 +455,28 @@ async function barra() {
         Object.assign(d.cam, {k: 6, x: innerWidth / 2 - q.cx * 6, y: innerHeight / 2 - q.cy * 6});
       });
       await sleep(400);
+      // a cada quadro, desde o clique: o card não pode nem piscar por cima do minimapa
+      await pg.evaluate(() => {
+        window.__pisca = 0;
+        window.__viu = 0;
+        const f = () => {
+          const a = document.querySelector('#secinfo'),
+            b = document.querySelector('#mini');
+          if (a.offsetHeight > 0 && b.offsetHeight > 0) {
+            const x = a.getBoundingClientRect(),
+              y = b.getBoundingClientRect();
+            window.__viu++;
+            if (Math.min(x.right, y.right) - Math.max(x.left, y.left) > 1 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 1) window.__pisca++;
+          }
+          requestAnimationFrame(f);
+        };
+        requestAnimationFrame(f);
+      });
       await pg.mouse.click(w / 2, h / 2);
       await pg.waitForFunction(() => document.querySelector('#rcsel')?.offsetWidth > 0, null, {timeout: 8000});
       await sleep(500);
+      const pis = await pg.evaluate(() => [window.__pisca, window.__viu]);
+      t(G, 'cartão do setor não pisca sobre o minimapa', pis[0] === 0 && pis[1] > 0, JSON.stringify(pis));
       const r = await pg.evaluate(() => {
         const g = (e) => e.getBoundingClientRect(),
           q = (s) => document.querySelector(s),
@@ -2507,6 +2526,48 @@ async function desempenho() {
     await pg.evaluate(() => window.__dbg.setView('normal'));
     await guerra(false);
     await sleep(1000);
+    // tiro de navio que chega depois do início do quadro (PC engasgado): já congelou o jogo
+    const quadros = () =>
+      pg.evaluate(async () => {
+        const n = window.__q;
+        await new Promise((ok) => setTimeout(ok, 700));
+        return window.__q - n;
+      });
+    await pg.evaluate(async () => {
+      const q = CanvasRenderingContext2D.prototype,
+        g = q.createRadialGradient;
+      window.__q = 0;
+      window.__falha = 0;
+      q.createRadialGradient = function (...a) {
+        window.__q++;
+        if (window.__falha > 0) {
+          window.__falha--;
+          throw new Error('falha de teste no desenho');
+        }
+        return g.apply(this, a);
+      };
+      const {navyShot, navySet} = await import('./navyui.js'),
+        real = performance.now;
+      navySet([[999999, window.__dbg.humanNat, 100, 100, 100, 100, 100, 0, 0]]); // sem navio no mapa os tiros não são desenhados
+      performance.now = () => real.call(performance) + 400;
+      for (const k of [0, 2]) navyShot({a: [100, 100], b: [110, 100], k});
+      performance.now = real;
+    });
+    t(G, 'tiro de navio atrasado não dá erro nem congela', (await quadros()) > 5 && !errs.length, errs[0]);
+    await pg.evaluate(() => (window.__falha = 3));
+    t(G, 'erro num quadro não congela o jogo', (await quadros()) > 5 && (await pg.evaluate(() => window.__falha)) === 0);
+    // trocar o tema não refaz o ruído do oceano
+    const temas = await pg.evaluate(async () => {
+      const r = [];
+      for (let i = 0; i < 4; i++) {
+        const a = performance.now();
+        dispatchEvent(new KeyboardEvent('keydown', {key: 't'}));
+        r.push(Math.round(performance.now() - a));
+        await new Promise((ok) => setTimeout(ok, 300));
+      }
+      return r;
+    });
+    t(G, 'tecla T troca o tema sem travar', Math.min(...temas) < 200, JSON.stringify(temas));
     t(G, 'fim da guerra: a cerca some', await pg.evaluate(() => ((i) => i.trechos === 0 && i.copias === 0)(window.__dbg.cercaInfo())));
     t(G, 'sem erros na página', errs.length === 0, errs.slice(0, 2).join(' | '));
   } catch (e) {

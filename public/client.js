@@ -898,18 +898,14 @@ function buildRelief() {
     }
   }
 }
-// oceano: águas rasas perto da costa e textura de ondas
-function buildOcean() {
-  if (!GOV.sea || !LAND) {
-    oceanC = null;
-    oceanB = null;
-    return;
-  }
+// ruído e ondas do oceano: só dependem do tamanho do mapa, então são calculados uma vez (trocar de tema refaz só as cores; antes travava ~0,5 s)
+let ondC = null;
+function ondas() {
+  if (ondC && ondC.W === W && ondC.H === H) return ondC;
   const OW = W * 2,
     OH = H * 2,
-    a = new Float32Array(W * H);
-  for (let i = 0; i < a.length; i++) a[i] = LAND[i] ? 1 : 0;
-  const m = boxBlur(boxBlur(a, W, H, 3, true), W, H, 3, true);
+    N = new Float32Array(OW * OH),
+    O = new Float32Array(OW * OH);
   const KX = (Math.PI * 2 * 92) / W,
     KY = (Math.PI * 2 * 28) / H,
     pn = (x, y) => {
@@ -922,6 +918,29 @@ function buildOcean() {
         fbm((x - W) * 0.09, (y - H) * 0.12, 31) * u * v
       );
     }; // ruído e ondas periódicos: sem emenda onde o mapa dá a volta (Pacífico)
+  for (let oy = 0; oy < OH; oy++)
+    for (let ox = 0; ox < OW; ox++) {
+      const x = ox / 2,
+        y = oy / 2,
+        n = pn(x, y) - 0.5;
+      N[oy * OW + ox] = n;
+      O[oy * OW + ox] = Math.sin(x * KX + y * KY + n * 14) * 0.5 + 0.5;
+    }
+  return (ondC = {W, H, N, O});
+}
+// oceano: águas rasas perto da costa e textura de ondas
+function buildOcean() {
+  if (!GOV.sea || !LAND) {
+    oceanC = null;
+    oceanB = null;
+    return;
+  }
+  const OW = W * 2,
+    OH = H * 2,
+    a = new Float32Array(W * H);
+  for (let i = 0; i < a.length; i++) a[i] = LAND[i] ? 1 : 0;
+  const m = boxBlur(boxBlur(a, W, H, 3, true), W, H, 3, true);
+  const ond = waves ? ondas() : null;
   oceanC = document.createElement('canvas');
   oceanC.width = OW;
   oceanC.height = OH;
@@ -937,9 +956,7 @@ function buildOcean() {
       const x = ox / 2,
         y = oy / 2,
         t = Math.min(1, m[(y | 0) * W + (x | 0)] * 2.4),
-        n = waves ? pn(x, y) - 0.5 : 0,
-        w = waves ? Math.sin(x * KX + y * KY + n * 14) * 0.5 + 0.5 : 0,
-        k = waves ? (n * 12 + w * 2.2) * (light ? 0.6 : 1) : 0;
+        k = ond ? (ond.N[oy * OW + ox] * 12 + ond.O[oy * OW + ox] * 2.2) * (light ? 0.6 : 1) : 0;
       const r = D[0] + (S2[0] - D[0]) * t + k,
         gg = D[1] + (S2[1] - D[1]) * t + k,
         b = D[2] + (S2[2] - D[2]) * t + k * 1.2;
@@ -1823,14 +1840,22 @@ for (const ev of ['pointermove', 'pointerdown', 'wheel', 'keydown', 'touchmove']
     },
     {passive: true, capture: true},
   );
+// laço da tela: o próximo quadro é sempre pedido, mesmo se este falhar (antes, um erro no desenho congelava o jogo até recarregar)
 function draw(now) {
+  try {
+    pinta(now);
+  } catch (err) {
+    ctx.reset?.(); // solta recortes e estados que ficaram abertos no meio do desenho
+    regFalha('desenho', err);
+  }
+  requestAnimationFrame(draw);
+}
+function pinta(now) {
   if (document.hidden) {
-    requestAnimationFrame(draw);
     return;
   }
   const lim = phase === 'menu' ? 30 : BAT ? Math.min(30, GFX[gfx].fps || 30) : GFX[gfx].fps;
   if (lim && now - lastDrawT < 1000 / lim - 3) {
-    requestAnimationFrame(draw);
     return;
   }
   lastDrawT = now;
@@ -1878,7 +1903,6 @@ function draw(now) {
       GOV.trails;
     if (!busy && sg === lastSig && now - lastFull < 450) {
       frame(now);
-      requestAnimationFrame(draw);
       return;
     }
     lastSig = sg;
@@ -1944,7 +1968,6 @@ function draw(now) {
     }
   }
   if (phase === 'menu' || !landPath) {
-    requestAnimationFrame(draw);
     return;
   }
   {
@@ -1961,7 +1984,13 @@ function draw(now) {
         cam.y = cy0 + cj * Q;
         hlRec = first;
         first = false;
-        drawWorld(now);
+        try {
+          drawWorld(now);
+        } catch (err) {
+          // o resto do quadro (relógio, painéis) continua
+          ctx.reset?.();
+          regFalha('desenho do mapa', err);
+        }
       }
     cam.x = cx0;
     cam.y = cy0;
@@ -1969,7 +1998,6 @@ function draw(now) {
     glHlCur = glHl;
   }
   frame(now);
-  requestAnimationFrame(draw);
 }
 function stripeUpdate(now) {
   if (now - (stripeUpdate.t || 0) < 350 || !fImg) return;
@@ -4849,6 +4877,7 @@ function updSector() {
   const r = inspectReg,
     el = $('#secbody');
   $('#secinfo').classList.toggle('empty', !r);
+  queueMicrotask(ajustaCards); // antes de aparecer na tela: esperar a volta de 400 ms deixava o card sobre o minimapa por um instante
   bMenu = null;
   if (!r) {
     el._h = null;
@@ -5522,7 +5551,10 @@ $('#secbody').addEventListener('click', (e) => {
   if (e.target.closest('.t') && matchMedia('(max-height:520px)').matches) document.body.classList.toggle('secfull');
 });
 // altura real da coluna inferior (send/build/ouro): tools, minimapa e avisos sobem junto, sem offsets fixos
-new ResizeObserver(() => document.body.style.setProperty('--bh', $('#botstack').offsetHeight + 'px')).observe($('#botstack'));
+new ResizeObserver(() => {
+  document.body.style.setProperty('--bh', $('#botstack').offsetHeight + 'px');
+  ajustaCards(); // o minimapa subiu ou desceu: o painel do setor acompanha no mesmo quadro
+}).observe($('#botstack'));
 // altura só da barra de baixo: o painel de nações termina acima dela (ela quebra em duas linhas em telas estreitas)
 new ResizeObserver(() => $('#bbar').offsetHeight && document.body.style.setProperty('--bbh', $('#bbar').offsetHeight + 'px')).observe($('#bbar'));
 
@@ -6444,7 +6476,7 @@ setInterval(() => {
   p.style.translate = dx + 'px ' + dy + 'px';
 }, 400);
 // avisos do centro abaixo do card de propostas, e painel do setor terminando antes do minimapa
-setInterval(() => {
+function ajustaCards() {
   const B = document.body,
     larga = B.classList.contains('playing') && B.classList.contains('art') && !B.classList.contains('tmv') && !B.classList.contains('sheet'),
     p = $('#props'),
@@ -6466,7 +6498,9 @@ setInterval(() => {
     if (max) si.style.setProperty('max-height', max, 'important');
     else si.style.removeProperty('max-height');
   }
-}, 400);
+}
+setInterval(ajustaCards, 400);
+addEventListener('resize', ajustaCards);
 function syncPct() {
   document.querySelectorAll('#pcts button').forEach((b) => b.classList.toggle('on', +b.dataset.p / 100 === pct));
   if (sendMode === 'qty' && selReg && selReg.nat === humanNat) sendQty = Math.max(1, Math.floor((selReg.armies - 1) * pct)); // teclas 1-7 também ajustam a barra de quantidade
