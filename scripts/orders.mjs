@@ -314,6 +314,21 @@ t('reconstruir vários', !inner.dam);
   send(r, A, {t: 'redist'});
   t('redistribuir tropas', a.armies < 30 && b.armies > 2, [a.armies, b.armies]);
 }
+{
+  // envio em grupo: listas em lotes, setor alheio como origem é ignorado, e a ordem sem listas ou sem quantidade não faz nada
+  const [a, b, c] = me.secs;
+  for (const x of [a, b, c]) Object.assign(x, {armies: 30, rebel: false, sg: null});
+  send(r, A, {t: 'grupo', p: 0.5});
+  send(r, A, {t: 'grupo', fm: [a.id], to: [b.id, c.id], more: 1});
+  send(r, A, {t: 'grupo', p: 'x'});
+  t('envio em grupo inválido não faz nada', !g.fila.length);
+  send(r, A, {t: 'grupo', fm: [a.id, you.secs[0].id], more: 1});
+  send(r, A, {t: 'grupo', to: [b.id, c.id, -1, 1e9], more: 1});
+  send(r, A, {t: 'grupo', n: 10});
+  const ps = g.fila.map((f) => f[2]);
+  t('envio em grupo divide entre os alvos', ps.length === 2 && ps.every((l) => l.length === 1 && l[0][0] === a.id && l[0][1] === 5), JSON.stringify(g.fila));
+  g.fila = [];
+}
 
 // guerra de novo, para mísseis, aviação e marinha
 g.gt += 700;

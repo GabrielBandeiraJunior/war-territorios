@@ -86,6 +86,7 @@ const ROUND = 0.6,
   BATTLE_SPEED_MAX = 40,
   BATTLE_MAX = 10, // nenhuma batalha passa deste tempo (s), qualquer que seja o número de tropas
   BATTLE_MIN = 0.5, // nenhuma batalha acaba antes disto (s de relógio, em qualquer velocidade): dá para ver a luta acontecer
+  GRUPO = {max: 300, passo: 2}, // envio em grupo: máximo de alvos por ordem e alvos atendidos por passo do servidor
   BATTLE_TICK = 0.25, // maior passo do servidor: a batalha termina um passo antes do limite
   SIEGE_MAX = 150,
   ALLY_TIME = 1800, // aliança: 30 min
@@ -134,6 +135,7 @@ export class Game {
     this.settings = settings;
     this.hooks = hooks;
     this.seed = seed;
+    this.fila = []; // envios em grupo à espera: [país, alvo, [[origem, tropas, tanques/artilharia]]]
     this.rs = (sorteio === undefined ? seed ^ 0x2c1b3c6d : sorteio) >>> 0; // estado do sorteio; vai no salvamento
     const w = genWorld(seed, (settings && settings.wl) || 1, (settings && settings.sc) || '');
     this.ban = scBan(settings && settings.sc);
@@ -2372,6 +2374,92 @@ export class Game {
   warGain(quem, outro, alvos) {
     return alvos.filter((a) => this.atWar(quem, a)).reduce((s, a) => s + Math.min(300, Math.round(TRADE_TROOP_VAL * 0.3 * Math.min(this.armyOf(outro), this.armyOf(a)))), 0);
   }
+  // vários setores -> vários alvos numa ordem só: soma o que cada origem pode mandar (p = porcentagem, qt = quantidade por setor) e divide por igual
+  // entre os alvos que alguém alcança. Cada alvo é atendido pelas origens mais próximas; as regras de rota, paz e tanques são as de sendTroops.
+  sendGroup(nat, from, to, p, qt, esc) {
+    const R = this.regions,
+      dist = (a, b) => Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy),
+      dest = new Set(
+        (to || [])
+          .slice(0, GRUPO.max)
+          .map((i) => R[i | 0])
+          .filter(Boolean),
+      ),
+      F = [];
+    for (const r of this.manyRegs(nat, from)) {
+      const mx = Math.floor(r.armies - 1),
+        n = qt === undefined ? Math.floor((r.armies - 1) * p) : Math.min(qt, mx);
+      if (!dest.has(r) && n >= 1 && !(r.rebel && !(r.rarm > 0))) F.push({r, n, ini: n, esc: {...esc}});
+    }
+    const T = [...dest].filter((b) => b.nat === nat || !this.peace(nat, b.nat)),
+      paz = dest.size - T.length,
+      nada = {n: 0, total: 0, q: 0, longe: 0, paz, sem: 0};
+    if (!F.length || !T.length) return nada;
+    // portos que cada origem alcança por terra (setores ligados entre si dividem a mesma lista)
+    const portos = new Map(),
+      passa = (r) => (r.nat === nat ? !(r.rebel && !(r.rarm > 0)) : !this.ban.has('allypass') && !r.rebel && this.passa(nat, r.nat));
+    for (const {r} of F) {
+      if (portos.has(r.id)) continue;
+      const q = [r],
+        vi = new Set([r.id]),
+        L = [];
+      for (const x of q) {
+        if (x.port && x.coastal) L.push(x);
+        for (const j of x.adj)
+          if (!vi.has(j) && passa(R[j])) {
+            vi.add(j);
+            q.push(R[j]);
+          }
+      }
+      for (const x of q) portos.set(x.id, L);
+    }
+    const alvos = [];
+    for (const b of T) {
+      const mar = new Map(), // lista de portos -> chega ao alvo?
+        pelo = (L) => {
+          if (!mar.has(L)) mar.set(L, b.coastal && L.some((x) => x !== b && seaAccess(R, x, b)));
+          return mar.get(L);
+        },
+        de = F.filter(({r}) => pelo(portos.get(r.id)) || this.route(r, b, 0) || (b.nat === nat && this.ownPath(r, b)));
+      if (de.length) alvos.push({b, de: de.sort((x, y) => dist(x.r, b) - dist(y.r, b))});
+    }
+    // primeiro os alvos com menos origens possíveis: os outros têm mais de onde tirar
+    alvos.sort((x, y) => x.de.length - y.de.length || dist(x.de[0].r, x.b) - dist(y.de[0].r, y.b));
+    let resta = F.reduce((s, f) => s + f.n, 0),
+      total = 0,
+      n = 0,
+      sem = 0;
+    alvos.forEach(({b, de}, i) => {
+      let q = Math.min(resta, Math.max(1, Math.round(resta / (alvos.length - i))));
+      const L = [];
+      for (const f of de) {
+        if (q < 1) break;
+        const k = Math.min(q, f.n);
+        if (k < 1) continue;
+        // tanques e artilharia escolhidos pelo jogador: divididos na mesma proporção das tropas
+        const e = {};
+        for (const x in f.esc) f.esc[x] -= e[x] = Math.round((f.esc[x] * k) / f.n);
+        L.push([f.r.id, k, e]);
+        f.n -= k;
+        q -= k;
+        resta -= k;
+        total += k;
+      }
+      if (L.length) {
+        n++;
+        this.fila.push([nat, b.id, L]);
+      } else sem++;
+    });
+    return {n, total, q: n ? Math.floor(total / n) : 0, longe: T.length - alvos.length, paz, sem};
+  }
+  // solta os envios em grupo aos poucos: a primeira rota marítima até cada ilha é cara, e dezenas de uma vez travariam a sala
+  filaStep() {
+    for (const [nat, to, L] of this.fila.splice(0, GRUPO.passo))
+      for (const [from, n, esc] of L) {
+        const a = this.regions[from];
+        if (a.nat === nat) this.sendTroops(a, this.regions[to], 1, n, undefined, esc);
+      }
+  }
   // redistribui tropas paradas; setores em revolta ou em combate ficam como estão. Sem listas: o país todo.
   // Com listas: tira das origens e divide entre os destinos. Origem que não é destino fica com 1 tropa;
   // origem que também é destino entra com tudo na conta; destino que não é origem soma a sua parte ao que já tem.
@@ -3432,6 +3520,7 @@ export class Game {
     const prevGt = this.gt;
     this.gt += dt;
     this.evTick(prevGt);
+    if (this.fila.length) this.filaStep();
     if (this.settings.botsOnly && (this.leadT = (this.leadT || 0) - dt) <= 0) {
       this.leadT = 5;
       let best = 0,

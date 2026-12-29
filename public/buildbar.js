@@ -2,6 +2,7 @@
 import {$} from './dom.js';
 import {li} from './icons.js';
 import {EVS} from './events.js';
+import {alvoTexto} from './alvos.js';
 import {S, TOUCH, cfg, flagImg, humanNat, inspectReg, isHost, nations, phase, realNat, rn, selAll, selReg, send, spectOnly} from './client.js';
 const escN = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[c]);
 
@@ -231,7 +232,7 @@ function sbRender() {
   $('#sbn').style.display = SBT.tool === 2 ? '' : 'none';
 }
 
-const MV = {on: false, sel: false, from: null, to: null, rd: null, src: []}; // sel: marcando vários setores; rd: redistribuindo ('from' | 'to')
+const MV = {on: false, sel: false, from: null, to: null, rd: null, src: [], alv: new Set()}; // sel: marcando vários setores; rd: redistribuindo ('from' | 'to') ou escolhendo vários alvos ('alvo', em alv)
 
 function mvReset() {
   MV.on = false;
@@ -240,11 +241,14 @@ function mvReset() {
   MV.to = null;
   MV.rd = null;
   MV.src = [];
+  MV.alv = new Set();
 }
 
 function updMv() {
   const t = phase === 'play' && humanNat && !spectOnly; // Mover vale no celular e no PC (PC: classe pcmv, sem o resto do layout de celular)
-  if (!t || (MV.on && (!MV.from || MV.from.nat !== humanNat))) mvReset();
+  if (!t || (MV.on && (!MV.from || MV.from.nat !== humanNat)) || (MV.rd === 'alvo' && !selAll().length)) mvReset();
+  const alvo = MV.rd === 'alvo';
+  document.body.classList.toggle('alvos', alvo);
   document.body.classList.toggle('tmv', !!t && TOUCH);
   document.body.classList.toggle('pcmv', !!t && !TOUCH);
   document.body.classList.toggle('tmvc', !!(t && MV.on && MV.to));
@@ -256,19 +260,28 @@ function updMv() {
   // PC: o botão Mover fica dentro do card Enviar, à esquerda do texto; a barra solta só aparece para escolher o destino
   const go = $('#mvgo'),
     casa = TOUCH ? bar : $('#sendp');
-  if (go.parentElement !== casa) TOUCH ? bar.insertBefore(go, $('#mvx')) : casa.prepend(go);
-  if (!TOUCH) go.style.display = own && !MV.on ? '' : 'none';
-  const show = t && !MV.to && (MV.on || MV.sel || (own && TOUCH));
+  const va = $('#mvalvo');
+  if (go.parentElement !== casa) {
+    TOUCH ? bar.insertBefore(go, $('#mvx')) : casa.prepend(go);
+    go.after(va);
+  }
+  if (!TOUCH) go.style.display = va.style.display = own && !MV.on && !alvo ? '' : 'none';
+  const show = t && !MV.to && (MV.on || MV.sel || alvo || (own && TOUCH));
   bar.classList.toggle('on', !!show);
   bar.classList.toggle('rd', !!MV.rd);
   $('#rdnext').style.display = MV.rd === 'from' ? '' : 'none';
   $('#rdgo').style.display = MV.rd === 'to' ? '' : 'none';
+  $('#alvgo').style.display = alvo && MV.alv.size ? '' : 'none';
   if (show) {
     const n = selAll().length;
-    if (TOUCH) go.style.display = MV.on || !n ? 'none' : '';
-    $('#mvsel').style.display = TOUCH && !MV.on && !MV.sel ? '' : 'none';
-    $('#mvx').style.display = MV.on || MV.sel ? '' : 'none';
+    if (TOUCH) go.style.display = va.style.display = MV.on || MV.rd || !n ? 'none' : '';
+    $('#mvsel').style.display = TOUCH && !MV.on && !MV.sel && !alvo ? '' : 'none';
+    $('#mvx').style.display = MV.on || MV.sel || alvo ? '' : 'none';
     const de = n > 1 ? n + ' setores' : MV.on ? rn(MV.from) : '';
+    if (alvo) {
+      $('#mvtxt').textContent = alvoTexto();
+      return;
+    }
     if (MV.rd) {
       $('#mvtxt').textContent = (MV.rd === 'from' ? '1/2 · Marque DE ONDE tirar' : '2/2 · Marque PARA ONDE enviar') + ' (' + n + ')';
       return;

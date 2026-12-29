@@ -3303,6 +3303,122 @@ async function site() {
 }
 
 /* ---------- ícones coloridos no lugar dos emojis (cores.js) ---------- */
+// vários alvos: marca por clique e por desenho, divide as tropas numa ordem só
+async function alvos() {
+  const um = async (nome, vp, toque) => {
+    const G = 'alvos ' + nome,
+      ctx = await br.newContext({viewport: vp, ...(toque ? {hasTouch: true, isMobile: true} : {})});
+    try {
+      await ctx.addInitScript(() => addEventListener('DOMContentLoaded', () => document.body.classList.add('rotok')));
+      const {pg, errs} = await boot(ctx, {nat: 'oil'}),
+        cdp = await ctx.newCDPSession(pg),
+        tq = (type, ps) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: ps.map(([x, y], id) => ({x, y, id}))}),
+        n = () => pg.evaluate(() => window.__dbg.MV.alv.size),
+        cx = vp.width / 2,
+        cy = vp.height * 0.4,
+        raio = toque ? 100 : 170,
+        toca = async (x, y) => {
+          if (toque) {
+            await tq('touchStart', [[x, y]]);
+            await sleep(80);
+            await tq('touchEnd', []);
+          } else await pg.mouse.click(x, y);
+          await sleep(400);
+        },
+        aperta = async (s) => {
+          const b = await (await pg.waitForSelector(s, {state: 'visible', timeout: 5000})).boundingBox();
+          await toca(b.x + b.width / 2, b.y + b.height / 2);
+        };
+      // fronteira: um setor seu com vizinho estrangeiro no meio da tela
+      const [id, al] = await pg.evaluate(() => {
+        const d = window.__dbg,
+          china = d.nations.findIndex((n) => n && n.name === 'China'),
+          vale = (r) => r.nat === china,
+          a = d.regions.filter((r) => r.nat === d.humanNat && r.adj.some((i) => vale(d.regions[i]))).sort((x, y) => y.cells.length - x.cells.length)[0],
+          b = d.regions[a.adj.find((i) => vale(d.regions[i]))];
+        d.handle({t: 'wr', a: d.humanNat, b: b.nat, v: 1}); // só na tela: a trégua inicial não deixa declarar guerra
+        return [a.id, b.id];
+      });
+      const centra = async (i) => {
+        await pg.evaluate(
+          ([i, cx, cy]) => {
+            const d = window.__dbg,
+              r = d.regions[i];
+            d.cam.k = 9;
+            d.cam.x = cx - r.cx * 9;
+            d.cam.y = cy - r.cy * 9;
+          },
+          [i, cx, cy],
+        );
+        await sleep(600);
+      };
+      await centra(id);
+      await toca(cx, cy);
+      await centra(al);
+      await aperta('#mvalvo');
+      t(G, 'botão abre a escolha dos alvos', await pg.evaluate(() => document.body.classList.contains('alvos')));
+      await toca(cx, cy);
+      t(G, 'toque marca o alvo', (await pg.evaluate(() => [...window.__dbg.MV.alv].join())) === String(al));
+      await toca(cx, cy);
+      t(G, 'outro toque desmarca', (await n()) === 0);
+      const roda = Array.from({length: 17}, (_, i) => [cx + raio * Math.cos((i * Math.PI) / 8), cy + raio * Math.sin((i * Math.PI) / 8)]);
+      if (toque) {
+        await tq('touchStart', [roda[0]]);
+        for (const q of roda.slice(1)) await tq('touchMove', [q]);
+        await tq('touchEnd', []);
+      } else {
+        await pg.mouse.move(...roda[0]);
+        await pg.mouse.down();
+        for (const q of roda.slice(1)) await pg.mouse.move(...q, {steps: 3});
+        await pg.mouse.up();
+      }
+      await sleep(400);
+      const q = await pg.evaluate(() => {
+        const d = window.__dbg;
+        return {n: d.MV.alv.size, meus: [...d.MV.alv].filter((i) => d.regions[i].nat === d.humanNat).length, tx: document.querySelector('#mvtxt').textContent};
+      });
+      t(G, 'desenho marca vários alvos, nenhum seu', q.n > 1 && !q.meus && q.tx.includes(q.n + ' alvos'), JSON.stringify(q));
+      const fora = await pg.evaluate(() =>
+        ['#mvbar', '#alvgo', '#mvx', '#sendp'].filter((s) => {
+          const r = document.querySelector(s).getBoundingClientRect();
+          return !r.width || r.left < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1;
+        }),
+      );
+      t(G, 'barra e porcentagem visíveis e dentro da tela', !fora.length, fora.join());
+      await pg.screenshot({path: 'scripts/ui-out/alvos-' + nome + '.png'});
+      await pg.evaluate(() => {
+        const W = WebSocket.prototype,
+          o = W.send;
+        window.__env = [];
+        W.send = function (x) {
+          window.__env.push(x);
+          return o.call(this, x);
+        };
+      });
+      await aperta('#alvgo');
+      const env = (await pg.evaluate(() => window.__env)).map((x) => JSON.parse(x)).filter((m) => m.t === 'grupo');
+      t(
+        G,
+        'uma ordem só com todos os alvos',
+        env.filter((m) => !m.more).length === 1 && env.flatMap((m) => m.to || []).length === q.n && env.flatMap((m) => m.fm || []).includes(id),
+        JSON.stringify(env).slice(0, 200),
+      );
+      t(G, 'modo encerra depois de enviar', await pg.evaluate(() => !document.body.classList.contains('alvos')));
+      if (!toque) {
+        await pg.keyboard.press('x');
+        await sleep(200);
+        const on = await pg.evaluate(() => document.body.classList.contains('alvos'));
+        await pg.keyboard.press('Escape');
+        await sleep(200);
+        t(G, 'X abre e Esc fecha sem perder a seleção', on && (await pg.evaluate(() => !document.body.classList.contains('alvos') && !!window.__dbg.selReg)));
+      }
+      t(G, 'sem erros', !errs.length, errs.slice(0, 2).join(' | '));
+    } finally {
+      await ctx.close();
+    }
+  };
+  await Promise.all([um('pc', {width: 1300, height: 800}), um('celular', {width: 390, height: 844}, true)]);
+}
 async function icones() {
   const G = 'icones';
   await Promise.all(
@@ -3687,6 +3803,7 @@ try {
   if (!only || only === 'lote') await lote();
   if (!only || only === 'musica') await musica();
   if (!only || only === 'desenho') await desenho();
+  if (!only || only === 'alvos') await alvos();
   if (!only || only === 'janelas') await janelas();
   if (!only || only === 'claro') await claro();
   if (!only || only === 'nevoa') await nevoa();

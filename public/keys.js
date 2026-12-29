@@ -11,6 +11,7 @@ const ACTS = [
   ['c', 'Ir para o meu país'],
   [' ', 'Recrutar no setor'],
   ['r', 'Redistribuir tropas'],
+  ['x', 'Atacar vários alvos'],
   ['f', 'Construir fortaleza'],
   ['p', 'Construir porto'],
   ['e', 'Desenhar para selecionar setores'],

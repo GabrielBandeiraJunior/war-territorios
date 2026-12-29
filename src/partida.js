@@ -16,6 +16,7 @@ export const partidaMethods = {
       sg: this.regions.filter((r) => r.sg).map((r) => [r.id, {...r.sg}]), // cerco em curso
       cd: this.regions.filter((r) => (r.cd || 0) > this.gt || (r.acd || 0) > this.gt).map((r) => [r.id, r.cd || 0, r.acd || 0]), // silos e aeroportos recarregando
       n: this.nations.map((n) => (n ? NAT.map((k) => n[k] ?? null) : 0)),
+      fi: this.fila.map((f) => [...f]), // envios em grupo que ainda não saíram
       g: {},
       lu: this.regions.filter((r) => r.tk || r.art).map((r) => [r.id, r.tk || 0, r.art || 0, r.gcd || 0, r.supr || 0]), // tanques e artilharia
       du: this.regions.filter((r) => r.dur).map((r) => [r.id, {...r.dur}]), // construções avariadas
@@ -27,6 +28,7 @@ export const partidaMethods = {
     this.missiles = [];
     this.spy = [];
     this.fant = new Map((d && d.fa) || []);
+    this.fila = (d && d.fi) || [];
     if (!d) return; // salvo de antes deste campo
     this.missiles = d.ms || [];
     for (const r of this.regions) r.tk = r.art = r.gcd = r.supr = 0;

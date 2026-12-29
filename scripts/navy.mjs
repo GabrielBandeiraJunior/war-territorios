@@ -27,6 +27,62 @@ const setup = (g) => {
   return [a, A];
 };
 {
+  // envio em grupo: dez setores dividem as tropas entre todas as ilhas soltas do mundo numa ordem só
+  const novo = () => {
+      const g = mk(),
+        J = g.nations.find((n) => n && n.name === 'Japão');
+      J.human = true;
+      J.secs.forEach((r) => (r.armies = 161));
+      J.secs.find((r) => r.coastal).port = true;
+      return [g, J, J.secs.map((r) => r.id), g.regions.filter((r) => r.coastal && !r.adj.length && r.nat !== J.id).map((r) => r.id)];
+    },
+    solta = (g) => {
+      let k = 0;
+      while (g.fila.length && ++k < 500) g.filaStep();
+      return k;
+    },
+    tropas = (g, n) => n.secs.reduce((s, r) => s + r.armies, 0);
+  const [g, J, de, ilhas] = novo(),
+    t0 = tropas(g, J),
+    d = g.sendGroup(J.id, de, ilhas, 0.5, undefined, {}),
+    pl = g.fila.map((f) => f[2].reduce((s, x) => s + x[1], 0));
+  t('grupo: todas as ilhas entram na divisão', ilhas.length > 50 && d.n === ilhas.length && d.total === 80 * de.length, JSON.stringify(d));
+  t('grupo: partes iguais (diferença de no máximo 1)', Math.max(...pl) - Math.min(...pl) <= 1);
+  const salvo = JSON.parse(JSON.stringify(g.dump())),
+    g2 = new Game(3, {bots: false, goal: 60}, {emit() {}, elim() {}});
+  g2.load(salvo);
+  t('grupo: envios pendentes vão no salvamento', g2.fila.length === g.fila.length);
+  solta(g);
+  t('grupo: nenhuma tropa some ao enviar', Math.abs(t0 - tropas(g, J) - d.total) < 1e-6, t0 - tropas(g, J) + ' de ' + d.total);
+  // sem porto não há como chegar; países em paz ficam de fora; poucas tropas atendem só parte dos alvos
+  {
+    const [g, J, de, ilhas] = novo();
+    J.secs.forEach((r) => (r.port = r.air = false));
+    const d = g.sendGroup(J.id, de, ilhas, 0.5, undefined, {});
+    t('grupo: sem porto as ilhas ficam fora de alcance', d.longe > 50 && g.fila.length === d.n, JSON.stringify(d));
+  }
+  {
+    const [g, J, de, ilhas] = novo(),
+      o = g.regions[ilhas[0]].nat;
+    J.allies.add(o);
+    g.nations[o].allies.add(J.id);
+    const d = g.sendGroup(J.id, de, ilhas, 0.5, undefined, {});
+    t('grupo: aliado não é atacado', d.paz === ilhas.filter((i) => g.regions[i].nat === o).length && !g.fila.some((f) => g.regions[f[1]].nat === o), JSON.stringify(d));
+  }
+  {
+    const [g, J, de, ilhas] = novo(),
+      d = g.sendGroup(J.id, de.slice(0, 1), ilhas, 0, 12, {});
+    t('grupo: com 12 tropas só 12 alvos recebem', d.n === 12 && d.total === 12 && d.sem === ilhas.length - 12, JSON.stringify(d));
+  }
+  {
+    const [g, J, de, ilhas] = novo(),
+      a = g.regions[de[0]];
+    a.tk = 10;
+    g.sendGroup(J.id, [a.id], ilhas.slice(0, 5), 1, undefined, {tk: 10});
+    t('grupo: tanques escolhidos são divididos entre os alvos', g.fila.map((f) => f[2][0][2].tk).join() === '2,2,2,2,2', JSON.stringify(g.fila.map((f) => f[2])));
+  }
+}
+{
   // países de litoral estreito (SAIDA_MAR em world.js): fazem porto, constroem navio e ele chega ao oceano
   const g = mk('', {wl: 4}),
     longe = g.nations.find((n) => n && n.name === 'Brasil').secs.find((r) => r.coastal && !r.lake);

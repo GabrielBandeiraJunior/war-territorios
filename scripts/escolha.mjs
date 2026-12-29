@@ -28,7 +28,7 @@ const TELAS = [
   [/emoji|cores|panelsui|index\.html/, ['icones']],
   [/eco|build(bar|fab)|recruit|motivos|climate/, ['construir', 'lote', 'petroleo', 'motivos']],
   [/painelsetor|panelsui|layout\.js|evui|conforto|index\.html/, ['layout', 'cards', 'celular', 'avisos', 'fim']],
-  [/desenho/, ['desenho']],
+  [/desenho|alvos/, ['desenho', 'alvos']],
   [/salas|scenarios|vel\.js|index\.html/, ['livre', 'velocidade', 'tardio', 'celular']],
   [/conta|sw\.js/, ['site']],
   [/mapagpu|gpu|camera|viewfill|mapgeom|water|terrain|worldfx/, ['nevoa', 'navio']],

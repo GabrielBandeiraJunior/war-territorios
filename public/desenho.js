@@ -4,6 +4,7 @@
 import {$} from './dom.js';
 import {H, W} from './world.js';
 import {MV} from './buildbar.js';
+import {alvoOn, alvoPoe, inimigo} from './alvos.js';
 import {TOUCH, cam, humanNat, multi, phase, regions, selReg, setSel, spectOnly, toast, updMv} from './client.js';
 
 let on = false, // PC: próximo arrasto desenha
@@ -31,7 +32,17 @@ const mapa = (e, ant) => {
   return [x, y];
 };
 // soma: true = junta à seleção que já existe
-export const drawStart = (e, soma) => ({p: [mapa(e)], x: e.clientX, y: e.clientY, n: null, base: new Set(soma ? selIds() : []), old: [new Set(multi), selReg]});
+// alvo: marca setores que dá para atacar (alvos.js), sempre somando aos já marcados
+export const drawStart = (e, soma, alvo) => ({
+  alvo,
+  p: [mapa(e)],
+  x: e.clientX,
+  y: e.clientY,
+  n: null,
+  base: new Set(alvo ? MV.alv : soma ? selIds() : []),
+  alv: MV.alv,
+  old: [new Set(multi), selReg],
+});
 
 // o ponto está dentro do desenho? O fim é ligado ao começo; laços que se cruzam contam todos como dentro (igual ao preenchimento na tela)
 export function inside(p, x, y) {
@@ -46,8 +57,8 @@ export function inside(p, x, y) {
   }
   return v !== 0;
 }
-// setores do jogador com o CENTRO (onde fica o número de tropas) dentro do desenho
-function dentro(p) {
+// setores do jogador (ou alvos) com o CENTRO (onde fica o número de tropas) dentro do desenho
+function dentro(p, vale) {
   const xs = p.map((a) => a[0]),
     ys = p.map((a) => a[1]),
     x0 = Math.min(...xs),
@@ -56,7 +67,7 @@ function dentro(p) {
     y1 = Math.max(...ys),
     out = [];
   for (const r of regions) {
-    if (r.nat !== humanNat) continue;
+    if (!vale(r)) continue;
     let ok = false;
     // o mapa se repete: testa as cópias do setor que caem na área do desenho
     for (let x = r.cx + Math.ceil((x0 - r.cx) / W) * W; x <= x1 && !ok; x += W) for (let y = r.cy + Math.ceil((y0 - r.cy) / H) * H; y <= y1 && !ok; y += H) ok = inside(p, x, y);
@@ -78,11 +89,12 @@ export function drawMove(q, e) {
     q.y = e.clientY;
   }
   linha(q);
-  const ids = new Set([...q.base, ...dentro(q.p)]),
+  const ids = new Set([...q.base, ...dentro(q.p, q.alvo ? inimigo : (r) => r.nat === humanNat)]),
     sig = [...ids].join();
   if (sig === q.n) return;
   q.n = sig;
-  setSel(ids);
+  if (q.alvo) alvoOn() && alvoPoe(ids);
+  else setSel(ids);
 }
 function linha(q) {
   if (!svg) {
@@ -107,6 +119,17 @@ function linha(q) {
 }
 export function drawEnd(q) {
   if (svg) svg.style.display = 'none';
+  if (q.alvo) {
+    if (MV.alv.size === q.alv.size && !q.alv.size)
+      toast(
+        dentro(q.p, (r) => r.nat !== humanNat).length
+          ? 'Você não está em guerra com ninguém dentro do desenho: declare guerra antes de atacar'
+          : 'Contorne o centro (número) dos setores que quer atacar',
+        null,
+        'alvos',
+      );
+    return updMv();
+  }
   drawMode(false);
   updMv();
   const n = multi.size;
@@ -117,6 +140,7 @@ export function drawEnd(q) {
 // segundo dedo na tela ou gesto interrompido: desfaz o traço
 export function drawCancel(q) {
   if (svg) svg.style.display = 'none';
+  if (q.alvo) return void (alvoOn() && alvoPoe(q.alv));
   setSel(q.old[0], q.old[1]);
   updMv();
 }

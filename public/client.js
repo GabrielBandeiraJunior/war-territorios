@@ -72,6 +72,7 @@ import {copyText, renderPlayers, renderRes, showNews, toggleDip, togglePlayers, 
 import {MV, SBT, bbTipRefresh, mvReset, sbRender, sbSend, toggleHud, updMv, initBuildbar} from './buildbar.js';
 import {initBuildfab} from './buildfab.js';
 import {DUR, avarias, durCusto, durOf} from './obras.js';
+import {alvoOn, alvoStart, alvoToca, initAlvos} from './alvos.js';
 import {drawCancel, drawEnd, drawMove, drawOn, drawPan, drawStart, initDesenho} from './desenho.js';
 import {initConforto, vibra} from './conforto.js';
 import {chAdd, chEsc, chOpen, chRender, chat, gearShow, qr, toggleHelp, initChatui} from './chatui.js';
@@ -2389,9 +2390,12 @@ function drawWorld(now) {
         const m = regions[i];
         if (m && m !== selReg && m.nat === humanNat) hl(m, 'rgba(255,255,255,.22)', '#fff', 3);
       }
+    for (const i of MV.alv) hl(regions[i], `rgba(255,60,60,${0.22 + 0.16 * pulse})`, '#ff5a3c', 4);
     if (selReg) {
       hl(selReg, 'rgba(255,255,255,.2)', '#fff', 4);
-      if (selReg.nat !== humanNat) {
+      if (alvoOn()) {
+        // os alvos já aparecem marcados: sem o realce de alcance por cima
+      } else if (selReg.nat !== humanNat) {
         for (const l of selReg.adj) {
           const t = regions[l];
           if (t.nat === humanNat) hl(t, `rgba(120,255,160,${0.12 + 0.12 * pulse})`, 'rgba(120,255,160,.8)', 3);
@@ -4689,6 +4693,7 @@ $('#ntfclr').onclick = () => {
 initBuildbar();
 initBuildfab();
 initDesenho();
+initAlvos();
 $('#secinfo').addEventListener('click', (e) => {
   if (e.target.closest('.secx')) {
     inspectReg = null;
@@ -4698,6 +4703,7 @@ $('#secinfo').addEventListener('click', (e) => {
 function artLayout() {
   const B = document.body,
     play = B.classList.contains('playing');
+  if (MV.rd === 'alvo') updMv(); // tropas por alvo em dia
   B.classList.toggle('inmenu', phase === 'menu'); // menu inicial: sem chat nem zoom
   B.classList.toggle('picking', $('#selbar').style.display === 'flex');
   if (B.classList.contains('eco')) vmSync();
@@ -5996,6 +6002,10 @@ cv.addEventListener('pointerdown', (e) => {
     clearTimeout(lp);
     return;
   }
+  if (e.button === 0 && phase === 'play' && alvoOn()) {
+    drag = {x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false, btn: 0, order: null, draw: drawStart(e, true, true)};
+    return;
+  }
   if (e.button === 0 && phase === 'play' && humanNat && !spectOnly && (drawOn() || (MV.sel && !MV.on && e.pointerType !== 'mouse'))) {
     // desenhar para selecionar (desenho.js); toque sem arrastar continua marcando um setor
     drag = {x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false, btn: 0, order: null, draw: drawStart(e, MV.sel || e.shiftKey)};
@@ -6184,6 +6194,7 @@ cv.addEventListener('pointerup', (e) => {
   }
   if (!d || d.moved) return;
   if (d.btn === 2) {
+    if (alvoOn()) return;
     selReg = null;
     multi.clear();
     inspectReg = null;
@@ -6195,6 +6206,7 @@ cv.addEventListener('pointerup', (e) => {
   if (d.btn !== 0) return;
   hideMenu();
   const r = regionAt(e);
+  if (alvoOn()) return void (r && alvoToca(r));
   if (navyPicking()) {
     navyPickAt(e, cam, r);
     return;
@@ -6455,6 +6467,8 @@ addEventListener('keydown', (e) => {
     camT = performance.now();
   } else if (play && k === 'c' && humanNat && nations[humanNat].secs.length) {
     focusCore(humanNat);
+  } else if (play && humanNat && !spectOnly && k === 'x') {
+    if (!e.repeat) alvoStart();
   } else if (play && humanNat && !spectOnly && k === 'r') {
     if (!e.repeat) (MV.rd === 'to' ? rdGo : rdBtn).segura(); // segurar R = segurar o botão
   } else if (play && humanNat && selReg && selReg.nat === humanNat && ['f', 'p'].includes(k)) {
@@ -7200,6 +7214,7 @@ $('#layedit').onclick = () => {
 $('#layrst').onclick = layoutResetAll;
 initPanelsui(); // entrada direta vinda da lista de salas de outro PC da rede
 window.__dbg = {
+  MV,
   folhaInfo,
   divisasInfo,
   setView,

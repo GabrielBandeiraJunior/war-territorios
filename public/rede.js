@@ -490,6 +490,7 @@ function updKeys() {
 const perf = {t0: 0, n: 0, done: false};
 
 export {
+  escolhaLevar,
   integList,
   integAll,
   MINE_NM,

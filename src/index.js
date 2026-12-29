@@ -43,6 +43,7 @@ const SB_ACT = new Set([
   'pacify',
   'recon',
   'redist',
+  'grupo',
   'shipb',
   'shipg',
   'shipx',
@@ -1079,6 +1080,34 @@ export class Room extends DurableObject {
                 ' setores' +
                 (d.fora ? ' (' + d.fora + ' em combate ou revolta ficaram de fora)' : ''),
             });
+        }
+        break;
+      case 'grupo':
+        // vários setores -> vários alvos: as listas chegam em lotes (more) antes da ordem final
+        if (this.phase === 'play' && n && !g.over) {
+          const ids = (v) => (Array.isArray(v) ? v.slice(0, 400).map((x) => x | 0) : []);
+          if (m.more) {
+            p.gr = p.gr || {fm: [], to: []};
+            p.gr.fm = p.gr.fm.concat(ids(m.fm)).slice(0, 2000);
+            p.gr.to = p.gr.to.concat(ids(m.to)).slice(0, 2000);
+            break;
+          }
+          const L = p.gr,
+            pc = +m.p,
+            qt = Number.isInteger(m.n) && m.n >= 1 && m.n <= 1e6 ? m.n : undefined,
+            esc = {};
+          p.gr = null;
+          if (!L || (qt === undefined && !(pc >= 0.05 && pc <= 1))) break;
+          for (const k of ['tk', 'art']) if (Number.isInteger(m[k]) && m[k] >= 0 && m[k] <= 100) esc[k] = m[k];
+          const d = g.sendGroup(p.nat, L.fm, L.to, pc, qt, esc),
+            fora = [d.longe && d.longe + ' fora de alcance', d.paz && d.paz + ' de países em paz com você', d.sem && d.sem + ' sem tropas suficientes'].filter(Boolean).join(', ');
+          this.send(p, {
+            t: 'lg',
+            b: 1,
+            x: d.n
+              ? '🎯 ' + d.total + ' tropas a caminho de ' + d.n + (d.n > 1 ? ' alvos: cerca de ' + d.q + ' para cada um' : ' alvo') + (fora ? '. Ficaram de fora: ' + fora : '')
+              : '🚫 Nenhuma tropa enviada' + (fora ? ': ' + fora : ': poucas tropas nos setores de origem'),
+          });
         }
         break;
       case 'recon':
