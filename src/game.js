@@ -1230,6 +1230,14 @@ export class Game {
         return true;
       }
       rk = this.route(a, b, 0);
+      if (rk === 'air' && esc) {
+        // tanques e canhões não voam: se o jogador os leva e há caminho pelo próprio território, o grupo todo vai por terra
+        const eq = this.landQty(a, n, a.armies - 1, esc);
+        if ((eq.tk || eq.art) && this.ownPath(a, b)) {
+          rk = 'terra';
+          this.landNoAir(a, eq, true);
+        }
+      }
       if (a.rail && rk !== 'air') {
         // trilho só até parte do caminho: vai instantâneo até o último setor com trilho da rota e de lá segue na velocidade normal
         const c = this.railJump(a, b);
@@ -1295,7 +1303,9 @@ export class Game {
       air = rk === 'air',
       sp = rk === 'sea' ? seaPath(R, via ? via.porto : a, b) : null,
       dd = sp ? sp.len : Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy), // mar: o trajeto é a rota real pela água
+      fica = air && esc ? this.landQty(a, n, a.armies + n - 1, esc) : {},
       eq = this.landTake(a, n, a.armies + n - 1, air, esc); // as tropas já saíram de a
+    if (fica.tk || fica.art) this.landNoAir(a, fica, false);
     const m = {
       id: this.mid++,
       from: via ? via.porto.id : a.id,

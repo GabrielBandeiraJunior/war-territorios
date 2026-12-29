@@ -6,17 +6,35 @@ export const landMethods = {
   // tira de um setor a parte dos tanques e canhões que acompanha n soldados de um total de base
   // esc: {tk, art} = quantidade que o jogador escolheu levar (0 = fica tudo); sem escolha, vai a parte proporcional
   landTake(a, n, base, air, esc) {
-    const o = {};
-    if (air) return o; // tanque e canhão não vão de avião
-    const f = Math.min(1, n / Math.max(1, base));
+    if (air) return {}; // tanque e canhão não vão de avião
+    const o = this.landQty(a, n, base, esc);
+    for (const k in o) a[k] -= o[k];
+    return o;
+  },
+  // quantos iriam junto, sem tirar do setor
+  landQty(a, n, base, esc) {
+    const o = {},
+      f = Math.min(1, n / Math.max(1, base));
     for (const k of ['tk', 'art']) {
       const q = Number.isInteger(esc?.[k]) ? Math.min(esc[k], a[k] || 0) : Math.round((a[k] || 0) * f);
-      if (q > 0) {
-        a[k] -= q;
-        o[k] = q;
-      }
+      if (q > 0) o[k] = q;
     }
     return o;
+  },
+  // avisa o jogador que o equipamento pesado não voa
+  landNoAir(a, o, porTerra) {
+    if (!this.nations[a.nat].human) return;
+    const nm = Object.keys(o)
+      .map((k) => landName(k, this.settings.sc).toLowerCase())
+      .join(' e ');
+    this.emit([a.nat], {
+      t: 'lg',
+      b: 'rota',
+      x:
+        '✈️ Avião não leva ' +
+        nm +
+        (porTerra ? ': o grupo foi por terra. Para as tropas voarem, deixe o equipamento no setor' : ': o equipamento ficou em ' + (a.name || 'setor ' + a.idx)),
+    });
   },
   landGive(to, o) {
     for (const k of ['tk', 'art']) if (o[k] > 0) to[k] = (to[k] || 0) + o[k];

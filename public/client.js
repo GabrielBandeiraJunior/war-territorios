@@ -6562,7 +6562,7 @@ function updLevar() {
       if (!i) return '';
       const nm = landName(k, curSc),
         off = levar[k] === 0;
-      return `<span class="lv${off ? ' off' : ''}"><button class="alt" data-lv="${k}" data-a="liga" aria-pressed="${!off}" title="${nm}: ${off ? 'não vão junto (clique para levar)' : 'vão junto (clique para deixar no setor)'}">${arteSvg(landIc(k), 18)}</button><button class="alt" data-lv="${k}" data-a="-1" title="Levar menos" aria-label="Levar menos ${nm}">−</button><b title="Quantos vão${multi.size > 1 ? ', por setor' : ''} / quantos há">${i.vao}/${i.tem}</b><button class="alt" data-lv="${k}" data-a="1" title="Levar mais" aria-label="Levar mais ${nm}">+</button></span>`;
+      return `<span class="lv${off ? ' off' : ''}"><button class="alt" data-lv="${k}" data-a="liga" aria-pressed="${!off}" title="${nm}: ${off ? 'não vão junto (clique para levar)' : 'vão junto, por terra ou mar; não vão de avião (clique para deixar no setor)'}">${arteSvg(landIc(k), 18)}</button><button class="alt" data-lv="${k}" data-a="-1" title="Levar menos" aria-label="Levar menos ${nm}">−</button><b title="Quantos vão${multi.size > 1 ? ', por setor' : ''} / quantos há">${i.vao}/${i.tem}</b><button class="alt" data-lv="${k}" data-a="1" title="Levar mais" aria-label="Levar mais ${nm}">+</button></span>`;
     })
     .join('');
   if (levarBox._h !== h) levarBox.innerHTML = levarBox._h = h;
