@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.89.1","d":"2026-12-29","t":"Corrige congelamento na guerra com navios, trava ao trocar o tema e card sobre o minimapa"},
 {"v":"1.89.0","d":"2026-12-29","t":"Construções têm durabilidade: cada míssil tira 40%, dá para reparar em Reconstruir e só no fim precisa construir de novo; bombardeiro também avaria em vez de destruir de uma vez; botão do míssil respeita o alcance da pesquisa"},
 {"v":"1.88.1","d":"2026-12-29","t":"Ícones coloridos no lugar dos últimos emojis"},
 {"v":"1.88.0","d":"2026-12-29","t":"Botão Continuar jogando na tela de vitória: a partida segue sem novo vencedor"},
