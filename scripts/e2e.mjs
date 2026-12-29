@@ -616,7 +616,7 @@ async function motivos() {
             ['cons', -1.4, 1],
             ['longe', -0.01, 1],
           ];
-          window.__dbg.handle({t: 'mot', r: -1, ev: '', g: {t: 1, l: []}, a: {t: 0, l: [], secs: 1}, e: {food: {t: 6, l, have: 900, max: 3000}}});
+          window.__dbg.handle({t: 'mot', r: -1, ev: '', g: {t: 1, l: []}, a: {t: 0, l: [], secs: 1}, e: {food: {t: 6, l, have: 900}}});
           return document.querySelector('#motcard').innerText;
         });
         await print('longe');
@@ -3309,6 +3309,22 @@ async function tropas() {
     });
     t(G, 'card de propostas não cobre a faixa do evento', !cob.length, cob.join(' '));
     await pg.screenshot({path: OUT + 'propostas-pos.png'});
+    // muitos setores selecionados: uma mensagem leva todos (antes, passando de 40, o servidor descartava o resto)
+    const lote = await pg.evaluate(async () => {
+      const {sendTroopsMany} = await import('./rede.js'),
+        d = window.__dbg,
+        L = d.nations[d.humanNat].secs.filter((r) => r.armies > 2).slice(0, 60),
+        env = WebSocket.prototype.send,
+        M = [];
+      WebSocket.prototype.send = function (x) {
+        M.push(JSON.parse(x));
+      };
+      const n = sendTroopsMany(L.slice(1), L[0], 1);
+      WebSocket.prototype.send = env;
+      const s = M.filter((m) => m.t === 'send');
+      return [L.length - 1, n, s.length, s[0] && s[0].rs.length];
+    });
+    t(G, 'envio de muitos setores vai numa mensagem só', lote[0] > 10 && lote[1] === lote[0] && lote[2] === 1 && lote[3] === lote[0], lote.join());
     // clicar no setor inimigo vizinho da artilharia mostra o botão de disparar, e o tiro sai
     const alvo = await pg.evaluate((id) => {
       const d = window.__dbg,

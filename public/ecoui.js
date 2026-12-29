@@ -70,9 +70,11 @@ export function queueCards(r, mine, on) {
 // recursos na barra de cima: estoque e produção por minuto
 const RATES = [4, 7, 8, 9, 10, 11, 13]; // produção por minuto de jogo -> por minuto de relógio
 const rates = (f) => (vel() === 1 ? f : f.map((x, i) => (RATES.includes(i) ? Math.round(x * vel() * 1000) / 1000 : x)));
+// estoque sem limite: número grande abreviado para caber na barra (o exato está no card do mouse)
+export const curto = (v) => (v < 1e5 ? v : v < 1e6 ? Math.floor(v / 1e3) + ' mil' : (Math.floor(v / 1e5) / 10).toLocaleString('pt-BR') + ' mi');
 export function hudEco(E) {
   const f = rates(E.f),
-    item = (ic, st, rate, k, bad) => `<span data-mot="${k}" style="white-space:nowrap;${bad ? 'color:#ff6a5a' : ''}">${ic} <b>${st}</b> <small>${rate}/min</small></span>`;
+    item = (ic, st, rate, k, bad) => `<span data-mot="${k}" style="white-space:nowrap;${bad ? 'color:#ff6a5a' : ''}">${ic} <b>${curto(st)}</b> <small>${rate}/min</small></span>`;
   // a explicação de cada número é o card do mouse (motivos.js)
   return (
     item('🌾', f[0], sg(f[10] - f[11]), 'food', f[6]) +
@@ -101,7 +103,7 @@ export function ecoModal(E, regionOf) {
       .map(([id, i, x]) => `<div style="margin:2px 0"><small class="muted">${(regionOf(id) || {}).name || '#' + id}</small>${queueRow(x, `data-qc2="${id}:${i}"`)}</div>`)
       .join('');
   return `<div style="font-size:13px"><h3 style="margin:0 0 6px">🏛 Economia do país</h3>
-<div class="muted" style="font-size:var(--fs2);line-height:1.5">🌾 Alimentos <b>${f[0]}</b>/${f[5]} (${sg(f[10] - f[11])}/min${c[7] ? ' · <span style="color:#ff6a5a">estoque baixo: recrutar custa +50%</span>' : ''}) · 🔩 Ferro <b>${f[1]}</b> (${sg(f[7])}/min) · ⚫ Carvão <b>${f[2]}</b> (${sg(f[8])}/min) · 🪵 Madeira <b>${f[3]}</b> (${sg(f[9])}/min)<br>🪖 Reserva <b>${c[0]}</b>/${c[1]} · 👷 Civis <b>${c[2]}</b>/${c[3]} · 🌾 ${c[4]} fazendas · ⛏ ${c[5]} minas · ${c[6]} itens na fila</div>
+<div class="muted" style="font-size:var(--fs2);line-height:1.5">🌾 Alimentos <b>${f[0]}</b> (${sg(f[10] - f[11])}/min${c[7] ? ' · <span style="color:#ff6a5a">estoque baixo: recrutar custa +50%</span>' : ''}) · 🔩 Ferro <b>${f[1]}</b> (${sg(f[7])}/min) · ⚫ Carvão <b>${f[2]}</b> (${sg(f[8])}/min) · 🪵 Madeira <b>${f[3]}</b> (${sg(f[9])}/min)<br>🪖 Reserva <b>${c[0]}</b>/${c[1]} · 👷 Civis <b>${c[2]}</b>/${c[3]} · 🌾 ${c[4]} fazendas · ⛏ ${c[5]} minas · ${c[6]} itens na fila</div>
 <h4 style="margin:10px 0 4px">Filas (construção e recrutamento)</h4>${qs || '<div class="muted" style="font-size:var(--fs2)">Nada na fila.</div>'}
 <h4 style="margin:10px 0 4px">Setores <small class="muted">(clique para ir ao setor)</small></h4>
 <table style="width:100%;font-size:var(--fs2);border-collapse:collapse"><tr class="muted"><th align="left">Setor</th><th align="left">Estado</th><th align="left">Reserva</th><th align="left">Civis</th><th></th><th>Fila</th></tr>${sec}</table></div>`;

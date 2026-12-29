@@ -498,4 +498,14 @@ for (const sc of ['nap', 'ww1', 'ww2']) {
   const meu = msgs.find(([to]) => to[0] === a.nat)?.[1].l.find((x) => x.v === b.nat);
   t('vassalo: o suserano recebe tropas, prazo e exigência', meu && meu.quer > 0 && meu.wait > 0 && meu.frac === 0.5);
 }
+// estoque de recursos sem limite
+{
+  const g = new Game(3, {bots: false, goal: 60, sc: '', eco: true}, {emit() {}, elim() {}}),
+    n = (g.start(), g.nations[g.regions.find((r) => r.nat > 0 && r.mod).nat]),
+    K = ['food', 'iron', 'coal', 'wood', 'oil'];
+  for (const r of n.secs) Object.assign(r, {mfe: true, mca: true, poc: true, farm: true, armies: 1});
+  for (const k of K) n[k] = 5e5;
+  g.ecoStep(1);
+  t('estoque sem limite: continua crescendo', K.every((k) => n[k] >= 5e5) && n.food > 5e5 && n.wood > 5e5);
+}
 console.log(bad ? `✘ ${bad}` : '✔ lógica ok');

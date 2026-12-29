@@ -143,7 +143,7 @@ export const motivoMethods = {
       S.food.add('longe', -c * (this.ecoSupply(r) - 1));
     }
     const o = {};
-    for (const k in S) o[k] = {...S[k].out(), have: Math.floor(n[k]), max: k === 'food' ? ECO.food.cap * Math.max(1, n.secs.length) : ECO.cap[k]};
+    for (const k in S) o[k] = {...S[k].out(), have: Math.floor(n[k])};
     return o;
   },
   // resposta ao navegador: id >= 0 = um setor do próprio país; -1 = o país inteiro

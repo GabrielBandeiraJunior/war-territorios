@@ -106,6 +106,26 @@ const rich = () => {
   for (const k of ['iron', 'oil', 'food', 'uran']) if (me[k] !== undefined) me[k] = you[k] = 1e6;
 };
 rich();
+// muitos setores para um só: tudo numa mensagem, sem perder nenhum pelo limite de 40 mensagens/s
+{
+  const r2 = await room({ev: false}),
+    P = await join(r2, 'Lote');
+  send(r2, P, {t: 'start'});
+  const gr = r2.game.nations.filter((n) => n && n.alive && !n.neutral).sort((a, b) => b.secs.length - a.secs.length)[0];
+  send(r2, P, {t: 'pick', nat: gr.id});
+  send(r2, P, {t: 'skip'});
+  r2.tick();
+  const G2 = r2.game,
+    to = gr.secs[0],
+    L = gr.secs.filter((s) => s !== to && G2.ownPath(s, to));
+  for (const s of L) s.armies = 11;
+  send(r2, P, {t: 'send', rs: L.map((s) => s.id), to: to.id, p: 0.5});
+  t('envio de muitos setores: todos mandam', L.length > 45 && L.every((s) => s.armies === 6), [L.length, L.filter((s) => s.armies !== 6).length]);
+  const alheio = G2.regions.find((s) => s.nat !== gr.id && s.nat > 0),
+    antes = alheio.armies;
+  send(r2, P, {t: 'send', rs: [alheio.id, to.id, 'x', null, 1e9], to: L[0].id, p: 1});
+  t('envio em lote ignora setor alheio e lixo', alheio.armies === antes);
+}
 const border = me.secs.find((s) => s.adj.some((i) => R()[i].nat === nb)),
   target = R()[border.adj.find((i) => R()[i].nat === nb)],
   inner = me.secs.find((s) => s !== border);

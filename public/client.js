@@ -151,7 +151,7 @@ import {
   recruit,
   scApplyUI,
   send,
-  sendTroops,
+  sendTroopsMany,
   showOverlay,
   showStats,
   techBan,
@@ -4773,13 +4773,9 @@ $('#mvx').onclick = $('#mvx2').onclick = () => {
 $('#mvok').onclick = () => {
   if (MV.from && MV.to) {
     const L = selAll().length > 1 ? selAll() : [MV.from];
-    let n = 0;
-    for (const x of L)
-      if (x !== MV.to && (L.length === 1 || linkOk(x, MV.to))) {
-        sendTroops(x, MV.to, pct);
-        n++;
-      }
-    if (!n) toast('Nenhum dos setores selecionados alcança esse destino');
+    const vao = L.filter((x) => x !== MV.to && (L.length === 1 || linkOk(x, MV.to)));
+    if (vao.length) sendTroopsMany(vao, MV.to, pct, L.filter((x) => x !== MV.to).length - vao.length);
+    else toast('Nenhum dos setores selecionados alcança esse destino');
   }
   const f = MV.from;
   if (MV.sel) multi.clear();
@@ -6090,13 +6086,9 @@ cv.addEventListener('pointerup', (e) => {
     if (r) {
       hideMenu();
       const L = frontOf(r);
-      let n = 0;
-      for (const x of L) {
-        sendTroops(x, r, pct);
-        n++;
-      }
+      const n = sendTroopsMany(L, r, pct);
       if (n) toast('⚔ Frente: ' + n + ' setor(es) da fronteira enviaram tropas para ' + rn(r));
-      else toast('Nenhum setor seu faz fronteira com ' + rn(r));
+      else if (!L.length) toast('Nenhum setor seu faz fronteira com ' + rn(r));
       selReg = null;
       inspectReg = r;
       updSector();
@@ -6108,13 +6100,9 @@ cv.addEventListener('pointerup', (e) => {
     if (r && r !== d.order) {
       hideMenu();
       const L = multi.size > 1 && multi.has(d.order.id) ? selAll() : [d.order];
-      let n = 0;
-      for (const x of L)
-        if (x !== r && (L.length === 1 || linkOk(x, r))) {
-          sendTroops(x, r, pct);
-          n++;
-        }
-      if (!n) toast('Nenhum dos setores selecionados alcança esse destino');
+      const vao = L.filter((x) => x !== r && (L.length === 1 || linkOk(x, r)));
+      if (vao.length) sendTroopsMany(vao, r, pct, L.filter((x) => x !== r).length - vao.length);
+      else toast('Nenhum dos setores selecionados alcança esse destino');
       selReg = multi.size > 1 ? selReg : null;
       inspectReg = r;
       updSector();

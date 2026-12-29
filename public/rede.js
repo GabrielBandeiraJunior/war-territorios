@@ -65,7 +65,7 @@ const sendTroops = (a, b, p) => {
     const mx = Math.floor(a.armies - 1);
     if (mx < 1) {
       toast('Poucas tropas em ' + rn(a) + ' para enviar');
-      return;
+      return false;
     }
     const n = Math.max(1, Math.min(sendQty || Math.floor(mx / 2) || 1, mx));
     sfx('send');
@@ -73,7 +73,7 @@ const sendTroops = (a, b, p) => {
   }
   if (Math.floor((a.armies - 1) * p) < 1) {
     toast('Poucas tropas em ' + rn(a) + ' para enviar ' + Math.round(p * 100) + '% — escolha uma porcentagem maior');
-    return;
+    return false;
   }
   sfx('send');
   return send({t: 'send', from: a.id, to: b.id, p, ...escolhaLevar()});
@@ -81,6 +81,32 @@ const sendTroops = (a, b, p) => {
 // seleção múltipla: uma mensagem por lote de setores (o servidor aceita só 40 mensagens/s e 1500 caracteres por mensagem)
 const sendMany = (t, ids, extra) => {
   for (let i = 0; i < ids.length; i += 150) send({t, rs: ids.slice(i, i + 150), ...extra});
+};
+// vários setores -> um destino: lotes, para o limite de mensagens do servidor não descartar parte do envio. Devolve quantos setores enviaram
+const sendTroopsMany = (L, b, p, sem = 0) => {
+  // sem: selecionados que não alcançam o destino
+  if (L.length < 2 && !sem) return L.length && sendTroops(L[0], b, p) !== false ? 1 : 0;
+  const mx = (a) => Math.floor(a.armies - 1),
+    qty = sendMode === 'qty',
+    vao = L.filter((a) => (qty ? mx(a) >= 1 : Math.floor((a.armies - 1) * p) >= 1)),
+    ids = (l) => l.map((a) => a.id),
+    lote = (l, x) => sendMany('send', ids(l), {to: b.id, ...x, ...escolhaLevar()});
+  if (qty && sendQty) lote(vao, {n: sendQty});
+  else if (qty) {
+    // sem quantidade escolhida: metade de cada setor, no mínimo 1
+    lote(
+      vao.filter((a) => mx(a) >= 2),
+      {p: 0.5},
+    );
+    lote(
+      vao.filter((a) => mx(a) < 2),
+      {n: 1},
+    );
+  } else lote(vao, {p});
+  if (vao.length) sfx('send');
+  const fora = L.length - vao.length;
+  if (fora || sem) toast('Não enviaram: ' + [fora && fora + ' com poucas tropas', sem && sem + ' sem caminho até lá'].filter(Boolean).join(' · '));
+  return vao.length;
 };
 // rios e lagos: desenhados uma vez numa imagem (6 px por célula) e só reaproveitados a cada quadro (desenhar os polígonos todo quadro custava caro em PC fraco)
 let _wp = null,
@@ -489,7 +515,7 @@ export {
   recruit,
   scApplyUI,
   send,
-  sendTroops,
+  sendTroopsMany,
   showOverlay,
   showStats,
   techBan,
