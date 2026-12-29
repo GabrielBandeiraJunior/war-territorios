@@ -26,6 +26,25 @@ const setup = (g) => {
   A.gold = 5000;
   return [a, A];
 };
+{
+  // países de litoral estreito (SAIDA_MAR em world.js): fazem porto, constroem navio e ele chega ao oceano
+  const g = mk('', {wl: 4}),
+    longe = g.nations.find((n) => n && n.name === 'Brasil').secs.find((r) => r.coastal && !r.lake);
+  for (const nome of ['Iraque', 'Saara Ocidental', 'Jordânia', 'Eslovênia', 'Gâmbia', 'Palestina']) {
+    const n = g.nations.find((x) => x && x.name === nome),
+      a = n && n.secs.find((r) => r.coastal && !r.lake);
+    if (!a) {
+      t(nome + ' tem setor com mar', false);
+      continue;
+    }
+    n.gold = 1e6;
+    const porto = g.build(a, 'port');
+    a.port = true;
+    const navio = g.buildShip(n.id, a.id),
+      s = g.ships[g.ships.length - 1];
+    t(nome + ': porto, navio e viagem até o Brasil', porto && navio && s.nat === n.id && g.moveShip(n.id, s.id, longe.id) && s.st === 'sail', [porto, navio]);
+  }
+}
 for (const [sc, key] of [
   ['nap', 'linha'],
   ['ww1', 'dread'],

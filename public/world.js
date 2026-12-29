@@ -299,6 +299,12 @@ export function fineNations(wl = 2, sc = '') {
     for (let k = 0; k < l; k++) out[p++] = id;
   }
   if (LK) for (let i = 0; i < out.length; i++) if (LK[i]) out[i] = 0;
+  if (wl >= 3) {
+    // faixa do Saara Ocidental até o Atlântico (SAIDA_MAR): o contorno real a desenha como Marrocos
+    const mar = MG.map[NAMES.indexOf('Marrocos') + 1],
+      saa = MG.map[NAMES.indexOf('Saara Ocidental') + 1];
+    for (let v = 124 * FINE; v < 125 * FINE; v++) for (let u = 326 * FINE; u < 331 * FINE; u++) if (out[v * W * FINE + u] === mar) out[v * W * FINE + u] = saa;
+  }
   if (wl === 4 && !sc) {
     const ai = NAMES.indexOf('Antártica') + 1,
       ids = antClaimIds(),
@@ -370,6 +376,43 @@ function mergePlan(raw) {
     flag.set(rep, ms[0]);
   } // o território fundido leva o nome e a bandeira do maior país (os menores deixam o nome)
   return {map, names, flag};
+}
+// Litoral estreito demais para a grade de 0,5°: países que têm mar na vida real e ficavam sem ele.
+// [x, y, x de origem, y de origem]: a célula passa ao setor da célula de origem; sem origem, vira água.
+// Roda depois de numerar os setores, então nenhum id muda (partidas em andamento e salvas continuam valendo).
+const SAIDA_MAR = [
+  [326, 140, 329, 140], // Gâmbia: as margens do rio até o Atlântico
+  [327, 140, 329, 140],
+  [328, 140, 329, 140],
+  [387, 76, 388, 76], // Eslovênia: Koper
+  [387, 77, 388, 76],
+  [428, 105, 430, 104], // Palestina: Gaza
+  [326, 124, 331, 124], // Saara Ocidental: faixa do sul até o Atlântico
+  [327, 124, 331, 124],
+  [328, 124, 331, 124],
+  [329, 124, 331, 124],
+  [330, 124, 331, 124],
+  [429, 109], // golfo de Aqaba
+  [429, 110],
+  [429, 111],
+  [430, 109, 430, 108], // Jordânia: Aqaba
+  [456, 108], // Iraque: canal de Khor Abdullah, ao sul de Al-Faw
+];
+function saidaMar(reg, LAND) {
+  const n = new Map();
+  for (const r of reg) if (r >= 0) n.set(r, (n.get(r) || 0) + 1);
+  for (const [x, y, ox, oy] of SAIDA_MAR) {
+    const i = y * W + x,
+      o = ox === undefined ? -1 : oy * W + ox,
+      r = reg[i];
+    if (r < 0 || n.get(r) < 2 || (o >= 0 && reg[o] < 0)) continue; // cenário sem esse pedaço do mapa; nunca apaga um setor inteiro
+    n.set(r, n.get(r) - 1);
+    reg[i] = o < 0 ? -1 : reg[o];
+    if (o >= 0) {
+      n.set(reg[o], n.get(reg[o]) + 1);
+      LAND[i] = LAND[o];
+    }
+  }
 }
 export function genWorld(seed, wl = 3, sc = '') {
   // wl = layout dos setores: 1 = Rússia antiga (95 setores, salas criadas antes da v1.1.0), 2 = sem a divisão por água,
@@ -610,6 +653,7 @@ export function genWorld(seed, wl = 3, sc = '') {
       }
       for (let i = 0; i < W * H; i++) if (reg[i] >= 0) reg[i] = target[comp[i]];
     }
+  if (wl === 3) saidaMar(reg, LAND);
   for (let i = 0; i < W * H; i++)
     if (reg[i] < 0) LAND[i] = 0;
     else if (SCP) LAND[i] = secNat[reg[i]];

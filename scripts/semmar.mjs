@@ -1,7 +1,7 @@
 // Confere a lista de países sem mar (public/semmar.js) contra os dados do mapa. Uso: node scripts/semmar.mjs
 import {SEM_MAR, CASPIO} from '../public/semmar.js';
 import {NAMES} from '../public/data.js';
-import {genWorld} from '../public/world.js';
+import {genWorld, seaPath} from '../public/world.js';
 let bad = 0;
 const fail = (m) => {
   bad++;
@@ -21,6 +21,14 @@ const forgotten = NAMES.filter((nm) => {
   return rs.length && rs.every((r) => r.coast.length === 0) && !SEM_MAR.includes(nm);
 });
 if (forgotten.length) console.log('ℹ sem costa nos dados e fora da lista (confirme se realmente têm mar): ' + forgotten.join(', '));
+// têm mar na vida real, por um litoral estreito (SAIDA_MAR em world.js): porto e navio até o oceano, nos dois layouts
+for (const wl of [3, 4]) {
+  const {regions: L} = genWorld(3, wl, ''),
+    de = (nm) => L.filter((r) => r.mod === NAMES.indexOf(nm) + 1 && r.coastal && !r.lake),
+    longe = de('Brasil');
+  for (const nm of ['Iraque', 'Saara Ocidental', 'Jordânia', 'Eslovênia', 'Gâmbia', 'Palestina'])
+    if (!de(nm).some((a) => longe.some((b) => seaPath(L, a, b)))) fail(nm + ' deveria ter setor com saída para o oceano (layout ' + wl + ')');
+}
 // água isolada que só toca setores vizinhos não é litoral; mar e lago que leva mais longe continuam sendo
 const setor = (n, pais) => R.find((r) => r.name === n && r.mod === NAMES.indexOf(pais) + 1);
 for (const [n, pais, quer] of [
