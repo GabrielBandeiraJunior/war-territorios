@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.86.0","d":"2026-12-29","t":"Estoque de recursos sem limite; enviar de muitos setores para um só agora leva todos"},
 {"v":"1.85.0","d":"2026-12-29","t":"Troca pode exigir que um país declare guerra a outros"},
 {"v":"1.84.12","d":"2026-12-29","t":"Tanques e artilharia não vão mais de avião: com eles, o grupo segue por terra"},
 {"v":"1.84.11","d":"2026-12-29","t":"Card ao dominar um país, vassalo com quantos setores quiser, atalhos com card aberto"},
