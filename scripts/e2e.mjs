@@ -3218,6 +3218,68 @@ async function site() {
   }
 }
 
+/* ---------- ícones coloridos no lugar dos emojis (cores.js) ---------- */
+async function icones() {
+  const G = 'icones';
+  await Promise.all(
+    [
+      ['', ['caminhao']],
+      ['ww1', ['canhao', 'trem']],
+      ['nap', ['cavalaria', 'carroca']],
+    ].map(async ([sc, quer]) => {
+      const ctx = await br.newContext({viewport: {width: 1300, height: 800}}),
+        nm = sc || 'atual';
+      try {
+        const {pg, errs} = await boot(ctx, {sc, eco: true});
+        await pg.keyboard.press('q');
+        await sleep(500);
+        const r = await pg.evaluate(() => {
+          const usos = [...document.querySelectorAll('svg.em use')].filter((u) => u.getBoundingClientRect().width > 8);
+          return {
+            tem: usos.map((u) => u.getAttribute('href').slice(5)),
+            soltos: usos.filter((u) => !document.querySelector(u.getAttribute('href'))).length,
+          };
+        });
+        t(G, nm + ': pesquisa com os ícones coloridos', quer.every((k) => r.tem.includes(k)) && !r.soltos, JSON.stringify(r));
+        const av = await pg.evaluate(async () => {
+          const d = document.createElement('div');
+          d.textContent = '🚶👑🚚🚂🛒💣🐎';
+          document.body.append(d);
+          await new Promise((k) => setTimeout(k, 60));
+          const o = [d.textContent, d.querySelectorAll('svg.em').length];
+          d.remove();
+          return o;
+        });
+        t(G, nm + ': os 7 emojis viram ícone', av[0] === '' && av[1] === 7, JSON.stringify(av));
+        const emo = await pg.evaluate(() => {
+          const o = [],
+            w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+          while (w.nextNode())
+            if (!w.currentNode.parentElement.closest('script,style,#chlog') && /[\u{1F300}-\u{1FAFF}]/u.test(w.currentNode.nodeValue))
+              o.push(w.currentNode.nodeValue.trim().slice(0, 40));
+          return o;
+        });
+        t(G, nm + ': nenhum emoji sobrando na tela', !emo.length, emo.join(' | '));
+        if (!sc) {
+          await pg.setViewportSize({width: 844, height: 390});
+          const p = await pg.evaluate(() => {
+            const e = document.getElementById('pausetag');
+            e.style.display = 'block';
+            const b = e.querySelector('svg')?.getBoundingClientRect();
+            return [b?.width, b?.height, getComputedStyle(e, '::before').content];
+          });
+          t(G, 'pausa no celular deitado usa o ícone', p[0] === 15 && p[1] === 15 && p[2] === 'none', JSON.stringify(p));
+        }
+        t(G, nm + ': sem erros', !errs.length, errs.join(' | '));
+      } catch (e) {
+        t(G, nm + ': fluxo', false, String(e).slice(0, 200));
+      } finally {
+        await ctx.close();
+      }
+    }),
+  );
+}
+
 const SCS = ['nap', 'ww1', 'ww2', ''];
 // tanques e artilharia: botões no painel do setor, compra e marca no mapa
 async function tropas() {
@@ -3558,6 +3620,7 @@ try {
   if (!only || only === 'recarrega') await recarrega();
   if (!only || only === 'porto') await porto();
   if (!only || only === 'tropas') await tropas();
+  if (!only || only === 'icones') await icones();
   if (!only || only === 'textos') await textos();
   if (!only || only === 'fim') await fim();
   if (!only || only === 'site') await site();

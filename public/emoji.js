@@ -1,6 +1,7 @@
 // Troca os emojis da interface por ícones de linha (os mesmos de icons.js): na tela (DOM) e no mapa (canvas).
 // Os textos do jogo e do servidor continuam iguais; a troca é feita só na hora de mostrar.
 import {ARTE} from './arte.js';
+import {CORES} from './cores.js';
 const P = (d) => `<path d="${d}"/>`,
   C = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}"/>`;
 export const G = {
@@ -213,8 +214,6 @@ export const MAP = {
   '👋': ['hand'],
   '💾': ['save'],
 };
-const RE = new RegExp('(' + Object.keys(MAP).join('|') + ')\\uFE0F?', 'u'),
-  REG = new RegExp(RE.source, 'gu');
 // ícones preenchidos (arte.js) entram na mesma tabela, reduzidos para a caixa 24x24 dos ícones de linha
 const ESCURO = '#14170f';
 for (const [n, a] of Object.entries(ARTE))
@@ -228,6 +227,38 @@ for (const [e, n] of [
   ['🪵', 'log'],
 ])
   MAP[e] = [n, ARTE[n].c];
+// ícones coloridos (cores.js): o desenho fica uma vez só na página (moldes) e cada ícone aponta para ele
+for (const [e, n] of [
+  ['🚶', 'bota'],
+  ['👑', 'coroa'],
+  ['🚚', 'caminhao'],
+  ['🚂', 'trem'],
+  ['🛒', 'carroca'],
+  ['💣', 'canhao'],
+  ['🐎', 'cavalaria'],
+]) {
+  MAP[e] = [n];
+  G[n] = `<use href="#cor-${n}"/>`;
+}
+// depois de a tabela estar completa
+const RE = new RegExp('(' + Object.keys(MAP).join('|') + ')\\uFE0F?', 'u'),
+  REG = new RegExp(RE.source, 'gu');
+function moldes() {
+  if (document.getElementById('cores')) return;
+  const peca = ([d, cor, w]) => `<path d="${d}" fill="${cor}"${w ? ` stroke="${cor}" stroke-width="${w}"` : ''}/>`,
+    luz = ([d, cor]) => (cor === ESCURO ? '' : `<path d="${d}" fill="url(#corluz)"/>`);
+  document.body.insertAdjacentHTML(
+    'beforeend',
+    `<svg id="cores" width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="corluz" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".38"/></linearGradient>${Object.entries(
+      CORES,
+    )
+      .map(
+        ([n, p]) =>
+          `<symbol id="cor-${n}" viewBox="-14 -14 540 540"><g stroke="none" stroke-linejoin="round"><g fill="${ESCURO}" stroke="${ESCURO}">${p.map(([d, , w]) => `<path d="${d}" stroke-width="${24 + (w || 0)}"/>`).join('')}</g>${p.map((x) => peca(x) + luz(x)).join('')}</g></symbol>`,
+      )
+      .join('')}</defs></svg>`,
+  );
+}
 // ícone colorido avulso para os textos HTML (tanques, cavalaria, artilharia, canhões)
 export const arteSvg = (n, px = 16) => `<svg class="li bi" viewBox="0 0 24 24" width="${px}" height="${px}" aria-hidden="true" style="color:${ARTE[n].c}">${G[n]}</svg>`;
 // o mesmo no mapa (canvas), centrado em (x,y)
@@ -255,8 +286,9 @@ export function drawArte(ctx, n, x, y, size) {
 
 export const noEmoji = (s) => String(s).replace(REG, '').replace(/ {2,}/g, ' ').trim();
 const svg = (e) => {
-  const [n, c] = MAP[e];
-  return `<svg class="li em${c === '#c3cbd6' ? ' emc' : ''}" viewBox="0 0 24 24" width="${ARTE[n] ? '1.45em' : '1.15em'}" height="${ARTE[n] ? '1.45em' : '1.15em'}" aria-hidden="true"${c ? ` style="color:${c}"` : ''}>${G[n]}</svg>`;
+  const [n, c] = MAP[e],
+    t = ARTE[n] || CORES[n] ? '1.45em' : '1.15em';
+  return `<svg class="li em${c === '#c3cbd6' ? ' emc' : ''}" viewBox="0 0 24 24" width="${t}" height="${t}" aria-hidden="true"${c ? ` style="color:${c}"` : ''}>${G[n]}</svg>`;
 };
 
 // custos: "70 de ouro" ou "8 madeira" aparece como [ícone] 70, em qualquer texto da tela
@@ -304,6 +336,7 @@ function walk(n) {
   a.forEach(swap);
 }
 export function watchEmojis(root = document.body) {
+  moldes();
   walk(root);
   new MutationObserver((ms) => {
     for (const m of ms) {
