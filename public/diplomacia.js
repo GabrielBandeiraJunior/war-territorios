@@ -641,7 +641,6 @@ function dealItems(side, tmin) {
     side.aj ? '🛡 Ajuda militar (envio de tropas)' : '',
     side.al ? '🤝 Aliança (' + realTxt(1800) + ')' : '',
     side.na ? '📜 Não agressão (' + realTxt(1800) + ')' : '',
-    ...(side.w || []).map((i) => '⚔ Declarar guerra a ' + esc(nations[i].name)),
     ...side.r.map((id) => '📍 ' + rn(regions[id])),
     side.g ? '💰 ' + side.g + ' de ouro' : '',
     ...PTR.filter(([k]) => side.x && side.x[k]).map(([k, nm]) => nm + ': ' + side.x[k]),

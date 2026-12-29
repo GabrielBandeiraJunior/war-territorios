@@ -155,7 +155,7 @@ export const ultimatoMethods = {
       F = this.nations[from],
       T = this.nations[to],
       nada = {g: 0, r: [], x: {}, t: []};
-    this.executeTrade({from, to, give: nada, get: g}, null, true);
+    this.executeTrade({from, to, give: nada, get: {...g, w: []}}, null, true);
     for (const id of g.r) {
       const r = this.regions[id];
       r.sg = null;
