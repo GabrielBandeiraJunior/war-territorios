@@ -3382,6 +3382,12 @@ async function tropas() {
     const v = await lv();
     t(G, 'desligar o tanque e levar a artilharia', v[0] === '0/1 off' && v[1] === '1/1', v.join(' | '));
     await pg.screenshot({path: OUT + 'levar.png'});
+    // construção avariada: durabilidade no painel e botão de reparar
+    await pg.evaluate((i) => Object.assign(window.__dbg.regions[i], {fort: true, dur: {fort: 60}}), id);
+    await sleep(1500);
+    const av = await pg.evaluate(() => ({x: document.querySelector('#secbody, #sector')?.innerText || document.body.innerText, b: !!document.querySelector('[data-recon]')}));
+    t(G, 'painel mostra a durabilidade da construção avariada e o reparo', /Fortaleza\s+60%/i.test(av.x) && av.b, av.x.slice(0, 200));
+    await pg.screenshot({path: OUT + 'avaria.png'});
     // o card de propostas fica parado ao lado do painel, mesmo com o sistema reduzindo animações
     await pg.emulateMedia({reducedMotion: 'reduce'});
     await pg.addStyleTag({content: '#props{display:flex!important}'});

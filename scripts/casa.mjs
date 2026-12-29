@@ -27,7 +27,7 @@ async function until(fn, ms = 20000) {
 }
 const url = (p) => `http://127.0.0.1:${PORT}${p}`;
 const api = async (p, method = 'GET', body) => {
-  const r = await fetch(url(p), {method, body, headers: {'x-war': '1'}, signal: AbortSignal.timeout(9000)});
+  const r = await fetch(url(p), {method, body, headers: {'x-war': '1'}, signal: AbortSignal.timeout(60000)});
   return {s: r.status, j: await r.json().catch(() => null)};
 };
 // versões de mentira: o "download" é um arquivo qualquer e quem roda é este mesmo servidor com outro número

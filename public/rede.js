@@ -10,6 +10,8 @@ import {integWait, integTxt} from './ecoui.js';
 import {navyLoad} from './navyui.js';
 import {drawIcon} from './icons.js';
 import {BUILD} from './build.js';
+import {avarias} from './obras.js';
+import {tkR} from './estado.js';
 import {
   AIR,
   BAN,
@@ -18,7 +20,6 @@ import {
   FXI,
   GOV,
   LAND,
-  MISS,
   TUT,
   cfg,
   ctx,
@@ -193,7 +194,7 @@ const MINE_RES = {mfe: 'iron', mca: 'coal', poc: 'oil', ser: 'wood'},
 const reconAll = (r) => {
   const S = selAll(),
     many = S.length > 1,
-    dm = (many ? S : [r]).filter((x) => x && x.dam);
+    dm = (many ? S : [r]).filter((x) => x && (x.dam || avarias(x).length));
   if (!dm.length) return toast('Nenhum setor selecionado precisa de reconstrução');
   sendMany(
     'recon',
@@ -244,7 +245,7 @@ function cdRem(kind, r) {
   if (kind === 'sm' || kind === 'sa') return Math.max(0, (r[kind === 'sm' ? 'cd' : 'acd'] || 0) - gt); // o próprio setor
   if (kind === 'g') return Math.min(...r.adj.map((i) => regions[i]).map((s) => (humanNat && s.nat === humanNat && s.art && !s.rebel ? Math.max(0, (s.gcd || 0) - gt) : Infinity))); // artilharia vizinha
   const L = humanNat ? nations[humanNat].secs.filter((s) => (kind === 'm' ? s.silo : s.air)) : [],
-    R = kind === 'm' ? MISS.R : AIR.R,
+    R = kind === 'm' ? tkR(humanNat, 'm') : AIR.R,
     k = kind === 'm' ? 'cd' : 'acd';
   let best = Infinity;
   for (const s of L) if (Math.hypot(wdx(s.cx, r.cx), s.cy - r.cy) <= R) best = Math.min(best, Math.max(0, (s[k] || 0) - gt));

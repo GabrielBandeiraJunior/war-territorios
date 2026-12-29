@@ -286,7 +286,10 @@ export const ecoMethods = {
       if (this.gt - it.t0 < it.d) continue;
       r.q.splice(r.q.indexOf(it), 1);
       if (it.k === 'b') {
-        if (!r[it.b]) r[it.b] = true;
+        if (!r[it.b]) {
+          r[it.b] = true;
+          this.obraNova(r, it.b);
+        }
         if (MINES[it.b]) mineSync(r);
         if (n.human) this.emit([n.id], {t: 'lg', x: '✅ ' + (BUILD_NAMES[it.b] || it.b) + ' concluído' + (r.name ? ' em ' + r.name : '')});
       } else {

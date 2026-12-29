@@ -488,6 +488,28 @@ t('sandbox: velocidade inválida vira 1', s.cfg.sb.spd === 1);
   s.lastT = Date.now() - 250;
   s.tick();
   t('sandbox: recebe o ouro do país em foco', last(H, 'd')?.g >= 777 && last(H, 'd')?.g < 900 && last(H, 'd')?.inc > 0, last(H, 'd'));
+  // construção avariada chega a quem joga e some da tela depois do reparo
+  const passo = () => {
+    H.inbox.length = 0;
+    s.pc = 2;
+    s.lastT = Date.now() - 250;
+    s.tick();
+    return last(H, 'd')?.du;
+  };
+  a.fort = true;
+  sg.obraDano(a, 40, ['fort']);
+  const du1 = passo();
+  t(
+    'avaria chega à tela',
+    du1?.some(([i, d]) => i === a.id && d.fort === 60),
+    du1,
+  );
+  t('sem mudança não reenvia', passo() === undefined);
+  a.rebel = false;
+  sg.nations[a.nat].gold = 777;
+  send(s, H, {t: 'recon', r: a.id, as: a.nat});
+  const du2 = passo();
+  t('reparo chega à tela', Array.isArray(du2) && !du2.some(([i]) => i === a.id) && !a.dur, du2);
   for (let i = 0; i < 8; i++) {
     s.lastT = Date.now() - 250;
     s.tick();

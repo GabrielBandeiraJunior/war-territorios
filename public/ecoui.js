@@ -14,7 +14,7 @@ export const ECO_BN = {
   rail: ['🚆 Construindo Ferrovia', '+50% de tropas, envio instantâneo entre setores ligados e abastecimento.'],
   fort: ['🛡 Construindo Fortaleza', 'Defesa +1 e mais tropas no setor.'],
   port: ['⚓ Construindo Porto', 'Mais ouro, alcance marítimo e abastecimento.'],
-  silo: ['🚀 Construindo Silo', 'Permite lançar mísseis que destroem construções.'],
+  silo: ['🚀 Construindo Silo', 'Permite lançar mísseis que avariam e destroem construções.'],
   aa: ['📡 Construindo Antiaéreo', 'Abate bombardeiros e mísseis inimigos na região.'],
   radar: ['📻 Construindo Radar', 'Mostra o que acontece num raio maior.'],
   air: ['🛫 Construindo Base aérea', 'Permite bombardear e lançar paraquedistas.'],

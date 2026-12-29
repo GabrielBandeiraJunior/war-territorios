@@ -130,9 +130,19 @@ const cena = () => {
   n.human = 0;
   t('bots continuam com a regra antiga', !g.sendTroops(a, b, 1, 60) && a.armies === 101);
   n.human = 1;
-  const t0 = performance.now();
-  for (const r of n.secs) if (r.armies > 3 && r !== b) g.sendTroops(r, b, 0.5);
-  const ms = performance.now() - t0;
-  t(`país inteiro de uma vez, todos os litorais com porto: ${ms.toFixed(0)} ms`, ms < 600);
+  // desempenho sem relógio: conta as buscas de caminho por ordem (o tempo muda com o PC ocupado; a quantidade de trabalho não)
+  let ordens = 0,
+    buscas = 0;
+  const busca = g.ownPath;
+  g.ownPath = function (...x) {
+    buscas++;
+    return busca.apply(this, x);
+  };
+  for (const r of n.secs)
+    if (r.armies > 3 && r !== b) {
+      ordens++;
+      g.sendTroops(r, b, 0.5);
+    }
+  t(`país inteiro de uma vez, todos os litorais com porto: ${ordens} ordens, ${buscas} buscas de caminho`, ordens > 0 && buscas <= ordens * 4);
 }
 process.exit(bad ? 1 : 0);
