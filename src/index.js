@@ -932,6 +932,18 @@ export class Room extends DurableObject {
           this.selT = 0;
         }
         break;
+      case 'cont': // continuar a mesma partida depois da vitória, sem nova checagem de vencedor
+        if (p.host && this.phase === 'over' && !this.cfg.tutorial) {
+          g.over = false;
+          g.livre = true;
+          this.phase = 'play';
+          this.lastT = Date.now();
+          this.all({t: 'cont'});
+          this.broadcastPl();
+          this.reportLobby();
+          this.save();
+        }
+        break;
       case 'again':
         if (p.host && this.phase === 'over') {
           this.newGame();
