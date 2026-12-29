@@ -790,7 +790,7 @@ function buildStatic() {
 /* ---------- modo Pixels: mapa em pixels finos (1/S de célula), partição exata sem vãos ----------
    Cada pixel pertence a exatamente uma província (voto ponderado das 4 células vizinhas) e a uma nação (idem, pelo dono exibido).
    Bordas = pixels cujo vizinho pertence a outra província/nação/mar; o que se vê é exatamente o que se clica. */
-const noMapa = {nomes: new Set(), band: new Set(), num: new Set()}; // países com nome, bandeira e número de tropas desenhados no último quadro (testes)
+const noMapa = {nomes: new Set(), band: new Set(), num: new Set(), marcha: new Set()}; // países com nome, bandeira e número de tropas desenhados no último quadro (testes)
 let focusNat = 0,
   focusCont = -1; // foco num continente (quadro Continentes): o resto do mapa fica cinza
 const outF = (r) => (focusNat ? r.nat !== focusNat : focusCont >= 0 && r.cont !== focusCont);
@@ -2468,6 +2468,7 @@ function drawWorld(now) {
   if (phase !== 'select' || true) {
     // marchas
     // no mapa de recursos não aparecem tropas
+    noMapa.marcha.clear();
     for (const m of viewMode === 'rec' ? [] : marches) {
       if (focusNat && m.nat !== focusNat && regions[m.to].nat !== focusNat) continue; // país em foco: só as tropas dele e as que vão contra ele
       const a = regions[m.from],
@@ -2650,17 +2651,8 @@ function drawWorld(now) {
           ctx.fill();
           ctx.restore();
         } // seta: sentido da marcha
-        const placa = rr >= 6; // de muito longe, só a bolinha
-        if (!sp || !placa) {
-          const rb = placa ? rr * 0.7 : rr;
-          ctx.beginPath();
-          ctx.arc(x, y, rb, 0, 7);
-          ctx.fillStyle = nations[m.nat].color;
-          ctx.fill();
-          ctx.lineWidth = mine ? 2.5 : 1.5;
-          ctx.strokeStyle = mine ? '#ffd84a' : '#fff';
-          ctx.stroke();
-        } // no mar o navio já marca a posição
+        const placa = rr >= 6; // de muito longe, só a bandeira
+        if (!sp || !placa) marchaBandeira(m.nat, x, y, rr, mine); // no mar o navio já marca a posição
         if (para) {
           ctx.save();
           ctx.shadowColor = 'rgba(255,255,255,.9)';
@@ -3220,6 +3212,28 @@ function drawWorld(now) {
 }
 // tropa em marcha, do jeito que o servidor manda (mkFim em src/game.js)
 const marchaDe = ([id, from, to, n, nat, dur, k, rest, sd, tk, art]) => ({id, from, to, n, nat, t: 0, dur, k, rest, sd: sd ?? undefined, tk: tk || 0, art: art || 0});
+// a tropa em marcha é a bandeira do país (borda dourada = sua); enquanto a imagem não carrega, um ponto na cor dele
+function marchaBandeira(nat, x, y, rr, mine) {
+  const w = rr * (mine ? 2.5 : 2.3),
+    h = w * 0.66,
+    img = capFlag(nat);
+  noMapa.marcha.add(nat);
+  ctx.save();
+  if (img.complete && img.naturalWidth) {
+    desenhaPano(ctx, img, x - w / 2, y - h / 2, w, h);
+    if (mine) {
+      ctx.strokeStyle = '#ffd84a';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x - w / 2 - 1, y - h / 2 - 1, w + 2, h + 2);
+    }
+  } else {
+    ctx.beginPath();
+    ctx.arc(x, y, rr * 0.7, 0, 7);
+    ctx.fillStyle = nations[nat].color;
+    ctx.fill();
+  }
+  ctx.restore();
+}
 // plaquinha da tropa em marcha: ícone e quantidade de infantaria, tanques e artilharia (a borda diz de quem é)
 function marchaPlaca(m, x, y, rr, mine) {
   const s = Math.max(mine ? 24 : 18, rr * 2),

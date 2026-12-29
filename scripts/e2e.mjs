@@ -3651,6 +3651,23 @@ async function tropas() {
       );
       await pg.screenshot({path: OUT + 'disparar2.png'});
     }
+    // tropas em movimento: bandeira do país no mapa, número com os ícones em cima
+    const eu = await pg.evaluate(() => {
+      const d = window.__dbg;
+      for (const a of d.regions.filter((r) => r.nat === d.humanNat && r.armies >= 3)) {
+        const j = a.adj.find((i) => d.regions[i].nat === d.humanNat);
+        if (j === undefined) continue;
+        d.cam.k = 9;
+        d.cam.x = innerWidth / 2 - a.cx * 9;
+        d.cam.y = innerHeight / 2 - a.cy * 9;
+        d.send({t: 'send', from: a.id, to: j, p: 0.9});
+        return d.humanNat;
+      }
+      return 0;
+    });
+    await pg.waitForFunction((n) => window.__dbg.noMapa.marcha.has(n), eu, {timeout: 8000}).catch(() => {});
+    t(G, 'tropa em movimento mostra a bandeira', eu > 0 && (await pg.evaluate((n) => window.__dbg.noMapa.marcha.has(n), eu)), String(eu));
+    await pg.screenshot({path: OUT + 'marcha-bandeira.png'});
     t(G, 'sem erros na página', !errs.length, errs.join(' | '));
   } finally {
     await ctx.close();
