@@ -1,5 +1,6 @@
 // Novidades de cada versão (o `npm run ship -- ... --release` acrescenta a linha da nova versão). Mostradas uma vez, na primeira abertura depois de atualizar.
 export const LOG=[
+{"v":"1.92.0","d":"2026-12-29","t":"Artilharia automática com granada e fumaça; bandeira nas tropas em movimento; mapa diplomático por cores"},
 {"v":"1.91.0","d":"2026-12-29","t":"Mapa diplomatico por cores: aliados, vassalos e inimigos"},
 {"v":"1.90.0","d":"2026-12-29","t":"Vários alvos: mande tropas para várias ilhas de uma vez"},
 {"v":"1.89.1","d":"2026-12-29","t":"Corrige congelamento na guerra com navios, trava ao trocar o tema e card sobre o minimapa"},
