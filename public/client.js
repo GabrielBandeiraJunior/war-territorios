@@ -76,7 +76,7 @@ import {alvoOn, alvoStart, alvoToca, initAlvos} from './alvos.js';
 import {drawCancel, drawEnd, drawMove, drawOn, drawPan, drawStart, initDesenho} from './desenho.js';
 import {initConforto, vibra} from './conforto.js';
 import {chAdd, chEsc, chOpen, chRender, chat, gearShow, qr, toggleHelp, initChatui} from './chatui.js';
-import {DIPC, cycleView, dipGroups, drawBuildIcons, flagAnchors, popMax, popTxt, popgrScale, rateFill, stripSprite, troopSample, viewFill} from './viewfill.js';
+import {DIPC, REL, cycleView, dipGroups, drawBuildIcons, flagAnchors, popMax, popTxt, popgrScale, rateFill, stripSprite, troopSample, viewFill} from './viewfill.js';
 import {drawAlerts, drawWorld2, spec, specTick, specUpd} from './worldfx.js';
 import {RF, VOTE, createRoom, csVoteCast, csVoteShow, pauseBtnUpd, refreshRooms, renderRooms, saveDrop, saveMark, semNome, toolsNaBarra, vmSync} from './salas.js';
 import {
@@ -1962,6 +1962,7 @@ function pinta(now) {
       focusNat +
       '|' +
       viewMode +
+      (viewMode === 'dip' ? [...wars, ...lords].join() + nations[humanNat]?.allies.size : '') + // guerra, vassalo ou aliança nova repinta
       '|' +
       cw +
       '|' +
@@ -2190,7 +2191,7 @@ const VMS = ['normal', 'terrain', 'build', 'troops', 'war', 'dip', 'popgr', 'pop
     build: 'Construções',
     troops: 'Crescimento das tropas',
     war: 'Guerra: quem ataca quem',
-    dip: 'Diplomático: alianças',
+    dip: 'Diplomático: aliados e inimigos',
     popgr: 'Crescimento populacional',
     pop: 'População atual',
     clim: 'Clima e temperatura',
@@ -2257,6 +2258,13 @@ function legendHtml() {
     return '<span class="tlh" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span>população caindo</span><span class="grad"></span><span>crescendo mais</span><span class="muted">· % ao minuto: as estações, o clima, eventos e a guerra mudam o ritmo. Cor forte = melhor lugar para recrutar mais tropas.</span></span>';
   if (viewMode === 'pop')
     return '<span class="tlh" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span>poucos habitantes</span><span class="grad" style="background:linear-gradient(90deg,rgba(255,150,30,.1),rgba(255,150,30,.9))"></span><span>muito populoso</span><span class="muted">· população atual de cada setor (a cor não depende do crescimento)</span></span>';
+  if (viewMode === 'dip' && humanNat)
+    return (
+      '<span class="tlh"><b>🤝 Diplomático</b></span>' +
+      Object.values(REL)
+        .map(([c, n]) => `<span class="tli"><i style="background:rgb(${c.join(',')})"></i><b>${n}</b></span>`)
+        .join('')
+    );
   if (viewMode === 'dip') {
     const st = dipGroups(),
       nm = (L) =>

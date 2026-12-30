@@ -1,4 +1,5 @@
 // Módulo extraído de client.js (modos do mapa, bandeiras e ícones de construção). Usa o estado do client.js por importação circular (ligações vivas).
+import {akey, bloco, lordOf, lords, wars} from './estado.js';
 import {tempAt, depOf, foodK, climate} from './climate.js';
 import {drawEmoji} from './emoji.js';
 import {drawIcon} from './icons.js';
@@ -48,9 +49,28 @@ const DIPC = [
 
 let dipC = {key: '', of: new Map(), groups: []};
 
+// com um país escolhido, o mapa diplomático é visto por você: [cor, legenda]
+const REL = {
+  eu: [[21, 110, 50], 'Você'],
+  al: [[52, 190, 90], 'Aliados'],
+  vas: [[167, 235, 160], 'Seus vassalos'],
+  ini: [[196, 34, 34], 'Inimigos'],
+  iniv: [[242, 134, 122], 'Vassalos de inimigo'],
+  neu: [[112, 122, 140], 'Sem guerra com você'],
+};
+
+function relDe(id) {
+  const me = humanNat;
+  if (id === me) return 'eu';
+  if (lordOf(id) === me) return 'vas';
+  if (bloco(me, id)) return 'al'; // aliados, seu suserano e os vassalos de todos eles
+  if (wars.has(akey(me, id)) || wars.has(akey(lordOf(me), lordOf(id)))) return lords.has(id) ? 'iniv' : 'ini';
+  return 'neu';
+}
+
 // grupos de aliados (componentes das alianças atuais); cada grupo recebe uma cor, a mesma para todos os membros
 function dipGroups() {
-  const key = [...allyExp.keys()].sort().join(',') + '|' + nations.filter((n) => n && n.secs.length).length;
+  const key = humanNat + '|' + [...allyExp.keys()].sort().join(',') + '|' + nations.filter((n) => n && n.secs.length).length;
   if (dipC.key === key) return dipC;
   const par = new Map(),
     find = (x) => {
@@ -107,6 +127,7 @@ const popTxt = (p) => (p >= 1 ? p.toFixed(1) + ' mi' : Math.round(p * 1000) + ' 
 // preenchimento de cada setor nos mapas novos; null = sem destaque
 function viewFill(r, st) {
   if (viewMode === 'dip') {
+    if (humanNat) return `rgba(${REL[relDe(r.nat)][0].join(',')},.94)`;
     const d = st.of.get(r.nat);
     return d ? `rgba(${d.c.join(',')},.94)` : null; // sem aliança: fica no fundo escuro (a cor própria do país não entra, para não confundir com a legenda)
   }
@@ -249,4 +270,4 @@ function flagAnchors() {
   return (_fa = out);
 }
 
-export {DIPC, cycleView, dipGroups, drawBuildIcons, flagAnchors, popMax, popTxt, popgrScale, rateFill, stripSprite, troopSample, viewFill};
+export {DIPC, REL, cycleView, dipGroups, drawBuildIcons, flagAnchors, popMax, popTxt, popgrScale, rateFill, stripSprite, troopSample, viewFill};
