@@ -2351,6 +2351,47 @@ async function mapadip() {
   }
 }
 
+/* ---------- rolagem dos cards: desliza até o destino e a barra usa a cor do tema ---------- */
+async function rolagem() {
+  const G = 'rolagem',
+    ctx = await br.newContext({viewport: {width: 1400, height: 860}});
+  try {
+    const {pg, errs} = await boot(ctx, {eco: true});
+    await pg.evaluate(() => {
+      const d = document.createElement('div');
+      d.id = 'rolat';
+      d.style.cssText = 'position:fixed;left:500px;top:200px;width:200px;height:200px;overflow:auto;z-index:99999';
+      d.innerHTML = '<div style="height:2000px"></div>';
+      document.body.append(d);
+      window.__passos = [];
+      d.onscroll = () => window.__passos.push(d.scrollTop);
+    });
+    await pg.mouse.move(600, 300);
+    await pg.mouse.wheel(0, 300);
+    await sleep(1200);
+    const r = await pg.evaluate(() => ({
+      passos: window.__passos,
+      fim: document.querySelector('#rolat').scrollTop,
+      barras: ['', 'light', 'tt-atlas', 'ui-mil', 'ui-car'].map((c) => {
+        if (c) document.body.classList.add(c);
+        const cor = getComputedStyle(document.querySelector('#rolat')).scrollbarColor;
+        if (c) document.body.classList.remove(c);
+        return cor;
+      }),
+    }));
+    t(G, 'a rodinha desliza em vários passos até o destino', r.passos.length > 4 && Math.abs(r.fim - 300) <= 1, r.passos.join(' '));
+    t(
+      G,
+      'barra colorida e com trilho transparente em todos os temas',
+      r.barras.every((c) => /rgba\(0, 0, 0, 0\)$/.test(c)),
+      r.barras.join(' | '),
+    );
+    t(G, 'sem erros na tela', !errs.length, errs.join(' | '));
+  } finally {
+    await ctx.close();
+  }
+}
+
 /* ---------- fim de partida: Voltar ao menu à vista, no PC e no celular, para o anfitrião e para quem só entrou ---------- */
 async function fim() {
   const G = 'fim';
@@ -3897,6 +3938,7 @@ try {
   if (!only || only === 'textos') await textos();
   if (!only || only === 'fim') await fim();
   if (!only || only === 'mapadip') await mapadip();
+  if (!only || only === 'rolagem') await rolagem();
   if (!only || only === 'site') await site();
   if (!only || only === 'navio') await Promise.all(SCS.map(navio));
   if (!only || only === 'petroleo') await Promise.all(SCS.map(petroleo));

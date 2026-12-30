@@ -16,6 +16,7 @@ import {SINFO, getSRV, getHostBase, initHost} from './host.js';
 import {showNews as showNewsImpl} from './news.js';
 import {AU, auCtx, SFX, sfx, sfxEspada, bindAudio} from './audio.js';
 import './musica.js';
+import './rolagem.js';
 import {terrainGrid} from './terrain.js';
 import {drawIcon, iconImg, li} from './icons.js';
 import {watchEmojis, drawEmoji, arteSvg, drawArte, recIc} from './emoji.js';

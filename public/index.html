@@ -1085,7 +1085,10 @@ body:not(.light):not(.tt-atlas):not(.ui-mil):not(.ui-car) :is(button,input,selec
 body:not(.light):not(.tt-atlas):not(.ui-mil):not(.ui-car) :is(h1,h2,h3,h4,.card h2,.helpcard h2){font-family:'Special Elite',monospace!important;font-weight:400!important;letter-spacing:.04em}
 body:not(.light):not(.tt-atlas):not(.ui-mil):not(.ui-car) :is(input[type=checkbox],input[type=radio],input[type=range],progress){accent-color:#f46145}
 body:not(.light):not(.tt-atlas):not(.ui-mil):not(.ui-car) ::selection{background:#f4614555;color:#fff}
-body:not(.light):not(.tt-atlas):not(.ui-mil):not(.ui-car) *{scrollbar-color:#4a4e46 #0b0f0a}
+/* barras de rolagem na cor do tema, com o trilho transparente (aparece o fundo do próprio card) */
+body *{scrollbar-width:thin;scrollbar-color:var(--altb,#4a4e46) transparent}
+body.light *{scrollbar-color:#c4b291 transparent}
+body.tt-atlas *{scrollbar-color:#a98f63 transparent}
 body:not(.light):not(.tt-atlas):not(.ui-mil):not(.ui-car) .overlay:not(#menuov):not(#roomsov):not(#loading){background:rgba(11,15,10,.82)!important}
 body:not(.light):not(.tt-atlas):not(.ui-mil):not(.ui-car) .overlay .card:not(#menuwrap):not(#roomscard){background:linear-gradient(180deg,rgba(29,33,27,.97),rgba(17,20,15,.98))!important;border:1px solid #363a34!important;border-radius:4px!important;box-shadow:0 10px 30px #000a!important;color:#e0e4da}
 body:not(.light):not(.tt-atlas):not(.ui-mil):not(.ui-car) .overlay .card h2{background:repeating-linear-gradient(-45deg,rgba(244,97,69,.14),rgba(244,97,69,.14) 6px,transparent 6px,transparent 12px);margin-left:-18px;margin-right:-18px;padding:8px 18px;border-bottom:1px solid #363a34;color:#e0e4da}
