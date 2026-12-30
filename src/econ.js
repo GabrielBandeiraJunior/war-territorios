@@ -5,6 +5,7 @@ import {climate, foodK, moveK, tempAt, depOf, riverSectors, lakeSectors, BUILD_R
 import {W, H, pfOf} from '../public/world.js';
 import {wdx} from '../public/world.js';
 import {recSplit} from '../public/recruit.js';
+import {durK} from '../public/obras.js';
 
 export const ECO = {
   res: {perPf: 60, regen: 1 / 240, civ: 1.5, civRegen: 1 / 600, occVol: 0.4}, // reserva proporcional à população (ver ecoResK); enche em 4 min; civis 1,5 x a reserva, 10 min
@@ -331,7 +332,7 @@ export const ecoMethods = {
       r.res -= fr;
       r.civ -= fc;
       this.ecoDraft(r, fr + fc);
-      const rk = r.rail ? ECO.rec.railTime : 1,
+      const rk = 1 - (1 - ECO.rec.railTime) * durK(r, 'rail'),
         oc = occ ? ECO.rec.occTime : 1;
       if (fr) r.q.push({k: 'r', n: fr, d: (ECO.rec.res[0] + ECO.rec.res[1] * fr) * oc * rk, g: fr * u, f: fr * ECO.rec.food});
       if (fc) r.q.push({k: 'c', n: fc, d: (ECO.rec.civ[0] + ECO.rec.civ[1] * fc) * oc * rk, g: fc * u * ECO.rec.civGold, f: fc * ECO.rec.food});
@@ -378,7 +379,7 @@ export const ecoMethods = {
     if (!this.ecoCan(n, cost, B.r)) return false;
     n.gold -= cost;
     for (const k of RK) if (B.r[k]) n[k] -= B.r[k];
-    r.q.push({k: 'b', b: type, d: B.t * (r.rail ? 0.85 : 1), g: cost, rs: B.r});
+    r.q.push({k: 'b', b: type, d: B.t * (1 - 0.15 * durK(r, 'rail')), g: cost, rs: B.r});
     return true;
   },
   ecoCancel(nat, r, i) {

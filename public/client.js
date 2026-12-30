@@ -74,6 +74,7 @@ import {MV, SBT, bbTipRefresh, mvReset, sbRender, sbSend, toggleHud, updMv, init
 import {initBuildfab} from './buildfab.js';
 import {DUR, avarias, durCusto, durOf} from './obras.js';
 import {alvoOn, alvoStart, alvoToca, initAlvos} from './alvos.js';
+import {OBRA_EXPL, AVARIA_EXPL, LUTA_EXPL, ART_DEF} from './combate.js';
 import {drawCancel, drawEnd, drawMove, drawOn, drawPan, drawStart, initDesenho} from './desenho.js';
 import {initConforto, vibra} from './conforto.js';
 import {chAdd, chEsc, chOpen, chRender, chat, gearShow, qr, toggleHelp, initChatui} from './chatui.js';
@@ -3686,9 +3687,14 @@ function obraSet(L) {
   for (const [id, dur] of L) if (regions[id]) regions[id].dur = dur;
 }
 const avariado = (r) => !!(r.dam || avarias(r).length);
+// nome da construção no painel do setor, com a explicação ao passar o mouse
+const obraChip = (r, k, nome) => {
+  const d = Math.round(durOf(r, k)),
+    agora = d >= DUR.max ? '' : k === 'rail' ? ` Agora com ${d}%: envio instantâneo parado.` : ` Agora com ${d}%: rende essa parte do normal.`;
+  return `<span title="${nome}: ${OBRA_EXPL[k]}${agora} ${AVARIA_EXPL}">${iconImg(k, 14)} ${nome} ${durTag(r, k)}</span>`;
+};
 // durabilidade ao lado do nome, só quando avariada
-const durTag = (r, k) =>
-  durOf(r, k) < DUR.max ? `<b style="color:${durOf(r, k) <= 40 ? '#ff8a7a' : '#ffb86b'}" title="Durabilidade: em 0% a construção é destruída">${durOf(r, k)}%</b> ` : '';
+const durTag = (r, k) => (durOf(r, k) < DUR.max ? `<b style="color:${durOf(r, k) <= 40 ? '#ff8a7a' : '#ffb86b'}">${Math.round(durOf(r, k))}%</b> ` : '');
 // liga os botões de tanques/artilharia (compra no setor seu, bombardeio no inimigo aberto)
 // com vários setores selecionados, compra em todos (até onde o ouro e o ferro derem)
 function equipar(rb, k) {
@@ -3722,10 +3728,12 @@ function landDica(k) {
             `Recarga: ${U.cd} s`,
             eco && `Tiro: ${U.ammo} de ferro por peça`,
             `Marcha: −${pc(1 - U.slow)}`,
+            `Na defesa: −${pc(ART_DEF.peca)} nos tanques inimigos (máx. ${pc(ART_DEF.max)})`,
           ]
         : [
             `Apoio: 1 para cada ${U.cover} soldados no ataque`,
-            `Planície e deserto: ${apoio(U.ter[0])}`,
+            `Planície: ${apoio(U.ter[0])}`,
+            `Deserto: ${apoio(U.ter[3])}`,
             `Floresta e tundra: ${apoio(U.ter[1])}`,
             `Montanha: ${apoio(U.ter[2])}`,
             'Fortaleza: metade do efeito',
@@ -5052,7 +5060,8 @@ function updSector() {
         })()
       : ''
   }
-  <div class="muted" style="font-size:var(--fs2)">${r.rail ? iconImg('rail', 14) + ' Trilho ' + durTag(r, 'rail') : ''}${r.fort ? iconImg('fort', 14) + ' Fortaleza ' + durTag(r, 'fort') : ''}${r.port ? iconImg('port', 14) + ' Porto ' + durTag(r, 'port') : ''}${r.silo ? iconImg('silo', 14) + ' Silo ' + durTag(r, 'silo') : ''}${r.aa ? iconImg('aa', 14) + ' Antiaéreo ' + durTag(r, 'aa') : ''}${r.radar ? iconImg('radar', 14) + ' Radar ' + durTag(r, 'radar') : ''}${r.air ? iconImg('air', 14) + ' Aeroporto ' + durTag(r, 'air') : ''}${r.fab ? iconImg('fab', 14) + ' Fábrica estatal ' + durTag(r, 'fab') : ''}${r.uni ? iconImg('uni', 14) + ' Universidade ' + durTag(r, 'uni') : ''}${r.farm ? iconImg('farm', 14) + ' Fazenda ' : ''}${['mfe', 'mca', 'poc', 'ser'].map((k) => (r[k] ? iconImg(k, 14) + ' ' + MINE_NM[k] + ' ' : '')).join('')}${!r.fg && !r.farm && !r.mine && !r.rail && !r.fort && !r.port && !r.silo && !r.aa && !r.radar && !r.air && !r.fab && !r.uni ? 'Sem construções' : ''}</div>
+  <div class="muted" style="font-size:var(--fs2)">${r.rail ? obraChip(r, 'rail', 'Trilho') : ''}${r.fort ? obraChip(r, 'fort', 'Fortaleza') : ''}${r.port ? obraChip(r, 'port', 'Porto') : ''}${r.silo ? obraChip(r, 'silo', 'Silo') : ''}${r.aa ? obraChip(r, 'aa', 'Antiaéreo') : ''}${r.radar ? obraChip(r, 'radar', 'Radar') : ''}${r.air ? obraChip(r, 'air', 'Aeroporto') : ''}${r.fab ? obraChip(r, 'fab', 'Fábrica estatal') : ''}${r.uni ? obraChip(r, 'uni', 'Universidade') : ''}${r.farm ? iconImg('farm', 14) + ' Fazenda ' : ''}${['mfe', 'mca', 'poc', 'ser'].map((k) => (r[k] ? iconImg(k, 14) + ' ' + MINE_NM[k] + ' ' : '')).join('')}${!r.fg && !r.farm && !r.mine && !r.rail && !r.fort && !r.port && !r.silo && !r.aa && !r.radar && !r.air && !r.fab && !r.uni ? 'Sem construções' : ''}</div>
+  <div class="muted" style="font-size:var(--fs2);cursor:help" title="Como funciona a luta: \n${LUTA_EXPL.map((x) => '• ' + x).join('\n')}">⚔ Como funciona a luta (passe o mouse)</div>
   <div class="muted" style="font-size:var(--fs2)">${terTxt(r)}</div>
   ${EVUI.sectorLine(r)}
   ${landRow(r, mine)}
@@ -5069,7 +5078,7 @@ function updSector() {
         g2 = Math.floor(myGold),
         ally = bloco(r.nat, humanNat),
         rdA = bs.some((s) => (s.acd || 0) <= gt && Math.hypot(wdx(s.cx, r.cx), s.cy - r.cy) <= AIR.R);
-      h += `<div class="row"><button data-air="b" ${!ok || !rdA || ally || g2 < AIR.cost.b ? 'disabled' : ''} title="Mata até 40% das tropas (máx. 25). Antiaéreo pode abater.">${iconImg('bomber', 15)} Bombardear ${AIR.cost.b}</button><button data-air="s" ${!ok || !rdA || g2 < AIR.cost.s ? 'disabled' : ''} title="Revela os setores ao redor por ${realTxt(25)}">${iconImg('spy', 15)} Espionar ${AIR.cost.s}</button></div>${ok ? `<div class="muted cdline" data-cd="a" data-x="${r.cx}" data-y="${r.cy}" style="font-size:var(--fs1)">${cdTxt('a', r)}</div>` : `<div class="muted" style="font-size:var(--fs1)">Fora do alcance do aeroporto (${Math.round(dm)} > ${AIR.R}).</div>`}`;
+      h += `<div class="row"><button data-air="b" ${!ok || !rdA || ally || g2 < AIR.cost.b ? 'disabled' : ''} title="Mata 20% das tropas (floresta 12%, montanha 10%, deserto 25%) e avaria ferrovia e fortaleza; às vezes fábrica e universidade. Antiaéreo pode abater.">${iconImg('bomber', 15)} Bombardear ${AIR.cost.b}</button><button data-air="s" ${!ok || !rdA || g2 < AIR.cost.s ? 'disabled' : ''} title="Revela os setores ao redor por ${realTxt(25)}">${iconImg('spy', 15)} Espionar ${AIR.cost.s}</button></div>${ok ? `<div class="muted cdline" data-cd="a" data-x="${r.cx}" data-y="${r.cy}" style="font-size:var(--fs1)">${cdTxt('a', r)}</div>` : `<div class="muted" style="font-size:var(--fs1)">Fora do alcance do aeroporto (${Math.round(dm)} > ${AIR.R}).</div>`}`;
     }
   }
   if (!mine && humanNat && !spectOnly && !bloco(r.nat, humanNat)) {
@@ -5079,7 +5088,7 @@ function updSector() {
       const alc = tkR(humanNat, 'm'),
         ok = dm <= alc,
         rd = sil.some((s) => (s.cd || 0) <= gt && Math.hypot(wdx(s.cx, r.cx), s.cy - r.cy) <= alc);
-      h += `<div class="row"><button data-ms ${!ok || !rd || Math.floor(myGold) < MISS.cost ? 'disabled' : ''} title="Tira ${DUR.missile}% da durabilidade de cada construção do setor; em 0% ela é destruída (antiaéreo inimigo pode abater). Alcance ${alc}.">${iconImg('missile', 15)} Lançar míssil ${MISS.cost}</button></div><div class="muted" style="font-size:var(--fs1)">${ok ? `<span class="cdline" data-cd="m" data-x="${r.cx}" data-y="${r.cy}">${cdTxt('m', r)}</span>` : 'Fora do alcance do seu silo mais próximo (' + Math.round(dm) + ' > ' + alc + ').'}</div>`;
+      h += `<div class="row"><button data-ms ${!ok || !rd || Math.floor(myGold) < MISS.cost ? 'disabled' : ''} title="Mata de 10% a 15% das tropas e avaria em um terço cada construção do setor (3 mísseis destroem). Antiaéreo inimigo pode abater. Alcance ${alc}.">${iconImg('missile', 15)} Lançar míssil ${MISS.cost}</button></div><div class="muted" style="font-size:var(--fs1)">${ok ? `<span class="cdline" data-cd="m" data-x="${r.cx}" data-y="${r.cy}">${cdTxt('m', r)}</span>` : 'Fora do alcance do seu silo mais próximo (' + Math.round(dm) + ' > ' + alc + ').'}</div>`;
     }
   }
   h += '</div></div>' + queueCards(r, mine, ecoOn());
@@ -5137,7 +5146,7 @@ function updSector() {
       })()}` +
       (() => {
         const B = (k, tip, dis, c, lbl, ic = iconImg(k, 15)) =>
-          `<button data-b="${k}" ${dis ? 'disabled' : ''} title="${tip}">${ic}<span class="n"> ${lbl}</span>${has(k) ? `<span class="bdone">✔ ${durOf(rb, k) && durOf(rb, k) < DUR.max ? durOf(rb, k) + '%' : 'Construído'}</span>` : `<span class="bmats" data-mk="${k}"></span>`}</button>`;
+          `<button data-b="${k}" ${dis ? 'disabled' : ''} title="${tip}">${ic}<span class="n"> ${lbl}</span>${has(k) ? `<span class="bdone">✔ ${durOf(rb, k) && durOf(rb, k) < DUR.max ? Math.round(durOf(rb, k)) + '%' : 'Construído'}</span>` : `<span class="bmats" data-mk="${k}"></span>`}</button>`;
         const dep = (k, c, x, d) => B(k, `${MINE_NM[k]} ${c} de ouro + ${x}: ${d}`, has(k) || g < c, c, MINE_NM[k]);
         // categorias da barra de baixo: clicar numa mostra só as construções dela
         const CATS = [
@@ -5146,16 +5155,28 @@ function updSector() {
             '🏗',
             'Infraestrutura',
             [
-              B('rail', `Trilho ${COST.rail}: +50% de tropas e envio instantâneo entre setores ligados`, has('rail') || g < COST.rail, COST.rail, 'Trilho'),
-              B('port', `Porto ${COST.port}: ouro e alcance marítimo`, noPort || g < COST.port, COST.port, 'Porto'),
+              B(
+                'rail',
+                `Trilho ${COST.rail}: +50% de tropas e envio instantâneo entre setores ligados (avariado, o envio para até o reparo)`,
+                has('rail') || g < COST.rail,
+                COST.rail,
+                'Trilho',
+              ),
+              B('port', `Porto ${COST.port}: ${OBRA_EXPL.port}`, noPort || g < COST.port, COST.port, 'Porto'),
               B(
                 'fab',
-                `Fábrica estatal ${COST.fab}: -15% no custo de recrutar e -12% nos mísseis/aviões (até 3 fábricas). Alvo prioritário de bombas!`,
+                `Fábrica estatal ${COST.fab}: -15% no custo de recrutar e -12% nos mísseis/aviões (até 3 fábricas). Avariada, barateia menos. Alvo prioritário de bombas!`,
                 has('fab') || g < COST.fab,
                 COST.fab,
                 'Fábrica',
               ),
-              B('uni', `Universidade ${COST.uni}: gera pontos de pesquisa para a árvore de tecnologia (🎓 no canto)`, has('uni') || g < COST.uni, COST.uni, 'Universidade'),
+              B(
+                'uni',
+                `Universidade ${COST.uni}: gera pontos de pesquisa para a árvore de tecnologia (🎓 no canto). Avariada, gera menos`,
+                has('uni') || g < COST.uni,
+                COST.uni,
+                'Universidade',
+              ),
             ],
           ],
           [
@@ -5163,14 +5184,20 @@ function updSector() {
             '🛡',
             'Defesa',
             [
-              B('fort', `Fortaleza ${COST.fort}: defesa +1 e mais tropas`, has('fort') || g < COST.fort, COST.fort, 'Fortaleza'),
+              B('fort', `Fortaleza ${COST.fort}: ${OBRA_EXPL.fort}`, has('fort') || g < COST.fort, COST.fort, 'Fortaleza'),
               myTk.a > 0 || rb.aa
-                ? B('aa', `Antiaéreo ${COST.aa}. Abate mísseis contra setores seus e aliados num raio de ${tkR(humanNat, 'a')}`, has('aa') || g < COST.aa, COST.aa, 'Antiaéreo')
+                ? B(
+                    'aa',
+                    `Antiaéreo ${COST.aa}. Abate mísseis contra setores seus e aliados num raio de ${tkR(humanNat, 'a')}. Também abate bombardeiros e paraquedistas. Avariado, abate menos`,
+                    has('aa') || g < COST.aa,
+                    COST.aa,
+                    'Antiaéreo',
+                  )
                 : '',
               myTk.r > 0 || rb.radar
                 ? B(
                     'radar',
-                    `Radar ${COST.radar}. Revela setores inimigos num raio de ${tkR(humanNat, 'r')} (útil com névoa de guerra)`,
+                    `Radar ${COST.radar}. Revela setores inimigos num raio de ${tkR(humanNat, 'r')} (útil com névoa de guerra). Avariado, o raio encolhe`,
                     has('radar') || g < COST.radar,
                     COST.radar,
                     'Radar',
@@ -5185,12 +5212,18 @@ function updSector() {
             [
               B(
                 'silo',
-                `Silo ${COST.silo}. Lança mísseis que tiram ${DUR.missile}% da durabilidade das construções (alcance ${tkR(humanNat, 'm')})`,
+                `Silo ${COST.silo}. Lança mísseis que tiram um terço da durabilidade das construções e matam de 10% a 15% das tropas (alcance ${tkR(humanNat, 'm')}). Avariado, recarrega mais devagar`,
                 has('silo') || g < COST.silo,
                 COST.silo,
                 'Silo',
               ),
-              B('air', `Aeroporto ${COST.air}. Lança bombardeiros e aviões espiões (alcance ${AIR.R})`, has('air') || g < COST.air, COST.air, 'Aeroporto'),
+              B(
+                'air',
+                `Aeroporto ${COST.air}. Lança bombardeiros e aviões espiões (alcance ${AIR.R}). Avariado, recarrega mais devagar`,
+                has('air') || g < COST.air,
+                COST.air,
+                'Aeroporto',
+              ),
               shipBtn(rb, g),
               ...landBtns(rb, true),
             ],
@@ -5215,7 +5248,7 @@ function updSector() {
         bPopHtml = cur ? `<div class="row">${cur[3].join('')}</div>` : '';
         return `<div class="row bcats">${CATS.map(([k, ic, nm]) => `<button class="alt${k === bCat ? ' on' : ''}" data-cat="${k}">${ic}<span class="n"> ${nm}</span></button>`).join('')}</div>`;
       })() +
-      `<div style="font-size:var(--fs1);color:#a9aca4;margin-top:6px">Trilho: +50% tropas e envio instantâneo entre setores ligados. Fortaleza: defesa +1 e mais tropas. Porto: ouro e alcance marítimo.</div>`;
+      `<div style="font-size:var(--fs1);color:#a9aca4;margin-top:6px">Trilho: +50% tropas e envio instantâneo entre setores ligados. Fortaleza: defesa +1 e mais tropas. Construção avariada rende menos. Porto: ouro e alcance marítimo.</div>`;
   }
   // só refaz o DOM quando algo mudou: recriar os botões a cada 0,25 s fazia o toque/clique se perder (no celular era preciso tocar várias vezes)
   const bbHtml = bh

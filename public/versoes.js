@@ -10,7 +10,7 @@ const norm = (s) =>
     .toLowerCase();
 const dayBR = (d) => d.split('-').reverse().join('/');
 // título = primeiro assunto da versão; pendências = os demais assuntos (separados por ";") e os commits extras
-const parts = (e) => {
+export const parts = (e) => {
   const [title, ...rest] = e.t.split(/;\s+/);
   return {title, items: [...rest, ...(e.x || [])]};
 };

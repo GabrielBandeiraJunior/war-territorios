@@ -456,7 +456,11 @@ const dist = (a, b) => Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy);
   t('recarga do silo', !g.launchMissile(a.nat, b.id));
   g.gt += MISS.cd + 1;
   g.step(30);
-  t('míssil avaria as construções, inclusive o trilho, sem destruir de uma vez', b.fort && b.port && b.rail && ['fort', 'port', 'rail'].every((k) => b.dur?.[k] === 60), b.dur);
+  t(
+    'míssil avaria as construções, inclusive o trilho, sem destruir de uma vez',
+    b.fort && b.port && b.rail && ['fort', 'port', 'rail'].every((k) => Math.round(b.dur?.[k]) === 67),
+    b.dur,
+  );
   {
     // conquista: o trilho do setor sobrevive e passa ao novo dono
     const gc = mk({bots: false}),
@@ -464,7 +468,7 @@ const dist = (a, b) => Math.hypot(wdx(a.cx, b.cx), a.cy - b.cy);
       old = y.nat;
     y.rail = y.fort = y.silo = true;
     gc.conquer({nat: x.nat, n: 5, from: x.id}, y);
-    t('conquista não destrói o trilho (e destrói silo)', y.nat === x.nat && old !== x.nat && y.rail && !y.silo);
+    t('conquista não destrói construções: passam avariadas', y.nat === x.nat && old !== x.nat && y.rail && y.silo && y.dur?.silo < 100);
   }
   // antiaéreo
   g.rnd = () => 0;

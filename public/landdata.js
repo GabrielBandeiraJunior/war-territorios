@@ -6,7 +6,7 @@ export const LAND_UNITS = {
   cover: 25, // soldados que cada tanque apoia
   save: 0.3, // baixas evitadas pelo atacante com apoio total
   hit: 0.25, // baixas a mais no defensor com apoio total
-  ter: [1, 0.5, 0.25, 1, 0.5], // apoio por terreno, na ordem de TER: planície, floresta, montanha, deserto, tundra
+  ter: [1, 0.5, 0.25, 1.25, 0.5], // apoio por terreno, na ordem de TER: planície, floresta, montanha, deserto, tundra
   fast: 1.2, // marcha só com tanques
   slow: 0.8, // marcha levando artilharia
   oil: 0.01, // petróleo por segundo por tanque (economia avançada)

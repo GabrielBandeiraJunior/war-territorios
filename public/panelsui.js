@@ -117,7 +117,7 @@ const RDATA = {
   },
   m: {
     ico: '🚀',
-    desc: 'Cada míssil tira 40% da durabilidade das construções do setor-alvo (em 0% são destruídas) e causa dano à produção. Cada silo lança um por vez. Pesquisar aumenta o alcance e reduz a recarga.',
+    desc: 'Cada míssil mata de 10% a 15% das tropas e tira um terço da durabilidade das construções do setor-alvo (3 mísseis destroem). Cada silo lança um por vez. Pesquisar aumenta o alcance e reduz a recarga.',
     lv: TECH.m.R.map((R, i) => [R, TECH.m.cd[i]]),
     val: (l) => 'alcance ' + l[0] + ' · recarga ' + realTxt(l[1]),
   },

@@ -43,12 +43,13 @@ const pair = (g) => {
   const g = mk(),
     [a, b] = pair(g);
   b.fab = b.uni = b.aa = b.radar = b.silo = true;
+  b.dur = null;
   const A = g.nations[a.nat];
   a.armies = 500;
   g.sendTroops(a, b, 1);
   for (let i = 0; i < 400 && b.nat !== a.nat; i++) g.step(0.25);
   if (b.nat === a.nat) {
-    t('conquista zera construções', !b.fab && !b.uni && !b.aa && !b.radar && !b.silo);
+    t('conquista passa as construções ao novo dono, avariadas', b.fab && b.uni && b.aa && b.radar && b.silo && b.dur?.fab < 100);
     t('conquista dá ocupação', b.occ > 0);
   }
 }

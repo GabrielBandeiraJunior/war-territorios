@@ -7,6 +7,7 @@ import {TER, CONTS} from './world.js';
 import {navyCfg} from './navyui.js';
 import {BUILD_RES} from './climate.js';
 import {LAND_UNITS} from './landdata.js';
+import {BOMB_TER} from './combate.js';
 import {setFocusCont} from './diplomacia.js';
 import {renderPlayers} from './panelsui.js';
 import {specUpd} from './worldfx.js';
@@ -221,6 +222,9 @@ const terTxt = (r) => {
   if (t.def > 1) p.push('defesa +' + Math.round((t.def - 1) * 100) + '%');
   if (t.mv < 1) p.push('velocidade das tropas −' + Math.round((1 - t.mv) * 100) + '%');
   if (t.eco < 1) p.push('ouro −' + Math.round((1 - t.eco) * 100) + '%');
+  if (BOMB_TER[r.ter] !== 1) p.push('bombardeio ' + (BOMB_TER[r.ter] > 1 ? '+' : '−') + Math.round(Math.abs(BOMB_TER[r.ter] - 1) * 100) + '%');
+  if (r.ter === 3) p.push('tanques +25%');
+  if (r.ter === 4) p.push('quem ataca perde +20%');
   return t.ic + ' ' + t.n + (p.length ? ' · ' + p.join(' · ') : ' · sem efeitos');
 };
 // o sino fica logo acima da barra de baixo (a altura dela muda com o tamanho da tela e as opções), sem cobrir nada

@@ -12,7 +12,8 @@ import {ultimatoMethods} from './ultimato.js';
 import {botMethods} from './bots.js';
 import {landMethods} from './land.js';
 import {obraMethods} from './obras.js';
-import {DUR, avarias, durCusto} from '../public/obras.js';
+import {DUR, avarias, durCusto, durK, trilhoOk} from '../public/obras.js';
+import {BOMB_TER, TUNDRA, FLANCO, FLANCO_MIN, ART_DEF, FORT_PESO, BATALHA} from '../public/combate.js';
 import {motivoMethods} from './motivos.js';
 import {batalhaMethods} from './batalhas.js';
 import {durTxt} from '../public/vel.js';
@@ -71,11 +72,11 @@ export const POP = {
   farm: 1.5, // fazenda (economia avançada): o setor cresce 1,5x mais rápido
 };
 export const PACT = {t: 360, bonus: 0.1, max: 3}; // PRESENTE (antigo acordo comercial; só com aliado ou tratado, sem aceitar): +10% de ouro para cada lado (até 3 acordos), dura 6 min
-export const AIR = {R: 55, spd: 40, cd: 12, cost: {b: 60, s: 25}, chance: 0.7, spyDur: 25, spyR: 14, kill: 0.4, maxKill: 25, max: 6}; // aeroporto lança bombardeiros (b) e aviões espiões (s)
+export const AIR = {R: 55, spd: 40, cd: 12, cost: {b: 60, s: 25}, chance: 0.7, spyDur: 25, spyR: 14, kill: 0.2, max: 6}; // aeroporto lança bombardeiros (b) e aviões espiões (s)
 const AA_SECS = 10; // bots: um antiaéreo a cada tantos setores
 const temAA = (s) => s.aa || (s.q && s.q.some((x) => x.b === 'aa')); // pronto ou em obra
 export const PARA = {R: AIR.R, spd: 30, aa: 0.35, max: 0.9}; // paraquedistas: saem de um aeroporto até um setor INTERIOR inimigo (alcance R); antiaéreo na região abate aa+nível das tropas (máx. 90%)
-export const MISS = {oil: 15, cost: 40, R: 60, AAR: 14, cd: 25, spd: 25, chance: 0.8, max: 4, win: 60, radarR: 35}; // míssil: custo, alcance máx. (células), alcance do antiaéreo, recarga do silo (s), velocidade, chance de abate
+export const MISS = {oil: 15, cost: 40, R: 60, AAR: 14, cd: 25, spd: 25, chance: 0.8, max: 4, win: 60, radarR: 35, kill: [0.1, 0.15]}; // míssil: custo, alcance máx. (células), alcance do antiaéreo, recarga do silo (s), velocidade, chance de abate
 // recompensa por continente (opção da sala): prêmio único ao dominar (por setor do continente; metade dos setores iniciais de cada um não conta),
 // bônus em ouro a cada 2 min de domínio; setor recebido por troca só conta após 5 min; aliança só soma se tiver 60 s
 export const CONT = {prize: 30, per: 10, tick: 120, trade: 300, ally: 60, every: 2, ai: {from: 0.15, margin: 1.5, after: 300}}; // ai (bots): alvo = continente em que já têm 15%; folga de tropas no ataque; campanha só após 5 min (chance por decisão: DIFF.camp)
@@ -942,7 +943,7 @@ export class Game {
       for (const n of r.adj) {
         const x = R[n];
         if (x.nat !== a.nat || (x.rebel && !(x.rarm > 0))) continue;
-        const w = r.rail && x.rail ? 0 : 1;
+        const w = trilhoOk(r) && trilhoOk(x) ? 0 : 1;
         if (dist.has(n) && dist.get(n) <= d + w) continue;
         dist.set(n, d + w);
         prev.set(n, id);
@@ -955,17 +956,17 @@ export class Game {
     for (let x = b.id; x !== -1; x = prev.get(x)) path.push(x);
     path.reverse();
     let k = 0;
-    while (k + 1 < path.length && R[path[k]].rail && R[path[k + 1]].rail) k++;
+    while (k + 1 < path.length && trilhoOk(R[path[k]]) && trilhoOk(R[path[k + 1]])) k++;
     return R[path[k]];
   }
   railConnected(a, b) {
-    if (!a.rail || !b.rail) return false;
+    if (!trilhoOk(a) || !trilhoOk(b)) return false;
     const seen = new Set([a.id]),
       q = [a];
     for (let i = 0; i < q.length; i++)
       for (const n of q[i].adj) {
         const r = this.regions[n];
-        if (r.nat === a.nat && r.rail && !seen.has(n)) {
+        if (r.nat === a.nat && trilhoOk(r) && !seen.has(n)) {
           if (n === b.id) return true;
           seen.add(n);
           q.push(r);
@@ -979,12 +980,12 @@ export class Game {
   }
   fabK(n) {
     let c = 0;
-    for (const r of n.secs) if (r.fab) c++;
+    for (const r of n.secs) c += durK(r, 'fab');
     return Math.min(FAB.max, c);
   }
   uniK(n) {
     let c = 0;
-    for (const r of n.secs) if (r.uni) c++;
+    for (const r of n.secs) c += durK(r, 'uni');
     return Math.min(UNI.max, c);
   }
   wcost(n, base) {
@@ -1303,8 +1304,9 @@ export class Game {
       const ex = this.battles.find((x) => x.to === b.id && x.nat === a.nat);
       if (ex) {
         ex.n += n;
+        this.flanco(ex, a.id, n);
         this.landGive(ex, eq);
-      } else this.battles.push({from: a.id, to: b.id, n, nat: a.nat, timer: ROUND, ...eq});
+      } else this.battles.push({from: a.id, to: b.id, n, nat: a.nat, timer: ROUND, fl: {[a.id]: n}, ...eq});
       return true;
     }
     a.armies -= n;
@@ -1400,8 +1402,8 @@ export class Game {
       r = R[m.to];
     this.ar.push(m.id);
     if (m.k === 'p' && r.nat !== m.nat && !this.bloco(r.nat, m.nat)) {
-      const sh = this.shieldAt(r, r.nat);
-      if (sh >= 0) {
+      const sh = this.shieldAt(r, r.nat, PARA.aa);
+      if (sh > -0.99) {
         const loss = Math.min(m.n, Math.max(1, Math.round(m.n * Math.min(PARA.max, PARA.aa + sh)))); // antiaéreo abate parte dos paraquedistas na descida
         m.n -= loss;
         this.btlAto('antiaéreo x paraquedistas', m.nat, r.nat, r, m.n < 1 ? 'todos abatidos' : 'parte abatida', {
@@ -1440,9 +1442,11 @@ export class Game {
     const ex = this.battles.find((b) => b.to === r.id && b.nat === m.nat);
     if (ex) {
       ex.n += m.n;
+      if (a.adj.includes(r.id)) this.flanco(ex, m.from, m.n);
       this.landGive(ex, m);
     } else
       this.battles.push({
+        fl: a.adj.includes(r.id) ? {[m.from]: m.n} : {},
         tk: m.tk,
         art: m.art,
         from: m.from,
@@ -1486,13 +1490,7 @@ export class Game {
     this.landGive(r, b);
     r.acc = 0;
     // o trilho nunca é destruído: sobrevive à conquista e passa ao novo dono
-    r.silo = false;
-    r.aa = false;
-    r.radar = false;
-    r.air = false;
-    r.fab = false;
-    r.uni = false;
-    this.obraLimpa(r);
+    this.obraConquista(r);
     r.sg = null;
     r.occ = OCC.t;
     r.res = r.civ = 0; // o povo ocupado não se alista de imediato (economia avançada)
@@ -1573,7 +1571,7 @@ export class Game {
   // (as baixas se espalham pelo tempo mínimo; as chances não mudam). Tropas chegando em setor próprio não esperam
   battleHold(b, k = 1) {
     const r = this.regions[b.to],
-      el = (this.gt - b.t0) / this.rt(BATTLE_MIN);
+      el = (this.gt - b.t0) / Math.min(this.rt(b.tmin || BATTLE_MIN), BATTLE_MAX - 1);
     if (el >= 1 - 1e-6 || r.nat === b.nat) return false;
     return Math.min(b.n, r.armies) - 3 * k < (b.s0 || 0) * (1 - el);
   }
@@ -1593,6 +1591,26 @@ export class Game {
   // bots: quanto cada tropa do defensor vale, já com a pesquisa dos dois lados (1 = iguais)
   techEdge(nat, d) {
     return (1 - this.techSave(d, nat, true)) / (1 - this.techSave(d, d.nat, false));
+  }
+  flanco(b, de, n) {
+    (b.fl ||= {})[de] = (b.fl[de] || 0) + n;
+  }
+  // por quantos lados o ataque vem de verdade (um punhado de soldados não conta como flanco)
+  lados(b) {
+    const v = Object.values(b.fl || {}),
+      tot = v.reduce((s, x) => s + x, 0);
+    return v.filter((x) => x >= FLANCO_MIN * tot).length;
+  }
+  // quanto o defensor vale na conta de um ataque: terreno e fortaleza (os bots usam antes de atacar)
+  pesoDef(d) {
+    return d.armies * (1 + (FORT_PESO - 1) * durK(d, 'fort')) * TER[d.ter].def;
+  }
+  // segundos mínimos da luta: equilibrada dura mais; desigual ou pequena acaba logo (o teto de BATTLE_MAX vale sempre)
+  duracao(b, r) {
+    const d = this.pesoDef(r),
+      q = Math.min(b.n, d) / Math.max(1, b.n, d),
+      porte = Math.min(1, Math.min(b.n, r.armies) / BATALHA.tropas);
+    return BATTLE_MIN + BATALHA.max * q * q * q * porte;
   }
   // k: quantas tropas cada dado representa (1 no ritmo normal)
   resolveRound(b, k = 1) {
@@ -1622,22 +1640,25 @@ export class Game {
       rd0 = r.armies;
     const na = Math.min(3, b.n),
       nd = Math.min(3, Math.floor(r.armies)),
-      bonus = (this.fortUp(r) ? 1 : 0) - (this.settings.botsOnly && b.nat === this.leadId ? this.leadBonus : 0); // modo só bots: o líder ganha vantagem crescente para fechar a partida
+      muro = this.fortUp(r) ? durK(r, 'fort') : 0, // fortaleza avariada dá o +1 só em parte das rodadas
+      bonus = (muro && this.rnd() < muro ? 1 : 0) - (this.settings.botsOnly && b.nat === this.leadId ? this.leadBonus : 0); // modo só bots: o líder ganha vantagem crescente para fechar a partida
     const ra = Array.from({length: na}, () => 1 + ((this.rnd() * 6) | 0)).sort((x, y) => y - x),
       rd = Array.from({length: nd}, () => 1 + ((this.rnd() * 6) | 0)).sort((x, y) => y - x);
+    const seco = !b.tk && !b.art ? muro : 0; // infantaria sozinha contra fortaleza: o empate fica com o defensor
     let la = 0,
       ld = 0;
     for (let i = 0; i < Math.min(na, nd); i++) {
       const x = ra[i],
         y = rd[i] + bonus,
-        venceu = x > y || (x === y && this.rnd() > 0.5 + (TER[r.ter].def - 1) * 1.5);
+        venceu = x > y || (x === y && this.rnd() > 0.5 + (TER[r.ter].def - 1) * 1.5 + seco * 0.2);
       venceu ? ld++ : la++;
       G[(x === y ? 'e' : 'v') + (venceu ? 'a' : 'd')]++;
     } // empate no dado: 50% para cada lado (antes sempre favorecia o defensor)
     // superioridade numérica esmagadora: o atacante perde bem menos (200 contra 10 não pode custar 100). Até 3x o defensor nada muda;
     // acima disso, cada perda do atacante só acontece com chance 3·defensores/atacantes (mínimo 25%)
     if (la) {
-      const pk = Math.max(BATTLE_SUP_MIN, Math.min(1, (3 * Math.max(1, r.armies)) / b.n));
+      let pk = Math.max(BATTLE_SUP_MIN, Math.min(1, (3 * Math.max(1, r.armies)) / b.n));
+      if (!b.tk && !b.art) pk = 1 - (1 - pk) * (1 - muro); // contra fortaleza, só número não poupa baixas: precisa de tanques ou artilharia
       if (pk < 1) {
         let c = 0;
         for (let i = 0; i < la; i++) if (this.rnd() < pk) c++;
@@ -1651,8 +1672,10 @@ export class Game {
     }
     la = this.hurt(la, this.techSave(r, b.nat, true));
     ld = this.hurt(ld, this.techSave(r, r.nat, false));
+    la = this.hurt(la, FLANCO[Math.min(3, this.lados(b))]);
+    if (r.ter === 4 && la > 0) la = Math.min(b.n, la + Math.floor(la * TUNDRA + this.rnd())); // frio desgasta quem ataca
     if (ld + la > 0) this.refugees(r, REF.round);
-    const choque = this.landEdge(b, r);
+    const choque = this.landEdge(b, r) * (1 - Math.min(ART_DEF.max, (r.art || 0) * ART_DEF.peca));
     if (choque > 0) {
       la = this.hurt(la, LAND_UNITS.save * choque);
       ld = Math.min(Math.floor(r.armies), ld + Math.floor(ld * LAND_UNITS.hit * choque + this.rnd()));
@@ -1691,7 +1714,7 @@ export class Game {
   }
   // população real: setores populosos mobilizam rápido e comportam mais tropas; os quase desabitados (Sibéria, Saara...) são lentíssimos
   capOf(r) {
-    return Math.round(10 + 16 * Math.min(1.5, Math.max(0.15, r.pf)) + (r.fort ? 30 : 0) + (r.rail ? 6 : 0) + (r.cap ? 10 : 0));
+    return Math.round(10 + 16 * Math.min(1.5, Math.max(0.15, r.pf)) + Math.round(30 * durK(r, 'fort') + 6 * durK(r, 'rail')) + (r.cap ? 10 : 0));
   }
   recruitN(r) {
     return Math.max(2, Math.round(RECRUIT.n * Math.min(1.5, Math.max(0.2, r.pf))));
@@ -1791,13 +1814,14 @@ export class Game {
     return a.silo && !a.rebel && (a.cd || 0) <= this.gt;
   }
   // antiaéreo de quem defende (ou aliado): devolve o bônus de chance de abate da melhor cobertura, ou -1 se não há cobertura
-  shieldAt(to, def) {
+  shieldAt(to, def, base = MISS.chance) {
     let b = -1;
     for (const a of this.regions) {
       if (!a.aa || a.rebel || (a.nat !== def && !this.bloco(a.nat, def))) continue;
       const N = this.nations[a.nat],
         lv = this.tl(N, 'a');
-      if (Math.hypot(wdx(a.cx, to.cx), a.cy - to.cy) <= TECH.a.R[lv]) b = Math.max(b, TECH.a.chance[lv]);
+      // avariado, abate menos: a parte perdida sai da chance total
+      if (Math.hypot(wdx(a.cx, to.cx), a.cy - to.cy) <= TECH.a.R[lv]) b = Math.max(b, TECH.a.chance[lv] - (1 - durK(a, 'aa')) * (base + TECH.a.chance[lv]));
     }
     return Math.max(b, this.shipShield(to, def));
   }
@@ -1831,11 +1855,11 @@ export class Game {
     n.gold -= this.wcost(n, MISS.cost);
     if (this.ecoOn()) n.oil -= MISS.oil;
     n.mq.push(this.gt);
-    best.cd = this.gt + TECH.m.cd[this.tl(n, 'm')];
+    best.cd = this.gt + TECH.m.cd[this.tl(n, 'm')] / durK(best, 'silo');
     const def = to.nat;
     this.breakPact(nat, def);
     const sh = this.shieldAt(to, def);
-    const hit = !(sh >= 0 && this.rnd() < Math.min(0.95, MISS.chance + sh)),
+    const hit = !(sh >= -0.99 && this.rnd() < Math.min(0.95, MISS.chance + sh)),
       dur = Math.max(1, bd / MISS.spd);
     this.missiles.push({to: toId, nat, def, t: 0, dur, hit});
     this.emit(null, {t: 'ms', f: best.id, to: toId, nat, dur: +dur.toFixed(2), hit, cd: +(best.cd - this.gt).toFixed(1)});
@@ -1873,13 +1897,13 @@ export class Game {
       n.bq.push(this.gt);
       this.breakPact(nat, to.nat);
     }
-    best.acd = this.gt + AIR.cd;
+    best.acd = this.gt + AIR.cd / durK(best, 'air');
     const def = to.nat;
-    const sh = this.shieldAt(to, def);
-    const hit = !(sh >= 0 && this.rnd() < Math.min(0.95, AIR.chance + sh)),
+    const sh = this.shieldAt(to, def, AIR.chance);
+    const hit = !(sh >= -0.99 && this.rnd() < Math.min(0.95, AIR.chance + sh)),
       dur = Math.max(1, bd / AIR.spd);
     this.missiles.push({k, to: toId, nat, def, t: 0, dur, hit});
-    this.emit(null, {t: 'ms', k, f: best.id, to: toId, nat, dur: +dur.toFixed(2), hit, cd: AIR.cd});
+    this.emit(null, {t: 'ms', k, f: best.id, to: toId, nat, dur: +dur.toFixed(2), hit, cd: +(best.acd - this.gt).toFixed(1)});
     return true;
   }
   missileLand(ms) {
@@ -1910,7 +1934,7 @@ export class Game {
         this.emit([ms.nat, ms.def], {t: 'lg', v: ms.def, al: ms.to, x: '🛡 Antiaéreo de ' + this.nations[ms.def].name + ' abateu um bombardeiro de ' + this.nations[ms.nat].name});
         return;
       }
-      const loss = Math.min(AIR.maxKill, Math.floor(r.armies * AIR.kill)),
+      const loss = Math.floor(r.armies * AIR.kill * BOMB_TER[r.ter]),
         antes = r.armies;
       if (loss > 0 && r.armies - loss >= 1) {
         r.armies -= loss;
@@ -1924,9 +1948,10 @@ export class Game {
       this.btlAto('bombardeio', ms.nat, ms.def, r, 'acertou', {'tropas defensor': antes, 'perdas defensor': antes - r.armies, 'sobrou defensor': r.armies});
       this.damage(r, DAMG.bomb);
       this.refugees(r, REF.bomb);
-      if ((r.fab || r.uni) && this.rnd() < 0.5) {
-        const x = this.obraDano(r, DUR.bomb, ['fab', 'uni']);
-        this.emit([ms.nat, ms.def], {t: 'lg', v: ms.def, al: ms.to, x: '🏭 O bombardeio ' + this.obraTxt(r, x) + ' em ' + rn(r)});
+      {
+        // trilho e fortaleza sempre; fábrica e universidade em metade das vezes
+        const x = this.obraDano(r, DUR.bomb, this.rnd() < 0.5 ? ['rail', 'fort', 'fab', 'uni'] : ['rail', 'fort']);
+        if (x.fim.length + x.resta.length) this.emit([ms.nat, ms.def], {t: 'lg', v: ms.def, al: ms.to, x: '🏭 O bombardeio ' + this.obraTxt(r, x) + ' em ' + rn(r)});
       }
       return;
     }
@@ -1936,9 +1961,19 @@ export class Game {
       return;
     }
     // cada míssil tira uma parte da durabilidade de todas as construções, inclusive do trilho
+    const antes = r.armies,
+      mortos = Math.max(0, Math.min(Math.floor(r.armies - 1), Math.floor(r.armies * (MISS.kill[0] + this.rnd() * (MISS.kill[1] - MISS.kill[0])))));
+    r.armies -= mortos;
+    this.st[ms.nat].kills += mortos;
+    this.st[ms.def].dead += mortos;
     const x = this.obraDano(r, DUR.missile),
       had = x.fim.length + x.resta.length > 0;
-    this.btlAto('míssil', ms.nat, ms.def, r, had ? this.obraTxt(r, x) : 'acertou (não havia construções)');
+    this.btlAto('míssil', ms.nat, ms.def, r, had ? this.obraTxt(r, x) : 'acertou (não havia construções)', {
+      'tropas defensor': antes,
+      'perdas defensor': mortos,
+      'sobrou defensor': r.armies,
+    });
+    if (mortos) this.emit([ms.nat, ms.def], {t: 'lg', v: ms.def, al: ms.to, x: '💥 Míssil de ' + this.nations[ms.nat].name + ' matou ' + mortos + ' tropas em ' + rn(r)});
     this.damage(r, DAMG.missile);
     this.refugees(r, REF.missile);
     if (had)
@@ -2763,7 +2798,7 @@ export class Game {
           Rb = r.rarm,
           k = REV.fk * dt;
         r.armies = Math.max(0, A - 1.25 * k * Rb);
-        r.rarm = Math.max(0, Rb - k * A * (r.fort ? 0.7 : 1));
+        r.rarm = Math.max(0, Rb - k * A * (1 - 0.3 * durK(r, 'fort')));
         if (r.rarm < 0.5) this.quell(r);
         else if (r.armies < 1) {
           r.armies = Math.max(1, Math.round(r.rarm));
@@ -2793,7 +2828,7 @@ export class Game {
       const gq = this.garrison(r);
       rate *= r.armies >= gq * 8 ? REV.garr8 : r.armies >= gq * 3 ? REV.garr3 : r.armies >= gq ? REV.garr : r.armies >= this.garrison(r) / 2 ? REV.garrHalf : 1;
     } // guarnição
-    if (r.fort) rate *= REV.fort;
+    if (r.fort) rate *= 1 - (1 - REV.fort) * durK(r, 'fort');
     if (r.prev && r.prev !== r.nat && this.nations[r.prev] && (this.allied(r.nat, r.prev) || this.friendly(r.nat, r.prev))) rate *= REV.ally; // aliança/trégua com a nação de origem
     {
       let dm = 1e9;
@@ -3040,7 +3075,7 @@ export class Game {
           const d = R[id];
           if (paz(d.nat)) continue;
           const sendN = Math.floor((a.armies - 1) * D.ratio),
-            diff = sendN - d.armies * (d.fort ? 1.5 : 1) * TER[d.ter].def * this.techEdge(n.id, d);
+            diff = sendN - this.pesoDef(d) * this.techEdge(n.id, d);
           if (diff >= D.minDiff / P.agg || (d.armies <= 2 && sendN >= 3) || (lead && sendN >= Math.ceil(d.armies * 0.35) + 4)) {
             const T = this.nations[d.nat],
               fin = T && T.secs.length <= 3 ? 6 : 0,
@@ -3182,7 +3217,7 @@ export class Game {
       D = this.D,
       todo = this.ctReq[n.ctGoal].map((id) => R[id]).filter((d) => d.nat !== n.id && !this.peace(d.nat, n.id));
     if (!todo.length) return false;
-    const need = (d) => Math.ceil(((d.armies * (d.fort ? 1.5 : 1) * TER[d.ter].def * this.techEdge(n.id, d) + 4) * CONT.ai.margin) / D.ratio) + 1;
+    const need = (d) => Math.ceil(((this.pesoDef(d) * this.techEdge(n.id, d) + 4) * CONT.ai.margin) / D.ratio) + 1;
     let from = null,
       to = null,
       bs = Infinity;
@@ -3333,7 +3368,7 @@ export class Game {
         bs = -1e9; // paraquedistas: alvo inimigo ao alcance que ainda seja vencível depois da perda no antiaéreo
       for (const d of R) {
         if (d.nat === n.id || this.peace(d.nat, n.id) || a.adj.includes(d.id) || Math.hypot(wdx(a.cx, d.cx), a.cy - d.cy) > PARA.R) continue;
-        if ((a.armies - 1) * 0.7 * (1 - PARA.aa) <= d.armies * (d.fort ? 1.5 : 1) * TER[d.ter].def * this.techEdge(n.id, d) + 2) continue;
+        if ((a.armies - 1) * 0.7 * (1 - PARA.aa) <= this.pesoDef(d) * this.techEdge(n.id, d) + 2) continue;
         const sc = (d.cap ? 60 : 0) + (d.fab ? 40 : 0) + (d.uni ? 25 : 0) - d.armies;
         if (sc > bs) {
           bs = sc;
@@ -3358,7 +3393,7 @@ export class Game {
       for (const d of R) {
         if (!d.coastal || d.nat === n.id || paz(d.nat)) continue;
         const dist = Math.hypot(wdx(a.cx, d.cx), a.cy - d.cy);
-        if (dist > 20 && (a.armies - 1) * 0.75 > d.armies * (d.fort ? 1.5 : 1) * TER[d.ter].def * this.techEdge(n.id, d) + 2) cand.push([dist, d]);
+        if (dist > 20 && (a.armies - 1) * 0.75 > this.pesoDef(d) * this.techEdge(n.id, d) + 2) cand.push([dist, d]);
       }
       cand.sort((x, y) => x[0] - y[0]);
       const best = cand.length ? cand[(this.rnd() * Math.min(3, cand.length)) | 0][1] : null;
@@ -3439,7 +3474,8 @@ export class Game {
       if (r.dam > 0) r.dam = Math.max(0, r.dam - (dt * DAMG.recover) / 60);
       this.popStep(r, dt);
       if (r.armies < cap) {
-        r.acc += ((dt * r.pf) / 6) * (r.rail ? 1.5 : 1) * (r.cap ? 1.5 : 1) * bm * pm * this.evMul(r, 'army') * (this.nations[r.nat].ai ? this.pz(this.nations[r.nat]).eco : 1);
+        r.acc +=
+          ((dt * r.pf) / 6) * (1 + 0.5 * durK(r, 'rail')) * (r.cap ? 1.5 : 1) * bm * pm * this.evMul(r, 'army') * (this.nations[r.nat].ai ? this.pz(this.nations[r.nat]).eco : 1);
         if (r.acc >= 1) {
           r.acc -= 1;
           r.armies += 1;
@@ -3447,7 +3483,7 @@ export class Game {
       }
       const g =
         dt *
-          (0.28 * f + (r.port ? 0.9 : 0) + (r.cap ? CAP_GOLD : 0)) *
+          (0.28 * f + 0.9 * durK(r, 'port') + (r.cap ? CAP_GOLD : 0)) *
           TER[r.ter].eco *
           mul[r.nat] *
           bm *
@@ -3471,7 +3507,7 @@ export class Game {
     let s = 0,
       oil = 0;
     for (const r of n.secs) {
-      s += (0.28 * sizeF(r) + (r.port ? 0.9 : 0) + (r.cap ? CAP_GOLD : 0)) * this.prodMul(r) * TER[r.ter].eco * this.evMul(r, 'gold');
+      s += (0.28 * sizeF(r) + 0.9 * durK(r, 'port') + (r.cap ? CAP_GOLD : 0)) * this.prodMul(r) * TER[r.ter].eco * this.evMul(r, 'gold');
       oil += this.evOil(r) * this.prodMul(r);
     }
     return s * m + oil;
@@ -3562,6 +3598,7 @@ export class Game {
       if (b.t0 === undefined) {
         b.t0 = this.gt - dt;
         b.s0 = Math.min(b.n, Math.max(0, t.armies));
+        b.tmin = this.duracao(b, t);
       }
       while (b.timer >= ROUND && b.n > 0) {
         if (this.battleHold(b)) {
@@ -3710,7 +3747,7 @@ export class Game {
         v[r.id] = 1;
         for (const i of r.adj) v[i] = 1;
         if (r.radar) {
-          const rr = this.radR(this.nations[id]);
+          const rr = this.radR(this.nations[id]) * durK(r, 'radar');
           for (const o of R) if (!v[o.id] && Math.hypot(wdx(r.cx, o.cx), r.cy - o.cy) <= rr) v[o.id] = 1;
         }
       } // radar: revela setores num raio

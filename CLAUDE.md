@@ -8,6 +8,9 @@ Jogo de conquista de territórios em tempo real (Cloudflare Worker + Durable Obj
 - Deploy rápido sem nova versão: `deploy.bat` (usa a última tag do git como versão mostrada no site; `npm run deploy` sozinho mantém o `VER` antigo de `public/build.js`).
 - Commits com `git -c user.name=GabrielBandeiraJunior -c user.email=gabrielbandeirajunior@users.noreply.github.com commit ...`.
 
+## Novidades de cada versão
+A mensagem do `ship` é o que o jogador lê ("O que há de novo" e ⚙ › Versões). Escreva **detalhadamente como o funcionamento do jogo mudou**, com números (porcentagens, custos, tempos, como era e como ficou), no formato `"Título; detalhe; detalhe"` (cada `; ` vira um item da lista; não use `;` nem aspas dentro de um item).
+
 ## Versionamento
 Usamos `MAJOR.MINOR.PATCH`. **Leia `VERSIONING.md` antes de publicar** e escolha o nível: correção/ajuste pequeno = patch (padrão), recurso novo = `--minor`, mudança grande/incompatível = `--major`.
 

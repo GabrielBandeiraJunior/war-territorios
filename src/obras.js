@@ -1,6 +1,6 @@
 // Durabilidade das construções: mísseis e bombas tiram uma parte; em 0% a construção é destruída e precisa ser feita de novo.
-// Avariada, funciona normalmente e pode ser reparada com o setor (reconstruct). Os métodos entram na classe Game.
-import {OBRAS, OBRA_NOME, durOf} from '../public/obras.js';
+// Avariada, rende menos e pode ser reparada com o setor (reconstruct). Os métodos entram na classe Game.
+import {OBRAS, OBRA_NOME, DUR, durOf} from '../public/obras.js';
 
 export const obraMethods = {
   // tira d de durabilidade das construções indicadas; devolve as destruídas e as que restaram avariadas
@@ -9,8 +9,8 @@ export const obraMethods = {
       resta = [];
     for (const k of quais) {
       if (!r[k]) continue;
-      const v = durOf(r, k) - d;
-      if (v > 0) {
+      const v = Math.round((durOf(r, k) - d) * 100) / 100;
+      if (v >= 1) {
         (r.dur ||= {})[k] = v;
         resta.push(k);
       } else {
@@ -27,15 +27,18 @@ export const obraMethods = {
     delete r.dur[k];
     if (!Object.keys(r.dur).length) r.dur = null;
   },
-  // depois de uma conquista: some a avaria do que não existe mais
-  obraLimpa(r) {
-    for (const k of OBRAS) if (!r[k]) this.obraNova(r, k);
+  // conquista: tudo passa ao novo dono, avariado em um terço (nunca abaixo de um terço: conquistar não destrói)
+  obraConquista(r) {
+    for (const k of OBRAS) {
+      if (!r[k]) this.obraNova(r, k);
+      else (r.dur ||= {})[k] = Math.round(Math.max(DUR.max - 2 * DUR.conq, durOf(r, k) - DUR.conq) * 100) / 100;
+    }
   },
   obraTxt(r, {fim, resta}) {
     const l = (a) => a.map((k) => OBRA_NOME[k]).join(', '),
       p = [];
     if (fim.length) p.push('destruiu ' + l(fim));
-    if (resta.length) p.push('avariou ' + resta.map((k) => OBRA_NOME[k] + ' (' + durOf(r, k) + '%)').join(', '));
+    if (resta.length) p.push('avariou ' + resta.map((k) => OBRA_NOME[k] + ' (' + Math.round(durOf(r, k)) + '%)').join(', '));
     return p.join(' e ');
   },
   // [id, {construção: %}] dos setores com avaria (v: névoa)

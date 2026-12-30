@@ -426,11 +426,11 @@ for (const [terr, fort, na, nd] of [
   [0, true, 3, 3],
   [2, false, 3, 3],
   [1, false, 3, 2],
-  [4, true, 2, 3],
+  [1, true, 2, 3],
   [3, false, 1, 1],
 ]) {
   const d = TER[terr].def,
-    pt = Math.max(0, Math.min(1, 1 - (0.5 + (d - 1) * 1.5)));
+    pt = Math.max(0, Math.min(1, 1 - (0.5 + (d - 1) * 1.5 + (fort ? 0.2 : 0)))); // sem tanques, a fortaleza leva vantagem no empate
   const th = theory(na, nd, pt, fort ? 1 : 0),
     em = roundStats(terr, fort, na, nd);
   t(`dados ${na}x${nd} terreno ${TER[terr].n}${fort ? ' + fortaleza' : ''}: perdas do atacante`, Math.abs(em.la - th.la) < 0.03, [em.la.toFixed(3), th.la.toFixed(3)]);
@@ -661,6 +661,58 @@ sec('TRILHO, MAR e PARAQUEDISTAS (regras de alcance)');
   t('testou paraquedistas', done);
 }
 
+sec('FLANCOS, ARTILHARIA, DURAÇÃO E RENDIMENTO');
+{
+  const g = mk(),
+    [a, b] = pair(g);
+  const dados = (bt) => {
+    let la = 0;
+    const real = g.conquer;
+    g.conquer = () => {};
+    for (let i = 0; i < 6000; i++) {
+      b.armies = 1000;
+      b.sg = null;
+      const x = {from: a.id, to: b.id, n: 1000, nat: a.nat, timer: 0, ...bt};
+      g.battles = [];
+      g.resolveRound(x);
+      la += 1000 - x.n;
+    }
+    g.conquer = real;
+    return la / 6000;
+  };
+  g.atWar = () => true;
+  b.ter = 0;
+  b.fort = false;
+  const um = dados({fl: {1: 100}}),
+    tres = dados({fl: {1: 40, 2: 30, 3: 30}});
+  t('atacar por 3 lados reduz as baixas em 20%', Math.abs(tres / um - 0.8) < 0.05, [um, tres]);
+  t('um punhado de soldados não conta como flanco', g.lados({fl: {1: 95, 2: 5}}) === 1);
+  b.ter = 4;
+  const frio = dados({});
+  t('tundra: quem ataca perde mais', frio > um * 1.1, [um, frio]);
+  b.ter = 0;
+  b.art = 0;
+  const semArt = dados({tk: 40});
+  b.art = 5;
+  const comArt = dados({tk: 40});
+  b.art = 0;
+  t('artilharia no setor atacado reduz a ajuda dos tanques', comArt > semArt * 1.15, [semArt, comArt]);
+  const dur = (n, d) => g.duracao({n}, Object.assign(b, {armies: d}));
+  t('luta desigual é rápida e equilibrada é longa', dur(10, 100) < 1 && dur(100, 100) > 6 && dur(5000, 5000) < 10, [dur(10, 100), dur(100, 100)]);
+  b.port = true;
+  b.cap = false;
+  b.dur = null;
+  const n = g.nations[b.nat],
+    inteiro = g.goldRate ? g.goldRate(n) : null;
+  b.fab = true;
+  const f1 = g.fabK(n);
+  b.dur = {fab: 100 - 100 / 3};
+  t('construção avariada rende menos (fábrica a 2/3)', Math.abs(f1 - g.fabK(n) - 1 / 3) < 0.01, [f1, g.fabK(n)]);
+  b.rail = a.rail = true;
+  b.dur = {rail: 60};
+  t('ferrovia avariada não transporta na hora', !g.railConnected(a, b));
+}
+
 sec('CONQUISTA, SAQUE, CAPITAL');
 {
   const g = mk(),
@@ -675,7 +727,11 @@ sec('CONQUISTA, SAQUE, CAPITAL');
   g.conquer({nat: a.nat, n: 700, from: a.id, to: b.id, timer: 0}, b);
   t('conquistou', b.nat === a.nat);
   t('conquista mantém o trilho', b.rail);
-  t('conquista destrói silo/aa/radar/aeroporto/fábrica/universidade', !b.silo && !b.aa && !b.radar && !b.air && !b.fab && !b.uni);
+  t(
+    'conquista passa todas as construções, com um terço a menos',
+    OBRAS.every((k) => b[k] && Math.round(durOf(b, k)) === 67),
+    JSON.stringify(b.dur),
+  );
   t('conquista mantém fortaleza e porto (decisão do jogo)', b.fort && b.port);
   t('setor conquistado fica ocupado (4 min)', near(b.occ, OCC.t, 0.1) || b.occ > OCC.t - 30, b.occ);
   t('saque: ouro do conquistador sobe', A.gold > g0, [g0, A.gold]);
@@ -977,26 +1033,26 @@ const near2 = (g, a, maxd) => g.regions.find((b) => b.nat !== a.nat && Math.hypo
   b.dam = 0;
   g.missileLand(ms);
   const inteiras = () => OBRAS.filter((k) => b[k]).length;
-  t('1º míssil: todas as construções ficam de pé, com 60%', inteiras() === 9 && OBRAS.every((k) => durOf(b, k) === 60), JSON.stringify(b.dur));
+  t('1º míssil: todas as construções ficam de pé, com 2/3', inteiras() === 9 && OBRAS.every((k) => Math.round(durOf(b, k)) === 67), JSON.stringify(b.dur));
   t('míssil causa dano de 55%', near(b.dam, DAMG.missile, 0.01), b.dam);
-  t('míssil não mata tropas', b.armies === 50);
+  t('míssil mata de 10% a 15% das tropas', b.armies >= 43 && b.armies <= 45, b.armies);
   // reparar: custa menos que construir de novo e volta a 100%
   const nb = g.nations[b.nat],
     preco = g.reconCost(b),
     novo = OBRAS.reduce((s, k) => s + COST[k], 0);
   nb.gold = preco - 1;
-  t('sem ouro não repara', !g.reconstruct(b) && durOf(b, 'fort') === 60);
+  t('sem ouro não repara', !g.reconstruct(b) && Math.round(durOf(b, 'fort')) === 67);
   nb.gold = preco;
   t('reparar deixa tudo com 100% e zera o dano', g.reconstruct(b) && !b.dur && !b.dam && nb.gold === 0 && preco < novo * 0.4, preco + ' de ' + novo);
   g.missileLand(ms);
   g.missileLand(ms);
-  t('2 mísseis seguidos: 20%', inteiras() === 9 && durOf(b, 'fort') === 20);
+  t('2 mísseis seguidos: 1/3', inteiras() === 9 && Math.round(durOf(b, 'fort')) === 33, durOf(b, 'fort'));
   g.missileLand({...ms, hit: false});
-  t('míssil abatido não faz efeito', durOf(b, 'fort') === 20);
+  t('míssil abatido não faz efeito', Math.round(durOf(b, 'fort')) === 33);
   // a avaria sobrevive a salvar e continuar
   const volta = new Game(+g.seed || 11, {bots: false, goal: 40}, {emit() {}, elim() {}});
   volta.extraLoad(JSON.parse(JSON.stringify(g.extraDump())));
-  t('partida salva guarda a durabilidade', volta.regions[b.id].dur?.fort === 20);
+  t('partida salva guarda a durabilidade', Math.round(volta.regions[b.id].dur?.fort) === 33);
   g.missileLand(ms);
   t('3º míssil destrói as construções', inteiras() === 0 && !b.dur);
   nb.gold = 1e4;
@@ -1005,7 +1061,11 @@ const near2 = (g, a, maxd) => g.regions.find((b) => b.nat !== a.nat && Math.hypo
   b.silo = true;
   g.missileLand(ms);
   g.conquer({nat: A.id, n: 700, from: a.id, to: b.id, timer: 0}, b);
-  t('conquista: fortaleza segue avariada e o silo perdido some', !b.silo && !b.dur?.silo && (!b.fort || durOf(b, 'fort') === 60), JSON.stringify(b.dur));
+  t(
+    'conquista: construção avariada perde mais um terço, sem ser destruída',
+    b.silo && b.fort && Math.round(durOf(b, 'silo')) === 33 && Math.round(durOf(b, 'fort')) === 33,
+    JSON.stringify(b.dur),
+  );
 }
 {
   // bots espalham antiaéreos conforme o tamanho do país
@@ -1098,11 +1158,26 @@ const near2 = (g, a, maxd) => g.regions.find((b) => b.nat !== a.nat && Math.hypo
   const q = {k: 'b', to: b.id, nat: A.id, def: b.nat, hit: true};
   b.armies = 60;
   b.dam = 0;
+  b.ter = 0;
   g.missileLand(q);
-  t('bombardeiro mata 40% das tropas (máx. 25)', b.armies === 60 - Math.min(25, Math.floor(60 * 0.4)), b.armies);
-  b.armies = 1000;
+  t('bombardeiro mata 20% das tropas', b.armies === 48, b.armies);
+  for (const [ter, resta] of [
+    [1, 880],
+    [2, 900],
+    [3, 750],
+  ]) {
+    b.ter = ter;
+    b.armies = 1000;
+    g.missileLand(q);
+    t('bombardeio no terreno ' + TER[ter].n + ': sobram ' + resta, b.armies === resta, b.armies);
+  }
+  b.ter = 0;
+  b.rail = b.fort = true;
+  b.dur = null;
   g.missileLand(q);
-  t('bombardeiro: máximo de 25 mortos', b.armies === 975, b.armies);
+  t('bombardeio avaria ferrovia e fortaleza', Math.round(durOf(b, 'rail')) === 67 && Math.round(durOf(b, 'fort')) === 67, JSON.stringify(b.dur));
+  b.rail = b.fort = false;
+  b.dur = null;
   b.armies = 1;
   g.missileLand(q);
   t('bombardeiro nunca deixa o setor com menos de 1 tropa', b.armies === 1);
@@ -1116,7 +1191,7 @@ const near2 = (g, a, maxd) => g.regions.find((b) => b.nat !== a.nat && Math.hypo
     b.uni = false;
     b.dur = null;
     g.missileLand(q);
-    if (durOf(b, 'fab') === 60) lost++;
+    if (Math.round(durOf(b, 'fab')) === 67) lost++;
   }
   t('bombardeio avaria fábrica/universidade ~50% das vezes, sem destruir de uma vez', b.fab && Math.abs(lost / 400 - 0.5) < 0.1, lost / 400);
   for (let i = 0; i < 60 && b.fab; i++) g.missileLand(q);

@@ -1,6 +1,7 @@
 // Novidades: na primeira abertura depois de atualizar, lista o que mudou desde a última versão que o jogador viu (1ª visita: só registra).
 import {regAviso} from './registro.js';
 import {LOG} from './changelog.js';
+import {parts} from './versoes.js';
 
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'})[c]);
 const verNum = (v) =>
@@ -31,16 +32,19 @@ export function showNews(VER, force) {
     card.innerHTML =
       '<h3 style="margin:0 0 10px;font-size:18px">📰 O que há de novo</h3>' +
       list
-        .map(
-          (e) =>
+        .map((e) => {
+          const {title, items} = parts(e);
+          return (
             '<div style="margin:0 0 9px"><b style="color:#7dffb0">v' +
             esc(e.v) +
             '</b> <span style="opacity:.55;font-size:var(--fs2)">' +
             esc(e.d) +
             '</span><br>' +
-            esc(e.t) +
-            '</div>',
-        )
+            esc(title) +
+            (items.length ? '<ul style="margin:4px 0 0;padding-left:18px">' + items.map((i) => '<li>' + esc(i) + '</li>').join('') + '</ul>' : '') +
+            '</div>'
+          );
+        })
         .join('') +
       '<div style="text-align:right;margin-top:12px"><button id="newsx" style="padding:8px 18px;font-size:14px">Entendi</button></div>';
     overlay.appendChild(card);
