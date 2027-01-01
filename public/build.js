@@ -1,2 +1,2 @@
-export const BUILD='myco7cab';
-export const VER='1.95.0';
+export const BUILD='mydkj06t';
+export const VER='1.96.0';
