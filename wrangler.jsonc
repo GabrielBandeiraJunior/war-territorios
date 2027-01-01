@@ -3,7 +3,7 @@
   "main": "src/index.js",
   "compatibility_date": "2026-06-01",
   // ID do cliente OAuth do Google (é público). Vazio: o botão "Continuar com o Google" não aparece.
-  "vars": { "GOOGLE_CLIENT_ID": "" },
+  "vars": { "GOOGLE_CLIENT_ID": "186782479350-60uhft2h17t8n7ktsugonghag4gco70i.apps.googleusercontent.com" },
   "observability": { "enabled": true },
   "assets": {
     "directory": "./public",
