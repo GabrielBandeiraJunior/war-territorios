@@ -2528,7 +2528,7 @@ async function minimo() {
     const {pg, errs} = await boot(ctx, {eco: true});
     await pg.evaluate(() => document.querySelector('.gfxseg button[data-g="minimo"]').click());
     await pg.waitForTimeout(1500);
-    const r = await pg.evaluate(() => ({w: document.querySelector('canvas#cv').width, cls: document.body.className, t: document.querySelector('#htime').textContent}));
+    const r = await pg.evaluate(() => ({w: document.querySelector('canvas#c').width, cls: document.body.className, t: document.querySelector('#htime').textContent}));
     t(G, 'imagem com 65% da resolução', r.w === Math.round(1366 * 0.65), r.w);
     t(G, 'marca o modo leve', /\bminfx\b/.test(r.cls) && /\blowfx\b/.test(r.cls), r.cls);
     await pg.waitForTimeout(3000);
