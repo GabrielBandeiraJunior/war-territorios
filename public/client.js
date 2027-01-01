@@ -508,6 +508,8 @@ const GFX = {
   ultra: {S: 6, dpr: 2, fps: 0, rr: 110, minZ: 0.9, rel: true, fx: 260},
   medio: {S: 4, dpr: 2, px: 3.6e6, fps: 45, rr: 140, minZ: 1.1, rel: true, fx: 100},
   baixo: {S: 2, dpr: 1, fps: 30, rr: 300, minZ: 2.2, rel: false, fx: 0, idle: true},
+  // PC muito fraco: desenha com 65% da resolução, 15 quadros por segundo e atualiza painéis e mapa bem menos
+  minimo: {S: 2, dpr: 1, esc: 0.65, fps: 15, calmo: 6, rr: 900, parado: 1200, minZ: 2.2, rel: false, fx: 0, idle: true},
 }; // minZ: zoom mínimo (x o ajuste ao mundo); no Baixo o mundo todo não cabe na tela
 function detectGfx() {
   const cores = navigator.hardwareConcurrency || 2,
@@ -607,11 +609,13 @@ try {
   GOO = {};
 }
 const GLV = {baixo: 0, medio: 1, alto: 2, ultra: 3};
+const leve = () => gfx === 'baixo' || gfx === 'minimo';
+const GO_MIN = new Set(['prov', 'labels', 'flags', 'alerts']); // o que o Mínimo mantém ligado
 function goRecalc() {
   const li = GLV[gfx] ?? 2;
   for (const [k, , , d] of GOL) {
     const o = GOO[k];
-    GOV[k] = typeof o === 'boolean' ? o : !!d[li];
+    GOV[k] = typeof o === 'boolean' ? o : gfx === 'minimo' ? GO_MIN.has(k) : !!d[li];
   }
   if (BAT) for (const k of ['waves', 'sea', 'fx', 'siegefx', 'scars', 'fronts', 'pulse', 'siegering', 'trails', 'hires', 'geo']) GOV[k] = false;
   waves = GOV.waves;
@@ -713,7 +717,8 @@ try {
   gfx = detectGfx();
 }
 goRecalc();
-document.body.classList.toggle('lowfx', gfx === 'baixo');
+document.body.classList.toggle('lowfx', leve());
+document.body.classList.toggle('minfx', gfx === 'minimo');
 const gfxS = () => GFX[gfx].S;
 let FA,
   FLB,
@@ -1763,7 +1768,7 @@ try {
 function resize() {
   cw = innerWidth;
   ch = innerHeight;
-  dpr = (GOV.hires ? Math.max(1, Math.min(GFX[gfx].dpr, devicePixelRatio || 1, GFX[gfx].px ? Math.sqrt(GFX[gfx].px / (cw * ch)) : 9)) : 1) * lite; // Médio: até 2x (celular fica nítido), mas limitado a ~3,6 milhões de pixels para telas grandes não pesarem
+  dpr = (GOV.hires ? Math.max(1, Math.min(GFX[gfx].dpr, devicePixelRatio || 1, GFX[gfx].px ? Math.sqrt(GFX[gfx].px / (cw * ch)) : 9)) : 1) * lite * (GFX[gfx].esc || 1); // Médio: até 2x (celular fica nítido), mas limitado a ~3,6 milhões de pixels para telas grandes não pesarem
 
   for (const c of [cv, mapC]) {
     c.width = Math.round(cw * dpr);
@@ -1938,7 +1943,9 @@ function pinta(now) {
   if (document.hidden) {
     return;
   }
-  const lim = phase === 'menu' ? 30 : BAT ? Math.min(30, GFX[gfx].fps || 30) : GFX[gfx].fps;
+  // no Mínimo, sem ninguém mexendo, desenha menos vezes: sobra processador para o clique responder
+  const topo = GFX[gfx].calmo && now - inputT > 600 ? GFX[gfx].calmo : GFX[gfx].fps,
+    lim = phase === 'menu' ? 30 : BAT ? Math.min(30, topo || 30) : topo;
   if (lim && now - lastDrawT < 1000 / lim - 3) {
     return;
   }
@@ -1986,7 +1993,7 @@ function pinta(now) {
       GOV.pulse ||
       GOV.fronts ||
       GOV.trails;
-    if (!busy && sg === lastSig && now - lastFull < 450) {
+    if (!busy && sg === lastSig && now - lastFull < (GFX[gfx].parado || 450)) {
       frame(now);
       return;
     }
@@ -2028,7 +2035,8 @@ function pinta(now) {
     gr.addColorStop(0, light ? '#bee0f2' : '#272b25');
     gr.addColorStop(1, light ? '#96c2e4' : '#0b0f0a');
   }
-  ctx.fillStyle = gr;
+  // no Mínimo o fundo é uma cor só: degradê na tela inteira custa caro sem placa de vídeo
+  ctx.fillStyle = gfx === 'minimo' ? (mapTheme === 'atlas' || mapTheme === 'terreno' ? '#b9cbc9' : light ? '#abd3ec' : '#181c16') : gr;
   ctx.fillRect(0, 0, cw, ch);
   if (snap) {
     const s = cam.k / snap.k;
@@ -2956,7 +2964,7 @@ function drawWorld(now) {
         continue;
       }
       const rr = Math.min(14, k * Math.sqrt(r.cells.length) * 0.32);
-      if (rr < (gfx === 'baixo' ? 8 : 6) || ((gfx === 'alto' || gfx === 'ultra') && k < fitK * 1.3)) continue; // no Alto, com a visão mais ampla (zoom mínimo) as quantidades de tropas somem e voltam com um pouco mais de zoom
+      if (rr < (leve() ? 8 : 6) || ((gfx === 'alto' || gfx === 'ultra') && k < fitK * 1.3)) continue; // no Alto, com a visão mais ampla (zoom mínimo) as quantidades de tropas somem e voltam com um pouco mais de zoom
       if (
         gfx === 'baixo' &&
         r.nat !== humanNat &&
@@ -3611,7 +3619,8 @@ function applyGfx(level, manual) {
   }
   goRecalc();
   goRender();
-  document.body.classList.toggle('lowfx', gfx === 'baixo');
+  document.body.classList.toggle('lowfx', leve());
+  document.body.classList.toggle('minfx', gfx === 'minimo');
   document.querySelectorAll('.gfxseg button').forEach((b) => b.classList.toggle('on', b.dataset.g === gfx));
   const gs = document.querySelector('#gfxauto');
   if (gs) gs.textContent = gfxAuto ? '(automático para o seu dispositivo)' : '';
@@ -4748,7 +4757,7 @@ function frame(now) {
           toast(
             `Seu ${TOUCH ? 'celular' : 'PC'} estava a ${fps.toFixed(0)} fps: ativei o <b>modo leve</b> (menos resolução). Para voltar ao normal, escolha outra qualidade em ⚙.`,
           );
-        } else if (fps < (gfxAuto ? 20 : 22) && gfx !== 'baixo') {
+        } else if (fps < (gfxAuto ? 20 : 22) && gfx !== 'baixo' && gfx !== 'minimo') {
           if (gfxAuto) {
             applyGfx(nx, false);
             perf.t0 = performance.now() + 2500;

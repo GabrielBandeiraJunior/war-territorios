@@ -46,10 +46,16 @@ function log(t) {
 const NTF = [];
 const NTF_KEYS = new Set(['perdeu', 'capturou', 'ataque', 'missil', 'artilharia', 'acerto', 'revolta', 'extincao', 'continente', 'diplo']);
 let ntfHold = 0; // avisos novos que chegaram enquanto o jogador rolava/apontava a lista (a lista não se mexe até ele soltar)
+let ntfQ = 0; // lista marcada para refazer
 function ntfRender(force) {
   const l = $('#ntfl');
   if (!l) return;
   const open = $('#ntfp').classList.contains('on');
+  const b = $('#ntf');
+  $('#ntfn').textContent = ntfU ? ntfU : '';
+  b.classList.toggle('new', ntfU > 0);
+  // numa guerra chegam centenas de avisos por segundo: com o painel fechado a lista não é refeita (abrir refaz)
+  if (!force && !open) return;
   if (!force && open && (l.scrollTop > 2 || $('#ntfp').matches(':hover'))) {
     ntfHold++;
     $('#ntfhold').textContent = '↑ ' + ntfHold + ' novo(s) — clique para ver';
@@ -58,6 +64,14 @@ function ntfRender(force) {
   }
   ntfHold = 0;
   $('#ntfhold').style.display = 'none';
+  if (force) ntfLista(l);
+  else
+    ntfQ ||= setTimeout(() => {
+      ntfQ = 0;
+      ntfLista(l);
+    }, 300);
+}
+function ntfLista(l) {
   l.innerHTML = NTF.length
     ? NTF.map((n) =>
         n.r !== undefined
@@ -65,9 +79,6 @@ function ntfRender(force) {
           : `<div><small>${n.t}</small>${n.m}</div>`,
       ).join('')
     : '<div class="muted">Sem avisos.</div>';
-  const b = $('#ntf');
-  $('#ntfn').textContent = ntfU ? ntfU : '';
-  b.classList.toggle('new', ntfU > 0);
 }
 // setor citado numa mensagem de texto (log do servidor): procura o nome de um setor no texto; o mais longo vence
 let _nmIdx = null;

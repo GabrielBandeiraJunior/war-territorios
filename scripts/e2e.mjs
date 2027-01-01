@@ -2520,6 +2520,31 @@ async function google() {
   }
 }
 
+/* ---------- gráfico Mínimo (PC muito fraco): imagem menor, painéis continuam atualizando e a lista de avisos abre ---------- */
+async function minimo() {
+  const G = 'minimo',
+    ctx = await br.newContext({viewport: {width: 1366, height: 768}});
+  try {
+    const {pg, errs} = await boot(ctx, {eco: true});
+    await pg.evaluate(() => document.querySelector('.gfxseg button[data-g="minimo"]').click());
+    await pg.waitForTimeout(1500);
+    const r = await pg.evaluate(() => ({w: document.querySelector('canvas#cv').width, cls: document.body.className, t: document.querySelector('#htime').textContent}));
+    t(G, 'imagem com 65% da resolução', r.w === Math.round(1366 * 0.65), r.w);
+    t(G, 'marca o modo leve', /\bminfx\b/.test(r.cls) && /\blowfx\b/.test(r.cls), r.cls);
+    await pg.waitForTimeout(3000);
+    t(G, 'o tempo do painel continua andando', (await pg.textContent('#htime')) !== r.t, r.t);
+    await pg.click('#ntf');
+    await pg.waitForTimeout(500);
+    t(G, 'lista de avisos aparece ao abrir', await pg.evaluate(() => !!document.querySelector('#ntfl > div')));
+    await pg.screenshot({path: OUT + 'minimo.png'});
+    await pg.evaluate(() => document.querySelector('.gfxseg button[data-g="alto"]').click());
+    t(G, 'voltar para o Alto desfaz', await pg.evaluate(() => !/\bminfx\b/.test(document.body.className)));
+    t(G, 'sem erros', !errs.length, errs.join(' | '));
+  } finally {
+    await ctx.close();
+  }
+}
+
 /* ---------- rolagem dos cards: desliza até o destino e a barra usa a cor do tema ---------- */
 async function rolagem() {
   const G = 'rolagem',
@@ -4110,6 +4135,7 @@ try {
   if (!only || only === 'fim') await fim();
   if (!only || only === 'mapadip') await mapadip();
   if (!only || only === 'rolagem') await rolagem();
+  if (!only || only === 'minimo') await minimo();
   if (!only || only === 'site') await site();
   if (!only || only === 'google') await google();
   if (!only || only === 'navio') await Promise.all(SCS.map(navio));

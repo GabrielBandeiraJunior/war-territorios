@@ -167,7 +167,24 @@ function goldPop(n) {
   g.classList.add('flash');
   setTimeout(() => g.classList.remove('flash'), 700);
 }
+// no gráfico Mínimo os painéis não são refeitos a cada atualização do servidor: no máximo uma vez por intervalo
+const espera = {};
+function segura(k, ms, f) {
+  if (!document.body.classList.contains('minfx')) return false;
+  const e = (espera[k] ||= {t: 0, q: 0}),
+    w = e.t + ms - performance.now();
+  if (w <= 0) {
+    e.t = performance.now();
+    return false;
+  }
+  e.q ||= setTimeout(() => {
+    e.q = 0;
+    f();
+  }, w + 5);
+  return true;
+}
 function updHud() {
+  if (segura('hud', 1000, updHud)) return;
   const n = humanNat ? nations[humanNat] : null;
   if (n) {
     $('#hnat').innerHTML = `${flagImg(humanNat)}<b>${n.name}</b>`;
@@ -447,6 +464,7 @@ function blocosReais(L) {
     );
 }
 function updRank() {
+  if (segura('rank', 2500, updRank)) return;
   sampleHist();
   updConts();
   updGone();
