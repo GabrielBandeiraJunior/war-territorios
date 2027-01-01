@@ -18,6 +18,8 @@ function doServidor() {
 const BASE = ['barra', 'janelas', 'claro', 'teclas', 'aliancas', 'vassalo', 'foco'];
 const TELAS = [
   [/preset/, ['preset']],
+  [/i18n|lang-/, ['idiomas']],
+  [/ordens|marcas|perfil|conforto|index\.html|client\.js/, ['ordens']],
   [/rolagem|index\.html/, ['rolagem']],
   [/viewfill/, ['mapadip']],
   [/diplomacia|vassal/, ['vassalo']],

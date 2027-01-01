@@ -1,3 +1,4 @@
+import {t as tx} from './i18n.js';
 import {regAviso, regFalha} from './registro.js';
 import {clk, realTxt, setVel, vel} from './vel.js';
 import {climate, tempAt, foodK, depOf, BUILD_RES} from './climate.js';
@@ -76,7 +77,9 @@ import {DUR, avarias, durCusto, durOf} from './obras.js';
 import {alvoOn, alvoStart, alvoToca, initAlvos} from './alvos.js';
 import {OBRA_EXPL, AVARIA_EXPL, LUTA_EXPL, ART_DEF} from './combate.js';
 import {drawCancel, drawEnd, drawMove, drawOn, drawPan, drawStart, initDesenho} from './desenho.js';
-import {initConforto, vibra} from './conforto.js';
+import {initConforto, vibra, notifica} from './conforto.js';
+import {initOrdens, ordensAtivo, ordensClick, ordensMarca} from './ordens.js';
+import {initPerfil, perfilAmostra, perfilFim} from './perfil.js';
 import {chAdd, chEsc, chOpen, chRender, chat, gearShow, qr, toggleHelp, initChatui} from './chatui.js';
 import {DIPC, REL, cycleView, dipGroups, drawBuildIcons, flagAnchors, popMax, popTxt, popgrScale, rateFill, stripSprite, troopSample, viewFill} from './viewfill.js';
 import {drawAlerts, drawWorld2, spec, specTick, specUpd} from './worldfx.js';
@@ -4587,8 +4590,15 @@ function handle(m) {
       ]);
       break;
     }
+    case 'mark':
+      ordensMarca(m);
+      break;
+    case 'atk':
+      if (regions[m.r] && nations[m.by]) notifica(tx('⚠ Você está sendo atacado'), tx(nations[m.by].name + ' está atacando ' + rn(regions[m.r]) + ' (' + m.n + ' tropas)'));
+      break;
     case 'elim': {
       sfx('lose');
+      contaPartida(m.stats, false, 'elim');
       humanNat = 0;
       selReg = null;
       inspectReg = null;
@@ -4618,6 +4628,7 @@ function handle(m) {
       setPaused(false);
       const mine = humanNat && m.win.includes(humanNat);
       if (humanNat) sfx(mine ? 'win' : 'lose');
+      contaPartida(m.stats, !!mine, Math.round(gt));
       $('#endmsg').textContent = humanNat ? (mine ? 'VITÓRIA' : 'DERROTA') : 'FIM DE JOGO';
       endWin = m.win.length > 1 ? m.win : [];
       const fimTempo = m.tempo ? '⏱ Tempo esgotado. ' : '';
@@ -4646,9 +4657,23 @@ function handle(m) {
 let hist = [],
   histT = -99;
 _cc.width = _cc.height = 1;
+// soma a partida no perfil deste aparelho (tutorial, sandbox e espectador não contam)
+function contaPartida(stats, venceu, marca) {
+  if (!humanNat || !cfg || cfg.tutorial || cfg.sandbox) return;
+  const eu = (stats || []).find((x) => x.id === humanNat) || {};
+  perfilFim({
+    id: [cfg.id, marca, humanNat, eu.conq, eu.lost].join('|'),
+    pais: nations[humanNat].name,
+    venceu,
+    fatia: Math.max(eu.peak || 0, nations[humanNat].cells / totalLand),
+    conq: eu.conq || 0,
+    baixas: eu.kills || 0,
+  });
+}
 function sampleHist() {
   if (!totalLand || gt - histT < 10) return;
   histT = gt;
+  if (humanNat) perfilAmostra(nations[humanNat].cells / totalLand);
   hist.push([gt, nations.map((n) => (n ? +(n.cells / totalLand).toFixed(4) : 0))]);
   if (hist.length > 1500) hist.splice(1, 1);
 }
@@ -6169,7 +6194,7 @@ cv.addEventListener('pointerdown', (e) => {
     drag.marq = {x: e.clientX, y: e.clientY, base, sh: e.shiftKey, n: -1};
     return;
   }
-  if (e.button === 0 && phase === 'play' && humanNat && !spectOnly && e.pointerType === 'mouse' && !TOUCH && !MV.on && !MV.rd) {
+  if (e.button === 0 && phase === 'play' && humanNat && !spectOnly && e.pointerType === 'mouse' && !TOUCH && !MV.on && !MV.rd && !ordensAtivo()) {
     const r0 = regionAt(e);
     if (r0 && r0.nat === humanNat && (e.pointerType === 'mouse' || selReg === r0)) {
       drag.order = r0;
@@ -6380,6 +6405,7 @@ cv.addEventListener('pointerup', (e) => {
     updSector();
     return;
   } // espectador: só inspeciona
+  if (ordensClick(r)) return; // fila de ordens ou aviso no mapa
   if (SBT.tool && cfg.sandbox && isHost) {
     if (SBT.tool === 1) sbSend({k: 'own', r: r.id, nat: +$('#sbnat').value});
     else sbSend({k: 'arm', r: r.id, n: +$('#sbn').value || 1});
@@ -6512,6 +6538,23 @@ let kbNav = false;
 window.__ver = VER; // vai junto no registro de erros
 initKeys();
 initModal(); // depois das teclas personalizadas (que podem usar o Esc) e antes dos atalhos do jogo
+initPerfil();
+initOrdens({
+  send,
+  toast,
+  esc: (s) => chEsc(s),
+  avisa: (x, rid) => toast(x, null, 'aviso', rid),
+  regiao: (id) => regions[id],
+  tela: (r) => {
+    // posição na tela da cópia do mapa (ele dá a volta) mais perto do meio
+    const volta = (v, p, meio) => ((((v - meio + p / 2) % p) + p) % p) - p / 2 + meio;
+    return [volta(cam.x + r.cx * cam.k, W * cam.k, cw / 2), volta(cam.y + r.cy * cam.k, H * cam.k, ch / 2)];
+  },
+  pct: () => pct,
+  eu: () => humanNat,
+  sel: () => selReg,
+  pode: () => phase === 'play' && humanNat > 0 && !spectOnly,
+});
 initConforto({
   playing: () => phase === 'play' || phase === 'over',
   pan: (dx, dy) => {

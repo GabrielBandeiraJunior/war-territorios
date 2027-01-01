@@ -59,7 +59,10 @@ export async function launchBrowser(opts = {}) {
   const {chromium} = require('playwright-core');
   for (const o of [{channel: 'msedge'}, {channel: 'chrome'}]) {
     try {
-      return await chromium.launch({headless: true, ...opts, ...o});
+      const br = await chromium.launch({headless: true, ...opts, ...o}),
+        novo = br.newContext.bind(br);
+      br.newContext = (c = {}) => novo({locale: 'pt-BR', ...c}); // os testes leem os textos em português
+      return br;
     } catch {}
   }
   throw new Error('nenhum Edge/Chrome encontrado');

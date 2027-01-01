@@ -4,7 +4,7 @@ import {regAviso} from './registro.js';
 import {$} from './dom.js';
 
 const LS = 'war_conforto';
-const opt = {vibra: true, tela: true, canto: true}; // canto: nome novo para quem já tinha o antigo (desligado) salvo
+const opt = {vibra: true, tela: true, canto: true, avisa: false}; // canto: nome novo para quem já tinha o antigo (desligado) salvo
 try {
   const s = JSON.parse(localStorage.getItem(LS) || '{}') || {};
   for (const k in opt) if (typeof s[k] === 'boolean') opt[k] = s[k];
@@ -17,6 +17,20 @@ export function vibra(ms) {
   try {
     navigator.vibrate && navigator.vibrate(ms); // o iPhone não tem: por isso o destaque é sempre visual também
   } catch {}
+}
+
+// notificação do navegador quando atacam você com a aba em segundo plano (ligada em ⚙ Jogabilidade)
+export function notifica(titulo, corpo) {
+  if (!opt.avisa || !document.hidden || !window.Notification || Notification.permission !== 'granted') return false;
+  const o = {body: corpo, icon: '/icon-192.png', tag: 'war-ataque', renotify: true};
+  try {
+    const n = new Notification(titulo, o);
+    n.onclick = () => (window.focus(), n.close());
+  } catch {
+    // no Android só o service worker pode notificar
+    navigator.serviceWorker?.ready.then((r) => r.showNotification(titulo, o)).catch((err) => regAviso('notificar', err));
+  }
+  return true;
 }
 
 const EDGE = 8, // px da borda da janela
@@ -77,7 +91,11 @@ export function initConforto({playing, pan}) {
   for (const c of document.querySelectorAll('[data-conf]')) {
     const k = c.dataset.conf;
     c.checked = opt[k];
-    c.onchange = () => {
+    c.onchange = async () => {
+      if (k === 'avisa' && c.checked && (await Notification.requestPermission()) !== 'granted') {
+        c.checked = false;
+        $('#avisaerr').hidden = false;
+      }
       opt[k] = c.checked;
       try {
         localStorage.setItem(LS, JSON.stringify(opt));
@@ -92,4 +110,5 @@ export function initConforto({playing, pan}) {
   $('#confVibra').style.display = navigator.vibrate && touch ? '' : 'none';
   $('#confTela').style.display = navigator.wakeLock ? '' : 'none';
   $('#confBorda').style.display = touch ? 'none' : '';
+  $('#confAvisa').style.display = window.Notification ? '' : 'none';
 }

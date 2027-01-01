@@ -55,7 +55,7 @@ try {
   }
   if (!browser) throw new Error('nenhum Edge/Chrome encontrado');
   console.log('navegador:', launch);
-  const ctx = await browser.newContext({viewport: {width: 1400, height: 860}, hasTouch: false});
+  const ctx = await browser.newContext({viewport: {width: 1400, height: 860}, hasTouch: false, locale: 'pt-BR'});
   const pg = await ctx.newPage();
   const errs = [];
   pg.on('pageerror', (e) => errs.push(String(e.message || e).slice(0, 160)));
@@ -339,7 +339,7 @@ try {
   t('painel de novidades fecha', (await pg.locator('#newsov').count()) === 0);
   // ===== CELULAR: toque, botão Mover (tocar origem, Mover, tocar destino, Confirmar) =====
   console.log('\n== Celular (toque, 860x412) ==');
-  const mctx = await browser.newContext({viewport: {width: 860, height: 412}, hasTouch: true, isMobile: true, deviceScaleFactor: 2});
+  const mctx = await browser.newContext({locale: 'pt-BR', viewport: {width: 860, height: 412}, hasTouch: true, isMobile: true, deviceScaleFactor: 2});
   const mp = await mctx.newPage();
   const merrs = [];
   mp.on('pageerror', (e) => merrs.push(String(e.message || e).slice(0, 160)));

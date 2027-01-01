@@ -15,6 +15,8 @@ const ACTS = [
   ['f', 'Construir fortaleza'],
   ['p', 'Construir porto'],
   ['e', 'Desenhar para selecionar setores'],
+  ['o', 'Fila de ordens'],
+  ['z', 'Aviso no mapa para aliados'],
   ['v', 'Esconder painéis'],
   ['h', 'Ajuda'],
   ['t', 'Tema claro/escuro'],

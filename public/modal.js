@@ -7,6 +7,7 @@ const CLOSE = {
   dipov: '#dipclose',
   roomsov: '#closerooms',
   rankov: '#closerank',
+  perfilov: '#closeperfil',
   contov: '#contclose',
   instov: '#instclose',
   gearbox: '#gearx',

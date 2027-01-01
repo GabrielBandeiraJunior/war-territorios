@@ -18,6 +18,7 @@ import {motivoMethods} from './motivos.js';
 import {batalhaMethods} from './batalhas.js';
 import {durTxt} from '../public/vel.js';
 import {LAND_UNITS} from '../public/landdata.js';
+import {filaPasso} from './fila.js';
 // agressividade dos bots (baixa, média, alta): muda só o quanto atacam. Produção, obras, pesquisa e diplomacia são iguais nas três.
 // iv: intervalo entre decisões; atk / civ: chance de a decisão poder ser militar / de gestão (a alta decide mais vezes, mas só para lutar)
 export const DIFF = {
@@ -2333,7 +2334,7 @@ export class Game {
       });
     }
     rows.sort((a, b) => b.peak - a.peak);
-    return rows.slice(0, 14);
+    return rows.filter((r, i) => i < 14 || r.pl); // jogadores entram sempre: o perfil deles precisa dos números
   }
   /* ----- troca de setores por ouro / setores ----- */
   regValue(r) {
@@ -3557,6 +3558,7 @@ export class Game {
     this.gt += dt;
     this.evTick(prevGt);
     if (this.fila.length) this.filaStep();
+    filaPasso(this);
     if (this.settings.botsOnly && (this.leadT = (this.leadT || 0) - dt) <= 0) {
       this.leadT = 5;
       let best = 0,
@@ -3882,6 +3884,7 @@ export class Game {
       ships: this.ships.map((x) => ({...x, pa: undefined, wx: undefined, wy: undefined})),
       sid: this.sid,
       marches: this.marches.map((m) => ({...m})),
+      rotas: this.rotas || [],
       battles: this.battles.map((b) => ({...b})),
       st: this.st,
       ex: this.ex ? [...this.ex].map(([v, m]) => [v, [...m]]) : undefined,
@@ -3980,6 +3983,7 @@ export class Game {
     this.naps = new Set(d.naps || []);
     this.aidCd = new Map(d.aidCd);
     this.marches = d.marches;
+    this.rotas = d.rotas || [];
     this.ships = d.ships || [];
     this.sid = d.sid || 1;
     this.battles = d.battles;

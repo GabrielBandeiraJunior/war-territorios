@@ -1,5 +1,7 @@
 import {DurableObject} from 'cloudflare:workers';
 import {Game, mkFim} from './game.js';
+import {filaNova, filaCancela, ataqueContra} from './fila.js';
+import {MARCAS} from '../public/marcas.js';
 import {NAMES} from '../public/data.js';
 import {SCN} from '../public/scenarios.js';
 import {packTech} from '../public/techs.js';
@@ -32,6 +34,9 @@ const unzip = async (u8) => new Response(new Blob([u8]).stream().pipeThrough(new
 /* ---------------- Lobby: lista de salas ---------------- */
 const SB_ACT = new Set([
   'send',
+  'fila',
+  'filax',
+  'mark',
   'retreat',
   'build',
   'air',
@@ -988,6 +993,22 @@ export class Room extends DurableObject {
           }
         }
         break;
+      case 'fila':
+        if (this.phase === 'play' && n && !g.over) filaNova(g, p.nat, m.path, +m.p);
+        break;
+      case 'filax':
+        if (this.phase === 'play' && n) filaCancela(g, p.nat);
+        break;
+      case 'mark': {
+        // aviso pronto no mapa: só quem está do seu lado (e você) recebe
+        const r = R[m.r | 0],
+          k = m.k | 0;
+        if (this.phase !== 'play' || !p.nat || !r || !MARCAS[k] || now - (p.mkT || 0) < 1500) break;
+        p.mkT = now;
+        const msg = {t: 'mark', r: r.id, k, from: p.id, name: p.name, nat: p.nat};
+        for (const q of this.players.values()) if (q === p || (q.nat && g.bloco(q.nat, p.nat))) this.send(q, msg);
+        break;
+      }
       case 'chat': {
         const x = clean(m.x, 240);
         const now = Date.now();
@@ -1319,6 +1340,7 @@ export class Room extends DurableObject {
     g.foco = this.cfg.sandbox ? [...this.players.values()].map((p) => (p.on && p.host ? this.foco(p) : 0)).find(Boolean) || 0 : 0;
     for (let i = 0; i < n && !w; i++) w = g.step(st);
     this.pc++;
+    if (this.pc % 3 === 0) this.avisaAtaque(now); // a marcha mais curta dura 0,8 s
     if (this.pc % 300 === 0) this.save();
     if (this.pc % 3 === 0) this.broadcastDelta();
     if (w) {
@@ -1338,6 +1360,18 @@ export class Room extends DurableObject {
       this.recordRank(w);
       this.broadcastPl();
       this.reportLobby();
+    }
+  }
+  // quem está com a aba escondida não recebe o mapa: avisa o ataque para o navegador notificar (1 a cada 30 s por jogador)
+  avisaAtaque(now) {
+    const g = this.game;
+    for (const p of this.players.values()) {
+      const eu = p.nat || (p.host && this.cfg.sandbox && this.cfg.sb && this.cfg.sb.ctl);
+      if (!p.on || !p.hid || !eu || now - (p.atkT || 0) < 30000) continue;
+      const a = ataqueContra(g, eu);
+      if (!a) continue;
+      p.atkT = now;
+      this.send(p, {t: 'atk', r: a.to, by: a.nat, n: Math.floor(a.n)});
     }
   }
   recordRank(w) {

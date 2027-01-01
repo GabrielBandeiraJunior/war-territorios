@@ -1,4 +1,5 @@
 // Página segura da conta (conta.html), só no site: a senha nunca passa pela página do servidor de casa (http).
+import './i18n.js';
 const $ = (s) => document.querySelector(s),
   q = new URLSearchParams(location.search),
   aud = q.get('aud') || location.host,

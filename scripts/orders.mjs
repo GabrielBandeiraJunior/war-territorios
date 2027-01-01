@@ -634,6 +634,28 @@ t('ordens inválidas não corrompem o mapa', !bad_.length && r.game.nations.ever
   t('anfitrião aceita e o código antigo deixa de valer', fim[1] === 4002 && q.tok !== 'velho');
 }
 
+{
+  // fila de ordens e aviso no mapa
+  const r3 = await room({ev: false}),
+    P = await join(r3, 'Fila');
+  send(r3, P, {t: 'start'});
+  const n3 = r3.game.nations.filter((n) => n && n.alive && !n.neutral).sort((a, b) => b.secs.length - a.secs.length)[0];
+  send(r3, P, {t: 'pick', nat: n3.id});
+  send(r3, P, {t: 'skip'});
+  r3.tick();
+  const G3 = r3.game,
+    a = n3.secs.find((s) => s.adj.filter((i) => G3.regions[i].nat === n3.id).length > 1),
+    [b, c] = a.adj.filter((i) => G3.regions[i].nat === n3.id);
+  a.armies = 50;
+  send(r3, P, {t: 'fila', path: [a.id, b, c], p: 0.5});
+  t('fila: primeiro envio sai e a fila fica guardada', G3.rotas?.length === 1 && a.armies < 50, [G3.rotas, a.armies]);
+  send(r3, P, {t: 'filax'});
+  t('filax: cancela as filas', !G3.rotas.length, G3.rotas);
+  send(r3, P, {t: 'mark', r: a.id, k: 0});
+  const mk = last(P, 'mark');
+  t('mark: o aviso chega a quem mandou', !!mk && mk.r === a.id && mk.nat === n3.id, mk);
+}
+
 t(
   'toda ordem do servidor é testada',
   !orders.filter((o) => !used.has(o)).length,
@@ -684,7 +706,11 @@ t(
   t('cerco vencido pelo atacante conquista', alvo.nat === eu.id);
 
   const linhas = gm.statsOut();
-  t('placar final traz os 14 maiores, em ordem', linhas.length === 14 && linhas.every((l, k) => Number.isFinite(l.share) && (!k || linhas[k - 1].peak >= l.peak)));
+  // os 14 maiores e, depois deles, as pessoas que ficaram fora (o perfil precisa dos números de quem jogou)
+  t(
+    'placar final traz os 14 maiores, em ordem',
+    linhas.length >= 14 && linhas.slice(14).every((l) => l.pl) && linhas.every((l, k) => Number.isFinite(l.share) && (!k || linhas[k - 1].peak >= l.peak)),
+  );
   const marca = C.inbox.length;
   for (let k = 0; k < 30; k++) {
     w.last = Date.now() - 500;

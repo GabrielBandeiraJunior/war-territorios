@@ -89,6 +89,138 @@ const focus = (pg, id, k = 6) =>
     [id, k],
   );
 
+/* ---------- fila de ordens, avisos no mapa, notificação de ataque e perfil ---------- */
+async function ordens() {
+  const G = 'ordens',
+    ctx = await br.newContext({viewport: {width: 1366, height: 768}});
+  try {
+    await ctx.addInitScript(() => {
+      window.__notas = [];
+      window.Notification = class {
+        static permission = 'granted';
+        static requestPermission = async () => 'granted';
+        constructor(t, o) {
+          window.__notas.push(t + ' | ' + o.body);
+        }
+      };
+    });
+    const {pg, errs} = await boot(ctx, {sandbox: true});
+    // origem e dois destinos em linha, todos do meu país
+    const l = await pg.evaluate(() => {
+      const d = window.__dbg,
+        R = d.regions;
+      for (const a of R.filter((r) => r.nat === d.humanNat))
+        for (const b of a.adj.map((i) => R[i])) if (b.nat === a.nat) for (const c of b.adj.map((i) => R[i])) if (c.nat === a.nat && c !== a) return [a.id, b.id, c.id];
+      return null;
+    });
+    const clica = async (id) => {
+      await focus(pg, id, 14);
+      await sleep(350);
+      await pg.mouse.click(683, 384);
+      await sleep(350);
+    };
+    await pg.keyboard.press('o');
+    t(G, 'tecla O abre a fila', await pg.isVisible('#ordbar'));
+    if (l) {
+      for (const id of l) await clica(id);
+      t(G, 'mostra o caminho escolhido', (await pg.textContent('#ordbar')).includes('→'), await pg.textContent('#ordbar'));
+      await pg.click('#ordok');
+      t(G, 'enviar fecha a barra', !(await pg.isVisible('#ordbar')));
+    }
+    await pg.keyboard.press('z');
+    await clica(l ? l[0] : 0);
+    t(G, 'tecla Z oferece os 4 avisos', (await pg.$$('#ordbar [id^=marca]')).length === 4);
+    await pg.click('#marca0');
+    await pg.waitForSelector('.marca', {timeout: 5000}).catch(() => {});
+    t(G, 'o aviso aparece no mapa', ((await pg.textContent('#marcas')) || '').includes('Ataque aqui'));
+    // os mesmos modos pelos botões: Fila (barra de envio, com o setor já como origem) e Avisar no mapa (chat)
+    if (l) {
+      await pg.evaluate((id) => {
+        const d = window.__dbg;
+        d.selReg = d.inspectReg = d.regions[id];
+      }, l[0]);
+      await sleep(400);
+      await pg.click('#bfila');
+      t(G, 'botão Fila começa no setor selecionado', (await pg.textContent('#ordbar')).includes('destinos'), await pg.textContent('#ordbar'));
+      await pg.click('#ordfechar');
+    }
+    await pg.click('#bchat');
+    await pg.click('#bmarca');
+    t(G, 'botão Avisar no mapa abre o aviso', await pg.isVisible('#ordbar'));
+    await pg.click('#ordfechar');
+    // notificação: desligada por padrão; ligada em ⚙, só avisa com a aba escondida
+    const n = await pg.evaluate(async () => {
+      const {notifica} = await import('./conforto.js'),
+        desligada = notifica('a', 'b');
+      document.querySelector('[data-conf=avisa]').click();
+      await new Promise((r) => setTimeout(r, 100));
+      const visivel = notifica('a', 'b');
+      Object.defineProperty(document, 'hidden', {configurable: true, get: () => true});
+      return {desligada, visivel, escondida: notifica('a', 'b'), notas: window.__notas.length};
+    });
+    t(G, 'notifica só se ligada e com a aba escondida', !n.desligada && !n.visivel && n.escondida && n.notas === 1, JSON.stringify(n));
+    t(G, 'sem erros', !errs.length, errs.join(' | '));
+    const pm = await ctx.newPage();
+    await pm.goto(srv.url);
+    await pm.evaluate(() =>
+      localStorage.setItem('war_perfil', JSON.stringify({jogos: 2, vitorias: 1, maior: 0.41, maiorPais: 'Brasil', conq: 12, baixas: 105, paises: {Brasil: 2}, feitas: []})),
+    );
+    await pm.click('#showperfil');
+    const box = await pm.textContent('#perfilbox');
+    t(G, 'perfil mostra as estatísticas', box.includes('41.0% do mundo') && box.includes('Brasil') && box.includes('50%'), box);
+    await pm.click('#closeperfil');
+    t(G, 'perfil fecha', !(await pm.isVisible('#perfilov')));
+  } finally {
+    await ctx.close();
+  }
+}
+
+/* ---------- inglês e espanhol ---------- */
+async function idiomas() {
+  const G = 'idiomas';
+  for (const [loc, criar, jogar] of [
+    ['en-US', 'Create room', 'Language'],
+    ['es-ES', 'Crear sala', 'Idioma'],
+  ]) {
+    const ctx = await br.newContext({viewport: {width: 1366, height: 768}, locale: loc});
+    try {
+      const pg = await ctx.newPage(),
+        errs = [];
+      pageErrors(pg, errs);
+      await pg.goto(srv.url);
+      await pg.waitForFunction((x) => document.querySelector('#create')?.textContent.includes(x), criar, {timeout: 20000}).catch(() => {});
+      t(G, loc + ': menu traduzido', (await pg.textContent('#create')).includes(criar), await pg.textContent('#create'));
+      // sobras em português no menu
+      const sobra = await pg.evaluate(() =>
+        [...document.querySelectorAll('#menuov *')]
+          .flatMap((e) => (e.getClientRects().length && !e.closest('[data-noi18n]') ? [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.nodeValue.trim()) : []))
+          .filter((s) => /ção|ções|ã|õ|\b(você|sala|partida|jogar|não)\b/i.test(s) && (document.documentElement.lang === 'en' || /ção|ções|ã|õ|você|não|jogar/i.test(s))),
+      );
+      t(G, loc + ': menu sem sobras em português', !sobra.length, JSON.stringify(sobra.slice(0, 12)));
+      await pg.screenshot({path: OUT + 'idioma-' + loc + '.png'});
+      await pg.fill('#pname', 'Teste');
+      await pg.evaluate(() => document.querySelector('#create').click());
+      await pg.waitForFunction(() => window.__dbg && ['lobby', 'select', 'room'].includes(window.__dbg.phase), null, {timeout: 60000});
+      await sleep(700);
+      await pg.evaluate(() => window.__dbg.send({t: 'start'}));
+      await sleep(700);
+      await pg.evaluate(() => window.__dbg.send({t: 'skip'}));
+      await pg.waitForFunction(() => window.__dbg.phase === 'play', null, {timeout: 30000});
+      await sleep(2000);
+      await pg.screenshot({path: OUT + 'idioma-jogo-' + loc + '.png'});
+      await pg.evaluate(() => document.querySelector('#bgear').click());
+      t(G, loc + ': engrenagem traduzida', ((await pg.textContent('#gearbox')) || '').includes(jogar));
+      // trocar para português pela engrenagem volta tudo ao original
+      await pg.evaluate(() => document.querySelector('#langsel [data-lang=pt]').click());
+      await pg.waitForFunction(() => document.documentElement.lang === 'pt-BR', null, {timeout: 20000}).catch(() => {});
+      t(G, loc + ': volta para português', (await pg.evaluate(() => localStorage.getItem('war_lang') + ' ' + document.documentElement.lang)) === 'pt pt-BR');
+      t(G, loc + ': sem erros', !errs.length, errs.join(' | '));
+    } finally {
+      await ctx.close();
+    }
+  }
+}
+
 // preset da sala: salvar, recarregar a página e aplicar tudo com um clique
 async function preset() {
   const ctx = await br.newContext({viewport: {width: 1280, height: 720}}),
@@ -3964,6 +4096,8 @@ try {
     await vassaloInicio();
   }
   if (!only || only === 'foco') await foco();
+  if (!only || only === 'ordens') await ordens();
+  if (!only || only === 'idiomas') await idiomas();
   if (!only || only === 'preset') await preset();
   if (!only || only === 'tardio') await tardio();
   if (!only || only === 'salvar') await salvar();
