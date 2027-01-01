@@ -32,7 +32,7 @@ const TELAS = [
   [/painelsetor|panelsui|layout\.js|evui|conforto|index\.html/, ['layout', 'cards', 'celular', 'avisos', 'fim']],
   [/desenho|alvos/, ['desenho', 'alvos']],
   [/salas|scenarios|vel\.js|index\.html/, ['livre', 'velocidade', 'tardio', 'celular']],
-  [/conta|sw\.js/, ['site']],
+  [/conta|sw\.js/, ['site', 'google']],
   [/mapagpu|gpu|camera|viewfill|mapgeom|water|terrain|worldfx/, ['nevoa', 'navio']],
   [/modal|dialogo|keys|a11y|news/, ['fim', 'tutorial', 'avisos']],
 ];

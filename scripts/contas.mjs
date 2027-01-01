@@ -85,6 +85,35 @@ const ad = await api('admin', {user: 'fulano', chave: env.CONTA_ADMIN});
 t('dono gera código novo e ele funciona', ad.ok && (await api('recuperar', {user: 'fulano', codigo: ad.codigo, nova: 'segredo-9', aud})).ok);
 delete env.CONTA_ADMIN;
 t('sem chave configurada a ferramenta fica desligada', (await api('admin', {user: 'fulano', chave: ''}, '4.4.4.4')).s === 403);
+// Google: chaves de mentira no lugar das do Google, assinando tokens de verdade
+const par = await crypto.subtle.generateKey({name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256'}, true, ['sign', 'verify']),
+  pub = {...(await crypto.subtle.exportKey('jwk', par.publicKey)), kid: 'k1'};
+globalThis.fetch = async () => new Response(JSON.stringify({keys: [pub]}));
+const u64 = (x) => Buffer.from(x).toString('base64url');
+const token = async (c = {}) => {
+  const corpo =
+    u64(JSON.stringify({alg: 'RS256', kid: 'k1'})) +
+    '.' +
+    u64(JSON.stringify({iss: 'https://accounts.google.com', aud: 'cli', sub: '123', exp: Date.now() / 1000 + 600, email: 'x@y.z', ...c}));
+  return corpo + '.' + u64(new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', par.privateKey, new TextEncoder().encode(corpo))));
+};
+const g = async (b, c) => api('google', {credencial: await token(c), aud, ...b}, '5.5.5.5');
+t('sem o ID configurado o Google fica desligado', (await api('config', {})).google === '' && (await g({})).s === 401);
+env.GOOGLE_CLIENT_ID = 'cli';
+t('o site informa o ID', (await api('config', {})).google === 'cli');
+t('token de outro site não vale', (await g({}, {aud: 'outro'})).s === 401);
+t('token vencido não vale', (await g({}, {exp: 1})).s === 401);
+t('token adulterado não vale', (await api('google', {credencial: (await token()).replace(/.{8}$/, 'AAAAAAAA'), aud})).s === 401);
+t('primeira vez pede o usuário', (await g({})).falta === 'usuario');
+const gn = await g({user: 'googlero'});
+t('cria a conta com o usuário escolhido', gn.ok && gn.user === 'googlero' && (await quem(gn.passe)) === 'googlero', JSON.stringify(gn));
+t('da segunda vez entra direto', (await g({})).user === 'googlero');
+t('conta só do Google não entra por senha', (await api('entrar', {user: 'googlero', senha: '', aud}, '5.5.5.5')).s === 401);
+t('não toma conta de outra pessoa', (await g({user: 'fulano'}, {sub: '456'})).s === 409 && (await g({user: 'fulano', senha: 'chute-000'}, {sub: '456'})).s === 401);
+const lg = await g({user: 'fulano', senha: 'segredo-9'}, {sub: '456'});
+t('com a senha liga a conta antiga', lg.ok && lg.user === 'fulano' && (await g({}, {sub: '456'})).user === 'fulano', JSON.stringify(lg));
+const tudo = JSON.stringify(db.prepare('SELECT * FROM google').all());
+t('não guarda e-mail nem o número do Google', !tudo.includes('x@y.z') && !tudo.includes('"123"'));
 env.LOCAL = true;
 t('servidor de casa não recebe senha', (await api('entrar', {user: 'fulano', senha: 'segredo-9', aud})).s === 404);
 fs.rmSync(tmp, {recursive: true, force: true});

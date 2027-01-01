@@ -1499,9 +1499,10 @@ async function rotaConta(req, env, u) {
   if (req.method !== 'POST' || env.LOCAL || !env.CONTAS || !/^[a-z]+$/.test(op)) return json({}, 404);
   const o = req.headers.get('origin');
   if (o && o !== u.origin) return json({ok: false, erro: 'Origem inválida.'}, 403);
+  if (op === 'config') return json({google: env.GOOGLE_CLIENT_ID || ''}); // sem o ID, o botão do Google não aparece
   let m;
   try {
-    m = JSON.parse((await req.text()).slice(0, 2000)) || {};
+    m = JSON.parse((await req.text()).slice(0, 6000)) || {}; // o token do Google passa de 1 KB
   } catch {
     return json({}, 400);
   }

@@ -44,6 +44,39 @@ export function origem(aud, site) {
   return a === 10 || a === 25 || a === 26 || (a === 192 && b === 168) || (a === 172 && b > 15 && b < 32) || (a === 100 && b > 63 && b < 128) ? 'http://' + aud : '';
 }
 
+// Login com o Google: o navegador manda o token assinado pelo Google; aqui se confere a assinatura, para quem foi emitido e o prazo.
+// Do Google só se usa o número da pessoa (sub), guardado embaralhado. E-mail, nome e foto são ignorados.
+const b64 = (s) => Uint8Array.from(atob(String(s).replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+const jdec = (s) => JSON.parse(new TextDecoder().decode(b64(s)));
+let chavesG = {t: 0, k: []};
+async function chaveGoogle(kid) {
+  let k = chavesG.k.find((x) => x.kid === kid);
+  // busca de novo se venceu ou se o Google trocou de chave (no máximo uma vez por minuto)
+  if (Date.now() - chavesG.t > 36e5 || (!k && Date.now() - chavesG.t > 6e4)) {
+    const r = await fetch('https://www.googleapis.com/oauth2/v3/certs');
+    if (!r.ok) throw Error('certs ' + r.status);
+    chavesG = {t: Date.now(), k: (await r.json()).keys || []};
+    k = chavesG.k.find((x) => x.kid === kid);
+  }
+  return k;
+}
+export async function conferirGoogle(token, cliente) {
+  try {
+    const [h, p, s, x] = String(token || '').split('.');
+    if (!cliente || !s || x !== undefined) return '';
+    const cab = jdec(h),
+      c = jdec(p);
+    if (cab.alg !== 'RS256') return '';
+    if (!['accounts.google.com', 'https://accounts.google.com'].includes(c.iss) || c.aud !== cliente || !(c.exp * 1000 > Date.now()) || !c.sub) return '';
+    const jwk = await chaveGoogle(cab.kid);
+    if (!jwk) return '';
+    const k = await crypto.subtle.importKey('jwk', jwk, {name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256'}, false, ['verify']);
+    return (await crypto.subtle.verify('RSASSA-PKCS1-v1_5', k, b64(s), enc.encode(h + '.' + p))) ? String(c.sub) : '';
+  } catch {
+    return '';
+  }
+}
+
 export class Contas extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -51,6 +84,7 @@ export class Contas extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS conta (user TEXT PRIMARY KEY, sal TEXT, senha TEXT, codigo TEXT, ver INTEGER, em INTEGER)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS falha (k TEXT PRIMARY KEY, n INTEGER, ate INTEGER)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS chave (id INTEGER PRIMARY KEY, v TEXT)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS google (id TEXT PRIMARY KEY, user TEXT UNIQUE)');
     this.sql.exec('INSERT OR IGNORE INTO chave VALUES (1, ?)', hex(rnd(32)));
     this.chave = this.um('SELECT v FROM chave WHERE id = 1').v;
   }
@@ -81,7 +115,7 @@ export class Contas extends DurableObject {
       erro = (e, s = 400) => out({ok: false, erro: e}, s);
     let m;
     try {
-      m = JSON.parse((await req.text()).slice(0, 2000)) || {};
+      m = JSON.parse((await req.text()).slice(0, 6000)) || {};
     } catch {
       return erro('Pedido inválido.');
     }
@@ -112,10 +146,30 @@ export class Contas extends DurableObject {
       this.sql.exec("DELETE FROM falha WHERE k = ? OR k LIKE 'c|' || ? || '|%'", 'u|' + user, user);
       return out({ok: true, codigo});
     }
-    if (!['criar', 'entrar', 'recuperar', 'trocar'].includes(op)) return erro('Pedido inválido.', 404);
+    if (!['criar', 'entrar', 'recuperar', 'trocar', 'google'].includes(op)) return erro('Pedido inválido.', 404);
     const volta = origem(aud, m.site);
     if (!volta) return erro('Este endereço não pode usar contas.');
-    if (!/^[a-z0-9][a-z0-9_.-]{2,15}$/.test(user)) return erro('Usuário: de 3 a 16 letras sem acento, números, ponto, traço ou sublinhado.');
+    const ruimUser = /^[a-z0-9][a-z0-9_.-]{2,15}$/.test(user) ? '' : 'Usuário: de 3 a 16 letras sem acento, números, ponto, traço ou sublinhado.';
+    let gid = '';
+    if (op === 'google') {
+      const sub = await conferirGoogle(m.credencial, this.env.GOOGLE_CLIENT_ID);
+      if (!sub) return erro('O Google não confirmou o login. Tente de novo.', 401);
+      gid = await sha(this.chave + '|g|' + sub);
+      const lig = this.um('SELECT c.user AS user, c.ver AS ver FROM google g JOIN conta c ON c.user = g.user WHERE g.id = ?', gid);
+      if (lig) return out({ok: true, user: lig.user, volta, passe: await this.passe(lig.user, lig.ver, aud || m.site)});
+      // primeira vez: a pessoa escolhe o nome de usuário (ou liga a uma conta que já tem, com a senha dela)
+      if (!user) return out({ok: false, falta: 'usuario'});
+    }
+    if (ruimUser) return erro(ruimUser);
+    if (op === 'google' && !this.um('SELECT 1 AS x FROM conta WHERE user = ?', user)) {
+      if (this.cheio('n|' + ip, 10)) return erro('Muitas contas criadas nesta rede hoje. Tente amanhã.', 429);
+      this.sql.exec("INSERT OR IGNORE INTO conta VALUES (?, '', '', '', 1, ?)", user, Date.now());
+      if (this.um('SELECT sal FROM conta WHERE user = ?', user).sal !== '') return erro('Esse usuário já existe. Escolha outro.', 409);
+      this.sql.exec('INSERT OR REPLACE INTO google VALUES (?, ?)', gid, user);
+      this.conta('n|' + ip, 864e5);
+      return out({ok: true, user, volta, passe: await this.passe(user, 1, aud || m.site)});
+    }
+    if (op === 'google' && !senha) return erro('Esse usuário já existe. Escolha outro ou, se a conta for sua, digite a senha dela para ligar ao Google.', 409);
     const ruim = (s) =>
       s.length < 8
         ? 'A senha precisa de pelo menos 8 caracteres.'
@@ -143,7 +197,8 @@ export class Contas extends DurableObject {
       ki = 'i|' + ip;
     if (this.cheio(ku, 5) || this.cheio(kt, 40) || this.cheio(ki, 30)) return erro('Muitas tentativas erradas. Espere 10 minutos e tente de novo.', 429);
     const porCodigo = op === 'recuperar' || (op === 'trocar' && !senha);
-    if (op !== 'entrar' && ruim(nova)) return erro(ruim(nova));
+    const troca = op === 'recuperar' || op === 'trocar';
+    if (troca && ruim(nova)) return erro(ruim(nova));
     // conta a tentativa antes de conferir: pedidos simultâneos não furam o limite
     this.conta(ku);
     this.conta(kt);
@@ -157,7 +212,8 @@ export class Contas extends DurableObject {
     this.sql.exec('DELETE FROM falha WHERE k = ?', ku);
     let ver = c.ver,
       codigo;
-    if (op !== 'entrar') {
+    if (op === 'google') this.sql.exec('INSERT OR REPLACE INTO google VALUES (?, ?)', gid, user); // liga a conta que já existia
+    if (troca) {
       const sal = hex(rnd(16)),
         h = await derive(nova, sal);
       if (porCodigo) codigo = novoCodigo(); // o código usado deixa de valer

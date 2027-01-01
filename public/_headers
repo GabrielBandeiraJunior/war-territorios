@@ -5,3 +5,6 @@
 
 /conta*
   X-Frame-Options: DENY
+  # o botão do Google confere o endereço do site por este cabeçalho (vai só a origem, sem o resto do endereço)
+  ! Referrer-Policy
+  Referrer-Policy: strict-origin-when-cross-origin

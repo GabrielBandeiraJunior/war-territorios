@@ -24,12 +24,19 @@ button:disabled{opacity:.6;cursor:wait}
 #cod{font:700 22px/1.4 ui-monospace,monospace;letter-spacing:.06em;padding:14px;border:1px solid #f7be1d;background:#2b2100;color:#ffdf9a;border-radius:4px;text-align:center;user-select:all}
 .lin{display:flex;gap:8px}.lin button{flex:1}
 [hidden]{display:none!important}
+#gbox{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+#gbtn{display:flex;justify-content:center;min-height:40px}
 </style>
 </head>
 <body>
 <main>
 <h1>Conta do WAR</h1>
 <section id="dados" hidden>
+<div id="gbox" hidden>
+<div id="gbtn"></div>
+<p id="gexp" hidden></p>
+<p style="text-align:center;margin-top:10px">ou use usuário e senha</p>
+</div>
 <nav aria-label="O que fazer"><button class="alt" data-aba="entrar">Entrar</button><button class="alt" data-aba="criar">Criar conta</button><button class="alt" data-aba="recuperar">Esqueci a senha</button><button class="alt" data-aba="trocar">Trocar senha</button></nav>
 <form id="f" style="margin-top:16px">
 <p id="exp"></p>

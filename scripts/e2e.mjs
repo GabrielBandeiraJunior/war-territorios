@@ -2351,6 +2351,43 @@ async function mapadip() {
   }
 }
 
+/* ---------- login com o Google na página da conta (o Google e o serviço de contas são imitados) ---------- */
+async function google() {
+  const G = 'google',
+    ctx = await br.newContext({viewport: {width: 460, height: 680}});
+  try {
+    const pg = await ctx.newPage(),
+      errs = [],
+      pedidos = [];
+    pageErrors(pg, errs);
+    await pg.route('https://accounts.google.com/**', (r) =>
+      r.fulfill({
+        contentType: 'text/javascript',
+        body: 'window.google={accounts:{id:{initialize:(o)=>(window.__cb=o.callback),renderButton:(el)=>{const b=document.createElement("button");b.id="gfalso";b.type="button";b.textContent="Continuar com o Google";b.onclick=()=>window.__cb({credential:"tok"});el.append(b)}}}}',
+      }),
+    );
+    await pg.route('**/api/conta/**', (r) => {
+      const op = r.request().url().split('/').pop(),
+        b = JSON.parse(r.request().postData() || '{}');
+      if (op === 'config') return r.fulfill({json: {google: 'cli'}});
+      pedidos.push(b);
+      r.fulfill({json: b.user ? {ok: true, user: b.user, passe: 'p', volta: 'http://localhost'} : {ok: false, falta: 'usuario'}});
+    });
+    await pg.goto(srv.url + 'conta.html');
+    await pg.click('#gfalso', {timeout: 8000});
+    await pg.waitForSelector('#gexp:not([hidden])', {timeout: 5000});
+    t(G, 'primeira vez: pede só o usuário', await pg.evaluate(() => document.querySelector('nav').hidden && document.querySelector('#lrep').hidden));
+    await pg.screenshot({path: OUT + 'google.png'});
+    await pg.fill('[name=user]', 'googlero');
+    await pg.click('#ok');
+    await pg.waitForSelector('#fim:not([hidden])', {timeout: 5000});
+    t(G, 'entra com o usuário escolhido', (await pg.textContent('#msg')).includes('googlero') && pedidos.at(-1).credencial === 'tok', JSON.stringify(pedidos));
+    t(G, 'sem erros', !errs.length, errs.join(' | '));
+  } finally {
+    await ctx.close();
+  }
+}
+
 /* ---------- rolagem dos cards: desliza até o destino e a barra usa a cor do tema ---------- */
 async function rolagem() {
   const G = 'rolagem',
@@ -3940,6 +3977,7 @@ try {
   if (!only || only === 'mapadip') await mapadip();
   if (!only || only === 'rolagem') await rolagem();
   if (!only || only === 'site') await site();
+  if (!only || only === 'google') await google();
   if (!only || only === 'navio') await Promise.all(SCS.map(navio));
   if (!only || only === 'petroleo') await Promise.all(SCS.map(petroleo));
 } finally {
